@@ -1,0 +1,5 @@
+.unlazy/
+.unlazy-hook-state.json
+.claude/settings.local.json
+.DS_Store
+node_modules/
