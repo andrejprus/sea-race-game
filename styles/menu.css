@@ -1,0 +1,267 @@
+#cover {
+  background-image:
+    linear-gradient(90deg, rgba(0, 16, 34, 0.6), rgba(4, 20, 43, 0.13) 37%, transparent 58%),
+    linear-gradient(0deg, #010e22b3, transparent 19%), url("../assets/art/rider.webp");
+  background-position:
+    center,
+    center,
+    89% 50%;
+  background-size: cover;
+}
+#home {
+  display: flex;
+  position: absolute;
+  z-index: 2;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  inset: 0;
+  padding: 6vh var(--pad) 10vh;
+  pointer-events: none;
+}
+#home button {
+  pointer-events: auto;
+}
+.wordmark {
+  width: min(42vw, 70vh, 760px);
+  margin: 0 0 clamp(28px, 5.6vh, 74px) -1.7vw;
+  transform-origin: left center;
+  filter: drop-shadow(0 6px 0 #031531) drop-shadow(0 10px 24px #00102c85);
+  animation: title-arrival 0.68s cubic-bezier(0.14, 0.93, 0.32, 1);
+}
+.wordmark img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@keyframes title-arrival {
+  from {
+    opacity: 0;
+    transform: translateX(-12%) scale(0.91);
+  }
+}
+.modes {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.3vh, 14px);
+  width: clamp(288px, min(27vw, 46vh), 480px);
+  margin-left: 0.65vw;
+  transform: skewX(-11deg);
+}
+.action {
+  position: relative;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  min-height: 55px;
+  padding: 10px 26px;
+  background: linear-gradient(100deg, #071d34ed, #0d304ad1);
+  border: 1px solid #c8efff55;
+  border-radius: 6px;
+  box-shadow: 0 5px 16px #0114262c;
+  text-transform: uppercase;
+  font: 400 18px/1 var(--display);
+  text-align: left;
+}
+.action > span {
+  display: block;
+}
+.action .icon {
+  width: 23px;
+  height: 23px;
+}
+.action [data-icon="next"] {
+  margin-left: auto;
+}
+.action.primary {
+  background: linear-gradient(100deg, #ff9b2b, #ff7115);
+  color: #071830;
+  border-color: #ff982e;
+  box-shadow:
+    0 8px 26px #fb670c32,
+    inset 0 1px #ffbc54;
+}
+.modes .action {
+  height: clamp(46px, 6.65vh, 76px);
+  min-height: 0;
+  font-size: clamp(16px, min(1.48vw, 2.52vh), 25px);
+  animation: line-in 0.53s cubic-bezier(0.16, 0.76, 0.35, 1) both;
+}
+.modes .action.primary {
+  height: clamp(54px, 8.35vh, 94px);
+  font-size: clamp(19px, min(1.91vw, 3vh), 32px);
+}
+.modes .action:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.modes .action:nth-child(3) {
+  animation-delay: 0.11s;
+}
+.modes .action:nth-child(4) {
+  animation-delay: 0.16s;
+}
+.modes .action .icon {
+  width: clamp(20px, 2.92vh, 31px);
+  height: auto;
+  transform: skewX(8deg);
+}
+.action.primary .icon {
+  stroke-width: 2.2;
+}
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateX(-45px);
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (hover: hover) {
+  .action:hover:not(:disabled) {
+    transform: translateX(7px);
+    border-color: #b9eaff;
+    background: #114469;
+  }
+  .action.primary:hover:not(:disabled) {
+    background: #ffa837;
+    border-color: #ffcc77;
+  }
+}
+.home-links {
+  position: absolute;
+  bottom: max(4.4vh, var(--bottom));
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  left: var(--pad);
+  text-shadow: 0 2px 6px #000;
+}
+.home-links .text-button {
+  font-size: clamp(14px, 1.1vw, 18px);
+  text-shadow: inherit;
+}
+.home-links .icon {
+  width: 20px;
+  height: 20px;
+}
+
+@media (max-aspect-ratio: 5/4) and (min-aspect-ratio: 4/5) {
+  #cover {
+    background-position:
+      center,
+      center,
+      82% 50%;
+  }
+  .wordmark {
+    width: 51vw;
+    margin-left: -2.5vw;
+  }
+  .modes {
+    width: clamp(266px, 36vw, 410px);
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  #cover {
+    background-image:
+      linear-gradient(0deg, #02112b 0%, #051933 27%, #02192b00 63%), url("../assets/art/rider.webp");
+    background-size:
+      100% 100%,
+      auto 73%;
+    background-repeat: no-repeat;
+    background-position:
+      center,
+      81% top;
+  }
+  #home {
+    justify-content: flex-end;
+    align-items: center;
+    padding: 0 0 max(12vh, 80px);
+  }
+  .wordmark {
+    width: min(87vw, 45vh);
+    margin: 0 0 2.8vh;
+  }
+  .modes {
+    width: min(80vw, 42vh);
+    margin: 0;
+    gap: 1.04vh;
+    transform: skewX(-8deg);
+  }
+  .modes .action {
+    height: 6.25vh;
+    min-height: 37px;
+    font-size: clamp(14px, 2vh, 20px);
+  }
+  .modes .action.primary {
+    height: 7.8vh;
+    min-height: 46px;
+    font-size: clamp(18px, 2.56vh, 25px);
+  }
+  .modes .action .icon {
+    width: 21px;
+  }
+  .home-links {
+    left: 0;
+    right: 0;
+    justify-content: center;
+    bottom: max(4.6vh, var(--bottom));
+    gap: 20px;
+  }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 4/5) {
+  .wordmark {
+    width: min(41vw, 64vh);
+    margin-bottom: 3vh;
+  }
+  #home {
+    padding-top: 2vh;
+    padding-bottom: 12vh;
+  }
+  .modes {
+    width: min(34vw, 63vh);
+    gap: 1vh;
+  }
+  .modes .action {
+    height: 9vh;
+    font-size: clamp(12px, 3.55vh, 16px);
+    padding: 4px 14px;
+    gap: 10px;
+  }
+  .modes .action.primary {
+    height: 11vh;
+    font-size: clamp(14px, 4.6vh, 20px);
+  }
+  .modes .action .icon {
+    width: 4.65vh;
+  }
+  .home-links {
+    gap: 15px;
+  }
+  .home-links .text-button {
+    font-size: 12px;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 520px) {
+  .home-links {
+    gap: clamp(8px, 3.3vw, 18px);
+    padding-inline: 8px;
+  }
+  .home-links .text-button {
+    font-size: clamp(11px, 3.37vw, 14px);
+    gap: 5px;
+    white-space: nowrap;
+    padding-inline: 0;
+  }
+  .home-links .icon {
+    width: 16px;
+    height: 16px;
+  }
+}
+@media (max-width: 354px) {
+  .home-links .text-button > span {
+    display: none;
+  }
+}

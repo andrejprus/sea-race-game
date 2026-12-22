@@ -1,0 +1,191 @@
+#panel.cinema {
+  padding: 0;
+  display: block;
+  background: none;
+}
+#viewfinder {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+}
+#viewfinder:active {
+  cursor: grabbing;
+}
+.reel-header {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: var(--top) 3vw 36px;
+  background: linear-gradient(#011426bf, transparent);
+  pointer-events: none;
+  text-shadow: 0 2px 6px #0007;
+}
+.reel-header .eyebrow {
+  color: var(--spray);
+  margin: 0 0 2px;
+}
+.reel-header h2 {
+  font: 400 clamp(18px, 2vw, 29px)/1.1 var(--display);
+}
+.reel-header button {
+  pointer-events: auto;
+}
+.reel-header .action {
+  width: auto;
+  margin-left: auto;
+  min-height: 44px;
+  padding: 9px 20px;
+  gap: 9px;
+  font-size: 16px;
+}
+.reel-controls {
+  position: absolute;
+  bottom: var(--bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  width: min(745px, 94vw);
+  gap: 9px;
+}
+.reel-angles,
+.reel-zoom,
+.timeline,
+.reel-angles nav {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.reel-angles {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.reel-angles nav,
+.timeline {
+  padding: 5px;
+  background: #031426e8;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  box-shadow: 0 5px 25px #0014274a;
+  backdrop-filter: blur(10px);
+}
+.reel-angles nav button {
+  font-size: 14px;
+  font-weight: 680;
+  line-height: 1;
+  padding: 12px 15px;
+  border-radius: 6px;
+  color: #c0d8e6;
+}
+.reel-angles nav button:hover,
+.reel-angles nav button[aria-pressed="true"] {
+  background: #08fbff24;
+  color: var(--spray);
+}
+.reel-zoom .tool {
+  background: #031426dc;
+  font-size: 23px;
+}
+.timeline {
+  gap: 15px;
+  padding: 8px 14px;
+}
+.timeline .tool {
+  height: 36px;
+  width: 36px;
+  flex-shrink: 0;
+}
+.timeline [data-action="rate"] {
+  width: 64px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 680;
+}
+#timecode {
+  font: 400 16px var(--display);
+  width: 89px;
+  font-variant-numeric: tabular-nums;
+}
+#seek {
+  accent-color: var(--sun);
+  flex: 1;
+  min-width: 40px;
+  height: 24px;
+  cursor: pointer;
+}
+body[data-screen="reel"] #notice {
+  bottom: calc(145px + var(--bottom));
+}
+@media (max-width: 740px), (max-height: 500px) {
+  .reel-header {
+    gap: 9px;
+    padding: 12px 3vw 32px;
+  }
+  .reel-header h2 {
+    font-size: 16px;
+  }
+  .reel-header .eyebrow {
+    font-size: 10px;
+  }
+  .reel-header .action {
+    font-size: 13px;
+    padding: 8px 13px;
+    gap: 6px;
+    min-height: 37px;
+  }
+  .reel-header .tool {
+    width: 37px;
+    height: 37px;
+    flex-shrink: 0;
+  }
+  .reel-controls {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    gap: 5px;
+  }
+  .reel-angles nav {
+    gap: 2px;
+    padding: 3px;
+  }
+  .reel-angles nav button {
+    padding: 10px 8px;
+    font-size: 12px;
+  }
+  .timeline {
+    padding: 5px 7px;
+    gap: 7px;
+  }
+  .timeline .tool,
+  .reel-zoom .tool {
+    height: 32px;
+    width: 32px;
+  }
+  .timeline [data-action="rate"] {
+    width: 47px;
+    font-size: 13px;
+  }
+  #timecode {
+    font-size: 13px;
+    width: 70px;
+  }
+}
+@media (max-width: 495px) {
+  .reel-angles nav {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .reel-angles nav button {
+    font-size: clamp(10px, 2.93vw, 14px);
+    padding-inline: 1.55vw;
+  }
+  .reel-zoom {
+    position: absolute;
+    right: 0;
+    top: -40px;
+  }
+  .reel-header .action {
+    font-size: 0;
+    gap: 0;
+  }
+}

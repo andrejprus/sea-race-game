@@ -1,0 +1,160 @@
+"use strict";
+
+SeaRace.Orbit = (() => {
+  // Each camera mark targets the hardware it sells. Angles start at the bow
+  // and a negative angle shows the side on the driver's right.
+  const marks = {
+    model: [-1.09, 4.8, 1.88, 1.02, 0],
+    telemetry: [-1.182, 5.99, 2.04, 1.88, -4.43, 0.62, 8.28],
+    exhaust: [-2.7, 3.17, 1.43, 0.97, -1.44, 0.56],
+    engine: [-1.02, 3.55, 2.24, 1.06, 0.59],
+    pump: [-2.94, 3.77, 1.19, 0.78, -1.16],
+    handling: [-1.93, 3.6, 1.11, 0.8, -0.25],
+    boost: [-2.11, 3.55, 1.99, 1, -0.84],
+    nose: [-0.56, 3.34, 2.19, 1.02, 1.15],
+    spoiler: [-2.37, 3.69, 1.99, 0.99, -1.09],
+    vinyl: [-1.37, 4.33, 1.37, 0.93, 0],
+    neon: [-1.89, 4.43, 1.05, 0.72, 0],
+    seat: [-2.12, 3.13, 3.3, 1.17, -0.41],
+    grip: [-2.37, 2.87, 2.91, 1.65, 0.42],
+    base: [-1.8, 4.24, 1.05, 0.8, 0],
+    metal: [-2.69, 3.67, 1.37, 0.82, -1],
+    suit: [-2.39, 2.56, 2.15, 1.86, 0.02],
+    outfit: [-0.49, 2.91, 2.27, 1.92, 0.025, 0.54],
+    jersey: [-2.66, 2.39, 2.13, 1.83, -0.32, 0.37],
+    helmet: [-0.7, 2.24, 2.38, 2.19, 0.09, 0.323],
+    visor: [-0.31, 2.22, 2.28, 2.18, 0.09, 0.273],
+    gloves: [-1.86, 2.44, 2.2, 1.71, 0.37],
+    both: [-1.57, 4.22, 1.09, 0.84, 0],
+    left: [1.57, 4.22, 1.09, 0.84, 0],
+    right: [-1.57, 4.22, 1.09, 0.84, 0],
+    top: [-3.13, 2.39, 3.49, 1.16, 1.2],
+    back: [Math.PI, 2.77, 1.32, 1.02, -1.48],
+    rider: [-1.81, 5.25, 2.04, 1.4, 0],
+    front: [-0.83, 5.4, 1.44, 0.78, 0.08, 0.724],
+    chase: [-2.67, 5.55, 1.98, 0.73, -0.19, 0.735],
+    profile: [1.63, 5.65, 1.11, 0.69, 0, 0.68],
+    overhead: [Math.PI, 4.2, 9.3, 0.33, 1.2, 0.9],
+    pilot: [-0.96, 3.52, 1.84, 1.18, 0.18, 0.52],
+  };
+  const { mix, deltaAngle, clamp, smooth } = SeaRace.math;
+  class Orbit {
+    constructor() {
+      this.mark("model");
+      this.now = { ...this.goal };
+      this.pointers = new Map();
+    }
+    mark(key) {
+      const [angle, distance, height, target, z, fov, x = 0] = marks[key] || marks.model;
+      const close = ["helmet", "visor", "gloves"].includes(key);
+      this.goal = {
+        angle,
+        distance,
+        height,
+        target,
+        z,
+        x,
+        fov: fov ?? (close ? 0.395 : key === "suit" || key === "back" ? 0.52 : 0.72),
+      };
+      if (key === "telemetry" || this.key === "telemetry") this.now = { ...this.goal };
+      this.key = key;
+      this.spinning = false;
+    }
+    zoom(factor) {
+      this.goal.fov = clamp(this.goal.fov * factor, 0.265, 1.14);
+    }
+    get settled() {
+      if (this.spinning || this.pointers.size) return false;
+      for (const key of Object.keys(this.goal)) {
+        const error =
+          key === "angle"
+            ? deltaAngle(this.now.angle, this.goal.angle)
+            : this.goal[key] - this.now[key];
+        if (Math.abs(error) > 0.00003) return false;
+      }
+      return true;
+    }
+    attach(surface) {
+      this.surface = surface;
+      this.pointers.clear();
+      const bounds = () => this.bounds(surface);
+      this.observer?.disconnect();
+      this.observer = new ResizeObserver(bounds);
+      this.observer.observe(surface);
+      bounds();
+      const pinch = () => {
+        if (this.pointers.size !== 2) return 0;
+        const [a, b] = this.pointers.values();
+        return Math.hypot(a.x - b.x, a.y - b.y);
+      };
+      surface.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("button") || this.key === "telemetry") return;
+        this.spinning = false;
+        surface.querySelector('[data-action="rotate"]')?.setAttribute("aria-pressed", "false");
+        surface.setPointerCapture(e.pointerId);
+        this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      });
+      surface.addEventListener("pointermove", (e) => {
+        const old = this.pointers.get(e.pointerId);
+        if (!old) return;
+        const dist = pinch();
+        this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (dist) {
+          this.zoom(dist / Math.max(1, pinch()));
+        } else {
+          this.goal.angle -= (e.clientX - old.x) * 0.011;
+          this.goal.height = clamp(
+            this.goal.height + (e.clientY - old.y) * 0.009,
+            this.reel ? 0.4 : 0.8,
+            this.reel ? 13 : 3.56,
+          );
+        }
+      });
+      for (const type of ["pointercancel", "pointerup", "lostpointercapture"]) {
+        surface.addEventListener(type, (e) => this.pointers.delete(e.pointerId));
+      }
+      surface.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          this.zoom(Math.exp(clamp(e.deltaY, -150, 150) * 0.0019));
+        },
+        { passive: false },
+      );
+    }
+    bounds(el) {
+      const r = el.getBoundingClientRect();
+      this.shift = [(r.left + r.right) / innerWidth - 1, 1 - (r.top + r.bottom) / innerHeight];
+      this.crop = Math.max(
+        1,
+        innerHeight / Math.max(1, r.height),
+        (1.46 * innerHeight) / Math.max(1, r.width),
+      );
+      if (this.reel) {
+        this.crop = Math.max(1, (1.25 * r.height) / Math.max(1, r.width));
+        return;
+      }
+      const notice = document.getElementById("notice");
+      const tools = el.querySelector(".orbit-tools").getBoundingClientRect();
+      notice.style.setProperty("--orbit-x", (r.left + r.right) * 0.5 + "px");
+      notice.style.setProperty("--orbit-w", Math.max(160, r.width - 24) + "px");
+      notice.style.setProperty("--orbit-gap", innerHeight - tools.top + 10 + "px");
+    }
+    update(dt, reduced) {
+      const weight = reduced ? 1 : smooth(this.pointers.size ? 23 : 9, dt);
+      if (this.spinning) this.goal.angle += dt * 0.32;
+      for (const k of Object.keys(this.goal)) {
+        this.now[k] =
+          k === "angle"
+            ? this.now.angle + deltaAngle(this.now.angle, this.goal.angle) * weight
+            : mix(this.now[k], this.goal[k], weight);
+      }
+      return { ...this.now, fov: 2 * Math.atan(Math.tan(this.now.fov * 0.5) * this.crop) };
+    }
+    close() {
+      this.observer?.disconnect();
+      this.pointers.clear();
+    }
+  }
+  return Orbit;
+})();

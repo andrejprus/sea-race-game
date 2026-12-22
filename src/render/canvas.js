@@ -1,0 +1,108 @@
+"use strict";
+
+SeaRace.CanvasRenderer = (() => {
+  const { clamp, multiply, perspective, view, TAU } = SeaRace.math;
+  function ellipse(c, x, y, rx, ry, fill) {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.ellipse(x, y, rx, ry, 0, 0, TAU);
+    c.fill();
+  }
+  class CanvasRenderer {
+    constructor(canvas, wake) {
+      this.name = "Canvas · упрощённый режим";
+      this.canvas = canvas;
+      this.wake = wake;
+      this.c = canvas.getContext("2d", { alpha: false });
+      this.camera = new SeaRace.Camera();
+      this.boat = new SeaRace.SoftwareModel();
+      this.raceWorld = new SeaRace.CanvasWorld();
+    }
+    reset() {
+      this.camera.reset();
+      this.boat.braid.reset();
+    }
+    project(x, y, z) {
+      const m = this.matrix;
+      const d = m[3] * x + m[7] * y + m[11] * z + m[15];
+      if (d < 0.32 || d > 320) return null;
+      const px = this.w * 0.5 * (1 + (m[0] * x + m[4] * y + m[8] * z + m[12]) / d);
+      const py = this.h * 0.5 * (1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / d);
+      return { x: px, y: py, s: this.focal / d, d };
+    }
+    render(frame, dt) {
+      const { canvas: c } = this;
+      const ratio = Math.min(1, Math.sqrt(770000 / (c.clientWidth * c.clientHeight)));
+      this.w = Math.max(1, Math.round(c.clientWidth * ratio));
+      this.h = Math.max(1, Math.round(c.clientHeight * ratio));
+      if (c.width !== this.w) c.width = this.w;
+      if (c.height !== this.h) c.height = this.h;
+      const cam = this.camera.update(frame, dt);
+      const projection = perspective(cam.fov, this.w / this.h, 0.08, 555);
+      this.focal = projection[5] * this.h * 0.5;
+      if (frame.shift) {
+        projection[8] = -frame.shift[0];
+        projection[9] = -frame.shift[1];
+      }
+      const basis = view(cam.eye, cam.aim, cam.roll);
+      this.matrix = multiply(projection, basis.matrix);
+      if (frame.mode === "garage") this.garage(frame);
+      else {
+        this.raceWorld.render(this.c, frame, cam, basis, projection, this.matrix, this.wake);
+      }
+      this.boat.draw(this.c, frame, dt, this.matrix);
+      if (frame.mode !== "garage") this.droplets(frame);
+      return cam;
+    }
+
+    garage(frame) {
+      const { w, h, c } = this;
+      // Perspective-correct video walls and the same server room remain
+      // visible when WebGL is unavailable. The rider keeps full resolution.
+      if (!this.studio) {
+        const { Surface, Raster } = SeaRace.Raster;
+        this.studio = new Raster();
+        this.room = SeaRace.createWorkshop().batches.map((mesh) => new Surface(mesh, frame.weather));
+        this.dashboards = new SeaRace.Telemetry();
+      }
+      const room = this.studio;
+      this.dashboards.update(frame);
+      this.dashboards.time = frame.t;
+      room.start(w, h, this.matrix);
+      room.pixels.fill(0xff251709);
+      for (const batch of this.room)
+        room.draw(batch, batch.matrix?.(frame.t), null, false, this.dashboards);
+      room.present(c);
+      const floor = this.project(0, 0.15, 0);
+      if (!floor) return;
+      const { x, y, s } = floor;
+      const ry = clamp(frame.orbit.height / frame.orbit.distance, 0.16, 0.9);
+      if (frame.tuning.neon && frame.orbit.x === 0)
+        ellipse(c, x, y - 6, s * 1.22, s * 0.32 * ry, SeaRace.fleet.neon[frame.tuning.neon] + "a6");
+    }
+
+    droplets(frame) {
+      const c = this.c,
+        d = this.wake.particles;
+      c.fillStyle = frame.weather.night ? "#a4dbffe6" : "#ffffffd0";
+      for (let i = 0; i < this.wake.count; i += 5) {
+        const n = i * 12;
+        const pos = SeaRace.WakeSystem.position(
+          d,
+          n,
+          frame.t,
+          frame.weather.windX,
+          frame.weather.windZ,
+        );
+        if (!pos || pos[1] < -0.1) continue;
+        const q = this.project(...pos);
+        if (!q || q.d < 1 || q.y > this.h || q.x < 0 || q.x > this.w) continue;
+        const size = clamp(q.s * d[n + 8], 0.75, 8);
+        c.globalAlpha = d[n + 10] * (1 - (frame.t - d[n + 3]) / d[n + 7]);
+        c.fillRect(q.x, q.y, size, size * (1.2 + Math.min(1.7, Math.abs(d[n + 5]) * 0.19)));
+      }
+      c.globalAlpha = 1;
+    }
+  }
+  return CanvasRenderer;
+})();

@@ -1,0 +1,267 @@
+"use strict";
+
+SeaRace.shaders.solidVertex = `
+  layout(location=0) in vec3 position;
+  layout(location=1) in vec3 normal;
+  layout(location=2) in vec3 color;
+  layout(location=3) in float kind;
+  uniform mat4 VP,model;
+  uniform vec3 paint;
+  uniform float t;
+  uniform vec2 wind;
+  out vec3 p,n,albedo,local;
+  uniform int region;
+  uniform vec3 trimColor,baseColor,seatColor,metalColor,gripColor,suitColor,helmetColor,glassColor;
+  // 0 is the scenery or an uncustomized rival. All color-zone classification
+  // is done once per vertex in model space, before the rig is posed.
+  vec3 customized(int m){
+    vec3 surface=region==4?helmetColor:region==3?suitColor:paint;
+    if(color.r<0.)return surface*(-color.r);
+    if(region==0)return color;
+    if((region==4||region==6)&&m==8)return glassColor;
+    if(region==1||region==5){
+      if(m==2 && color.r>.93&&color.g>.93&&color.b>.91)return trimColor;
+      if(m==4)return metalColor*(.5+.65*color.g);
+      if(region==1&&m==3&&position.y>.44&&position.z<.24&&abs(position.x)<.27)
+        return seatColor*(.86+.92*color.g);
+      if(region==1&&m==2&&color.r<.18&&color.g<.27&&color.b<.36)return baseColor*(.69+2.6*color.g);
+    }
+    if(region==2&&m==3&&abs(position.x)>.19)return gripColor*(.78+1.4*color.g);
+    return color;
+  }
+  flat out int material;
+  void main() {
+    p=(model*vec4(position,1.)).xyz;
+    n=mat3(model)*normal;
+    material=int(kind+.5);
+    albedo=customized(material);
+    local=material>=16&&material<=18?color:position;
+    float motion=sin(t*2.7+dot(p.xz,vec2(.6,.32))+p.y*1.13);
+    if(material==6) p.xz+=wind*.0038*motion*smoothstep(0.,4.,p.y);
+    if(material==14) p.xz+=vec2(.13,.065)*motion;
+    gl_Position=VP*vec4(p,1.);
+  }
+`;
+
+SeaRace.shaders.solidFragment =
+  SeaRace.shaders.atmosphere +
+  SeaRace.shaders.lighting +
+  `
+  in vec3 p,n,albedo,local;
+  flat in int material;
+  uniform bool mirror,ghost,studio,graphics;
+  uniform int region,finish;
+  uniform sampler2D designs,floorMap,faceMap,diagnostics;
+  uniform mat4 reflectionVP;
+  uniform vec3 neon;
+  vec3 decal(vec3 rgb) {
+    // At the two sides the reader always sees lettering the right way round.
+    vec2 uv;
+    if(material==16){
+      uv=local.xy;
+    }else if(local.z>.49&&local.y>.355&&abs(local.x)<.53){
+      uv=vec2(.25-.5*local.x/1.12,.75-(local.z-1.19)*.36);
+      if(uv.y<.503||uv.y>.997)return rgb;
+    }else {
+      if(abs(local.x)<.29||local.z>2.12||local.z< -2.12)return rgb;
+      float v=.5-(local.y-.165)*1.13;
+      if(v<.008||v>.992)return rgb;
+      uv=vec2(.5-sign(local.x)*local.z/4.32,(v+step(local.x,0.))*.25);
+    }
+    vec4 ink=texture(designs,uv);
+    return mix(rgb,ink.rgb,ink.a);
+  }
+  vec3 studioLight(vec3 R) {
+    vec3 env=mix(vec3(.026,.05,.101),vec3(.31,.43,.52),smoothstep(-.06,.9,R.y));
+    env+=vec3(.65,.91,1.)*smoothstep(.85,.89,R.y);
+    float band=1.-smoothstep(.006,.055,abs(R.y-.31));
+    env+=band*mix(vec3(1.,.51,.18),vec3(.12,.79,1.),smoothstep(-.2,.2,R.x));
+    env+=vec3(.43,.62,.75)*smoothstep(.82,.93,abs(R.z))*(1.-smoothstep(.07,.09,abs(R.x)));
+    return env;
+  }
+  out vec4 result;
+
+  void main() {
+    if(mirror && (p.y<-.12 || material==15)) discard;
+    vec3 N=normalize(n), V=normalize(eye-p), c=albedo;
+    float gloss=.105, exponent=32., ambient=1., emission=0.;
+    float waveLine=smoothstep(.0,1.12,p.y);
+    
+    if(material==18) {
+      vec2 uv=vec2(.007+.986*local.x,(floor(local.z+.5)+.01+.98*local.y)*.25);
+      vec3 image=texture(diagnostics,uv).rgb;
+      float edge=pow(1.-sat(dot(V,N)),3.);
+      result=vec4(image*(local.z>2.5?.92:.91)+vec3(.039,.075,.117)*edge,1.);
+      return;
+    }
+    if(material==19){
+      float blink=sin(t*5.7+dot(p,vec3(83.,33.,74.)))+sin(t*8.6+p.z*101.);
+      result=vec4(c*(.32+.81*smoothstep(-.4,.28,blink)),1.);
+      return;
+    }
+    if(material==17) {
+      // The albedo already carries soft facial shading. Re-light lightly to
+      // retain the expression in shadow, open sunlight and night races.
+      vec3 skin=mix(vec3(.868,.592,.456),texture(faceMap,local.xy).rgb,local.z);
+      float sideLight=dot(N,sun)*.13+.045*N.y;
+      vec3 balance=mix(vec3(1.,.992,.984),vec3(.69,.75,.93),NIGHT);
+      vec3 face=skin*balance*(.971+sideLight)+vec3(.025,.011,.005);
+      result=vec4(studio?face:haze(face,p),1.);
+      return;
+    }
+    if(material==16) {
+      c=vec3(.044,.075,.119);
+      emission=.3;
+    }else if(material==1||material==7||material==9||material==11) {
+      vec2 uv=vec2(p.x*.62+p.z*.73,p.y*.8)+p.zx*.14;
+      float large=noise2d(uv*.022);
+      float warp=noise2d(p.xz*.024)*.66+noise2d(uv*.21)*.19;
+      float layer=noise2d(vec2(uv.x*.055,(p.y+warp+p.x*.107-p.z*.05)*.19));
+      vec4 grain=texture(noiseMap,uv*.137);
+      if(material==1) {
+        float seam=(1.-smoothstep(.012,.148,abs(layer-.425)))*.21;
+        vec2 face=mix(p.zy,p.xy,abs(N.z))*.125;
+        float strata=noise2d(face*vec2(.55,3.8)+warp*.11);
+        vec4 grit=texture(noiseMap,face*vec2(.91,.42)+grain.ba*.055);
+        float fissure=1.-smoothstep(.01,.048,abs(grit.r-.47));
+        float ridges=1.-smoothstep(.008,.066,abs(strata-.54));
+        float cavity=fissure*(.34+.66*abs(N.y))+ridges*.63;
+        c*=.38+.51*large+.25*grain.r+.31*layer+.155*(grain.g-.4)+.24*strata-.17*cavity-.81*seam;
+        c*=.96+.34*(noise2d(face*.18)-.45);
+        N=normalize(N+vec3(grit.b-.51,grit.r-.5,grit.a-.48)*.41);
+        c*=.59+.41*waveLine;
+        N=normalize(N+vec3(grain.b-.5,(layer-.5)*.8,grain.a-.5)*.47);
+        gloss=.026+.3*(1.-waveLine)+.16*RAIN;
+        exponent=56.;
+      } else if(material==7){
+        c=mix(c,vec3(.055,.4,.59),sat(.65-N.y*.56-large*.25));
+        c+=.25*smoothstep(.71,.85,grain.r)+.1*pow(1.-abs(layer-.51),49.);
+        gloss=.68;
+        exponent=108.;
+      } else {
+        c*=.83+.18*large+.10*grain.g;
+        gloss=material==11?.22:.06;
+        if(material==9)c*=.69+.31*waveLine;
+      }
+    } else if(material==2) {
+      gloss=.61; exponent=144.;
+    } else if(material==3) {
+      c*=.94+.12*texture(noiseMap,p.xy*1.2).g;
+      gloss=.085; exponent=23.;
+    } else if(material==4 || material==8) {
+      gloss=material==8?.85:.98; exponent=215.;
+    } else if(material==5) {
+      emission=.71+.9*NIGHT;
+    } else if(material==6) {
+      float leaves=noise2d(p.xy*.84+p.z*.3);
+      c*=.64+.41*noise2d(p.xz*.18+p.y*.038)+.29*leaves;
+      c+=vec3(.038,.081,.017)*smoothstep(.44,.67,leaves);
+      c+=vec3(.04,.065,.012)*max(0.,dot(-N,sun));
+      gloss=.073;
+    } else if(material==10) {
+      c*=.79+.44*noise2d(vec2(dot(p.xz,vec2(.05,.073)),p.y*.87));
+      gloss=.1+.15*RAIN;
+    } else if(material==12) {
+      float spray=noise2d(vec2(dot(p.xz,vec2(.35,.68)),(p.y+t*12.)*.045));
+      c=mix(c,vec3(.88,.985,1.),smoothstep(.32,.68,spray));
+      emission=.19;
+    } else if(material==13) {
+      emission=.52+.7*noise2d(p.xz*.17+p.y*.055+t*.09);
+    }
+
+    bool enamel=(region==1||region==5)&&material==2;
+    float facing=sat(dot(N,V));
+    if(enamel){
+      if(finish==1){gloss=.055;exponent=10.;c*=.93;}
+      if(finish==2){
+        float speck=texture(noiseMap,local.zx+local.yy).g;
+        c*=.81+speck*.41;gloss=.97;exponent=106.;
+      }
+      if(finish==3){
+        c=mix(c,.5+.48*cos(vec3(.7,3.,5.)+facing*6.),.29+.48*(1.-facing));
+        gloss=.76;
+      }
+      if(finish==4){
+        vec2 weave=vec2(local.z+local.x,local.y-local.x)*86.;
+        float thread=sin(weave.x+weave.y)*cos(weave.x-weave.y);
+        c=mix(vec3(.094,.13,.171),c,.28)*(.94+.3*thread);gloss=.51;
+      }
+      if(finish==5){gloss=1.;exponent=230.;}
+    }
+    if(graphics&&(region==1||region==5)&&material!=5&&material!=8)c=decal(c);
+
+    float lambert=max(0.,dot(N,sun));
+    float spec=max(0.,dot(N,normalize(sun+V)));
+    float visible=visibility(p,.00038+.00068*(1.-lambert));
+    float sunStrength=1.-.5*RAIN-.35*SNOW-.43*NIGHT;
+    vec3 diffuse=mix(vec3(.53,.635,.743),vec3(.34,.44,.67),NIGHT);
+    diffuse*=.92+.19*N.y;
+    diffuse+=sunColor*lambert*(.17+.72*visible)*sunStrength;
+    diffuse+=vec3(.014,.092,.116)*max(-N.y,0.)+FLASH*.64;
+    vec3 R=reflect(-V,N);
+    vec3 reflected=mix(shallow*.54,skyGradient(R),smoothstep(-.18,.08,R.y));
+    if(studio){
+      reflected=studioLight(R);
+      float onStand=1.-smoothstep(2.2,5.1,length(p.xz));
+      vec3 rim=vec3(.06,.64,1.)*max(N.x,0.)+vec3(1.,.34,.08)*max(-N.x,0.);
+      diffuse=vec3(.33,.41,.53)*(.75+.25*N.y)+rim*.34+vec3(1.,.975,.91)*lambert*visible*.83;
+      diffuse*=.54+.53*onStand;
+      if(material==15){
+        vec4 v=reflectionVP*vec4(p,1.);
+        vec2 uv=.5+.5*v.xy/v.w;
+        vec4 grain=texture(noiseMap,p.xz*.126);
+        uv+=(grain.ba-.5)*.032;
+        vec3 image=texture(floorMap,uv).rgb;
+        c+=image*(.37+.65*(1.-facing))*(.54+grain.r);
+        gloss=.16;
+      }
+      if(p.y<.24){
+        float contact=exp(-2.2*p.x*p.x-.52*p.z*p.z);
+        diffuse*=1.-.78*contact;
+        diffuse+=vec3(.085,.45,.57)*exp(-9.*abs(length(p.xz)-2.15));
+        emission+=.15;
+      }
+    }
+    float fresnel=pow(1.-facing,3.8);
+    float baseReflect=material==4?.61:(material==8?.42:.038);
+    if(enamel){
+      if(finish==2)baseReflect=.24;
+      if(finish==5){baseReflect=.77;reflected*=.69+.45*c;}
+    }
+    vec3 color=mix(c*diffuse,reflected,gloss*(baseReflect+(1.-baseReflect)*fresnel));
+    color+=sunColor*pow(spec,exponent)*gloss*visible*sunStrength*1.2;
+    color+=c*emission;
+    if(region==4&&material==0){
+      // Soft warm bounce on the face even when the helmet shades it.
+      color+=c*vec3(.29,.215,.158)*(.8+.2*N.y);
+    }
+    if(region==7&&material==3){
+      color+=c*vec3(.29,.24,.14)+vec3(.3,.102,.018)*fresnel;
+    }
+    if(region==6){
+      float glint=pow(spec,178.)*visible;
+      float film=.16+.55*fresnel+.55*glint;
+      result=vec4(studio?color:haze(color,p),min(.91,film));
+      return;
+    }
+    if(material==2||material==8||material==3) {
+      // Soft wrap from the bright water around the rider and a narrow rim.
+      color+=c*.105+vec3(.49,.81,1.)*pow(1.-facing,4.)*.135;
+    }
+    if(studio){
+      if(material==5)color+=c*.53;
+      if(region>0&&region<=5){
+        color+=pow(1.-facing,3.)*mix(vec3(.52,.23,.09),vec3(.08,.51,.73),smoothstep(-.26,.26,N.x));
+        if(material==2||material==4||material==8)color+=reflected*gloss*.155;
+      }
+      if(p.y<.56){
+        float pool=exp(-2.*abs(p.x)-.5*p.z*p.z);
+        color+=neon*.43*pool*(1.-smoothstep(.17,.56,p.y));
+      }
+      result=vec4(color,1.);
+      return;
+    }
+    if(ghost) color=mix(color,vec3(.34,.97,1.),.66);
+    result=vec4(haze(color,p),ghost?.4:1.);
+  }
+`;

@@ -1,0 +1,264 @@
+"use strict";
+
+SeaRace.SoftwareModel = (() => {
+  // Small z-buffer for browsers which disable GPU access. Reuse the production
+  // meshes, rider rig, wardrobe and tuning. The scenery and opponents are drawn
+  // by CanvasWorld at a lower resolution than the player.
+  const { multiply, transform, clamp } = SeaRace.math;
+  const { rgb } = SeaRace.fleet;
+  const pixels = (c) => c.map((x) => Math.round(x * 255));
+  function inkOffset(x, y, z) {
+    let u, v;
+    if (z > 0.49 && y > 0.355 && Math.abs(x) < 0.53) {
+      u = 0.25 - (0.5 * x) / 1.12;
+      v = 0.75 - (z - 1.19) * 0.36;
+      if (v < 0.503 || v > 0.997) return -1;
+    } else {
+      if (Math.abs(x) < 0.29 || Math.abs(z) > 2.12) return -1;
+      u = 0.5 - (Math.sign(x) * z) / 4.32;
+      v = 0.5 - (y - 0.165) * 1.13;
+      if (v < 0.008 || v > 0.992) return -1;
+      v = (v + (x < 0 ? 1 : 0)) * 0.25;
+    }
+    return 4 * (((u * 1024) | 0) + 1024 * ((v * 1024) | 0));
+  }
+  class SoftwareModel {
+    constructor() {
+      this.output = document.createElement("canvas");
+      this.ctx = this.output.getContext("2d");
+      this.braid = new SeaRace.Braid();
+      this.tmp = new Float32Array(0);
+    }
+    prepare(frame) {
+      const { vehicle, gear, tuning, look } = frame;
+      const riding = frame.mode !== "garage" || frame.rider;
+      const board = look.decals.some((d) => d.area === "back");
+      const fit =
+        riding && gear ? (frame.helmetFit ?? SeaRace.wardrobe.factory(gear.helmet, gear.visor)) : null;
+      this.fit = fit;
+      const key = JSON.stringify([
+        vehicle,
+        gear,
+        tuning,
+        riding,
+        board,
+        look.jersey,
+        SeaRace.headgear.key(fit),
+      ]);
+      if (this.key !== key) {
+        const { parts, pose } = SeaRace.createCraft(vehicle % 3, riding, look.jersey);
+        this.head = this.skin = null;
+        if (fit) {
+          SeaRace.dress(parts, gear, look.jersey, true);
+          if (gear.suit < 6) parts[2] = SeaRace.technicalSuit(gear.suit, look.jersey, false);
+          if (gear.suit >= 7) this.skin = new SeaRace.SkinRig(parts, gear.suit, false);
+          this.head = SeaRace.headgear.build(gear, fit);
+          parts[3] = this.head.shell;
+        }
+        SeaRace.familyShape(vehicle, parts[0]);
+        const extra = SeaRace.fittings(vehicle, tuning, board);
+        this.parts = parts;
+        this.pose = pose;
+        this.addons = [extra, SeaRace.familyKit(vehicle)];
+        this.key = key;
+        this.braid.reset();
+      }
+      this.finish = look.finish;
+      this.clearLens = this.head?.clear;
+      this.palette = Object.fromEntries(
+        Object.entries(look.colors).map(([k, v]) => [k, pixels(rgb(v))]),
+      );
+      if (gear?.visor) {
+        const tint = pixels(rgb(SeaRace.wardrobe.shades[gear.visor]));
+        this.palette.glass = this.palette.glass.map((c, i) => 0.26 * c + 0.74 * tint[i]);
+      }
+      this.palette.board = [11, 19, 30];
+      const stamp = JSON.stringify(look.decals);
+      if (this.stamp !== stamp) {
+        this.stamp = stamp;
+        this.ink = null;
+        if (look.decals.length) {
+          const c = document.createElement("canvas");
+          c.width = c.height = 1024;
+          const ctx = c.getContext("2d");
+          SeaRace.livery.render(ctx, look.decals);
+          this.ink = ctx.getImageData(0, 0, 1024, 1024).data;
+        }
+      }
+    }
+    draw(ctx, frame, dt, vp) {
+      const { width: w, height: h } = ctx.canvas;
+      if (this.output.width !== w || this.output.height !== h || !this.depth) {
+        this.output.width = w;
+        this.output.height = h;
+        this.image = this.ctx.createImageData(w, h);
+        this.depth = new Float32Array(w * h);
+      }
+      this.prepare(frame);
+      this.depth.fill(0);
+      this.image.data.fill(0);
+      const b = frame.racers[0];
+      const studio = frame.mode === "garage";
+      const { y, roll, pitch } = studio
+        ? { y: 0.65, roll: 0, pitch: 0 }
+        : SeaRace.weather.pose(b, frame.t, frame.weather.wave);
+      const model = studio ? transform(0, 0.65, 0) : transform(b.x, y, b.z, b.yaw, roll, pitch);
+      const poses = this.pose(b, frame.t);
+      for (let i = 0; i < poses.length; i++) {
+        this.raster(this.parts[i], multiply(model, poses[i]), vp, i);
+      }
+      if (this.skin) this.raster(this.skin.update(poses), model, vp, 2);
+      if (this.head) {
+        const pose = SeaRace.headgear.matrices(multiply(model, poses[3]), this.fit);
+        if (this.head.jaw) this.raster(this.head.jaw, pose.jaw, vp, 3);
+        if (this.head.visor) this.raster(this.head.visor, pose.visor, vp, 3);
+        if (this.head.lens) this.raster(this.head.lens, pose.visor, vp, 3);
+      }
+      for (const mesh of this.addons) this.raster(mesh, model, vp, 0);
+      if (poses.length > 2) {
+        const braid = frame.braid || this.braid;
+        const data = b.braidState
+          ? braid.sample(poses, frame.t, b.braidState)
+          : braid.update(b, poses, dt, frame.t, frame.weather);
+        this.raster(data, model, vp, 12);
+      }
+      this.ctx.putImageData(this.image, 0, 0);
+      ctx.drawImage(this.output, 0, 0);
+    }
+
+    raster(mesh, m, vp, part) {
+      const { vertices: v, indices: f } = mesh;
+      if (!f.length) return;
+      const W = this.output.width,
+        H = this.output.height;
+      const len = (v.length / 10) * 6;
+      if (len > this.tmp.length) this.tmp = new Float32Array(len);
+      const q = this.tmp,
+        M = multiply(vp, m);
+      const p = this.palette;
+      for (let i = 0, j = 0; i < v.length; i += 10, j += 6) {
+        const x = v[i],
+          y = v[i + 1],
+          z = v[i + 2],
+          kind = v[i + 9];
+        const w = M[3] * x + M[7] * y + M[11] * z + M[15];
+        const inv = w > 0.04 ? 1 / w : 0;
+        q[j] = (1 + (M[0] * x + M[4] * y + M[8] * z + M[12]) * inv) * W * 0.5;
+        q[j + 1] = (1 - (M[1] * x + M[5] * y + M[9] * z + M[13]) * inv) * H * 0.5;
+        q[j + 2] = inv;
+        const ny = m[1] * v[i + 3] + m[5] * v[i + 4] + m[9] * v[i + 5];
+        const nx = m[0] * v[i + 3] + m[4] * v[i + 4] + m[8] * v[i + 5];
+        const light = 0.59 + 0.59 * Math.max(0, ny * 0.83 - nx * 0.49);
+        let c = null;
+        if (kind === 16) c = p.board;
+        else if (v[i + 6] < 0) c = part === 3 ? p.helmet : part > 1 ? p.suit : p.body;
+        else if (part === 0) {
+          if (kind === 4) c = p.metal;
+          else if (kind === 3 && y > 0.44 && z < 0.24 && Math.abs(x) < 0.27) c = p.seat;
+          else if (kind === 2 && v[i + 6] > 0.93 && v[i + 7] > 0.93) c = p.trim;
+          else if (kind === 2 && v[i + 6] < 0.18 && v[i + 7] < 0.27 && v[i + 8] < 0.36) c = p.base;
+        } else if (part === 1 && kind === 3 && Math.abs(x) > 0.19) c = p.grip;
+        else if (part === 3 && kind === 8) c = p.glass;
+        const glossy = (kind === 2 && this.finish !== 1) || kind === 4 || kind === 8;
+        const glint = glossy ? Math.max(0, 1 - Math.abs(ny - 0.73) * 7) * (kind === 4 ? 86 : 39) : 0;
+        const opacity = kind === 5 ? 1.38 : light * (v[i + 6] === -0.5 ? 0.54 : 1);
+        for (let k = 0; k < 3; k++) {
+          let base = c ? c[k] : 255 * v[i + 6 + k];
+          if (part === 0 && kind === 2) {
+            if (this.finish === 3) base = base * 0.71 + 77 * Math.sin(2.4 * k + ny * 3) ** 2;
+            if (this.finish === 4) base *= 0.32 + 0.25 * Math.sin((x + y - z) * 65) ** 2;
+            if (this.finish === 5) base = base * 0.35 + 140 * (0.6 + 0.5 * ny);
+            if (this.finish === 2) base = base * 0.83 + 24;
+          }
+          q[j + 3 + k] = base * opacity + glint;
+        }
+      }
+
+      const image = this.image.data,
+        depth = this.depth;
+      for (let i = 0; i < f.length; i += 3) {
+        const a = 6 * f[i],
+          b = 6 * f[i + 1],
+          c = 6 * f[i + 2];
+        if (!(q[a + 2] * q[b + 2] * q[c + 2])) continue;
+        const ax = q[a],
+          ay = q[a + 1],
+          bx = q[b],
+          by = q[b + 1],
+          cx = q[c],
+          cy = q[c + 1];
+        const minX = Math.max(0, Math.ceil(Math.min(ax, bx, cx))),
+          maxX = Math.min(W - 1, Math.floor(Math.max(ax, bx, cx)));
+        const minY = Math.max(0, Math.ceil(Math.min(ay, by, cy))),
+          maxY = Math.min(H - 1, Math.floor(Math.max(ay, by, cy)));
+        if (minX > maxX || minY > maxY) continue;
+        const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+        if (Math.abs(det) < 0.001) continue;
+        const va = f[i] * 10,
+          vb = f[i + 1] * 10,
+          vc = f[i + 2] * 10;
+        const ink = !part && this.ink && v[va + 9] !== 5 && v[va + 9] !== 8;
+        const face = v[va + 9] === 17;
+        const lens = part === 3 && this.clearLens && v[va + 9] === 8;
+        for (let y = minY; y <= maxY; y++)
+          for (let x = minX; x <= maxX; x++) {
+            const u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / det;
+            if (u < 0) continue;
+            const r = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / det;
+            const l = 1 - u - r;
+            if (l < 0 || r < 0) continue;
+            const z = q[a + 2] * u + q[b + 2] * r + q[c + 2] * l;
+            const off = x + W * y;
+            if (depth[off] >= z) continue;
+            depth[off] = z;
+            if (face) {
+              const tex = SeaRace.portrait;
+              const s = (u * q[a + 2]) / z,
+                t = (r * q[b + 2]) / z,
+                k = (l * q[c + 2]) / z;
+              const uvX = v[va + 6] * s + v[vb + 6] * t + v[vc + 6] * k;
+              const uvY = v[va + 7] * s + v[vb + 7] * t + v[vc + 7] * k;
+              const weight = tex ? v[va + 8] * s + v[vb + 8] * t + v[vc + 8] * k : 0;
+              const addr = tex
+                ? 4 * (((uvX * tex.width) | 0) + ((uvY * tex.height) | 0) * tex.width)
+                : 0;
+              for (let ch = 0; ch < 3; ch++) {
+                const base = ch === 0 ? 222 : ch === 1 ? 151 : 116;
+                image[4 * off + ch] = weight ? base + (tex.data[addr + ch] - base) * weight : base;
+              }
+              image[4 * off + 3] = 255;
+              continue;
+            }
+            let stamp = -1;
+            if (ink) {
+              // Correct for the projection on oblique views of a large triangle.
+              const s = (u * q[a + 2]) / z,
+                t = (r * q[b + 2]) / z,
+                k = (l * q[c + 2]) / z;
+              if (v[va + 9] === 16) {
+                const ix = (v[va + 6] * s + v[vb + 6] * t + v[vc + 6] * k) * 1024;
+                const iy = (v[va + 7] * s + v[vb + 7] * t + v[vc + 7] * k) * 1024;
+                stamp = 4 * ((ix | 0) + 1024 * (iy | 0));
+              } else
+                stamp = inkOffset(
+                  v[va] * s + v[vb] * t + v[vc] * k,
+                  v[va + 1] * s + v[vb + 1] * t + v[vc + 1] * k,
+                  v[va + 2] * s + v[vb + 2] * t + v[vc + 2] * k,
+                );
+            }
+            const alpha = stamp >= 0 ? this.ink[stamp + 3] / 255 : 0;
+            for (let k = 0; k < 3; k++) {
+              const light = q[a + 3 + k] * u + q[b + 3 + k] * r + q[c + 3 + k] * l;
+              image[off * 4 + k] = lens
+                ? 0.2 * light + 0.8 * image[off * 4 + k]
+                : alpha
+                  ? light * (1 - alpha) + this.ink[stamp + k] * alpha
+                  : light;
+            }
+            image[off * 4 + 3] = 255;
+          }
+      }
+    }
+  }
+  return SoftwareModel;
+})();

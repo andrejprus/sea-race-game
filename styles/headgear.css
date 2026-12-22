@@ -1,0 +1,39 @@
+.head-studio {
+  border-block: 1px solid var(--line);
+  padding: 3px 0 11px;
+}
+.head-studio h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 10px 0 4px;
+}
+.head-studio h3 span,
+.head-studio p {
+  margin: 0;
+  color: var(--soft);
+  font: 500 clamp(11px, 0.87vw, 14px)/1.35 var(--body);
+}
+.bench .head-studio .chips {
+  margin: 6px 0 9px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.bench .head-studio .hinge {
+  grid-template-columns: 1fr 1fr;
+}
+.bench .head-studio .levels {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.bench .head-studio .chips button {
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 2px;
+  font-size: clamp(11px, 0.86vw, 14px);
+}
+.head-studio .levels small {
+  color: var(--soft);
+  font: 500 clamp(10px, 0.72vw, 12px)/1.4 var(--body);
+}
+.head-studio .levels .picked small {
+  color: inherit;
+}

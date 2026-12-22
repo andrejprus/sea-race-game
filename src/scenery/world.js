@@ -1,0 +1,530 @@
+(() => {
+  "use strict";
+  const game = globalThis.SeaRace;
+  const {
+    TAU,
+    M,
+    stream,
+    pose,
+    Batch,
+    Model,
+    terrain,
+    arch,
+    hamlet,
+    lighthouse,
+    mill,
+    observatory,
+    waterfront,
+    terminal,
+    ferris,
+    bleachers,
+    bridge,
+    bridgeEnd,
+    vessel,
+    whale,
+    gull,
+    flock,
+    balloon,
+    plane,
+    airTaxi,
+  } = game.sceneryKit;
+  delete game.sceneryKit;
+
+  // Per-course design ranges in metres. Near, middle and skyline layers use
+  // different silhouettes so the distant shore reads through sea-level haze.
+  // [near terrain, radius, height, middle terrain, skyline terrain, skyline height]
+  // prettier-ignore
+  const biomes = {
+    karst:      ["karst",    [11,25],[8,43], "karst",  "karst",  [29,76]],
+    coral:      ["coral",    [12,25],[2,4],  "coral",  "karst",  [17,52]],
+    harbor:     ["coast",    [10,22],[3,12], "coast",  "karst",  [24,57]],
+    mangrove:   ["mangrove", [8,17], [1,2.1],"pine",   "pine",   [12,32]],
+    canyon:     ["canyon",   [12,26],[14,45],"canyon", "canyon", [51,92]],
+    dunes:      ["dunes",    [16,34],[3,12], "dunes",  "dunes",  [12,34]],
+    pine:       ["pine",     [11,23],[3,13], "pine",   "fjord",  [44,94]],
+    fjord:      ["fjord",    [16,34],[15,63],"fjord",  "fjord",  [43,104]],
+    ice:        ["ice",      [9,20], [7,32], "ice",    "ice",    [26,54]],
+    whaling:    ["tundra",   [12,23],[3,15], "fjord",  "fjord",  [42,88]],
+    volcano:    ["basalt",   [10,24],[7,29], "basalt", "basalt", [31,76]],
+    aurora:     ["floe",     [10,28],[1,3],  "tundra", "fjord",  [29,83]],
+    marina:     ["coral",    [12,20],[2,4],  "coast",  "coast",  [19,38]],
+    industrial: ["coast",    [14,23],[3,8],  "coast",  "fjord",  [14,36]],
+    neon:       ["coast",    [11,20],[2,4],  "coast",  "fjord",  [36,69]],
+    stadium:    ["coast",    [13,23],[2,5],  "coast",  "coast",  [24,39]]
+  };
+
+  function move(origin, sample) {
+    // Capture only the local transform. Retaining a construction model here
+    // would also keep its expandable CPU-side geometry buffers alive.
+    const { x, y, z, c, s, yaw } = origin;
+    const batch = new Batch((t) => {
+      const [u, v, w, a = 0, pitch, roll] = sample(t);
+      return pose(x + c * u + s * w, y + v, z - s * u + c * w, yaw + a, pitch, roll);
+    });
+    this.parts.push(batch);
+    return new Model(batch);
+  }
+
+  function volcano(world, island, radius, height, q) {
+    const vent = terrain(island, "volcano", radius, height, q, 1);
+    // Lob a handful of red-hot fragments above the rim. Each parabola
+    // begins and ends below the crater, so a new burst never pops in midair.
+    for (let i = 0; i < 5; i++) {
+      const speed = q(11.8, 16.3),
+        delay = i * 0.86;
+      const dx = q(-2.6, 2.6),
+        dz = q(-2.1, 2.1);
+      const debris = world.move(vent, (t) => {
+        const age = (t + delay) % 4.3;
+        return [dx * age, speed * age - 4.91 * age * age - 3.1, dz * age, age * 2, age * 4, age * 1.6];
+      });
+      for (let j = 0; j < 4; j++) {
+        const d = j === 0 ? 0.54 : q(0.09, 0.31);
+        const piece = debris.at(q(-1.27, 1.27), q(-1.48, 1.48), q(-1.1, 1.1));
+        piece.turn(
+          [
+            [-d, 0.47 * d, 0xff6214],
+            [0, d, 0xffc12e],
+            [d, 0.36 * d, 0xff521c],
+          ],
+          4,
+          M.lava,
+          false,
+        );
+      }
+    }
+  }
+
+  class World {
+    constructor(track) {
+      this.track = track;
+      this.seed = Math.imul(track.index + 17, 3193291);
+      this.q = stream(this.seed);
+      this.parts = [new Batch()];
+      this.base = new Model(this.parts[0]);
+      this.shores = [];
+      this.parts[0].shoreline = this.shoreline.bind(this);
+      this.sites = [];
+      this.move = move;
+      this.samples = [];
+      let cx = 0,
+        cz = 0,
+        winding = 0;
+      for (let d = 0; d < track.length; d += 1.5) {
+        const f = this.frame(d);
+        this.samples.push(f);
+        winding += f.x * f.c - f.z * f.s;
+        cx += f.x;
+        cz += f.z;
+      }
+      this.center = this.base.at(cx / this.samples.length, 0, cz / this.samples.length);
+      this.outside = winding > 0 ? 1 : -1;
+    }
+
+    frame(d) {
+      const dir = this.track.reverse ? -1 : 1;
+      const p = this.track.path(d * dir);
+      return this.base.at(p.x, 0, p.z, Math.atan2(p.fx * dir, p.fz * dir));
+    }
+
+    // Reject a disk against the *entire* course. A check against the local
+    // tangent alone misses opposite banks at hairpins and narrow isthmuses.
+    clearance(x, z) {
+      let d2 = Infinity;
+      for (const p of this.samples) {
+        const v = (p.x - x) ** 2 + (p.z - z) ** 2;
+        if (v < d2) d2 = v;
+      }
+      return Math.sqrt(d2) - this.track.width;
+    }
+
+    available(m, r, separation = 1) {
+      if (this.clearance(m.x, m.z) < r + 5.9) return false;
+      for (const p of this.sites) {
+        if ((p.x - m.x) ** 2 + (p.z - m.z) ** 2 < (p.r + r) ** 2 * Math.max(p.gap, separation) ** 2) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    occupy(m, r, gap) {
+      this.sites.push({ x: m.x, z: m.z, r, gap });
+      return stream(this.seed + Math.imul(146371, this.sites.length));
+    }
+
+    circle(m, r) {
+      this.shores.push({ x: m.x, z: m.z, r });
+    }
+
+    shoreline(m, ring, r, lod) {
+      if (!lod || r < 8) {
+        this.circle(m, r * 0.79);
+        return;
+      }
+      this.circle(m, r * 0.58);
+      // Fit overlapping discs inside the irregular waterline. The renderer
+      // uses these footprints for shallow water, breaking waves and foam.
+      for (let i = 0; i < ring.length; i += 2) {
+        const [x, , z] = ring[i];
+        const radius = r * 0.31;
+        const k = 1 - radius / Math.hypot(x, z);
+        this.circle(m.at(x * k, 0, z * k), radius);
+      }
+    }
+
+    quay(m, r) {
+      this.circle(m, r * 0.64);
+      for (const x of [-0.47, 0.47]) {
+        for (const z of [-0.41, 0.41]) this.circle(m.at(x * r, 0, z * r), r * 0.21);
+      }
+    }
+
+    site(d, side, r, build, { margin = 7, gap = 1, flexible = false } = {}) {
+      const shifts = flexible ? [0, -9, 9, 21, -21, 38, -38, 56, -56, 78] : [0];
+      const banks = flexible ? [side, -side] : [side];
+      for (const bank of banks) {
+        for (const offset of shifts) {
+          const m = this.frame(d + offset).at(
+            bank * (r + this.track.width + margin),
+            0,
+            0,
+            (-bank * Math.PI) / 2,
+          );
+          if (!this.available(m, r, gap)) continue;
+          build(m, this.occupy(m, r, gap));
+          return true;
+        }
+      }
+      return false;
+    }
+
+    crossing(target, kind) {
+      const stadium = kind === "stadium";
+      for (const r of stadium ? [11, 8] : [18, 15, 12]) {
+        const span = this.track.width + r + 7.5;
+        for (let i = 0; i < 35; i++) {
+          const m = this.frame(target + (i % 2 ? -1 : 1) * i * 2);
+          const ends = [m.at(-span, 0, 0), m.at(span, 0, 0, Math.PI)];
+          if (!ends.every((e) => this.available(e, r, 0.88))) continue;
+          if (stadium) {
+            const approaches = [-1, 1].map((side) =>
+              m.at(side * (span * 1.63 + 4), 0, 0, (-side * Math.PI) / 2),
+            );
+            if (!approaches.every((e) => this.available(e, 24, 0.89))) continue;
+            bridge(m, span);
+            for (const e of approaches) bridgeEnd(e, this.occupy(e, 24, 0.89));
+          } else arch(m, span, stream(this.seed + 37 + target), kind);
+          for (const e of ends) {
+            const q = this.occupy(e, r, 0.88);
+            if (stadium) {
+              this.circle(e, 5.6);
+              terrain(e.at(0, 0, -r * 0.74), "coast", r, 5.9, q, 0);
+            } else {
+              const type = kind === "dunes" ? "canyon" : kind;
+              terrain(e, type, r, q(29, 38), q, 2);
+            }
+          }
+          return;
+        }
+      }
+    }
+
+    landmark(d, side, radius, type) {
+      return this.site(
+        d,
+        side,
+        radius,
+        (m, q) => {
+          switch (type) {
+            case "lighthouse":
+              lighthouse(this, m, q, radius);
+              break;
+            case "mill":
+              mill(this, m, q, radius);
+              break;
+            case "observatory":
+              observatory(this, m, q, radius);
+              break;
+            case "whale":
+              whale(this, m.at(0, 0, 0, Math.PI / 2), q);
+              break;
+            case "wharf":
+            case "villas":
+            case "lodge":
+            case "hut":
+              hamlet(m, type, radius, q);
+              break;
+            case "terminal":
+            case "ferris":
+            case "bleachers":
+            case "neon":
+              this.quay(m, radius);
+              if (type === "terminal") terminal(this, m, radius, q, true);
+              if (type === "ferris") ferris(this, m, radius);
+              if (type === "bleachers") bleachers(m, radius, q);
+              if (type === "neon") waterfront(m, radius, q, true, 2);
+              break;
+            case "junk":
+            case "sail":
+            case "yacht":
+            case "cargo":
+            case "trawler":
+            case "icebreaker":
+              vessel(this, m.at(0, 0, 0, q(0.87, 1.96)), type, q);
+              break;
+            default:
+              throw new Error("Unknown scenery feature " + type);
+          }
+        },
+        { flexible: true },
+      );
+    }
+
+    landmarks() {
+      const { biome, length } = this.track;
+      const outer = this.outside,
+        inner = -outer;
+      const place = (...args) => this.landmark(...args);
+      switch (biome) {
+        case "karst":
+          this.crossing(74, "karst");
+          this.site(23, outer, 17, (m, q) => terrain(m, "karst", 17, 31, q, 2), { gap: 0.91 });
+          this.site(19, inner, 13, (m, q) => terrain(m, "karst", 13, 9.3, q, 2), { gap: 0.9 });
+          place(118, outer, 10, "junk");
+          place(0.62 * length, inner, 10, "junk");
+          break;
+        case "coral":
+          place(43, outer, 16, "hut");
+          place(74, inner, 11, "sail");
+          place(0.48 * length, inner, 15, "hut");
+          place(0.74 * length, outer, 12, "yacht");
+          break;
+        case "harbor":
+          place(58, outer, 15, "lighthouse");
+          place(24, inner, 19, "villas");
+          place(103, inner, 11, "trawler");
+          place(0.48 * length, outer, 20, "villas");
+          place(0.73 * length, outer, 10, "sail");
+          break;
+        case "mangrove":
+          place(72, outer, 15, "hut");
+          place(0.58 * length, inner, 17, "hut");
+          place(0.82 * length, outer, 10, "trawler");
+          break;
+        case "canyon":
+          for (let i = 0; i < 4; i++) {
+            const color = [0xec3e16, 0x098991, 0xe57912, 0xec3e57][i];
+            balloon(this, this.frame((i * length) / 4 + 103).at(i % 2 ? -15 : 10, 0, 0), color, i);
+          }
+          break;
+        case "dunes":
+          this.crossing(78, "dunes");
+          this.crossing(0.57 * length, "dunes");
+          place(11, inner, 14, "mill");
+          place(0.36 * length, outer, 13, "mill");
+          place(0.76 * length, inner, 10, "junk");
+          break;
+        case "pine":
+          place(44, outer, 18, "lodge");
+          place(0.49 * length, inner, 18, "lodge");
+          place(0.72 * length, inner, 11, "trawler");
+          plane(this, this.frame(87), false);
+          break;
+        case "fjord":
+          place(0.35 * length, inner, 11, "trawler");
+          place(0.78 * length, outer, 17, "lodge");
+          break;
+        case "ice":
+          this.crossing(74, "ice");
+          place(0.41 * length, outer, 13, "icebreaker");
+          place(0.72 * length, inner, 18, "whale");
+          break;
+        case "whaling":
+          place(41, outer, 18, "wharf");
+          place(77, inner, 18, "whale");
+          place(106, outer, 13, "icebreaker");
+          place(0.48 * length, outer, 15, "wharf");
+          place(0.63 * length, inner, 12, "trawler");
+          place(0.82 * length, outer, 18, "whale");
+          break;
+        case "volcano": {
+          const r = Math.min(87, this.clearance(this.center.x, this.center.z) - 9);
+          if (r > 22) {
+            volcano(this, this.center, r, Math.min(119, r * 1.35), this.occupy(this.center, r, 0.82));
+          }
+          this.site(123, outer, 66, (m, q) => volcano(this, m, 66, 41, q), {
+            flexible: true,
+            margin: 20,
+            gap: 0.86,
+          });
+          plane(this, this.frame(146), true);
+          break;
+        }
+        case "aurora":
+          place(63, outer, 17, "observatory");
+          place(0.43 * length, inner, 18, "observatory");
+          place(0.77 * length, outer, 12, "icebreaker");
+          break;
+        case "marina":
+          place(58, outer, 21, "ferris");
+          place(32, inner, 12, "yacht");
+          place(98, inner, 11, "sail");
+          place(0.4 * length, inner, 12, "yacht");
+          place(0.63 * length, outer, 10, "sail");
+          place(0.67 * length, outer, 10, "sail");
+          place(0.77 * length, inner, 12, "yacht");
+          break;
+        case "industrial":
+          place(58, outer, 19, "terminal");
+          place(41, inner, 23, "cargo");
+          place(0.32 * length, outer, 20, "terminal");
+          place(0.48 * length, inner, 12, "trawler");
+          place(0.64 * length, outer, 24, "cargo");
+          place(0.82 * length, inner, 20, "terminal");
+          break;
+        case "neon":
+          place(44, outer, 19, "neon");
+          place(39, inner, 15, "neon");
+          place(0.29 * length, outer, 18, "neon");
+          place(0.56 * length, inner, 12, "yacht");
+          place(0.74 * length, inner, 18, "neon");
+          for (let i = 0; i < 6; i++) {
+            airTaxi(this, 148 + (i * length) / 6, i % 2 ? -8 : 8, i % 2 ? 0x36caff : 0xec2779);
+          }
+          break;
+        case "stadium":
+          this.crossing(79, "stadium");
+          place(19, outer, 19, "bleachers");
+          place(21, inner, 18, "bleachers");
+          place(0.31 * length, outer, 17, "bleachers");
+          place(0.55 * length, inner, 19, "bleachers");
+          place(0.76 * length, outer, 20, "ferris");
+          plane(this, this.frame(97), true);
+          break;
+      }
+    }
+
+    banks() {
+      const { length, biome } = this.track;
+      const [type, radii, heights, middle] = biomes[biome];
+      const urban = ["marina", "neon", "industrial", "stadium"].includes(biome);
+      const bay = biome === "karst";
+      const q = stream(this.seed + 4);
+      const step = urban ? 32 : biome === "mangrove" ? 22 : bay ? 39 : 29;
+      const count = Math.ceil(length / step);
+      for (const side of [this.outside, -this.outside]) {
+        for (let i = 0; i < count; i++) {
+          const d = ((i + q(-0.19, 0.19)) * length) / count;
+          const radius = q(...radii);
+          const lod = i < 4 || i >= count - 2 || i % 6 === 0 ? 2 : 1;
+          const margin = q(7, 12) + (type === "fjord" ? 4 : type === "mangrove" ? 5 : 0);
+          const build = (m, local) => {
+            if (urban && (biome !== "marina" || i % 4)) {
+              this.quay(m, radius);
+              if (biome === "industrial") terminal(this, m, radius, local, false);
+              else if (biome === "stadium" && i % 4 === 1) bleachers(m, radius, local);
+              else waterfront(m, radius, local, biome === "neon", lod);
+            } else if (biome === "harbor" && radius > 13 && i % 2) {
+              hamlet(m, "villas", radius, local);
+            } else if ((biome === "ice" || biome === "whaling") && i % 3 === 1) {
+              terrain(m, "floe", radius, local(1, 2.5), local, lod);
+            } else if (bay) {
+              const h = i % 4 === 1 ? local(5.2, 9.6) : local(...heights);
+              terrain(m, type, radius, h, local, lod);
+            } else if (biome === "volcano" && d > 42 && d < 145) {
+              terrain(m, type, radius, local(4.5, 8.5), local, lod);
+            } else {
+              terrain(m, type, radius, local(...heights), local, lod);
+            }
+          };
+          this.site(d, side, radius, build, { margin, gap: urban ? 0.99 : bay ? 0.9 : 0.69 });
+        }
+      }
+      // A second pass fills coves without placing a regular fence of islands.
+      for (let i = 0; i < count * (bay ? 1 : 2); i++) {
+        const d = q(0, length),
+          r = q(4, 10);
+        this.site(
+          d,
+          q() < 0.5 ? 1 : -1,
+          r,
+          (m, v) => {
+            const shape = biome === "ice" || biome === "aurora" ? "floe" : type;
+            terrain(m, shape, r, Math.min(r * (bay ? 0.55 : 1.68), v(...heights) * 0.48), v, 0);
+          },
+          { margin: q(7, 17), gap: 0.87 },
+        );
+      }
+      for (let d = 7; d < length; d += 26) {
+        for (const side of [this.outside, -this.outside]) {
+          if (bay && q() < 0.52) continue;
+          const r = bay ? q(13, 31) : q(21, 42);
+          this.site(
+            d,
+            side,
+            r,
+            (m, v) => {
+              if (urban && (biome === "neon" || d % 4 < 2)) {
+                this.quay(m, r);
+                waterfront(m, r, v, biome === "neon", 0);
+              } else {
+                const h = biome === "aurora" ? v(8, 21) : v(...heights) * (bay ? 0.88 : 1.59);
+                terrain(m, middle, r, h, v, 0);
+              }
+            },
+            { margin: q(38, 59), gap: urban ? 0.95 : 0.7 },
+          );
+        }
+      }
+    }
+
+    horizon() {
+      const { biome } = this.track;
+      const [, , , , shape, heights] = biomes[biome];
+      const q = stream(this.seed + 97);
+      const open = ["karst", "marina", "coral", "dunes", "aurora", "ice", "stadium"].includes(biome);
+      for (let i = 0; i < 34; i++) {
+        if (open && q() < 0.45) continue;
+        const a = (TAU * (i + q(-0.21, 0.21))) / 34;
+        const x = Math.sin(a),
+          z = Math.cos(a);
+        // A support plane of the complete route puts even the widest distant
+        // mountains safely outside concave race courses.
+        let edge = 0;
+        for (const f of this.samples) {
+          edge = Math.max(edge, (f.x - this.center.x) * x + (f.z - this.center.z) * z);
+        }
+        const radius = biome === "karst" ? q(22, 51) : q(39, 77);
+        const d = edge + radius + q(83, 122);
+        const m = this.center.at(x * d, 0, z * d, a + Math.PI);
+        terrain(m, shape, radius, q(...heights), stream(this.seed + 819 * i), 0);
+      }
+    }
+
+    build() {
+      this.landmarks();
+      game.settlements?.(this);
+      game.traffic?.(this);
+      this.banks();
+      this.horizon();
+      const { biome, length } = this.track;
+      const tropical = biome === "mangrove" || biome === "coral";
+      if (tropical || ["karst", "harbor", "fjord", "pine", "whaling", "marina"].includes(biome)) {
+        gull(this, this.frame(44), 0, tropical);
+        gull(this, this.frame(length * 0.47), 1.2, tropical);
+      }
+      if (biome !== "neon") {
+        const crossing = ["karst", "ice", "stadium", "dunes"].includes(biome);
+        for (const t of [crossing ? 0.16 : 0.079, 0.35, 0.62, 0.91]) {
+          flock(this, this.frame(t * length), this.q, tropical);
+        }
+      }
+      return { batches: this.parts.map((batch) => batch.finish()), shores: this.shores };
+    }
+  }
+
+  // Input is the public track record. Both directions share identical static
+  // geography. Only matrix(time in seconds) needs evaluation during a frame.
+  game.createScenery = (track) => new World(track).build();
+})();

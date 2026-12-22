@@ -1,0 +1,172 @@
+"use strict";
+
+SeaRace.Models = (() => {
+  const { Mesh } = SeaRace.device;
+  const { multiply, transform } = SeaRace.math;
+  const { rgb, neon } = SeaRace.fleet;
+  const regions = [1, 2, 3, 4, 3, 3, 3, 3, 3, 3, 3, 3];
+  const numbers = [0, 7, 21, 34, 58, 86];
+  const aux = ["jaw", "visor", "lens"];
+  // Keep the entire turntable, interactive viewer and race on the same asset
+  // pipeline. Color edits update uniforms, decal edits update only the atlas,
+  // fitting changes rebuild one extra mesh. Bound the hull cache on long visits.
+  class Models {
+    constructor(gl) {
+      this.gl = gl;
+      this.cache = new Map();
+      this.limit = 5;
+      this.atlas = new SeaRace.livery.Atlas(gl);
+      // Units 0…5 serve the scene, 6…9 the bloom passes.
+      this.face = SeaRace.device.texture(gl, 10, 1, 1, new Uint8Array([219, 149, 112, 255]));
+      this.portraitReady = false;
+      this.braid = SeaRace.Braid ? new SeaRace.Braid() : null;
+      this.glow = [0, 0, 0];
+    }
+    reset() {
+      this.braid?.reset();
+    }
+    load(id, rider, gear, jersey, fit) {
+      const key =
+        [id, Number(rider), gear?.suit, gear?.helmet, gear?.visor, gear?.gloves].join("-") +
+        (rider && jersey !== id + 1 ? "-" + jersey : "") +
+        (fit ? "@" + SeaRace.headgear.key(fit) : "");
+      let model = this.cache.get(key);
+      if (model) {
+        this.cache.delete(key);
+        this.cache.set(key, model);
+        return model;
+      }
+      const craft = SeaRace.createCraft(id % 3, rider, jersey);
+      const parts =
+        rider && gear && SeaRace.dress ? SeaRace.dress(craft.parts, gear, jersey, !!fit) : craft.parts;
+      if (fit && gear.suit < 6) parts[2] = SeaRace.technicalSuit(gear.suit, jersey, true);
+      const skin = fit && gear.suit >= 7 ? new SeaRace.SkinRig(parts, gear.suit, true) : null;
+      if (id > 2) parts[0] = SeaRace.familyShape(id, parts[0]);
+      const kit = id > 2 ? SeaRace.familyKit(id) : null;
+      const head = fit ? SeaRace.headgear.build(gear, fit) : null;
+      if (head) parts[3] = head.shell;
+      model = {
+        pose: craft.pose,
+        skin,
+        clear: head?.clear,
+        meshes: parts.map((p) => new Mesh(this.gl, p)),
+        kit: kit?.indices.length ? new Mesh(this.gl, kit) : null,
+      };
+      for (const name of aux) if (head?.[name]) model[name] = new Mesh(this.gl, head[name]);
+      this.trim(this.limit - 1);
+      this.cache.set(key, model);
+      return model;
+    }
+    trim(maxModels) {
+      while (this.cache.size > maxModels) {
+        const [old, discard] = this.cache.entries().next().value;
+        discard.meshes.forEach((mesh) => mesh.dispose());
+        discard.kit?.dispose();
+        discard.skinMesh?.dispose();
+        for (const name of aux) discard[name]?.dispose();
+        this.cache.delete(old);
+      }
+    }
+
+    prepare(frame) {
+      const { vehicle, tuning, look } = frame;
+      const image = SeaRace.portrait;
+      if (!this.portraitReady && image) {
+        const gl = this.gl;
+        gl.deleteTexture(this.face);
+        this.face = SeaRace.device.texture(gl, 10, image.width, image.height, image.data);
+        this.portraitReady = true;
+      }
+      this.limit = frame.racers.length > 1 ? 7 : 5;
+      this.trim(this.limit);
+      if (look) {
+        this.atlas.update(look.decals);
+        this.colors = Object.fromEntries(Object.entries(look.colors).map(([k, hex]) => [k, rgb(hex)]));
+        if (frame.gear?.visor) {
+          const tint = rgb(SeaRace.wardrobe.shades[frame.gear.visor]);
+          this.colors.glass = this.colors.glass.map((c, i) => 0.26 * c + 0.74 * tint[i]);
+        }
+      }
+      const board = look?.decals.some((d) => d.area === "back");
+      const key = [vehicle, Number(board), ...SeaRace.fleet.keys.map((k) => tuning?.[k] || 0)].join(
+        ".",
+      );
+      if (key === this.current) return;
+      this.current = key;
+      this.glow = rgb(neon[tuning?.neon || 0]);
+      const extra = SeaRace.fittings(vehicle, tuning, board);
+      this.extras?.dispose();
+      this.extras = extra.indices.length ? new Mesh(this.gl, extra) : null;
+    }
+
+    uniforms(program, frame) {
+      program.int("designs", 5);
+      program.int("faceMap", 10);
+      program.int("graphics", frame.look?.decals.length ? 1 : 0);
+      program.int("finish", frame.look?.finish || 0);
+      program.vec3("neon", this.glow);
+      if (frame.look) {
+        for (const [key, c] of Object.entries(this.colors)) {
+          if (key !== "body") program.vec3(key + "Color", c);
+        }
+      }
+    }
+
+    parts(b, id, paint, frame, ghost = false) {
+      const garage = frame.mode === "garage";
+      const rider = !garage || !!frame.rider;
+      const own = !b.id && !ghost;
+      const custom = own && frame.look;
+      const playerNumber = frame.look?.jersey ?? frame.vehicle + 1;
+      const number = b.id ? numbers[b.id] + Number(numbers[b.id] === playerNumber) : playerNumber;
+      const gear = own && rider ? frame.gear : null;
+      const fit = gear ? (frame.helmetFit ?? SeaRace.wardrobe.factory(gear.helmet, gear.visor)) : null;
+      const model = this.load(id, rider, gear, number, fit);
+      const { y, roll, pitch } = garage
+        ? { y: 0.65, roll: 0, pitch: 0 }
+        : SeaRace.weather.pose(b, frame.t, frame.weather.wave);
+      const base = garage ? transform(0, y, 0) : transform(b.x, y, b.z, b.yaw, roll, pitch);
+      const poses = model.pose(b, frame.t);
+      const list = model.meshes.map((mesh, i) => ({
+        mesh,
+        model: multiply(base, poses[i]),
+        paint,
+        region: custom ? regions[i] : 0,
+      }));
+      for (const mesh of [model.kit, own && this.extras]) {
+        if (mesh) list.push({ mesh, model: base, paint, region: custom ? 5 : 0 });
+      }
+      if (model.skin) {
+        const data = model.skin.update(poses);
+        if (!model.skinMesh) model.skinMesh = new Mesh(this.gl, data, undefined, true);
+        else model.skinMesh.update(data.vertices, data.vertices.length / 10);
+        list.push({ mesh: model.skinMesh, model: base, paint, region: 3 });
+      }
+      if (own && rider && this.braid) {
+        const braid = frame.braid || this.braid;
+        const data = b.braidState
+          ? braid.sample(poses, frame.t, b.braidState)
+          : braid.update(b, poses, frame.motionDt, frame.t, frame.weather);
+        if (!this.strands) this.strands = new Mesh(this.gl, data, undefined, true);
+        else this.strands.update(data.vertices, data.vertices.length / 10);
+        list.push({ mesh: this.strands, model: base, region: 7 });
+      }
+      if (model.jaw || model.visor) {
+        const pose = SeaRace.headgear.matrices(list[3].model, fit);
+        for (const key of aux) {
+          if (!model[key]) continue;
+          const transparent = key === "lens" && model.clear;
+          list.push({
+            mesh: model[key],
+            model: key === "jaw" ? pose.jaw : pose.visor,
+            paint,
+            region: transparent ? 6 : 4,
+            transparent,
+          });
+        }
+      }
+      return list;
+    }
+  }
+  return Models;
+})();

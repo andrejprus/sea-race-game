@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 676 260" role="img" aria-label="Sea Stack Sprint">
+  <defs>
+    <linearGradient id="white" x2="0" y2="100%">
+      <stop stop-color="#fff"/><stop offset="0.62" stop-color="#fff"/><stop offset="1" stop-color="#d5f3ff"/>
+    </linearGradient>
+    <linearGradient id="burn" x2="0" y2="100%">
+      <stop stop-color="#ffac29"/><stop offset=".45" stop-color="#ff821b"/><stop offset="1" stop-color="#ff5407"/>
+    </linearGradient>
+    <path id="s" d="M75 0H15L1 14V47L11 56L50 62V78H1V100H59L75 85V50L64 41L26 35V22H75Z"/>
+    <path id="e" d="M1 0H71V22H27V39H66V60H27V78H72V100H1Z"/>
+    <path id="a" fill-rule="evenodd" d="M23 0H63L85 100H57L54 83H29L26 100H0ZM41 22L33 62H50L43 22Z"/>
+    <path id="t" d="M0 0H79V23H53V100H26V23H0Z"/>
+    <path id="c" d="M76 0H16L1 15V86L15 100H76V76H28V23H76Z"/>
+    <path id="k" d="M1 0H27V38H33L52 0H83L54 49L84 100H51L32 61H27V100H1Z"/>
+    <path id="p" fill-rule="evenodd" d="M1 0H64L79 14V52L64 67H28V100H1ZM28 21V45H52V21Z"/>
+    <path id="r" fill-rule="evenodd" d="M1 0H63L78 15V49L65 61L84 100H54L39 66H28V100H1ZM28 21V44H52V21Z"/>
+    <path id="i" d="M1 0H28V100H1Z"/>
+    <path id="n" d="M1 0H32L56 52V0H81V100H51L26 47V100H1Z"/>
+  </defs>
+  <g transform="translate(78 36) rotate(-3) skewX(-14)">
+    <g fill="url(#white)" transform="scale(.856 .875)">
+      <use xlink:href="#s"/>
+      <use xlink:href="#e" x="81"/>
+      <use xlink:href="#a" x="155"/>
+      <use xlink:href="#s" x="267"/>
+      <use xlink:href="#t" x="347"/>
+      <use xlink:href="#a" x="413"/>
+      <use xlink:href="#c" x="504"/>
+      <use xlink:href="#k" x="586"/>
+    </g>
+    <g fill="url(#burn)" transform="translate(0 96) scale(1.233 1.16)">
+      <use xlink:href="#s"/>
+      <use xlink:href="#p" x="81"/>
+      <use xlink:href="#r" x="166"/>
+      <use xlink:href="#i" x="254"/>
+      <use xlink:href="#n" x="289"/>
+      <use xlink:href="#t" x="376"/>
+      <path d="M460 0H483L469 42H455Z M490 0H504L486 42H478Z M511 0H520L501 42H496Z"/>
+    </g>
+    <path fill="#ff7c17" d="M0 224H429L0 233Z"/>
+  </g>
+</svg>
