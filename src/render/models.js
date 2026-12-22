@@ -16,8 +16,10 @@ SeaRace.Models = (() => {
       this.cache = new Map();
       this.limit = 5;
       this.atlas = new SeaRace.livery.Atlas(gl);
-      // Units 0…5 serve the scene, 6…9 the bloom passes.
+      // Units 0…5 serve the scene, 6…9 the bloom passes, 10 the face,
+      // 11 the garage displays and 12 the stretch fabric.
       this.face = SeaRace.device.texture(gl, 10, 1, 1, new Uint8Array([219, 149, 112, 255]));
+      this.cloth = SeaRace.device.texture(gl, 12, 1, 1, new Uint8Array([0, 0, 0, 255]));
       this.portraitReady = false;
       this.braid = SeaRace.Braid ? new SeaRace.Braid() : null;
       this.glow = [0, 0, 0];
@@ -36,11 +38,9 @@ SeaRace.Models = (() => {
         this.cache.set(key, model);
         return model;
       }
-      const craft = SeaRace.createCraft(id % 3, rider, jersey);
-      const parts =
-        rider && gear && SeaRace.dress ? SeaRace.dress(craft.parts, gear, jersey, !!fit) : craft.parts;
-      if (fit && gear.suit < 6) parts[2] = SeaRace.technicalSuit(gear.suit, jersey, true);
-      const skin = fit && gear.suit >= 7 ? new SeaRace.SkinRig(parts, gear.suit, true) : null;
+      const craft = SeaRace.createCraft(id % 3, rider, jersey, fit ? gear : null);
+      const parts = !fit && rider && gear ? SeaRace.dress(craft.parts, gear, jersey) : craft.parts;
+      const skin = craft.skin;
       if (id > 2) parts[0] = SeaRace.familyShape(id, parts[0]);
       const kit = id > 2 ? SeaRace.familyKit(id) : null;
       const head = fit ? SeaRace.headgear.build(gear, fit) : null;
@@ -77,6 +77,13 @@ SeaRace.Models = (() => {
         this.face = SeaRace.device.texture(gl, 10, image.width, image.height, image.data);
         this.portraitReady = true;
       }
+      const suit = frame.gear?.suit;
+      if (suit != null && this.suit !== suit && (frame.rider || frame.mode !== "garage")) {
+        const { width, height, data } = SeaRace.textiles.fabric(suit);
+        this.gl.deleteTexture(this.cloth);
+        this.cloth = SeaRace.device.texture(this.gl, 12, width, height, data);
+        this.suit = suit;
+      }
       this.limit = frame.racers.length > 1 ? 7 : 5;
       this.trim(this.limit);
       if (look) {
@@ -102,6 +109,7 @@ SeaRace.Models = (() => {
     uniforms(program, frame) {
       program.int("designs", 5);
       program.int("faceMap", 10);
+      program.int("clothMap", 12);
       program.int("graphics", frame.look?.decals.length ? 1 : 0);
       program.int("finish", frame.look?.finish || 0);
       program.vec3("neon", this.glow);

@@ -61,8 +61,9 @@ body {
   display: none !important;
 }
 button,
-input,
-select {
+input {
+  appearance: none;
+  -webkit-appearance: none;
   font: inherit;
   color: inherit;
 }
@@ -83,7 +84,6 @@ button:disabled {
   cursor: default;
 }
 button:focus-visible,
-select:focus-visible,
 input:focus-visible {
   outline: 3px solid var(--spray);
   outline-offset: 4px;
@@ -191,15 +191,9 @@ h3,
   color: var(--sun);
 }
 body:not([data-screen="race"]) .race-only,
-body:not([data-screen="home"]) .home-only,
-body:not([data-screen="home"]):not([data-screen="race"]) .toolbar,
-body:not([data-screen="race"]) #hud,
-body:not([data-screen="home"]) #home,
-body:not([data-background="art"]) #cover {
+body[data-screen="race"] .home-only,
+body:not([data-screen="race"]) #hud {
   display: none;
-}
-body[data-background="art"] #game {
-  visibility: hidden;
 }
 
 @media (max-width: 680px), (max-height: 520px) {
@@ -224,6 +218,8 @@ body[data-background="art"] #game {
   *,
   *::before,
   *::after {
+    animation-delay: 0s !important;
+    transition-property: none !important;
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
@@ -232,6 +228,8 @@ body[data-background="art"] #game {
 body.reduced *,
 body.reduced *::before,
 body.reduced *::after {
+  animation-delay: 0s !important;
+  transition-property: none !important;
   animation-duration: 0.01ms !important;
   transition-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;

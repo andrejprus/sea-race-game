@@ -15,10 +15,12 @@
     <link rel="stylesheet" href="styles/headgear.css" />
     <link rel="stylesheet" href="styles/pickers.css" />
     <link rel="stylesheet" href="styles/reel.css" />
+    <link rel="stylesheet" href="styles/controls.css" />
     <script defer src="src/core/math.js"></script>
     <script defer src="assets/materials/rider-face.js"></script>
     <script defer src="src/race/tracks.js"></script>
     <script defer src="src/race/ramps.js"></script>
+    <script defer src="src/race/hydrodynamics.js"></script>
     <script defer src="src/race/motion.js"></script>
     <script defer src="src/race/simulation.js"></script>
     <script defer src="src/craft/geometry.js"></script>
@@ -34,6 +36,9 @@
     <script defer src="src/craft/kit.js"></script>
     <script defer src="src/craft/limbs.js"></script>
     <script defer src="src/craft/technical.js"></script>
+    <script defer src="src/craft/seat.js"></script>
+    <script defer src="src/craft/tailoring.js"></script>
+    <script defer src="src/craft/textiles.js"></script>
     <script defer src="src/craft/helmets.js"></script>
     <script defer src="src/craft/custom.js"></script>
     <script defer src="src/craft/families.js"></script>
@@ -83,8 +88,11 @@
     <script defer src="src/render/effects.js"></script>
     <script defer src="src/render/display.js"></script>
     <script defer src="src/ui/icons.js"></script>
+    <script defer src="src/ui/hints.js"></script>
+    <script defer src="src/ui/main-menu.js"></script>
     <script defer src="src/ui/input.js"></script>
     <script defer src="src/ui/hud.js"></script>
+    <script defer src="src/ui/choices.js"></script>
     <script defer src="src/ui/orbit.js"></script>
     <script defer src="src/ui/pickers.js"></script>
     <script defer src="src/ui/designs.js"></script>
@@ -104,21 +112,32 @@
       <h1 class="wordmark"><img src="assets/wordmark.svg" alt="Sea Stack Sprint" /></h1>
       <nav class="modes" aria-label="Главное меню">
         <button class="action primary" data-action="career" id="start">
-          <span data-icon="trophy"></span>
-          <span id="careerLabel">Карьера</span>
-          <span data-icon="next"></span>
+          <span class="mode-surface">
+            <span data-icon="trophy"></span>
+            <span id="careerLabel">Карьера</span>
+            <span data-icon="next" aria-hidden="true"></span>
+          </span>
         </button>
         <button class="action" data-action="single">
-          <span data-icon="flag"></span>
-          Быстрая гонка
+          <span class="mode-surface">
+            <span data-icon="flag"></span>
+            <span>Быстрая гонка</span>
+            <span data-icon="next" aria-hidden="true"></span>
+          </span>
         </button>
         <button class="action" data-action="trial">
-          <span data-icon="clock"></span>
-          На время
+          <span class="mode-surface">
+            <span data-icon="clock"></span>
+            <span>На время</span>
+            <span data-icon="next" aria-hidden="true"></span>
+          </span>
         </button>
         <button class="action" data-action="garage">
-          <span data-icon="garage"></span>
-          Гараж
+          <span class="mode-surface">
+            <span data-icon="garage"></span>
+            <span>Гараж</span>
+            <span data-icon="next" aria-hidden="true"></span>
+          </span>
         </button>
       </nav>
       <div class="home-links">
@@ -140,14 +159,14 @@
     <nav class="toolbar" aria-label="Быстрые действия">
       <button
         class="tool race-only"
-        title="Рестарт (R)"
+        data-hint="Рестарт (R)"
         aria-label="Рестарт"
         data-action="restart"
         data-icon="replay"
       ></button>
       <button
         class="tool"
-        title="Звук (M)"
+        data-hint="Звук (M)"
         aria-label="Звук"
         data-action="sound"
         id="sound"
@@ -155,14 +174,14 @@
       ></button>
       <button
         class="tool home-only"
-        title="Настройки"
+        data-hint="Настройки"
         aria-label="Настройки"
         data-action="settings"
         data-icon="settings"
       ></button>
       <button
         class="tool home-only"
-        title="Полный экран (F)"
+        data-hint="Полный экран (F)"
         aria-label="Полный экран"
         data-action="full"
         id="full"
@@ -170,7 +189,7 @@
       ></button>
       <button
         class="tool race-only"
-        title="Пауза (Esc)"
+        data-hint="Пауза (Esc)"
         aria-label="Пауза"
         data-action="pause"
         id="pause"

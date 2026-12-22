@@ -1,0 +1,242 @@
+(() => {
+  "use strict";
+  const tools = globalThis.SeaRace.craftTools;
+
+  // The two trouser panels meet along the same central seam. Five cross
+  // sections from the hip joint to the waist, in millimetres. Each row
+  // follows a meridian from a posed thigh to the waistband or centre seam.
+  // The lower seat is broad across the pad and rounds into the hamstrings.
+  // prettier-ignore
+  const sections=[
+   [[111,18,139],[87,33,127],[78,48,121],[73,64,115],[69,82,108]],
+   [[151,31,118],[127,42,103],[114,52,98],[107,66,95],[102,82,92]],
+   [[194,42,92],[168,47,82],[149,55,78],[136,67,75],[125,82,72]],
+   [[225,44,55],[197,49,49],[173,58,48],[154,68,46],[143,82,46]],
+   [[243,38,16],[217,44,13],[187,55,13],[166,68,14],[152,82,15]],
+   [[251,23,-22],[223,33,-29],[192,49,-25],[168,65,-20],[152,82,-16]],
+   [[253,4,-56],[221,20,-72],[192,39,-66],[165,61,-56],[145,82,-46]],
+   [[246,-22,-83],[211,-6,-113],[180,25,-106],[153,54,-87],[130,82,-72]],
+   [[236,-55,-97],[192,-31,-149],[156,6,-146],[132,49,-116],[107,82,-95]],
+   [[221,-84,-103],[168,-59,-177],[125,-16,-180],[105,42,-143],[78,82,-112]],
+   [[199,-108,-95],[144,-83,-189],[94,-35,-204],[72,34,-164],[42,82,-122]],
+   [[174,-129,-79],[116,-109,-178],[66,-59,-211],[37,22,-176],[0,82,-124]],
+   [[142,-142,-51],[85,-128,-145],[47,-93,-199],[23,-53,-193],[0,6,-161]],
+   [[106,-144,-14],[60,-137,-95],[36,-119,-151],[17,-104,-165],[0,-78,-158]],
+   [[80,-135,24],[41,-135,-21],[26,-133,-57],[13,-132,-91],[0,-128,-106]],
+   [[69,-117,60],[41,-115,33],[24,-121,17],[12,-128,-2],[0,-132,-17]],
+   [[65,-89,94],[41,-84,75],[25,-84,63],[12,-90,57],[0,-97,53]],
+   [[65,-59,116],[37,-47,112],[21,-38,111],[10,-32,114],[0,-20,118]],
+   [[75,-24,133],[39,-5,127],[20,19,126],[9,54,125],[0,82,123]],
+   [[88,2,142],[62,21,130],[47,40,126],[39,61,124],[34,82,120]]
+ ];
+
+  const smooth = (x) => x * x * (3 - 2 * x);
+  // Catmull-Rom basis, stored once. The middle seam stays on x=0 on
+  // both sides of the body with no cracks at intermediate subdivisions.
+  function basis(t) {
+    const u = t * t,
+      v = u * t;
+    return [
+      -0.5 * t + u - 0.5 * v,
+      1 - 2.5 * u + 1.5 * v,
+      0.5 * t + 2 * u - 1.5 * v,
+      0.5 * v - 0.5 * u,
+    ];
+  }
+  function sample(i, j, k) {
+    const n = Math.floor(i),
+      weights = basis(i - n);
+    let p = 0;
+    for (let l = 0; l < 4; l++) p += weights[l] * sections[(n + l + 19) % 20][j][k];
+    if (j === 4 && k === 0 && i >= 11 && i <= 18) return 0;
+    return p * 0.001;
+  }
+
+  class Seat {
+    constructor(chain, suit, detail, layout, body, leg) {
+      this.chain = chain;
+      const { side, ring } = chain;
+      this.width = ring + 1;
+      this.start = layout.count;
+      this.rows = detail ? 36 : 18;
+      this.hem = suit === 9 ? this.rows / 3 : 0;
+      this.control = new Float32Array(ring * 7 * 3);
+      this.rest = new Float32Array(this.control.length);
+      this.bind = new Float32Array(ring * 3);
+      this.cut = suit;
+      this.weightsOnLeg = [0, 0.919, 0.579, 0.289, 0.112, 0.025, 0];
+      this.joins = [];
+      this.weights = [];
+      const { width, start, rows, hem } = this;
+      for (let i = 0; i < ring; i++) {
+        const u = ((i / ring) * 20 + 15) % 20;
+        const a = u * Math.PI * 0.1;
+        const b = i * 21;
+        const rest = this.rest;
+        // The short cut joins its own cuff. The long cut follows the
+        // wider thigh right through the rest of the leg.
+        rest[b + 3] = side * Math.sin(a) * (suit === 9 ? 0.106 : 0.113);
+        rest[b + 4] = suit === 8 ? 0.276 : 0.305;
+        rest[b + 5] = 0.003 + Math.cos(a) * (suit === 9 ? 0.109 : 0.116);
+        // Express the upper-thigh ring in the pelvis' bind frame. Its
+        // change under steering will taper through the successive rings.
+        const neutral = [0, 1, 2].map(
+          (n) =>
+            leg[12 + n] +
+            leg[n] * rest[b + 3] +
+            leg[n + 4] * rest[b + 4] +
+            leg[n + 8] * rest[b + 5] -
+            body[12 + n],
+        );
+        for (let l = 0; l < 3; l++)
+          this.bind[i * 3 + l] = neutral.reduce((s, n, j) => s + body[4 * l + j] * n, 0);
+        for (let j = 0; j < 5; j++) {
+          const d = b + 6 + 3 * j;
+          rest[d] = side * sample(u, j, 0);
+          rest[d + 1] = sample(u, j, 1);
+          rest[d + 2] = sample(u, j, 2);
+          // Slightly higher waist on the board shorts.
+          if (suit === 8 && j > 1)
+            rest[d + 1] +=
+              ((0.024 * (j - 1)) / 3) * smooth(Math.min(1, Math.max(0, (rest[d + 1] + 0.015) / 0.08)));
+        }
+      }
+      for (let j = 0; j <= rows; j++) {
+        const t = (6 * j) / rows,
+          step = Math.min(5, Math.floor(t));
+        const ids = [Math.max(0, step - 1), step, step + 1, Math.min(6, step + 2)];
+        const weights = basis(t - step);
+        this.weights.push({ ids, weights });
+        for (let i = 0; i <= ring; i++) {
+          const u = ((i / ring) * 20 + 15) % 20;
+          const seam = u >= 11 && u <= 18;
+          if (j === rows && seam) this.joins.push(start + j * width + i);
+          const t = (j - hem) / (rows - hem);
+          if (j < hem) layout.vertex(0.88, 0.606, 0.465, 20);
+          else
+            layout.vertex(
+              (656 + (864 * i) / ring) / 1536,
+              (554 - 525 * t) / 1536,
+              seam ? 1 - 0.12 * t * t : 1,
+              22,
+            );
+        }
+      }
+      const edge = layout.count;
+      if (hem) for (let i = 0; i <= ring; i++) layout.vertex(0.88, 0.606, 0.465, 20);
+      for (let j = 0; j < rows; j++) {
+        const b = start + j * width,
+          c = j + 1 === hem ? edge : b + width;
+        for (let i = 0; i < ring; i++) layout.quad(b + i, b + i + 1, c + i, c + i + 1, side);
+      }
+      this.duplicate = edge;
+    }
+
+    update(v, skin, body, leg) {
+      const { chain, control, rest, width, rows, start, weights, hem } = this;
+      const { ring, side } = chain;
+      // The leg edge and the waist are pinned. Intermediate rings blend
+      // motion into the pelvis rather than revolving the hips with a knee.
+      for (let i = 0; i < ring; i++) {
+        const k = i * 21;
+        const q = 10 * (chain.start + chain.last * ring + ((ring + side * (i - ring / 4)) % ring));
+        control[k] = skin[q];
+        control[k + 1] = skin[q + 1];
+        control[k + 2] = skin[q + 2];
+        for (let j = 1; j <= 6; j++) {
+          const d = k + 3 * j;
+          const weight = this.weightsOnLeg[j];
+          const bb = i * 3;
+          for (let l = 0; l < 3; l++) {
+            const neutral =
+              body[l] * this.bind[bb] +
+              body[4 + l] * this.bind[bb + 1] +
+              body[8 + l] * this.bind[bb + 2] +
+              body[12 + l];
+            const moving =
+              leg[l] * rest[k + 3] + leg[4 + l] * rest[k + 4] + leg[8 + l] * rest[k + 5] + leg[12 + l];
+            const basis =
+              j === 1
+                ? neutral
+                : body[12 + l] +
+                  body[l] * rest[d] +
+                  body[4 + l] * rest[d + 1] +
+                  body[8 + l] * rest[d + 2];
+            control[d + l] = basis + (moving - neutral) * weight;
+          }
+        }
+      }
+      for (let j = 0; j <= rows; j++) {
+        const { ids, weights: w } = weights[j];
+        const off = (start + width * j) * 10;
+        for (let i = 0; i < ring; i++) {
+          const k = off + i * 10,
+            a = i * 21;
+          for (let l = 0; l < 3; l++) {
+            const p = a + l;
+            v[k + l] =
+              control[p + ids[0] * 3] * w[0] +
+              control[p + ids[1] * 3] * w[1] +
+              control[p + ids[2] * 3] * w[2] +
+              control[p + ids[3] * 3] * w[3];
+          }
+          if (j > 0) {
+            // The underside compresses on the shaped pad at low speed.
+            const x = Math.abs(v[k]),
+              z = v[k + 2];
+            const pad = 0.685 + Math.max(0, -z - 0.31) * 0.126 - 1.1 * x * x;
+            const dy = pad - v[k + 1];
+            if (dy > -0.01 && x < 0.232) {
+              const taper = 1 - smooth(Math.min(1, Math.max(0, (x - 0.118) / 0.114)));
+              const lift =
+                taper * (dy > 0.01 ? dy : 25 * (dy + 0.01) ** 2) * Math.min(1, j / (rows * 0.34));
+              v[k + 1] += lift;
+              v[k + 2] -= lift * 0.24;
+            }
+          }
+        }
+        v[off + ring * 10] = v[off];
+        v[off + ring * 10 + 1] = v[off + 1];
+        v[off + ring * 10 + 2] = v[off + 2];
+      }
+
+      // Central differences give equal shading on the sewn edges. Use the
+      // real normal of the lower thigh at the join and duplicate only UVs.
+      for (let j = 0; j <= rows; j++) {
+        const off = (start + j * width) * 10;
+        for (let i = 0; i <= ring; i++) {
+          const k = off + i * 10;
+          if (j === 0) {
+            const q = 10 * (chain.start + chain.last * ring + ((ring + side * (i - ring / 4)) % ring));
+            v[k + 3] = skin[q + 3];
+            v[k + 4] = skin[q + 4];
+            v[k + 5] = skin[q + 5];
+            continue;
+          }
+          const left = off + 10 * ((i + ring - 1) % ring),
+            right = off + 10 * ((i + 1) % ring);
+          const prev = k - 10 * width,
+            next = j < rows ? k + 10 * width : k;
+          const x = v[right] - v[left],
+            y = v[right + 1] - v[left + 1],
+            z = v[right + 2] - v[left + 2];
+          const a = v[next] - v[prev],
+            b = v[next + 1] - v[prev + 1],
+            c = v[next + 2] - v[prev + 2];
+          const nx = y * c - z * b,
+            ny = z * a - x * c,
+            nz = x * b - y * a;
+          const inv = side / Math.sqrt(nx * nx + ny * ny + nz * nz);
+          v[k + 3] = nx * inv;
+          v[k + 4] = ny * inv;
+          v[k + 5] = nz * inv;
+          if (j === hem) {
+            const h = 10 * (this.duplicate + i);
+            for (let l = 0; l < 6; l++) v[h + l] = v[k + l];
+          }
+        }
+      }
+    }
+  }
+  tools.Seat = Seat;
+})();

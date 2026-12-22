@@ -34,15 +34,31 @@ SeaRace.motion = (() => {
     b.freeY = y;
     b.airTime = 0;
   }
+  // Evaluate the time derivative of the same wetted patch at fixed x,z.
+  // Its spatial slopes account separately for travelling into a crest.
+  function entryPlane(b, t, wave, water, dt) {
+    const past = SeaRace.weather.waterline(b, t - dt, wave);
+    const rate = (water.surface - past.surface) / dt;
+    return {
+      dx: water.dx,
+      dz: water.dz,
+      rate,
+      pitch: b.trim + Math.atan(water.along),
+      roll: b.bank + Math.atan(water.cross),
+    };
+  }
   function fly(b, t, wave, dt) {
-    const gravity = 15.5;
+    const gravity = SeaRace.hydro.g;
     b.airTime += dt;
     b.freeY += dt * (b.jumpVelocity - 0.5 * gravity * dt);
     b.jumpVelocity -= gravity * dt;
     const raw = SeaRace.weather.waterline(b, t, wave);
     const gap = b.freeY - raw.surface - raw.lift;
     b.jump = Math.max(0.001, gap);
-    if (gap > 0 || b.jumpVelocity > 0) return false;
+    const low =
+      0.69 * Math.abs(b.trim + Math.atan(raw.along)) + 0.37 * Math.abs(b.bank + Math.atan(raw.cross));
+    if (gap > Math.min(0.28, low) || b.jumpVelocity > 0) return false;
+    b.entry = entryPlane(b, t, wave, raw, dt);
     b.freeY = null;
     return true;
   }
@@ -53,7 +69,7 @@ SeaRace.motion = (() => {
     const air = b.freeY != null;
     const deck = b.onRamp;
     let centre = water.y;
-    let pitch = water.pitch;
+    let pitch = water.pitch - 0.0032 * clamp(b.acceleration || 0, -16, 16) + (b.kickPitch || 0);
     if (air) {
       // Hold the launch attitude, then level the bow before the first
       // contact. Follow the trajectory without transferring high frequency
@@ -72,7 +88,7 @@ SeaRace.motion = (() => {
     }
     spring(b, "hullY", "heave", centre, 27, 0.91, 158, dt);
     spring(b, "trim", "pitchRate", pitch, deck ? 27 : 19, 0.99, 32, dt);
-    spring(b, "bank", "bankRate", water.roll, 17, 0.94, 24, dt);
+    spring(b, "bank", "bankRate", water.roll + (b.kickRoll || 0), 17, 0.94, 24, dt);
 
     // Independent long-travel chase boom. The same solved motion is
     // interpolated at 30, 60 or 144 Hz and when scrubbing a replay.

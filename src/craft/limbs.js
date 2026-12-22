@@ -102,7 +102,7 @@
     });
   }
 
-  function build(arm, side, suit, detail, start, edge) {
+  function build(arm, side, suit, detail, start, edge, tailored) {
     const ring = detail ? (arm ? 32 : 40) : 20;
     const bend = detail ? 12 : 8;
     const lower = detail ? (arm ? 23 : 20) : arm ? 14 : 13;
@@ -110,7 +110,8 @@
     const last = lower + bend + upper;
     const distal = arm ? forearm : shin,
       proximal = arm ? upperArm : thigh;
-    const top = arm ? 393 : suit === 8 ? 203 : 367;
+    const top = arm ? 393 : suit === 8 ? 203 : tailored ? 258 : 367;
+    const covered = suit < (arm ? 7 : 8);
     const rows = [];
     for (let j = 0; j <= last; j++) {
       if (j <= lower) rows.push(sample(distal, distal.at(-1)[0] * (1 - j / lower)));
@@ -121,10 +122,31 @@
         rows.push(sample(proximal, top * f * (1 + (arm ? 0.68 : 0.24) * (1 - f))));
       }
     }
+    // A fitted wetsuit follows the same hinge arc as bare skin. The extra
+    // thickness is part of the continuous profile even at full flexion.
+    if (tailored && covered) {
+      for (let j = 0; j < rows.length; j++) {
+        const row = rows[j];
+        if (!row) continue;
+        const upper = j > lower;
+        const d = row[0];
+        const cuff = upper ? 1 : 1 - smooth(arm ? 0.254 : 0.314, arm ? 0.34 : 0.408, d);
+        const outer = arm ? 0.0058 + 0.0034 * (upper ? smooth(0.205, 0.31, d) : 0) : 0.005;
+        const pleat =
+          0.0018 * Math.cos(188 * d) * smooth(0.012, 0.065, d) * (1 - smooth(0.071, 0.125, d));
+        const bulk = (outer + pleat) * cuff * (upper && arm ? 1 - smooth(0.359, 0.399, d) : 1);
+        for (let l = 1; l < 4; l++) row[l] += bulk;
+      }
+    }
     const spokes = Array.from({ length: ring }, (_, i) => {
       const angle = (Math.PI * 2 * i) / ring;
       const spoke = { cos: Math.cos(angle), sin: Math.sin(angle) };
-      if (!arm) {
+      if (!arm && tailored) {
+        const d = suit === 8 ? 0.008 * side * spoke.sin - 0.009 * spoke.cos : 0;
+        spoke.x = (suit === 8 ? 0.099 : covered ? 0.107 : 0.102) * spoke.sin;
+        spoke.z = (suit === 8 ? 0.105 : covered ? 0.112 : 0.107) * spoke.cos + 0.003;
+        spoke.y = top * 0.001 + d;
+      } else if (!arm) {
         // Follow the actual diagonal cloth hem, including intermediate
         // samples on its straight edges at the higher resolution.
         const a = (i * 20) / ring,
@@ -141,6 +163,7 @@
     return {
       arm,
       side,
+      covered,
       start,
       ring,
       last,
@@ -434,19 +457,21 @@
   }
 
   class SkinRig {
-    constructor(parts, suit, detail) {
+    constructor(parts, suit, detail, tailored = false) {
       this.chains = [];
       let count = 0,
         size = 0;
-      const end = suit === 7 ? 8 : suit === 8 || suit === 9 ? 12 : 4;
+      const end = tailored ? 12 : suit === 7 ? 8 : suit === 8 || suit === 9 ? 12 : 4;
       for (let slot = 4; slot < end; slot += 2) {
         const arm = slot < 8,
           side = slot % 4 === 0 ? 1 : -1;
         const upper = parts[slot],
           lower = parts[slot + 1];
-        removeSkinFaces(upper);
-        removeSkinFaces(lower);
-        const chain = build(arm, side, suit, detail, count, upper.vertices);
+        if (!tailored || (arm && suit >= 7)) {
+          removeSkinFaces(upper);
+          removeSkinFaces(lower);
+        }
+        const chain = build(arm, side, suit, detail, count, upper.vertices, tailored);
         count += chain.count;
         size += 6 * (chain.count - 2);
         this.chains.push(chain);

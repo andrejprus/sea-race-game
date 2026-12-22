@@ -206,6 +206,10 @@ SeaRace.fleet = (() => {
     const extra = 9.5 + boost * 1.35 + (type === 4 ? 1.65 : 0);
     const burn = 0.37 - boost * 0.035 - (type === 3 ? 0.029 : 0);
     return {
+      // Loaded dimensions include the rider and a typical racing fuel load.
+      mass: [408, 377, 444, 391, 404][type] + series * 5 + engine * 2 + pump - exhaust,
+      length: [3.515, 3.333, 3.67][id % 3],
+      beam: [1.33, 1.386, 1.262][id % 3],
       top,
       thrust,
       grip,

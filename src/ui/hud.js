@@ -210,11 +210,13 @@ SeaRace.ui = (() => {
         this.drift,
         r.jump > 0.049
           ? `↑ ${r.jump.toFixed(1)} м`
-          : r.drift > 0.46
-            ? "Занос"
-            : r.turbo > 0.2
-              ? "Турбо"
-              : "",
+          : r.reverse
+            ? "Реверс"
+            : r.drift > 0.46
+              ? `Занос ${Math.round((Math.abs(deltaAngle(r.yaw, Math.atan2(r.vx, r.vz))) * 180) / Math.PI)}°`
+              : r.turbo > 0.2
+                ? "Турбо"
+                : "",
       );
       if (this.infoTime > s.clock) return;
       this.infoTime = s.clock + 0.062;

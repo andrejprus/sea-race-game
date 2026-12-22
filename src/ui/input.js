@@ -28,10 +28,7 @@ SeaRace.Input = (() => {
     KeyV: "reel",
   };
   const edge = (name) => name === "jump" || name === "recover";
-  const editable = (el) =>
-    el instanceof HTMLInputElement ||
-    el instanceof HTMLSelectElement ||
-    el instanceof HTMLTextAreaElement;
+  const editable = (el) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
   class Input {
     constructor(action, active, unlock) {
       this.action = action;
@@ -95,17 +92,25 @@ SeaRace.Input = (() => {
     }
     focus(step) {
       const scope = document.querySelector("dialog[open]") || document;
-      const items = [
-        ...scope.querySelectorAll("button:not(:disabled), select:not(:disabled), input:not(:disabled)"),
-      ].filter((e) => !e.closest("[inert]") && e.getClientRects().length);
+      if (scope.matches?.(".race-options")) {
+        const choices = [...scope.querySelectorAll("[data-choice]")];
+        const i = choices.indexOf(document.activeElement);
+        choices[(i + choices.length + step) % choices.length]?.focus();
+        return;
+      }
+      const items = [...scope.querySelectorAll("button:not(:disabled), input:not(:disabled)")].filter(
+        (e) => !e.closest("[inert]") && e.getClientRects().length,
+      );
       let i = items.indexOf(document.activeElement);
       if (i < 0) i = step > 0 ? -1 : 0;
       items[(i + items.length + step) % items.length]?.focus();
     }
     adjust(el, direction) {
-      if (el instanceof HTMLSelectElement) {
-        el.selectedIndex = (el.selectedIndex + el.length + direction) % el.length;
-      } else if (el instanceof HTMLInputElement && el.type === "range") {
+      if (el?.matches(".setting-choice")) {
+        el.dispatchEvent(new CustomEvent("cyclechoice", { bubbles: true, detail: direction }));
+        return true;
+      }
+      if (el instanceof HTMLInputElement && el.type === "range") {
         if (direction < 0) el.stepDown();
         else el.stepUp();
       } else return false;

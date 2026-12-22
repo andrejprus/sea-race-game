@@ -35,7 +35,7 @@ SeaRace.shaders.solidVertex = `
     n=mat3(model)*normal;
     material=int(kind+.5);
     albedo=customized(material);
-    local=material>=16&&material<=18?color:position;
+    local=(material>=16&&material<=18)||material==22?color:position;
     float motion=sin(t*2.7+dot(p.xz,vec2(.6,.32))+p.y*1.13);
     if(material==6) p.xz+=wind*.0038*motion*smoothstep(0.,4.,p.y);
     if(material==14) p.xz+=vec2(.13,.065)*motion;
@@ -51,7 +51,8 @@ SeaRace.shaders.solidFragment =
   flat in int material;
   uniform bool mirror,ghost,studio,graphics;
   uniform int region,finish;
-  uniform sampler2D designs,floorMap,faceMap,diagnostics;
+  uniform sampler2D designs,floorMap,faceMap,diagnostics,clothMap;
+  uniform vec3 suitColor;
   uniform mat4 reflectionVP;
   uniform vec3 neon;
   vec3 decal(vec3 rgb) {
@@ -109,7 +110,27 @@ SeaRace.shaders.solidFragment =
       result=vec4(studio?face:haze(face,p),1.);
       return;
     }
-    if(material==16) {
+    if(material==20) {
+      gloss=.055;
+      exponent=54.;
+    }else if(material==21||material==22) {
+      vec2 uv=vec2(local.x+.47*local.z,local.y+.64*local.z);
+      if(material==22) {
+        vec4 panel=texture(clothMap,local.xy);
+        c=mix(suitColor,panel.rgb,panel.a)*local.z;
+        uv=local.xy;
+      }
+      // The weave disappears below its projected sampling limit. Cloth is
+      // rough under glancing light, even when the spray makes it glisten.
+      vec2 thread=vec2(uv.x+uv.y,uv.y-uv.x)*1190.;
+      float visible=1.-smoothstep(1.7,4.2,max(fwidth(thread.x),fwidth(thread.y)));
+      vec3 pile=texture(noiseMap,uv*2.39).rgb-.5;
+      float textile=sin(thread.x)*sin(thread.y)*visible;
+      c*=.989+.083*textile+.112*pile.g;
+      N=normalize(N+.094*pile+textile*vec3(.034,.009,.041));
+      gloss=.046+RAIN*.046;
+      exponent=12.;
+    }else if(material==16) {
       c=vec3(.044,.075,.119);
       emission=.3;
     }else if(material==1||material==7||material==9||material==11) {
@@ -222,6 +243,15 @@ SeaRace.shaders.solidFragment =
         emission+=.15;
       }
     }
+    if(material==20){
+      float wrap=smoothstep(-.65,.91,dot(N,sun));
+      vec3 bounce=mix(vec3(.71,.61,.535),vec3(.425,.49,.59),NIGHT);
+      vec3 soft=bounce+sunColor*(.23+.24*visible)*wrap*sunStrength;
+      diffuse=mix(diffuse,soft,.71)+vec3(.078,.039,.017)*max(0.,-dot(N,sun));
+    }
+    if(material==21||material==22){
+      diffuse+=vec3(.136,.129,.114);
+    }
     float fresnel=pow(1.-facing,3.8);
     float baseReflect=material==4?.61:(material==8?.42:.038);
     if(enamel){
@@ -231,6 +261,10 @@ SeaRace.shaders.solidFragment =
     vec3 color=mix(c*diffuse,reflected,gloss*(baseReflect+(1.-baseReflect)*fresnel));
     color+=sunColor*pow(spec,exponent)*gloss*visible*sunStrength*1.2;
     color+=c*emission;
+    if(material==21||material==22) {
+      float velvet=pow(1.-facing,2.4);
+      color+=vec3(.103,.134,.18)*velvet*(.71+.29*N.y);
+    }
     if(region==4&&material==0){
       // Soft warm bounce on the face even when the helmet shades it.
       color+=c*vec3(.29,.215,.158)*(.8+.2*N.y);
@@ -251,7 +285,7 @@ SeaRace.shaders.solidFragment =
     if(studio){
       if(material==5)color+=c*.53;
       if(region>0&&region<=5){
-        color+=pow(1.-facing,3.)*mix(vec3(.52,.23,.09),vec3(.08,.51,.73),smoothstep(-.26,.26,N.x));
+        color+=(material>=20?.38:1.)*pow(1.-facing,3.)*mix(vec3(.52,.23,.09),vec3(.08,.51,.73),smoothstep(-.26,.26,N.x));
         if(material==2||material==4||material==8)color+=reflected*gloss*.155;
       }
       if(p.y<.56){

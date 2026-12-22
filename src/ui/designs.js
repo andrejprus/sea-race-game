@@ -79,7 +79,7 @@ SeaRace.Designs = (() => {
       const selected = this.look.colors[this.zone];
       const number =
         this.zone === "suit"
-          ? `<label class="row shirt-id">Номер на жилете<input type="text" inputmode="numeric" pattern="[0-9]{2}" maxlength="2" data-design="jersey" value="${SeaRace.ui.two(this.look.jersey)}"></label>`
+          ? `<label class="row shirt-id">Номер на жилете<input type="text" autocomplete="off" spellcheck="false" inputmode="numeric" pattern="[0-9]{2}" maxlength="2" data-design="jersey" value="${SeaRace.ui.two(this.look.jersey)}"></label>`
           : "";
       return `<h3>Зона окраски</h3>${choose("zone", zones, this.zone)}
         ${number}
@@ -111,7 +111,7 @@ SeaRace.Designs = (() => {
           <button data-action="move" data-value="1" aria-label="Слой выше" ${this.index === layers.length - 1 ? "disabled" : ""}>${icon("up", 16)}</button>
           <button data-action="duplicate" ${full}>Копия</button><button data-action="delete">Удалить</button></div>
           <div class="split-row">${SeaRace.Pickers.trigger("type", d.type)}${SeaRace.Pickers.trigger("area", d.area)}</div>
-          ${["text", "number"].includes(d.type) ? `<label class="row">${shapes[d.type]}<input aria-label="Текст наклейки" maxlength="${d.type === "text" ? 12 : 3}" data-design="text" type="text" value="${d.text}"></label>` : ""}
+          ${["text", "number"].includes(d.type) ? `<label class="row">${shapes[d.type]}<input aria-label="Текст наклейки" maxlength="${d.type === "text" ? 12 : 3}" data-design="text" type="text" autocomplete="off" spellcheck="false" value="${d.text}"></label>` : ""}
           ${SeaRace.Pickers.trigger("ink", d.color)}
           ${input("x", "По горизонтали", -100, 100, d.x)}
           ${input("y", "По вертикали", -100, 100, d.y)}

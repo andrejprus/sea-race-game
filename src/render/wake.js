@@ -161,9 +161,11 @@ SeaRace.WakeSystem = (() => {
         const distance = jet.z - rnd() * 0.085;
         const x = b.x + fx * distance - fz * lateral - b.vx * offset;
         const z = b.z + fz * distance + fx * lateral - b.vz * offset;
-        const back = 6.7 + 5.6 * power + rnd() * 6.2 + 9.7 * turbo;
+        const pressure = (b.jet ?? 1) * (1 - (b.bucket || 0));
+        const deflect = b.nozzle ?? 0;
+        const back = (6.7 + 5.6 * power + rnd() * 6.2 + 9.7 * turbo) * (0.17 + 0.83 * pressure);
         const plume = power * (0.81 + 0.35 * turbo);
-        const outward = (rnd() - 0.5) * 3.2 * plume + outlet * 2.7;
+        const outward = (rnd() - 0.5) * 3.2 * plume + outlet * 2.7 + Math.sin(deflect) * back;
         const up = 0.21 + rnd() * 1.97 * plume + 0.34 * turbo;
         this.spawn(
           x,
@@ -221,7 +223,7 @@ SeaRace.WakeSystem = (() => {
         const spray = i % 3 !== 0;
         const outward = 2 + rnd() * (6 + b.impact * 6);
         const mist = rnd() < 0.51;
-        const up = 0.9 + rnd() * (4.4 + b.impact * (spray ? 9 : 6.4));
+        const up = 0.9 + rnd() * (4.4 + b.impact * (spray ? 7.4 : 5.2));
         const side = (i % 2 ? -1 : 1) * (0.74 + 0.26 * rnd());
         const ahead = 2.68 * rnd() - 1.6;
         const x = spray ? -fz * side : dx;
@@ -285,7 +287,7 @@ SeaRace.WakeSystem = (() => {
       const drag = (1 - Math.exp(-1.72 * age)) / 1.72;
       return [
         data[i] + data[i + 4] * drag + windX * (age - drag) * 0.37,
-        data[i + 1] + data[i + 5] * age - 7.5 * age * age,
+        data[i + 1] + data[i + 5] * age - 4.903325 * age * age,
         data[i + 2] + data[i + 6] * drag + windZ * (age - drag) * 0.37,
       ];
     }

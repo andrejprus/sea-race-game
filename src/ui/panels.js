@@ -2,21 +2,13 @@
 
 SeaRace.Panels = (() => {
   const { seconds, number, two, map, byId, paint } = SeaRace.ui;
-  const { cups, racers, points, vehicles, difficulties, standings } = SeaRace.profile;
+  const { cups, racers, points, vehicles, standings } = SeaRace.profile;
   const { icon } = SeaRace;
   const actions = (key, label, glyph, primary = false, value = "") =>
     `<button class="action ${primary ? "primary" : ""}" data-action="${key}" data-value="${value}">${glyph ? icon(glyph) : ""}${label}${primary ? icon("next") : ""}</button>`;
   const sub = (key, label, glyph, value = "") =>
     `<button class="text-button" data-action="${key}" data-value="${value}">${icon(glyph, 19)}${label}</button>`;
-  const options = (list, current) =>
-    Object.entries(list)
-      .map(
-        ([id, name]) =>
-          `<option value="${id}" ${String(current) === id ? "selected" : ""}>${name}</option>`,
-      )
-      .join("");
-  const pick = (key, label, list, current) =>
-    `<label class="row"><span>${label}</span><select data-option="${key}">${options(list, current)}</select></label>`;
+  const pick = SeaRace.Choices.trigger;
   const check = (key, label, on) =>
     `<label class="row"><span>${label}</span><input type="checkbox" class="switch" data-option="${key}" ${on ? "checked" : ""}></label>`;
   const credits = (amount) => `<span class="credits">${number(amount)} <span>CR</span></span>`;
@@ -44,7 +36,7 @@ SeaRace.Panels = (() => {
     `<div class="stat"><strong>${value}</strong><span>${label}</span></div>`;
   const statGrid = (items) =>
     `<div class="stat-grid">${items.map(([a, b]) => stat(a, b)).join("")}</div>`;
-  const level = (p) => pick("difficulty", "Сложность", difficulties, p.settings.difficulty);
+  const level = (p) => pick("difficulty", p.settings.difficulty);
   function details(config) {
     const tr = SeaRace.tracks[config.index];
     const w = SeaRace.weather.presets[config.weather];
@@ -93,6 +85,7 @@ SeaRace.Panels = (() => {
         ? "showcase"
         : "centered";
       this.panel.innerHTML = this[screen]();
+      this.panel.querySelectorAll('input[type="range"]').forEach(SeaRace.Choices.range);
       const route = byId("route");
       if (route && this.app.preview) {
         const tr = this.app.preview.track;
@@ -174,18 +167,14 @@ SeaRace.Panels = (() => {
     setup(trial) {
       const p = this.p,
         c = this.app.config();
-      const choices = SeaRace.tracks.map((t, i) => two(i + 1) + "  " + t.name);
-      const weather = Object.fromEntries(
-        Object.entries(SeaRace.weather.presets).map(([k, v]) => [k, v.name]),
-      );
       const record = p.record(c);
       const selector = `<div class="pager route-picker"><button data-action="track" data-value="-1" aria-label="Предыдущая трасса">${icon("left")}</button>
-        <select aria-label="Трасса" data-option="index">${options(choices, c.index)}</select>
+        ${pick("index", c.index)}
         <button data-action="track" data-value="1" aria-label="Следующая трасса">${icon("right")}</button></div>`;
       const course =
         selector +
         details(c) +
-        pick("weather", "Погода", weather, c.weather) +
+        pick("weather", c.weather) +
         check("reverse", "Обратный маршрут", c.reverse);
       if (c.mode === "demo") {
         const prev = this.app.drives.get(c);
@@ -203,9 +192,7 @@ SeaRace.Panels = (() => {
       }
       const body =
         course +
-        (trial
-          ? check("ghost", "Призрак рекорда", p.settings.ghost)
-          : pick("laps", "Круги", { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 7: 7 }, c.laps)) +
+        (trial ? check("ghost", "Призрак рекорда", p.settings.ghost) : pick("laps", c.laps)) +
         level(p) +
         tasks(p, c) +
         equipment(p) +
@@ -343,11 +330,11 @@ SeaRace.Panels = (() => {
     settings() {
       const p = this.p,
         s = p.settings;
-      const body = `<h3>Изображение</h3>${pick("quality", "Графика", { auto: "Авто", low: "Экономная", medium: "Средняя", high: "Высокая", ultra: "Ультра" }, s.quality)}
-        ${pick("camera", "Камера", ["Обычная", "Ближняя", "Дальняя"], s.camera)}
+      const body = `<h3>Изображение</h3>${pick("quality", s.quality)}
+        ${pick("camera", s.camera)}
         ${check("reduced", "Меньше движения", s.reduced)}${check("fps", "Показывать FPS", s.fps)}
         <h3>Звук</h3>${check("sound", "Звуки игры", s.sound)}${check("music", "Музыка", s.music)}
-        <label class="row">Громкость<input type="range" min="0" max="100" step="1" value="${Math.round(100 * s.volume)}" data-option="volume"></label>
+        <label class="row loudness"><span>Громкость</span><output>${Math.round(100 * s.volume)}%</output><input type="range" min="0" max="100" step="1" value="${Math.round(100 * s.volume)}" data-option="volume"></label>
         <h3>Гонка</h3>${!this.app.session ? level(p) : ""}${check("ghost", "Призрак рекорда", s.ghost)}
         <p class="small">${this.app.renderer?.name || "Режим графики выбирается при первом заезде"}</p>${notice(p)}`;
       return frame("Настройки", body, "", actions("back", "Готово", "check", true));
@@ -355,7 +342,7 @@ SeaRace.Panels = (() => {
     help() {
       const keys = [
         ["Газ", "W / ↑", "RT"],
-        ["Тормоз", "S / ↓", "LT"],
+        ["Тормоз и задний ход", "S / ↓", "LT"],
         ["Руль", "A D / ← →", "Стик"],
         ["Прыжок", "Пробел", "A"],
         ["Турбо", "Shift", "RB"],
@@ -378,6 +365,8 @@ SeaRace.Panels = (() => {
       return frame(
         "Управление",
         `<p>Держи газ и проходи между оранжевыми буями. Начинай поворот до стрелки. Чтобы сорвать корму, поверни и коротко нажми тормоз. Выравнивай курс встречным рулём.</p>
+        <p>Под тягой водомёт быстрее разворачивает нос. После остановки отпусти тормоз и нажми снова, чтобы сдать назад. Угол заноса показан над спидометром.</p>
+        <p>На трамплин заходи прямо. В полёте струя не толкает корпус. Перед касанием выровняй нос по направлению движения, чтобы сохранить скорость.</p>
         <p>Занос заряжает турбо. На прямой удерживай газ вместе с ускорителем. Для прыжка разгонись до 19 км/ч.</p>
         <p>Проходи между бирюзовыми стойками с молнией, чтобы пополнить турбо на 27%. Чистый круг засчитывается без контактов, выезда за буи и возврата на трассу. В заезде на время действует только обычная зарядка.</p>
         <p>Нажми V, чтобы остановиться и посмотреть последние 20 секунд. Вращай камеру мышью или пальцем. «Снимок» сохраняет PNG без интерфейса.</p>
@@ -414,16 +403,23 @@ SeaRace.Panels = (() => {
     }
     updates() {
       const entries = SeaRace.updates
-        .map(({ date, title, changes }, i) => {
+        .map(({ date, sections }, i) => {
           const when = new Date(date + "T12:00:00Z").toLocaleDateString("ru-RU", {
             day: "numeric",
             month: "long",
             year: "numeric",
             timeZone: "UTC",
           });
-          return `<article><div class="update-meta"><time datetime="${date}">${when}</time>${i === 0 ? "<b>Новое</b>" : ""}</div>
-            <h3>${title}</h3>
-            <ul>${changes.map((change) => `<li>${change}</li>`).join("")}</ul></article>`;
+          const topics = sections
+            .map(
+              ({ title, changes }) => `<section>
+              <h3>${title}</h3>
+              <ul>${changes.map((change) => `<li>${change}</li>`).join("")}</ul>
+            </section>`,
+            )
+            .join("");
+          return `<article aria-labelledby="day-${date}"><div class="update-meta" id="day-${date}"><time datetime="${date}">${when}</time>${i === 0 ? "<b>Новое</b>" : ""}</div>
+            ${topics}</article>`;
         })
         .join("");
       return frame(

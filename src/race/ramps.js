@@ -63,12 +63,14 @@ SeaRace.ramps = (() => {
   function detach(b, race, bump, edge) {
     const p = b.onRamp;
     const through = b.vx * p.fx + b.vz * p.fz;
-    const up = edge ? 0.5 : Math.min(11.25, Math.max(1.3, through * 0.309) + (bump ? 1.5 : 0));
-    // Redirect forward momentum along the lip, then let inertia and gravity
-    // take over. Falling off the side gives no upward spring.
-    const retain = edge ? 1 : 0.958;
-    b.vx *= retain;
-    b.vz *= retain;
+    const angle = slope(1);
+    // Convert motion along the deck to a ballistic world velocity.
+    // The lateral component is unaffected by the incline.
+    const up = edge ? 0 : Math.max(0.4, through * Math.sin(angle)) + (bump ? 1.05 : 0);
+    const loss = edge ? 0 : through * (1 - Math.cos(angle));
+    b.vx -= p.fx * loss;
+    b.vz -= p.fz * loss;
+    b.speed = Math.hypot(b.vx, b.vz);
     b.jump = Math.max(0.012, b.deck);
     b.jumpVelocity = up;
     globalThis.SeaRace.motion?.launch(b, b.launchY);
@@ -120,7 +122,7 @@ SeaRace.ramps = (() => {
         detach(b, race, b.kickUntil >= race.time, false);
         return;
       }
-      const drag = (1.9 + u * 1.6) * dt;
+      const drag = (SeaRace.hydro.g * Math.sin(slope(u)) + 0.58 * Math.sign(speed)) * dt;
       b.vx -= drag * p.fx;
       b.vz -= drag * p.fz;
       // Let the ski roll back down a ramp after the throttle is released.

@@ -231,3 +231,45 @@
 > peredelaj ctob gonka byla maksimalno realisticnaja kak v realnom mire, realisticnaja fizika, vo vsex vsex momentax upravlenija, sdelaj plan, obnovi plan, nacni rabotu
 
 Обновить PLAN.md и начать реализацию. Охватить все действия игрока, тягу, поворот, занос, торможение, волны, полёт, посадку и контакты. Проверить на всей линейке техники, на заездах с соперниками, в повторе и при разной частоте экрана. Отдельно указать упрощения игрового расчёта.
+
+## Общая дата для всех изменений за день
+
+> sdelaj pravilo ctob v changeloge ne bylo dublikaty daty, esli izmenenija sdelanye v odin den to puskaj obnovlenija budut zapisivatsia tolko konkretnogo dnia, a ne delat vyvod neskolkix raz odnoj i toj ze daty
+
+> sdelaj pravilo ctob v changeloge ne bylo dublikaty daty, esli izmenenija sdelanye v odin den to puskaj obnovlenija budut zapisivatsia tolko konkretnogo dnia, a ne delat vyvod neskolkix raz odnoj i toj ze daty, isprav teperesnij changelog
+
+> sdelaj pravilo ctob v changeloge ne bylo dublikaty daty, esli izmenenija sdelanye v odin den to puskaj obnovlenija budut zapisivatsia tolko konkretnogo dnia, a ne delat vyvod neskolkix raz odnoj i toj ze daty, isprav teperesnij changelog, obnovi plan raboty
+
+Закрепить правило в проекте и плане. Объединить все текущие записи с одной датой без потери текста, в файле, данных и меню выводить заголовок даты ровно один раз, следующие изменения добавлять под него автоматически. Проверить повторное добавление, переход к следующему календарному дню и отсутствие дубликатов.
+
+## Посадка и фактура экипировки
+
+> sdelaj ekiperovku namnogo detalizirovanuju, ctob odezda byla odezdoj, a telo bylo by telom, ctob figura u celoveka byla estestvenoj, plavnoj, krasivoj
+
+Обновить форму и материалы экипировки, различать ткань, эластичные вставки, швы, фурнитуру, защиту и кожу. Устранить обрезанные нашивки и угловатые стыки, проверить естественность силуэта, детали на крупных планах, отсутствие щелей при движении и работу на обеих системах отрисовки.
+
+## Плавность главного меню
+
+> sdelaj animaciju v glavnom meniu - namnogo plavneje, sejcias vsio diorgaetsia pri navodke i pri nazatije, sdelaj miagije perexody, miagkie navodki, sdelaj ten', sdelaj vsio krasiveje cem sejcias, sejcias vsio grubo
+
+Смягчить появление меню и переходы по нажатию, наводку, отвод курсора, тени и подсветку. Проверить быстрые перемещения на границе кнопки, удержание, клавиатуру и касания, переход на другие экраны, возврат, небольшие экраны и режим сокращённого движения.
+
+## Видимость гонщицы при примерке
+
+> sdelaj tak cto, esli ja vyberaju kakijeto elementy na pilote, to nelzia ubrat pilota, esli u menia otkrytye mesta naprimer kak kostium ili shlem ili ctoto esio drugoje, ctob eta knopka propala
+
+При работе с элементами пилота всегда показывать гонщицу и скрывать переключатель её видимости. Проверить все категории экипировки, выбор образа, цвета и номера на пилоте, возврат из тест-драйва и сохранение возможности убрать гонщицу при осмотре корпуса.
+
+## Вид из окна гаража
+
+> sdelaj v garaze gde nibud okno, i ctob bylo ctonibud vidno cerez okno
+
+Встроить в одну из стен мастерской окно с видимой внешней сценой. Сохранить расположение аппаратуры, надписи и доступ к осмотру модели, проверить ракурсы при вращении и оба способа отрисовки.
+
+## Тридцать готовых стилей
+
+> sejcias gotovyx stilej v garaze tolko 10, sdelaj 30
+
+> sejcias gotovyx stilej v garaze tolko 10, sdelaj 30 i vse za raznuju summu deneg
+
+В гараже нужны 30 разных готовых оформлений с уникальными положительными ценами в игровых кредитах. Сохранить первые десять рисунков, возможность примерки, ручной настройки и ранее сохранённые расцветки. Проверить покупку, баланс, нехватку средств, повторное применение, сохранение после перезапуска и маленькие экраны.

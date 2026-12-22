@@ -72,7 +72,7 @@ SeaRace.Garage = (() => {
       this.item = "outfit";
       this.studio = new SeaRace.HelmetStudio(this.p);
       this.outfit = 0;
-      this.rider = false;
+      this.showRider = false;
       this.orbit = new SeaRace.Orbit();
       this.designs = new SeaRace.Designs(this.p, this.orbit);
       this.time = 0;
@@ -99,6 +99,14 @@ SeaRace.Garage = (() => {
     }
     get equipped() {
       return this.p.data.wardrobe.equipped;
+    }
+    // Garment previews always need their model. Keep the optional showroom
+    // preference separate so fitting never hides the object being edited.
+    get requiresRider() {
+      return this.tab === "gear" || (this.tab === "paint" && this.designs.withRider);
+    }
+    get rider() {
+      return this.requiresRider || this.showRider;
     }
     get fitting() {
       return this.tab === "gear" && this.item === "outfit";
@@ -167,7 +175,6 @@ SeaRace.Garage = (() => {
       if (this.tab === "parts") aim = this.slot;
       if (this.tab === "gear") aim = this.item === "suit" && this.level >= 6 ? "outfit" : this.item;
       if (this.designing) aim = this.designs.target(this.tab);
-      this.rider = this.tab === "gear" || (this.tab === "paint" && this.designs.withRider);
       this.orbit.mark(aim);
     }
     navigate(tab) {
@@ -332,7 +339,8 @@ SeaRace.Garage = (() => {
           this.target();
           break;
         case "rider":
-          this.rider = !this.rider;
+          if (this.requiresRider) return;
+          this.showRider = !this.showRider;
           this.orbit.mark(this.rider ? "rider" : "model");
           break;
         default:
@@ -358,7 +366,7 @@ SeaRace.Garage = (() => {
       const classes = fleet.classes
         .map(
           (name, i) =>
-            `<button class="${i === selected.series ? "picked" : ""}" data-action="series" data-value="${i}" title="${name}">${two(i + 1)}</button>`,
+            `<button class="${i === selected.series ? "picked" : ""}" data-action="series" data-value="${i}" data-hint="${name}" aria-label="${two(i + 1)} · ${name}">${two(i + 1)}</button>`,
         )
         .join("");
       const rows = vehicles
@@ -498,7 +506,7 @@ SeaRace.Garage = (() => {
           : !this.p.persistent
             ? "Прогресс сохранится только до закрытия страницы."
             : "";
-      const drive = `<button class="drive" data-action="testDrive" aria-label="Тест-драйв" title="Бесплатный тест-драйв">${icon("flag", 18)}Тест-драйв</button>`;
+      const drive = `<button class="drive" data-action="testDrive" aria-label="Тест-драйв" data-hint="Бесплатный тест-драйв">${icon("flag", 18)}Тест-драйв</button>`;
       return (
         (warning ? `<p class="warning">${warning}</p>` : "") +
         `<div class="buybar">${drive}${main}</div>`
@@ -525,7 +533,7 @@ SeaRace.Garage = (() => {
             : this.parts(this.tab === "gear");
       const open = this.tab === "models";
       const controller = (act, name, symbol, value = "") =>
-        `<button class="tool" aria-label="${name}" title="${name}" data-action="${act}" data-value="${value}">${symbol}</button>`;
+        `<button class="tool" aria-label="${name}" data-hint="${name}" data-action="${act}" data-value="${value}">${symbol}</button>`;
       this.el.innerHTML = `<aside class="counter" ${this.confirm ? "inert" : ""}>
         <header><button class="tool" aria-label="Назад" data-action="back">${icon("back", 19)}</button>
           <div><div class="eyebrow">Мой гараж · ${Object.keys(p.data.garage).length} / ${vehicles.length}</div><h2 id="heading">${m.name}</h2></div>
@@ -542,7 +550,7 @@ SeaRace.Garage = (() => {
           ${open ? chevron(false, "cycle") : ""}
         </div>
         <div class="orbit-tools">
-          ${controller("rider", this.rider ? "Скрыть гонщицу" : "Показать гонщицу", this.rider ? "Без пилота" : "С пилотом")}
+          ${this.requiresRider ? "" : controller("rider", this.rider ? "Скрыть гонщицу" : "Показать гонщицу", this.rider ? "Без пилота" : "С пилотом")}
           ${controller("zoom", "Отдалить", "−", 1.14)}
           ${controller("zoom", "Приблизить", "+", 0.87)}
           ${controller("rotate", "Вращать модель", icon("replay", 20))}
@@ -567,6 +575,7 @@ SeaRace.Garage = (() => {
         .querySelector('[data-action="telemetry"]')
         ?.setAttribute("aria-pressed", this.orbit.key === "telemetry");
       this.designs.icons(this.el);
+      this.el.querySelectorAll('input[type="range"]').forEach(SeaRace.Choices.range);
       if (this.confirm) {
         this.el.querySelector(".save-dialog .primary").focus({ preventScroll: true });
       } else if (refocus) {

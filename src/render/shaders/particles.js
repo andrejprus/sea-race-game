@@ -19,9 +19,9 @@ SeaRace.shaders.sprayVertex = `
     }
     float drag=(1.-exp(-1.72*age))/1.72;
     vec2 xz=birth.xz+velocity.xz*drag+wind*(age-drag)*.37;
-    float y=birth.y+age*velocity.y-7.5*age*age;
+    float y=birth.y+age*velocity.y-4.903325*age*age;
     gl_Position=VP*vec4(xz.x,y,xz.y,1.);
-    vec3 speed=vec3(velocity.x*exp(-1.72*age),velocity.y-15.*age,velocity.z*exp(-1.72*age));
+    vec3 speed=vec3(velocity.x*exp(-1.72*age),velocity.y-9.80665*age,velocity.z*exp(-1.72*age));
     vec4 delta=VP*vec4(speed,.0);
     vec2 motion=delta.xy-gl_Position.xy/gl_Position.w*delta.w;
     heading=normalize(vec2(motion.x,-motion.y)+vec2(.0001));

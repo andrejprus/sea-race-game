@@ -172,7 +172,7 @@ SeaRace.AudioEngine = class AudioEngine {
     const active = session && !session.paused && !session.finished;
     const p = session?.player;
     const v = active ? p.speed / 40 : 0;
-    const rev = active ? input.throttle : 0;
+    const rev = active ? (p.rpm ?? input.throttle) : 0;
     const level = active ? 0.048 + 0.098 * v + 0.038 * rev : 0;
     // Each muffler changes resonance and the harmonic balance. The motor's
     // fundamental still follows load, so a rev rises when the jet leaves water.
@@ -180,7 +180,7 @@ SeaRace.AudioEngine = class AudioEngine {
     const tuning = [1, 1.05, 0.95, 0.89, 1.09, 0.92][pipe];
     const cutoff = [1, 1.14, 0.85, 1.23, 1.47, 1.68][pipe];
     const overtones = [0.28, 0.32, 0.21, 0.38, 0.43, 0.48][pipe];
-    const hz = tuning * (48 + v * 116 + rev * 23 + (active ? p.turbo * 26 + (p.jump > 0 ? 32 : 0) : 0));
+    const hz = tuning * (45 + v * 51 + rev * 91 + (active ? p.turbo * 27 : 0));
     for (const { osc, gain, pitch, tone } of this.tones) {
       osc.frequency.setTargetAtTime(hz * pitch + Math.sin(now * 31) * 1.5, now, 0.074);
       tone.frequency.setTargetAtTime(cutoff * (260 + v * 440), now, 0.08);

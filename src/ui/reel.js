@@ -12,7 +12,7 @@ SeaRace.Reel = (() => {
   };
   const rates = [1, 0.5, 0.25];
   const tool = (name, title, content, value = "") =>
-    `<button class="tool" aria-label="${title}" title="${title}" data-action="${name}" data-value="${value}">${content}</button>`;
+    `<button class="tool" aria-label="${title}" data-hint="${title}" data-action="${name}" data-value="${value}">${content}</button>`;
 
   class Reel {
     constructor(app, from) {
@@ -119,13 +119,14 @@ SeaRace.Reel = (() => {
     update() {
       const { time, start, end, playing } = this.clip;
       this.slider.value = end === start ? 0 : Math.round((2000 * (time - start)) / (end - start));
+      SeaRace.Choices.range(this.slider);
       this.label.textContent = seconds(time);
       this.slider.setAttribute("aria-valuetext", this.label.textContent);
       if (playing !== this.lastPlaying) {
         this.lastPlaying = playing;
         this.play.innerHTML = icon(playing ? "pause" : "play", 19);
-        this.play.title = playing ? "Пауза" : "Воспроизвести";
-        this.play.setAttribute("aria-label", this.play.title);
+        this.play.dataset.hint = playing ? "Пауза" : "Воспроизвести";
+        this.play.setAttribute("aria-label", this.play.dataset.hint);
       }
     }
     get settled() {

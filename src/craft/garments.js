@@ -828,5 +828,5 @@
     return cuff;
   }
 
-  tools.garments = { torso, arm, leg, padAt, gloves, glove, aurora: [...looks[0], p.chalk] };
+  tools.garments = { torso, arm, leg, padAt, gloves, glove, looks, aurora: [...looks[0], p.chalk] };
 })();

@@ -205,11 +205,24 @@
 
   // Mesh order matches pose(): deck and boots, bars and gloves, body, helmet,
   // both arm chains, both leg chains. Within each chain the upper limb is first.
-  race.createCraft = function createCraft(vehicle = 0, showRider = true, jersey) {
+  race.createCraft = function createCraft(
+    vehicle = 0,
+    showRider = true,
+    jersey,
+    gear = null,
+    detail = true,
+  ) {
     const hull = buildHull(vehicle);
     const parts = [hull, handlebar(vehicle, showRider)];
     if (!showRider) return { parts: parts.map((mesh) => mesh.finish()), pose: barePose };
     boots(hull);
+    if (gear) {
+      // Player clothing is deformed continuously, leaving just the rigid
+      // attachments on individual bones. Rivals keep the lightweight rig.
+      const fixed = parts.map((m) => m.finish());
+      const skin = new race.RiderFit(fixed, gear, jersey, detail, pose);
+      return { parts: fixed, pose, skin };
+    }
     parts.push(torso(vehicle, jersey), helmet(vehicle));
     for (const s of leftAndRight) parts.push(...arms(s));
     for (const s of leftAndRight) parts.push(...legs(s));

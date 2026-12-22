@@ -484,7 +484,7 @@
   font: 400 27px/1 var(--body);
   background: #041731db;
 }
-.orbit-tools .tool:first-child {
+.orbit-tools .tool[data-action="rider"] {
   font: 650 14px var(--body);
   border-radius: 24px;
   width: auto;
@@ -586,7 +586,7 @@
     height: 36px;
     font-size: 21px;
   }
-  .orbit-tools .tool:first-child {
+  .orbit-tools .tool[data-action="rider"] {
     padding-inline: 13px;
     font-size: 12px;
   }
@@ -682,7 +682,7 @@
     width: 30px;
     height: 30px;
   }
-  .orbit-tools .tool:first-child {
+  .orbit-tools .tool[data-action="rider"] {
     padding-inline: 9px;
   }
   .view-label > div {

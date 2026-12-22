@@ -201,13 +201,19 @@ SeaRace.weather = (() => {
     const speed = Math.min(1, b.speed / 33);
     const lift = speed * 0.078 + 0.015 - b.impact * 0.07;
     const slope = Math.atan2(rear - front, 2.44);
-    const bank = Math.atan2(sample(0, -0.68) - sample(0, 0.68), 1.36);
+    const along = (front - rear) / 2.44;
+    const cross = (sample(0, 0.68) - sample(0, -0.68)) / 1.36;
+    const bank = -Math.atan(cross);
     const pitch =
       b.jump > 0 ? -0.07 - 0.029 * b.jumpVelocity : slope * 0.76 - 0.051 * speed + 0.08 * b.impact;
     const blend = Math.min(1, (b.deck || 0) * 2.5);
     const free = Math.min(1, b.jump * 1.6);
     return {
       surface,
+      along,
+      cross,
+      dx: along * fx - cross * fz,
+      dz: along * fz + cross * fx,
       lift,
       y: surface + lift + b.jump + (b.deck || 0),
       pitch: mix(pitch, 0, blend) + (b.deckPitch || 0),

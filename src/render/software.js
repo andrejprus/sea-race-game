@@ -46,12 +46,17 @@ SeaRace.SoftwareModel = (() => {
         SeaRace.headgear.key(fit),
       ]);
       if (this.key !== key) {
-        const { parts, pose } = SeaRace.createCraft(vehicle % 3, riding, look.jersey);
-        this.head = this.skin = null;
+        const { parts, pose, skin } = SeaRace.createCraft(
+          vehicle % 3,
+          riding,
+          look.jersey,
+          fit ? gear : null,
+          false,
+        );
+        this.skin = skin;
+        this.head = null;
         if (fit) {
-          SeaRace.dress(parts, gear, look.jersey, true);
-          if (gear.suit < 6) parts[2] = SeaRace.technicalSuit(gear.suit, look.jersey, false);
-          if (gear.suit >= 7) this.skin = new SeaRace.SkinRig(parts, gear.suit, false);
+          this.cloth = SeaRace.textiles.fabric(gear.suit);
           this.head = SeaRace.headgear.build(gear, fit);
           parts[3] = this.head.shell;
         }
@@ -161,9 +166,16 @@ SeaRace.SoftwareModel = (() => {
         else if (part === 3 && kind === 8) c = p.glass;
         const glossy = (kind === 2 && this.finish !== 1) || kind === 4 || kind === 8;
         const glint = glossy ? Math.max(0, 1 - Math.abs(ny - 0.73) * 7) * (kind === 4 ? 86 : 39) : 0;
-        const opacity = kind === 5 ? 1.38 : light * (v[i + 6] === -0.5 ? 0.54 : 1);
+        const opacity =
+          kind === 20
+            ? 0.49 + 0.46 * light
+            : kind === 21 || kind === 22
+              ? light + 0.064
+              : kind === 5
+                ? 1.38
+                : light * (v[i + 6] === -0.5 ? 0.54 : 1);
         for (let k = 0; k < 3; k++) {
-          let base = c ? c[k] : 255 * v[i + 6 + k];
+          let base = kind === 22 ? 255 * v[i + 8] : c ? c[k] : 255 * v[i + 6 + k];
           if (part === 0 && kind === 2) {
             if (this.finish === 3) base = base * 0.71 + 77 * Math.sin(2.4 * k + ny * 3) ** 2;
             if (this.finish === 4) base *= 0.32 + 0.25 * Math.sin((x + y - z) * 65) ** 2;
@@ -199,6 +211,7 @@ SeaRace.SoftwareModel = (() => {
           vc = f[i + 2] * 10;
         const ink = !part && this.ink && v[va + 9] !== 5 && v[va + 9] !== 8;
         const face = v[va + 9] === 17;
+        const cloth = v[va + 9] === 22;
         const lens = part === 3 && this.clearLens && v[va + 9] === 8;
         for (let y = minY; y <= maxY; y++)
           for (let x = minX; x <= maxX; x++) {
@@ -211,6 +224,22 @@ SeaRace.SoftwareModel = (() => {
             const off = x + W * y;
             if (depth[off] >= z) continue;
             depth[off] = z;
+            if (cloth) {
+              const tex = this.cloth;
+              const s = (u * q[a + 2]) / z,
+                t = (r * q[b + 2]) / z,
+                h = (l * q[c + 2]) / z;
+              const fx = v[va + 6] * s + v[vb + 6] * t + v[vc + 6] * h;
+              const fy = v[va + 7] * s + v[vb + 7] * t + v[vc + 7] * h;
+              const offset = 4 * (Math.floor(fx * tex.width) + Math.floor(fy * tex.height) * tex.width);
+              const amt = tex.data[offset + 3] / 255;
+              const shade = (q[a + 3] * u + q[b + 3] * r + q[c + 3] * l) / 255;
+              for (let k = 0; k < 3; k++) {
+                image[4 * off + k] = (p.suit[k] * (1 - amt) + amt * tex.data[offset + k]) * shade;
+              }
+              image[4 * off + 3] = 255;
+              continue;
+            }
             if (face) {
               const tex = SeaRace.portrait;
               const s = (u * q[a + 2]) / z,

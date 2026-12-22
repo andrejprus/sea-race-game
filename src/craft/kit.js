@@ -1390,6 +1390,12 @@
   }
 
   race.craftTools.patrol = patrol;
+  race.craftTools.suitFabrics = [
+    ...suits,
+    [p.jacket, p.carbon, p.rubber, p.chalk, p.chalk],
+    ...(garments?.looks || []),
+  ];
+  race.craftTools.claspGloves = gloves;
 
   race.dress = function dress(parts, gear = {}, jersey = 1, separateHead = false) {
     if (!Array.isArray(parts) || parts.length !== 12) return parts;

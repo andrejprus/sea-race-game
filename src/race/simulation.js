@@ -8,15 +8,35 @@
   const approach = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
   const angle = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 
+  const hydro = globalThis.SeaRace.hydro;
+  const { turnRate } = hydro;
   const hulls = [
-    { top: 30, thrust: 13.8, grip: 5.2 },
-    { top: 28.5, thrust: 16.4, grip: 6.4 },
-    { top: 32.5, thrust: 12.2, grip: 4.25 },
+    { top: 30, thrust: 13.8, grip: 5.2, power: 138, mass: 408, length: 3.515, beam: 1.33, extra: 9.5 },
+    {
+      top: 28.5,
+      thrust: 16.4,
+      grip: 6.4,
+      power: 142,
+      mass: 377,
+      length: 3.333,
+      beam: 1.386,
+      extra: 9.5,
+    },
+    {
+      top: 32.5,
+      thrust: 12.2,
+      grip: 4.25,
+      power: 146,
+      mass: 444,
+      length: 3.67,
+      beam: 1.262,
+      extra: 9.5,
+    },
   ];
   const levels = {
     rookie: { pace: 0.69, corner: 0.19, passing: 0.5 },
     sport: { pace: 0.87, corner: 0.15, passing: 0.8 },
-    pro: { pace: 0.965, corner: 0.1, passing: 1 },
+    pro: { pace: 0.986, corner: 0.1, passing: 1 },
   };
   const names = ["ВЫ", "Maverick", "Coral", "Storm", "Reef", "Tide"];
   const grid = [
@@ -71,10 +91,6 @@
       phase: id * 4.31 + track.index * 1.77,
       form: Math.sin(2.51 * id + 1.42 * track.index + 0.35 * id * track.index),
     };
-  }
-
-  function turnRate(speed) {
-    return 0.85 + 0.96 * unit(speed / 8) - 0.55 * unit((speed - 12) / 19);
   }
 
   // Opponents have a line preference and a different rhythm on each map.
@@ -164,6 +180,7 @@
       assistUntil: 0,
       nextRecover: race.time + 1,
     });
+    hydro.reset(r);
     if (!r.id) race.events.push({ type: "recover" });
   }
 
@@ -177,7 +194,6 @@
     const throttle = unit(input.throttle || 0) * (1 - brake);
     const speed = r.speed;
     const plane = unit(speed / 12);
-    const rough = sea.wave - 0.75;
     let steer = clamp(input.steer || 0, -1, 1);
 
     // Rookie assistance can soften an overcorrection during or immediately
@@ -189,11 +205,11 @@
       const help = plane * unit((r.assistUntil - race.time) * 4);
       steer = clamp(steer + help * clamp(error * 0.68, -0.25, 0.25), -1, 1);
     }
-    r.steer = approach(r.steer, steer, steer * r.steer <= 0 ? 11 : 7.5, dt);
+    hydro.controls(r, throttle, brake, steer, dt);
     r.impact *= Math.exp(-7 * dt);
     if (input.jump && r.onRamp) r.kickUntil = race.time + 0.32;
     if (input.jump && !r.onRamp && !r.jump && speed > 5 && race.time >= r.nextJump) {
-      r.jumpVelocity = 5.8 + speed * 0.055;
+      r.jumpVelocity = Math.min(7.5, 3.85 + speed * 0.081 + clamp((r.heave || 0) * 0.32, -0.7, 1.25));
       r.jump = 0.001;
       globalThis.SeaRace.motion?.launch(r, r.hullY);
       r.nextJump = race.time + 1.65;
@@ -201,50 +217,14 @@
     }
 
     const airborne = r.jump > 0;
-    const boost = !!input.boost && throttle > 0.35 && r.boost > (r.boosting ? 0 : 0.22);
+    const boost =
+      !!input.boost && !airborne && !r.onRamp && throttle > 0.35 && r.boost > (r.boosting ? 0 : 0.22);
     if (boost && !r.boosting && !r.id) race.events.push({ type: "boost" });
     r.boosting = boost;
     r.turbo = approach(r.turbo, boost ? 1 : 0, boost ? 10 : 6, dt);
     r.boost = unit(r.boost + dt * (boost ? -(r.hull.burn ?? 0.37) : 0.027 + 0.24 * r.drift));
 
-    const bob = Math.sin(0.13 * r.x + 0.08 * r.z + race.time * 2.4);
-    const turn = r.steer * turnRate(speed) * (1 + 0.21 * brake * plane);
-    r.yaw -= dt * (airborne ? turn * 0.31 : turn + bob * plane * rough * 0.042);
-    r.lean = approach(r.lean, r.steer * (0.25 + 0.75 * plane), 6.7, dt);
-
-    if (!airborne) {
-      // Resolve old momentum in the new hull frame. At a hard bank the stern
-      // breaks away. Steering into the slide loads the chines and restores grip.
-      const fx = Math.sin(r.yaw),
-        fz = Math.cos(r.yaw);
-      const slip = -r.vx * fz + r.vz * fx;
-      const bank = Math.abs(r.steer) * plane;
-      const catchSlide = r.steer * slip > 0 ? 1.28 : 1;
-      const grip =
-        r.hull.grip *
-        (1 - rough * 0.14) *
-        catchSlide *
-        (assisted ? 1.2 : 1) *
-        (1 - bank * (0.42 + 0.25 * brake) - r.drift * 0.12);
-      const lateral = slip * Math.exp(-grip * dt);
-      let forward = r.vx * fx + r.vz * fz;
-      // The keel redirects part of the lateral energy. The rest becomes spray.
-      if (forward > 0) forward = Math.sqrt(forward ** 2 + 0.65 * (slip ** 2 - lateral ** 2));
-      forward += throttle * (r.hull.thrust + (r.hull.extra ?? 9.5) * r.turbo) * dt;
-      const drag =
-        0.9 +
-        (r.hull.thrust - 0.9) * (speed / r.hull.top) ** 2 +
-        19 * brake +
-        (1 - throttle) * 1.1 +
-        plane * rough * 0.79;
-      const damping = Math.max(0, 1 - (drag * dt) / (Math.hypot(forward, lateral) || 1));
-      r.vx = (forward * fx - lateral * fz) * damping;
-      r.vz = (forward * fz + lateral * fx) * damping;
-    }
-
-    const wind = dt * plane * (airborne ? 0.16 : 0.068);
-    r.vx += sea.windX * wind;
-    r.vz += sea.windZ * wind;
+    hydro.propel(r, sea, assisted, dt);
     r.x += r.vx * dt;
     r.z += r.vz * dt;
     if (airborne) {
@@ -254,17 +234,15 @@
         landed = dynamics.fly(r, race.time + 3, sea.wave, dt);
       } else {
         // Standalone flat-water physics for consumers without a wave field.
-        r.jump += dt * (r.jumpVelocity - 7.75 * dt);
-        r.jumpVelocity -= 15.5 * dt;
+        r.jump += dt * (r.jumpVelocity - 0.5 * hydro.g * dt);
+        r.jumpVelocity -= hydro.g * dt;
         landed = r.jump <= 0;
       }
       if (landed) {
-        r.impact = unit(-r.jumpVelocity / 8.4);
+        const contact = hydro.touchdown(r);
         r.jump = r.jumpVelocity = 0;
-        r.vx *= 1 - r.impact * 0.045;
-        r.vz *= 1 - r.impact * 0.045;
         const ramp = globalThis.SeaRace.ramps?.land(r, race);
-        if (!r.id) race.events.push({ type: "land", impact: r.impact, ...ramp });
+        if (!r.id) race.events.push({ type: "land", impact: r.impact, contact, ...ramp });
       }
     }
   }
@@ -282,6 +260,8 @@
       az = Math.cos(a.yaw) * 0.88;
     const bx = Math.sin(b.yaw) * 0.88,
       bz = Math.cos(b.yaw) * 0.88;
+    let armA = 0,
+      armB = 0;
     let depth = 0,
       nx = 0,
       nz = 0;
@@ -294,19 +274,32 @@
         depth = 1.51 - distance;
         nx = distance > 0 ? dx / distance : 1;
         nz = distance > 0 ? dz / distance : 0;
+        armA = i * (az * nx - ax * nz);
+        armB = j * (bz * nx - bx * nz);
       }
     }
     if (!depth) return;
-    const closing = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
-    const impulse = Math.max(0, closing * 0.61);
-    a.x += nx * depth * 0.5;
-    a.z += nz * depth * 0.5;
-    b.x -= nx * depth * 0.5;
-    b.z -= nz * depth * 0.5;
-    a.vx += nx * impulse;
-    a.vz += nz * impulse;
-    b.vx -= nx * impulse;
-    b.vz -= nz * impulse;
+    // Equal and opposite impulses, including angular leverage at an
+    // off-centre strike. Positional correction is mass weighted too.
+    const ma = 1 / a.hull.mass,
+      mb = 1 / b.hull.mass;
+    const ia = (12 * ma) / (a.hull.length ** 2 + a.hull.beam ** 2);
+    const ib = (12 * mb) / (b.hull.length ** 2 + b.hull.beam ** 2);
+    const closing = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz + b.yawRate * armB - a.yawRate * armA;
+    const impulse = Math.max(0, (1.18 * closing) / (ma + mb + ia * armA ** 2 + ib * armB ** 2));
+    const offset = depth / (ma + mb);
+    a.x += nx * offset * ma;
+    a.z += nz * offset * ma;
+    b.x -= nx * offset * mb;
+    b.z -= nz * offset * mb;
+    a.vx += nx * impulse * ma;
+    a.vz += nz * impulse * ma;
+    b.vx -= nx * impulse * mb;
+    b.vz -= nz * impulse * mb;
+    a.yawRate = clamp(a.yawRate + impulse * armA * ia, -2.8, 2.8);
+    b.yawRate = clamp(b.yawRate - impulse * armB * ib, -2.8, 2.8);
+    a.kickRoll = clamp(a.kickRoll - impulse * ma * nx * 0.035, -0.25, 0.25);
+    b.kickRoll = clamp(b.kickRoll + impulse * mb * nx * 0.035, -0.25, 0.25);
     if (!a.id) {
       if (race.time >= b.nextContact) race.events.push({ type: "collision", other: b.id });
       b.nextContact = race.time + 0.65;
@@ -402,6 +395,7 @@
         racers.push(rival);
       }
     }
+    for (const r of racers) hydro.reset(r);
     const race = {
       racers,
       laps,

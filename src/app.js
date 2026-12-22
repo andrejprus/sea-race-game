@@ -29,6 +29,8 @@
       this.hud = new HUD();
       this.panels = new SeaRace.Panels(this);
       this.panel = byId("panel");
+      this.menu = new SeaRace.MainMenu(byId("home"), this.panel);
+      this.choices = new SeaRace.Choices(this);
       this.input = new SeaRace.Input(
         (key) => this.action(key),
         () => this.screen === "race",
@@ -71,6 +73,9 @@
       };
       this.panel.addEventListener("change", (e) => update(e.target, true));
       this.panel.addEventListener("input", (e) => update(e.target, false));
+      document.addEventListener("input", (e) => {
+        if (e.target.type === "range") SeaRace.Choices.range(e.target);
+      });
       const blur = () => {
         this.input.reset();
         if (this.screen === "race") this.pause();
@@ -125,6 +130,7 @@
       byId("sound").setAttribute("aria-pressed", sound);
       byId("full").innerHTML = icon(document.fullscreenElement ? "exit" : "full");
       document.body.classList.toggle("reduced", this.reduced);
+      if (this.reduced && this.menu.fade?.playState === "running") this.menu.fade.finish();
       byId("careerLabel").textContent = this.profile.completed
         ? "Итоги сезона"
         : this.profile.data.results.length
@@ -209,6 +215,8 @@
     }
     show(screen, restoreBench = false) {
       if (screen === "race" && this.renderer?.loss) return;
+      this.choices.close();
+      const previous = this.screen;
       this.screen = screen;
       this.dirty = true;
       this.input.reset();
@@ -224,18 +232,17 @@
       const visual = !!this.session || !!this.preview || screen === "garage";
       document.body.dataset.background = visual ? "game" : "art";
       document.body.dataset.screen = screen;
-      this.panel.hidden = screen === "home" || screen === "race";
+      this.menu.transition(previous, screen, this.reduced);
       this.toolbar();
       if (visual) {
         this.initializeRenderer();
         if (!this.session?.paused && screen !== "reel") this.renderer.reset();
       }
-      this.panel.innerHTML = "";
       if (screen === "garage") {
         if (restoreBench) this.garage.restore();
         else this.garage.open();
       } else if (screen === "reel") this.reel.open();
-      else if (!this.panel.hidden) this.panels.render(screen);
+      else if (screen !== "home" && !this.panel.hidden) this.panels.render(screen);
       if (screen === "race") {
         document.activeElement?.blur();
         this.session.paused = false;
@@ -315,6 +322,16 @@
     }
 
     action(action, value) {
+      if (this.choices.dialog) {
+        if (action === "back") this.choices.close();
+        else if (action === "confirm") this.choices.accept();
+        return;
+      }
+      if (action === "choose") {
+        this.audio.play("select");
+        this.choices.open(value);
+        return;
+      }
       if (this.reel && !["sound", "full"].includes(action)) {
         this.reel.handle(action, value);
         return;
