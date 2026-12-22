@@ -30,8 +30,19 @@ SeaRace.ramps = (() => {
       if ([0.135, 0.37, 0.617, 0.87].some((f) => Math.abs(f * track.length - distance) < 20)) continue;
       const turn = track.path(distance + 22).curvature;
       const inner = Math.abs(turn) < 0.002 ? ((track.index + index) % 2 ? 1 : -1) : Math.sign(turn);
-      const lane =
-        index === 0 ? -(track.index % 2 ? -1 : 1) * 1.45 : inner * Math.min(track.width * 0.39, 7.2);
+      let lane = inner * Math.min(track.width * 0.39, 7.2);
+      if (index === 0) {
+        // Follow the actual tangent from the starting slot, in either
+        // direction. The lane moves, the rider receives no steering input.
+        const start = track.path(-12);
+        const mid = track.path(distance);
+        const ahead = (mid.x - start.x) * mid.fx + (mid.z - start.z) * mid.fz;
+        const toCentre = ahead / Math.max(0.7, start.fx * mid.fx + start.fz * mid.fz);
+        const cross =
+          (start.x + start.fx * toCentre - mid.x) * mid.rx +
+          (start.z + start.fz * toCentre - mid.z) * mid.rz;
+        lane = clamp(cross, -1.45, 1.45);
+      }
       const point = track.path(distance, lane);
       let risk = Math.abs(d) * 0.036;
       for (const s of [-7, 6, 16, 30, 44, 55]) {

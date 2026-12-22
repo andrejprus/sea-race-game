@@ -17,11 +17,16 @@
     ceiling,
     crest,
     shutter,
+    port,
+    harbour,
     cabinet,
     bench,
     locker,
     monitor,
     rack,
+    equipmentWall,
+    helmetBench,
+    rescueStand,
     can,
     caster,
   } = race.workshopTools;
@@ -518,14 +523,18 @@
     m.at(x, 0, z, yaw, () => {
       if (index === 0) {
         bench(m);
+        helmetBench?.(m);
         m.at(4.576, 0, 0, 0, () => spares(m, c.orange));
         locker(m, -5.22, c.steel);
-        locker(m, -3.839, c.blue);
+        if (equipmentWall) m.at(-3.793, 0, 0, 0, () => equipmentWall(m));
+        else locker(m, -3.839, c.blue);
         cabinet(m, 3.773, 1.729, 1.109, c.red, true);
         can(m, 3.729, 1.075, 1.68, c.ochre);
-        m.at(-3.64, 0, 1.455, 0.14, () => serviceCase(m));
-        m.at(-4.449, 0, 1.393, -0.067, () => serviceCase(m));
-        m.at(-4.449, 0.36, 1.393, 0.009, () => serviceCase(m));
+        if (!equipmentWall) {
+          m.at(-3.64, 0, 1.455, 0.14, () => serviceCase(m));
+          m.at(-4.449, 0, 1.393, -0.067, () => serviceCase(m));
+          m.at(-4.449, 0.36, 1.393, 0.009, () => serviceCase(m));
+        }
       } else if (index === 1) {
         shutter(m, 1);
         m.at(-4.046, 0, 0, 0, () => compressor(m));
@@ -543,7 +552,8 @@
         cabinet(m, 2.586, 1.536, 1.139, c.orange, true);
         m.at(4.309, 0, 1.635, -0.167, () => serviceCase(m));
       } else {
-        shutter(m, 2);
+        if (port) port(m);
+        else shutter(m, 2);
         m.at(-4.431, 0, 0, 0, () => pump(m));
         m.at(4.466, 0, 0, 0, () => compressor(m));
         monitor(m, -4.429, 2.023, 0.352);
@@ -570,8 +580,11 @@
         } else {
           cabinet(m, -0.777, 0.694, 1.52, c.ochre);
           monitor(m, -0.781, 1.866, 0.442);
-          m.at(0.774, 0, 0.23, 0, () => cylinders(m));
-          reel(m, 0.693, 2.599, 0.386, c.black);
+          if (index === 3 && rescueStand) m.at(1.008, 0, 0.749, -0.212, () => rescueStand(m));
+          else {
+            m.at(0.774, 0, 0.23, 0, () => cylinders(m));
+            reel(m, 0.693, 2.599, 0.386, c.black);
+          }
         }
       });
     });
@@ -611,6 +624,7 @@
         hook(),
         scanner(),
         ...(rack ? [rack()] : []),
+        ...(harbour ? harbour() : []),
       ],
     };
   };

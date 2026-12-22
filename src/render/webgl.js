@@ -32,6 +32,7 @@ SeaRace.WebGLRenderer = (() => {
       // An explicit triangle keeps attribute 0 active on desktop GL drivers.
       this.screen = new Mesh(gl, { vertices: new Float32Array([-1, -1, 3, -1, -1, 3]) }, [2]);
       this.glow = new SeaRace.Glow(gl, this.screen);
+      this.sunFlare = new SeaRace.SunFlare(gl, this.screen);
       this.swap = new SeaRace.WorkshopBlend(gl, this.screen);
       this.sheets = new SeaRace.SpraySheets();
       this.veil = new Mesh(gl, this.sheets, [3, 2, 3], true);
@@ -106,12 +107,14 @@ SeaRace.WebGLRenderer = (() => {
         this.shop = SeaRace.createWorkshop().batches.map((b) => ({
           mesh: new Mesh(this.gl, b),
           matrix: b.matrix,
+          harbour: b.harbour,
         }));
       }
       this.dashboards.update(readings);
       const craft = this.models.parts(frame.racers[0], frame.vehicle, frame.colors[0], frame);
-      const list = this.shop.map(({ mesh, matrix }) => ({
+      const list = this.shop.map(({ mesh, matrix, harbour }) => ({
         mesh,
+        harbour,
         model: matrix ? matrix(frame.t) : identity,
       }));
       return { list: list.concat(craft), craft };
@@ -223,7 +226,7 @@ SeaRace.WebGLRenderer = (() => {
       p.vec3("sunColor", light);
       p.vec3("deep", deep);
       p.vec3("shallow", shallow);
-      p.vec4("climate", w.clouds, w.night ? 1 : 0, w.fog, w.lightning);
+      p.vec4("climate", w.clouds, w.night ? 1 : 0, w.fog, frame.reduceMotion ? 0 : w.lightning);
       p.vec4("elements", w.rain || 0, w.snow || 0, w.aurora ? 1 : 0, w.wave);
       p.vec2("wind", w.windX, w.windZ);
       p.float("t", t);
@@ -234,10 +237,15 @@ SeaRace.WebGLRenderer = (() => {
       return p;
     }
 
-    drawScene(frame, objects, camera, projection, mirror = false) {
+    drawScene(frame, objects, camera, projection, mirror = false, harbour = false) {
       const { gl, programs } = this;
       const eye = camera.eye.slice(),
         aim = camera.aim.slice();
+      if (harbour) {
+        // Water outside the window sits 17 cm above the workshop floor.
+        eye[1] = 0.34 - eye[1];
+        aim[1] = 0.34 - aim[1];
+      }
       if (mirror) {
         eye[1] *= -1;
         aim[1] *= -1;
@@ -248,7 +256,11 @@ SeaRace.WebGLRenderer = (() => {
       gl.disable(gl.DEPTH_TEST);
       if (frame.mode !== "garage") {
         const sky = this.environment(programs.sky, frame, eye);
-        sky.vec3("forward", basis.forward);
+        const offset = add(
+          scale(basis.side, projection[8] / projection[0]),
+          scale(basis.up, projection[9] / projection[5]),
+        );
+        sky.vec3("forward", add(basis.forward, offset));
         sky.vec3("side", scale(basis.side, 1 / projection[0]));
         sky.vec3("up", scale(basis.up, 1 / projection[5]));
         this.screen.draw();
@@ -263,7 +275,12 @@ SeaRace.WebGLRenderer = (() => {
       solid.int("diagnostics", frame.mode === "garage" ? 11 : 0);
       solid.int("studio", frame.mode === "garage" ? 1 : 0);
       solid.int("floorMap", mirror ? 0 : 1);
-      if (!mirror && frame.mode === "garage") solid.matrix("reflectionVP", this.mirrorVP);
+      const usePort = !!this.harbourVP && !harbour && !mirror && frame.mode === "garage";
+      solid.int("portPass", harbour ? 1 : 0);
+      solid.int("portMap", usePort ? 15 : 0);
+      solid.int("portLight", usePort ? 1 : 0);
+      if (usePort) solid.matrix("portVP", this.harbourVP);
+      if (!mirror && !harbour && frame.mode === "garage") solid.matrix("reflectionVP", this.mirrorVP);
       this.drawBatch(solid, objects);
       return vp;
     }
@@ -274,6 +291,20 @@ SeaRace.WebGLRenderer = (() => {
       const { list, craft } = this.workshop(frame, readings);
       this.drawShadow(craft, frame, frame.racers[0]);
       gl.clearColor(0.027, 0.053, 0.099, 1);
+      this.harbourVP = null;
+      // The room occludes the water on the far half of the orbit.
+      if (camera.eye[2] > camera.aim[2] - 0.1) {
+        this.harbourSurface ??= new Target(gl, 15, 640, 384);
+        this.harbourSurface.bind();
+        this.harbourVP = this.drawScene(
+          frame,
+          list.filter((item) => item.harbour),
+          camera,
+          projection,
+          false,
+          true,
+        );
+      }
       this.reflection.bind();
       this.mirrorVP = this.drawScene(frame, list, camera, projection, true);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -286,6 +317,10 @@ SeaRace.WebGLRenderer = (() => {
       this.quality(frame.quality);
       this.resize(frame.resolution);
       const garage = frame.mode === "garage";
+      if (garage && frame.cut) {
+        this.render({ ...frame, orbit: frame.cut.from, cut: null, swap: null }, 0);
+        this.swap.store();
+      }
       if (!garage) this.loadTrack(frame.track);
       frame.motionDt = dt;
       const { width: w, height: h } = canvas;
@@ -302,6 +337,7 @@ SeaRace.WebGLRenderer = (() => {
         }
         this.drawGarage(frame, frame, camera, projection);
         if (frame.swap) this.swap.paint(frame.swap.weight);
+        if (frame.cut) this.swap.paint(frame.cut.weight);
         this.glow.run(frame);
         return camera;
       }
@@ -372,6 +408,7 @@ SeaRace.WebGLRenderer = (() => {
       gl.depthMask(true);
       gl.disable(gl.BLEND);
       this.glow.run(frame);
+      this.sunFlare.paint(frame, camera, projection, this.glow.frame);
       return camera;
     }
   }

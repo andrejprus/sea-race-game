@@ -21,6 +21,7 @@ SeaRace.Session = (() => {
       this.rider = new SeaRace.riding.Rider(this.player, this.weather);
       this.poses = new SeaRace.pacing.Poses(this.race.racers);
       this.history = new SeaRace.highlights.History(this.race.racers);
+      if (this.demo) this.trace = new SeaRace.DriveTrace(this.track.length, this.player);
       this.previous = this.demo ? library.get(config) : null;
       this.record = this.demo ? this.previous?.time : profile.record(config);
       if (config.mode === "trial" || this.demo) {
@@ -102,6 +103,7 @@ SeaRace.Session = (() => {
         else this.rider.step(this.player, this.clock, DT, this.weather);
         this.history.push(this.race.racers);
         const b = this.player;
+        this.trace?.step(this.race);
         if (this.demo && this.split === undefined) {
           if (this.fromRest === undefined && input.throttle > 0) this.fromRest = this.race.time - DT;
           if (this.fromRest !== undefined && b.speed * 3.6 >= 80)

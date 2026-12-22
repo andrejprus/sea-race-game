@@ -12,6 +12,7 @@ SeaRace.Garage = (() => {
     styles: "Стили",
     gear: "Экипировка",
   };
+  const stations = Object.keys(SeaRace.Orbit.stations);
   const idle = {
     id: 0,
     x: 0,
@@ -33,8 +34,11 @@ SeaRace.Garage = (() => {
   const credits = (value) => `<span class="credits">${number(value)} <span>CR</span></span>`;
   const chevron = (left, act) =>
     `<button class="tool" aria-label="${left ? "Предыдущая модель" : "Следующая модель"}" data-action="${act}" data-value="${left ? -1 : 1}">${icon(left ? "left" : "right", 19)}</button>`;
-  function button(key, label, price = 0, disabled = false) {
-    return `<button data-action="${key}" class="action primary" ${disabled ? "disabled" : ""}>${label}${price ? credits(price) : icon("next", 19)}</button>`;
+  function button(key, label, price = 0, disabled = false, missing = 0) {
+    const suffix = price ? credits(price) : icon(disabled ? "check" : "next", 19);
+    const warning =
+      missing > 0 ? `<span class="shortfall">Не хватает ${number(missing)} CR</span>` : "";
+    return `<button data-action="${key}" class="action primary" ${disabled ? "disabled" : ""}>${label}${suffix}${warning}</button>`;
   }
   function bars(after, before) {
     const labels = [
@@ -88,6 +92,7 @@ SeaRace.Garage = (() => {
       this.id = this.p.settings.vehicle;
       this.slot = "engine";
       this.trialParts = {};
+      this.undoTrial = null;
       this.item = "outfit";
       this.studio = new SeaRace.HelmetStudio(this.p);
       this.outfit = 0;
@@ -107,12 +112,14 @@ SeaRace.Garage = (() => {
       };
       this.restore();
     }
-    restore() {
+    restore(position) {
       this.el.className = "workshop";
-      this.render();
+      this.render(false, position);
     }
     close() {
-      this.motion.finish();
+      this.partsView?.disconnect();
+      this.partsView = null;
+      this.motion.finish(true);
       this.pickers.close();
       this.orbit.close();
     }
@@ -124,9 +131,13 @@ SeaRace.Garage = (() => {
       button.setAttribute("aria-pressed", active);
       button.innerHTML = icon(active ? "pause" : "replay", 18) + "<span>Вращение</span>";
     }
-    get list() {
-      const parts = this.el.querySelector(".parts-list");
-      return parts && parts.scrollHeight > parts.clientHeight ? parts : this.el.querySelector(".bench");
+    // A test drive can span an orientation change. For parts, the first
+    // visible card and the selection survive a change in row height.
+    get viewPosition() {
+      return {
+        parts: this.partsView?.position,
+        scroll: this.el.querySelector(".bench")?.scrollTop || 0,
+      };
     }
     get designing() {
       return ["paint", "decals", "styles"].includes(this.tab);
@@ -149,8 +160,7 @@ SeaRace.Garage = (() => {
       return this.tab === "gear" && ["helmet", "visor"].includes(this.item);
     }
     get garmentName() {
-      if (this.fittingHead && this.item === "visor" && this.studio.fit.position === "none")
-        return "Без визора";
+      if (this.fittingHead && this.item === "visor") return this.studio.status;
       return this.fitting
         ? wardrobe.outfits[this.outfit].name
         : wardrobe.catalog[this.item].items[this.level];
@@ -170,6 +180,7 @@ SeaRace.Garage = (() => {
     frame(dt) {
       this.time += dt;
       const fitting = this.orbit.key === "jersey" || this.orbit.key === "suit";
+      const cut = this.orbit.dissolve(dt, this.app.reduced);
       const weather = fitting ? { ...this.weather, windX: 13.8 } : this.weather;
       return {
         vehicle: this.id,
@@ -177,11 +188,12 @@ SeaRace.Garage = (() => {
         look: this.look,
         tuning: this.tuning,
         gear: this.gear,
-        helmetFit: this.helmetFit,
+        helmetFit: this.motion.head(this.previewFit, this.time, this.app.reduced),
         colors: [fleet.rgb(this.look.colors.body)],
         rider: this.rider,
         mode: "garage",
-        swap: this.motion.sample(dt, this.app.reduced),
+        cut,
+        swap: cut ? null : this.motion.sample(dt, this.app.reduced),
         shift: this.orbit.shift,
         orbit: this.orbit.update(dt, this.app.reduced),
         t: this.time,
@@ -201,26 +213,32 @@ SeaRace.Garage = (() => {
         this.gear.helmet = this.studio.id;
         this.gear.visor = this.studio.fit.optic;
         this.helmetFit = { ...this.studio.fit };
-        this.level = this.gear[this.item];
+        this.level = this.item === "visor" ? this.studio.lens : this.gear[this.item];
       } else if (this.tab === "gear") this.gear[this.item] = this.level;
-      if (this.tab === "paint" && this.designs.zone === "glass") {
-        // The tint must be visible even when the owner rides with the
-        // face shield removed. This is only the working preview.
-        this.helmetFit = { ...this.helmetFit, position: "down", flip: false };
-      }
       this.look = this.designing ? this.designs.look : car.look;
+    }
+    get previewFit() {
+      // The glass colour needs a sample, even with no visor installed.
+      // Keep that temporary pose out of test drives and profile writes.
+      return this.tab === "paint" && this.designs.zone === "glass"
+        ? { ...this.helmetFit, position: "down", flip: false }
+        : this.helmetFit;
     }
     target() {
       let aim = "model";
       if (this.tab === "parts") aim = this.slot;
-      if (this.tab === "gear") aim = this.item === "suit" && this.level >= 6 ? "outfit" : this.item;
+      if (this.tab === "gear")
+        aim = this.item === "suit" && wardrobe.cut(this.level) >= 6 ? "outfit" : this.item;
       if (this.designing) aim = this.designs.target(this.tab);
       this.orbit.mark(aim);
     }
     navigate(tab) {
       // Keep individual selections on a trial until leaving the parts bench.
       // A test drive temporarily suspends the bench, preserving these choices.
-      if (this.tab !== tab) this.trialParts = {};
+      if (this.tab !== tab) {
+        this.trialParts = {};
+        this.undoTrial = null;
+      }
       if (this.tab === "models" && tab !== "models" && this.id !== this.p.settings.vehicle) {
         if (this.p.data.garage[this.id]) {
           this.p.select(this.id);
@@ -239,7 +257,17 @@ SeaRace.Garage = (() => {
       if (tab === "models") this.orbit.spin(this.p.settings.autoOrbit && !this.app.reduced);
       this.render();
     }
+    refreshTrial(keep = true) {
+      this.level = this.trialParts[this.slot] ?? this.installed[this.slot];
+      this.render(keep);
+    }
+    startComparison() {
+      if (!Object.keys(this.trialParts).length) return;
+      this.viewer = new SeaRace.BuildViewer(this);
+      this.viewer.open();
+    }
     leave(next) {
+      if (this.viewer) return this.viewer.close();
       if (this.pickers.dialog) return this.pickers.close();
       if (this.designing && this.designs.dirty && !["paint", "decals", "styles"].includes(next)) {
         this.confirm = next;
@@ -251,7 +279,13 @@ SeaRace.Garage = (() => {
     }
 
     handle(action, value) {
+      if (this.viewer) return this.viewer.act(action, value);
       const n = Number(value);
+      if (this.lastHeadNote && !["zoom", "rotate", "orbitHome"].includes(action)) {
+        // An older confirmation must never contradict the current preview.
+        if (byId("notice").textContent === this.lastHeadNote) byId("notice").hidden = true;
+        this.lastHeadNote = null;
+      }
       if (this.confirm) {
         if (action === "back") action = "stay";
         if (!["keep", "discard", "stay"].includes(action)) return;
@@ -262,6 +296,14 @@ SeaRace.Garage = (() => {
         if (action === "stay") this.render(true);
         else this.leave(dest);
         return;
+      }
+      if (
+        this.orbit.station &&
+        ["back", "cycle", "selectModel", "series", "orbitHome", "telemetry"].includes(action)
+      ) {
+        this.target();
+        this.orbit.spin(this.spinBeforeTour);
+        if (["back", "orbitHome", "telemetry"].includes(action)) return this.render(true);
       }
       switch (action) {
         case "picker":
@@ -292,12 +334,22 @@ SeaRace.Garage = (() => {
             this.navigate("parts");
           }
           return;
+        case "builds":
+          if (this.tab === "parts") new SeaRace.BuildBook(this).open();
+          return;
+        case "partsPage":
+          this.partsView?.page(n);
+          return;
+        case "groupsPage":
+          this.partsView?.pageGroups(n);
+          return;
         case "part":
           this.slot = value;
           this.level = this.trialParts[this.slot] ?? this.installed[this.slot];
           this.target();
           break;
         case "resetParts":
+          this.undoTrial = null;
           this.trialParts = {};
           this.level = this.installed[this.slot];
           this.target();
@@ -308,11 +360,19 @@ SeaRace.Garage = (() => {
         case "tier":
           if (this.fittingHead) this.studio.handle(action, value);
           break;
+        case "lensList":
+          if (this.fittingHead && this.item === "visor") this.studio.filter(value);
+          break;
+        case "undoHead":
+          if (this.fittingHead) this.studio.load(this.equipped.helmet);
+          break;
+        case "openVisors":
+          this.handle("gearSlot", "visor");
+          return;
         case "gearSlot":
           if (!this.fittingHead) this.studio.load(this.equipped.helmet);
+          if (this.item !== value) this.studio.filter("all");
           this.item = value;
-          if (value === "visor" && this.studio.fit.position === "none")
-            this.studio.handle("lens", "down");
           this.level = this.equipped[this.item];
           this.target();
           this.render();
@@ -328,6 +388,7 @@ SeaRace.Garage = (() => {
         case "try":
           if (this.tab === "parts") {
             if (!fleet.validOption(this.slot, n)) return;
+            this.undoTrial = null;
             if (this.installed[this.slot] === n) delete this.trialParts[this.slot];
             else this.trialParts[this.slot] = n;
           }
@@ -336,7 +397,11 @@ SeaRace.Garage = (() => {
             if (this.orbit.key !== this.item) this.target();
             break;
           }
-          if (this.tab === "gear" && this.item === "suit" && (this.level >= 6 || n >= 6)) {
+          if (
+            this.tab === "gear" &&
+            this.item === "suit" &&
+            (wardrobe.cut(this.level) >= 6 || wardrobe.cut(n) >= 6)
+          ) {
             this.level = n;
             this.target();
             break;
@@ -351,22 +416,36 @@ SeaRace.Garage = (() => {
             this.p.equip(this.slot, this.level)
           ) {
             delete this.trialParts[this.slot];
+            this.undoTrial = null;
             this.app.notify("Установлено · " + fleet.catalog[this.slot].items[this.level]);
           }
           break;
         case "wear":
-          if (this.fittingHead ? this.studio.equip() : this.p.wear(this.item, this.level))
-            this.app.notify("Выбрано · " + wardrobe.catalog[this.item].items[this.level]);
+          if (this.fittingHead ? this.studio.equip() : this.p.wear(this.item, this.level)) {
+            const note =
+              this.item === "visor"
+                ? this.studio.lens === null
+                  ? "Визор снят"
+                  : this.studio.status
+                : "Выбрано · " + this.garmentName;
+            this.lastHeadNote = this.fittingHead ? note : null;
+            this.app.notify(note);
+          }
           break;
         case "zoom":
           this.orbit.zoom(n);
           return;
         case "telemetry":
-          if (this.orbit.key === "telemetry") this.target();
-          else this.orbit.mark("telemetry");
+          this.spinBeforeTour = this.orbit.spinning;
+          this.orbit.mark("telemetry");
+          break;
+        case "station":
+          this.orbit.mark(
+            stations[(stations.indexOf(this.orbit.key) + n + stations.length) % stations.length],
+          );
           break;
         case "rotate": {
-          const station = this.orbit.key === "telemetry";
+          const station = this.orbit.station;
           if (station) this.target();
           this.orbit.spin(!this.orbit.spinning);
           this.p.set("autoOrbit", this.orbit.spinning);
@@ -431,64 +510,95 @@ SeaRace.Garage = (() => {
         <p class="small">${selected.description}</p>
         ${bars(spec(this.id, this.tuning), spec(this.p.settings.vehicle, this.p.current.tuning))}`;
     }
+    wearingSet(gear) {
+      const helmet = this.p.helmetFor(),
+        target = this.p.outfitHelmet(gear);
+      return (
+        ["type", "flip", "position"].every((k) => target[k] === helmet[k]) &&
+        Object.keys(wardrobe.catalog).every((key) =>
+          key === "visor"
+            ? wardrobe.mounted(target) === wardrobe.mounted(helmet)
+            : gear[key] === this.equipped[key],
+        )
+      );
+    }
     outfits() {
       const { gear } = this;
       const entries = wardrobe.outfits
         .map((outfit, i) => {
           const price = this.p.gearTotal(outfit.gear);
-          const equipped = wardrobe.matches(this.equipped, outfit.gear);
+          const equipped = this.wearingSet(outfit.gear);
           return `<button class="product ${i === this.outfit ? "picked" : ""}" data-action="outfit" data-value="${i}" aria-pressed="${i === this.outfit}">
-          <i style="background:${outfit.hue}"></i>
+          <span class="item-number">${two(i + 1)}</span><i style="background:${outfit.hue}"></i>
           <b>${outfit.name}</b>
           ${equipped ? icon("check", 19) : price ? credits(price) : "<small>Куплено</small>"}
         </button>`;
         })
         .join("");
       const details = Object.entries(wardrobe.catalog)
-        .map(([key, part]) => `<span>${part.name} <strong>${part.items[gear[key]]}</strong></span>`)
+        .map(
+          ([key, part]) =>
+            `<span>${part.name} <strong>${key === "visor" && wardrobe.mounted(this.helmetFit) === null ? "Снят" : part.items[gear[key]]}</strong></span>`,
+        )
         .join("");
-      return `<div class="outfit-pieces">${details}</div>${entries}
+      return `<div class="outfit-pieces">${details}</div><div class="parts-grid gear-grid">${entries}</div>
         <p class="small">В цену входят только те вещи, которых ещё нет в гардеробе. Номер и цвета сохранятся.</p>`;
     }
     parts(gear) {
       const data = gear ? wardrobe.catalog : fleet.catalog;
       const key = gear ? this.item : this.slot;
-      const selected = gear ? this.equipped[key] : this.installed[key];
+      const selected =
+        key === "visor" ? this.studio.savedLens : gear ? this.equipped[key] : this.installed[key];
       const slots = gear ? { outfit: { name: "Комплекты" }, ...data } : data;
       const nav = Object.entries(slots)
         .map(
           ([k, v]) =>
-            `<button data-action="${gear ? "gearSlot" : "part"}" data-value="${k}" class="${k === key ? "picked" : ""}">${v.name}${!gear && Object.hasOwn(this.trialParts, k) ? '<i class="part-dot" aria-label="На примерке"></i>' : ""}</button>`,
+            `<button data-action="${gear ? "gearSlot" : "part"}" data-value="${k}" aria-pressed="${k === key}" class="${k === key ? "picked" : ""}">${v.name}${!gear && Object.hasOwn(this.trialParts, k) ? '<i class="part-dot" aria-label="На примерке"></i>' : ""}</button>`,
         )
         .join("");
       if (this.fitting) return `<div class="chips">${nav}</div>${this.outfits()}`;
       const items = data[key].items
         .map((name, i) => {
           const price = gear ? this.p.gearPrice(key, i) : this.partCost(key, i);
-          const hue = key === "visor" ? wardrobe.shades[i] : key === "neon" ? fleet.neon[i] : null;
-          return `<button class="product ${i === this.level ? "picked" : ""}" data-action="try" data-value="${i}">
+          const lens = key === "visor";
+          if (lens && this.studio.mine && price) return "";
+          const savedOnly = lens && i === selected && i !== this.level;
+          const state = savedOnly
+            ? '<small class="lens-saved">Сохранён</small>'
+            : i === selected
+              ? icon("check", 19)
+              : price
+                ? credits(price)
+                : "<small>Куплено</small>";
+          const hue =
+            key === "visor"
+              ? wardrobe.shades[i]
+              : key === "neon"
+                ? fleet.neon[i]
+                : gear
+                  ? wardrobe.series(i)?.palette[0]
+                  : null;
+          return `<button class="product ${i === this.level ? "picked" : ""}" data-action="try" data-value="${i}" aria-pressed="${i === this.level}">
          <span class="item-number">${two(i + 1)}</span>${hue ? `<i style="background:${hue}"></i>` : ""}
          <b>${name}</b>
-         ${i === selected ? icon("check", 19) : price ? credits(price) : "<small>Куплено</small>"}</button>`;
+         ${state}</button>`;
         })
         .join("");
-      const count = Object.keys(this.trialParts).length;
-      const clear =
-        !gear && count
-          ? `<button class="clear-parts" data-action="resetParts">${icon("replay", 14)} Снять примерку · ${count}</button>`
-          : "";
-      if (!gear) {
-        const compare =
-          data[key].stat || fleet.performance.some((k) => Object.hasOwn(this.trialParts, k));
-        return `<div class="parts-list"><div class="chips part-groups">${nav}</div>
-          <div class="label-line"><h3>${data[key].name}</h3>${clear}</div>
-          <div class="parts-grid">${items}</div></div>
-          ${compare ? bars(spec(this.id, this.tuning), spec(this.id, this.installed)) : ""}`;
-      }
+      if (!gear)
+        return SeaRace.PartsList.markup(
+          data[key].name,
+          nav,
+          items,
+          Object.keys(this.trialParts).length,
+        );
+      const header =
+        key === "visor"
+          ? this.studio.catalogHeader()
+          : `<div class="label-line"><h3>${data[key].name}</h3><span>${two(this.level + 1)} / ${data[key].items.length}</span></div>`;
       return `<div class="chips">${nav}</div>
         ${this.fittingHead ? this.studio.panel(key === "visor") : ""}
-        <div class="label-line"><h3>${data[key].name}</h3></div>${items}
-        <p class="small">${this.fittingHead ? "Прозрачные визоры — «Классика», «Панорама» и «Полярис». В гонке нажми H для визора или J для модуляра." : "Купленная экипировка доступна на всех моделях."}</p>`;
+        ${header}<div class="parts-grid gear-grid">${items}</div>
+        <p class="small">${this.fittingHead ? this.studio.hint : "Купленная экипировка доступна на всех моделях."}</p>`;
     }
     bottom() {
       let price = 0,
@@ -501,21 +611,23 @@ SeaRace.Garage = (() => {
           chosen ? "К тюнингу" : price ? "Купить модель" : "Выбрать",
           price,
           price > this.p.balance,
+          this.tab === "parts" ? price - this.p.balance : 0,
         );
       } else if (this.fittingHead) {
         price = this.studio.price;
         const chosen = this.studio.active;
-        main = button(
-          "wear",
-          chosen ? "Выбрано" : price ? "Купить" : "Надеть",
-          price,
-          chosen || price > this.p.balance,
-        );
+        const status = chosen && this.item === "visor";
+        main = status
+          ? `<button disabled data-action="wear" class="action lens-confirmed">${this.studio.action(true)}${icon(this.studio.lens === null ? "helmet" : "check", 19)}</button>`
+          : button(
+              "wear",
+              this.studio.action(this.item === "visor"),
+              price,
+              chosen || price > this.p.balance,
+            );
       } else if (this.fitting) {
         price = this.p.gearTotal(this.gear);
-        const wearing =
-          wardrobe.matches(this.equipped, this.gear) &&
-          ["type", "flip", "position"].every((k) => this.p.helmetFor()[k] === this.helmetFit[k]);
+        const wearing = this.wearingSet(this.gear);
         main = button(
           "wearSet",
           wearing ? "Выбрано" : price ? "Купить комплект" : "Надеть комплект",
@@ -553,30 +665,38 @@ SeaRace.Garage = (() => {
           label,
           price,
           selected === this.level || price > this.p.balance,
+          gear ? 0 : price - this.p.balance,
         );
       }
       const warning =
-        price > this.p.balance
+        price > this.p.balance && this.tab !== "parts"
           ? "Не хватает " +
             number(price - this.p.balance) +
             ' CR.<span class="earn-note"> Заработай в гонках.</span>'
           : !this.p.persistent
-            ? "Прогресс сохранится только до закрытия страницы."
+            ? "Прогресс только на этот сеанс."
             : "";
-      const drive = `<button class="drive" data-action="testDrive" aria-label="Тест-драйв" data-hint="Бесплатный тест-драйв">${icon("flag", 18)}Тест-драйв</button>`;
+      const drive = `<button class="drive" data-action="testDrive" aria-label="Тест-драйв" data-hint="Бесплатный тест-драйв">${icon("flag", 18)}<span>Тест-драйв</span></button>`;
       return (
+        (this.fittingHead ? this.studio.quote() : "") +
         (warning ? `<p class="warning">${warning}</p>` : "") +
         `<div class="buybar">${drive}${main}</div>`
       );
     }
-    render(keep = false) {
+    render(keep = false, position = keep ? this.viewPosition : {}) {
       this.sync();
       this.motion.select(this);
       const focus = document.activeElement;
       const refocus = this.el.contains(focus) && focus.matches(":focus-visible");
       const p = this.p,
         m = this.vehicle;
-      const scroll = keep ? this.list?.scrollTop || 0 : 0;
+      const { scroll = 0, parts } = position;
+      this.partsView?.disconnect();
+      this.partsView = null;
+      const previousGrid =
+        keep && this.item === "visor" && this.fittingHead
+          ? this.el.querySelector(".gear-grid")?.getBoundingClientRect().top
+          : null;
       const nav = Object.entries(tabs)
         .map(
           ([key, title]) =>
@@ -589,32 +709,55 @@ SeaRace.Garage = (() => {
           : this.designing
             ? this.designs[this.tab]()
             : this.parts(this.tab === "gear");
+      const compare =
+        this.tab === "parts" &&
+        (fleet.catalog[this.slot].stat ||
+          fleet.performance.some((k) => Object.hasOwn(this.trialParts, k)));
       const open = this.tab === "models";
+      const tour = this.orbit.station;
       const controller = (act, name, symbol, value = "") =>
         `<button class="tool" aria-label="${name}" data-hint="${name}" data-action="${act}" data-value="${value}">${symbol}</button>`;
+      const zoom =
+        controller("zoom", "Отдалить", "−", 1.14) + controller("zoom", "Приблизить", "+", 0.87);
+      const room = () => `<div class="view-label tour-heading">
+        ${controller("station", "Предыдущий ракурс", icon("left", 19), -1)}
+        <div aria-live="polite"><span>Гараж · ${two(stations.indexOf(this.orbit.key) + 1)} / ${two(stations.length)}</span>
+        <b>${SeaRace.Orbit.stations[this.orbit.key]}</b></div>
+        ${controller("station", "Следующий ракурс", icon("right", 19), 1)}
+      </div>
+      <div class="orbit-tools tour-tools">
+        ${zoom}${controller("orbitHome", "К модели", icon("back", 18) + "К модели")}
+      </div>`;
+      const section =
+        this.fittingHead && this.item === "visor"
+          ? this.studio.active
+            ? "Сохранено"
+            : "Примерка"
+          : tabs[this.tab];
+      const model = () => `<div class="view-label">
+          ${open ? chevron(true, "cycle") : ""}
+          <div><span>${open ? two(m.number) + " / " + vehicles.length + "  ·  " + m.family : section}</span>
+          <b>${open ? m.name : this.tab === "parts" ? fleet.catalog[this.slot].items[this.level] : this.tab === "gear" ? this.garmentName : this.tab === "paint" ? customize.zones[this.designs.zone] : this.tab === "styles" && this.designs.selectedStyle !== null ? SeaRace.profile.paints[this.designs.selectedStyle].name : m.name}</b></div>
+          ${open ? chevron(false, "cycle") : ""}
+        </div>
+        <div class="orbit-tools">
+          ${this.requiresRider ? "" : controller("rider", this.rider ? "Скрыть гонщицу" : "Показать гонщицу", icon("helmet", 18) + `<span>${this.rider ? "Без пилота" : "С пилотом"}</span>`)}
+          ${zoom}
+          ${controller("rotate", "Автоматическое вращение", "")}
+          ${open ? controller("telemetry", "Осмотреть гараж", icon("screen", 20) + "<span>Осмотр гаража</span>") : ""}
+          ${controller("orbitHome", "Исходный ракурс", icon("camera", 20))}
+        </div>`;
       this.el.innerHTML = `<aside class="counter" ${this.confirm ? "inert" : ""}>
         <header><button class="tool" aria-label="Назад" data-action="back">${icon("back", 19)}</button>
           <div><div class="eyebrow">Мой гараж · ${Object.keys(p.data.garage).length} / ${vehicles.length}</div><h2 id="heading">${m.name}</h2></div>
           ${credits(p.balance)}</header>
         <nav class="tabs">${nav}</nav>
         <div class="bench${this.tab === "parts" ? " tuning-bench" : ""}">${content}</div>
+        ${compare ? bars(spec(this.id, this.tuning), spec(this.id, this.installed)) : ""}
         <footer>${this.bottom()}</footer>
       </aside>
-      <div id="orbit" aria-label="Осмотр модели" ${this.confirm ? "inert" : ""}>
-        <div class="view-label">
-          ${open ? chevron(true, "cycle") : ""}
-          <div><span>${open ? two(m.number) + " / " + vehicles.length + "  ·  " + m.family : tabs[this.tab]}</span>
-          <b>${open ? m.name : this.tab === "parts" ? fleet.catalog[this.slot].items[this.level] : this.tab === "gear" ? this.garmentName : this.tab === "paint" ? customize.zones[this.designs.zone] : this.tab === "styles" && this.designs.selectedStyle !== null ? SeaRace.profile.paints[this.designs.selectedStyle].name : m.name}</b></div>
-          ${open ? chevron(false, "cycle") : ""}
-        </div>
-        <div class="orbit-tools">
-          ${this.requiresRider ? "" : controller("rider", this.rider ? "Скрыть гонщицу" : "Показать гонщицу", this.rider ? "Без пилота" : "С пилотом")}
-          ${controller("zoom", "Отдалить", "−", 1.14)}
-          ${controller("zoom", "Приблизить", "+", 0.87)}
-          ${controller("rotate", "Автоматическое вращение", "")}
-          ${open ? controller("telemetry", "Серверная стойка", icon("screen", 20)) : ""}
-          ${controller("orbitHome", "Исходный ракурс", icon("camera", 20))}
-        </div>
+      <div id="orbit" class="${tour ? "tour" : ""}" aria-label="${tour ? "Осмотр гаража" : "Осмотр модели"}" ${this.confirm ? "inert" : ""}>
+        ${tour ? room() : model()}
       </div>
       ${
         this.confirm
@@ -627,12 +770,18 @@ SeaRace.Garage = (() => {
       }`;
       // Restore the scroll offset only once every preview has its final size.
       this.designs.icons(this.el);
-      const bench = this.list;
-      bench.scrollTop = scroll;
-      if (["styles", "parts"].includes(this.tab) && !this.confirm) {
-        const picked = bench.querySelector(
-          this.tab === "styles" ? ".style-card.picked" : ".product.picked",
-        );
+      const bench = this.el.querySelector(".bench");
+      if (this.tab === "parts") this.partsView = new SeaRace.PartsList(bench, parts, this.app.reduced);
+      else bench.scrollTop = scroll;
+      if (scroll && previousGrid != null) {
+        const view = bench.getBoundingClientRect();
+        // Keep the lens under the pointer while the hinge controls appear.
+        const grid = bench.querySelector(".gear-grid");
+        if (grid && previousGrid < view.top + view.height * 0.45)
+          bench.scrollTop += grid.getBoundingClientRect().top - previousGrid;
+      }
+      if (this.tab === "styles" && !this.confirm) {
+        const picked = bench.querySelector(".style-card.picked");
         if (picked) {
           const box = picked.getBoundingClientRect(),
             view = bench.getBoundingClientRect();
@@ -640,11 +789,9 @@ SeaRace.Garage = (() => {
           else if (box.top < view.top) bench.scrollTop -= view.top - box.top + 5;
         }
       }
+      if (this.orbit.from) this.motion.finish();
       this.orbit.attach(byId("orbit"));
       this.rotationControl();
-      this.el
-        .querySelector('[data-action="telemetry"]')
-        ?.setAttribute("aria-pressed", this.orbit.key === "telemetry");
       this.el.querySelectorAll('input[type="range"]').forEach(SeaRace.Choices.range);
       if (this.confirm) {
         this.el

@@ -43,14 +43,14 @@
   transform: skewX(10deg);
 }
 .data span {
-  font-weight: 750;
+  font-weight: 600;
   color: #c5edfa;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
-  font-size: 11px;
+  letter-spacing: 0.04em;
+  font-size: 14px;
 }
 .data strong {
-  font: 400 27px/1.15 var(--display);
+  font: 400 28px/1.15 var(--display);
 }
 #timer {
   min-width: 132px;
@@ -74,7 +74,7 @@
   padding: 7px 13px;
   background: #061c32d9;
   color: #e4fffd;
-  font-weight: 710;
+  font-weight: 500;
   font-size: 14px;
   border-right: 3px solid var(--spray);
   border-radius: 5px;
@@ -82,23 +82,21 @@
 }
 @media (max-width: 760px), (max-height: 510px), (pointer: coarse) {
   #objective {
-    top: calc(var(--top) + 52px);
+    top: calc(var(--top) + 54px);
     left: var(--edge);
     bottom: auto;
     right: auto;
     transform: none;
-    font-size: 12px;
-    padding: 5px 9px;
+    padding: 4px 9px;
   }
 }
 @media (max-width: 579px) {
   #objective {
-    top: calc(var(--top) + 52px);
+    top: calc(var(--top) + 54px);
     left: var(--edge);
     bottom: auto;
     right: auto;
     transform: none;
-    font-size: 10px;
     padding: 3px 7px;
   }
 }
@@ -108,7 +106,7 @@
   align-items: center;
   width: 142px;
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 500;
   padding: 4px 10px;
   background: linear-gradient(90deg, #03152ae8, #001a32a0 82%, transparent);
 }
@@ -125,7 +123,7 @@
 }
 #order .leader {
   height: 35px;
-  font: 400 16px var(--display);
+  font: 600 16px/1.4 var(--body);
   background: linear-gradient(90deg, #ff7619, #ffac27e0 84%, transparent);
 }
 #order .leader,
@@ -137,7 +135,7 @@
   top: calc(var(--top) + 79px);
   left: var(--edge);
   background: #05172bb0;
-  font-weight: 700;
+  font-weight: 600;
   padding: 5px 16px;
   border-radius: 6px;
 }
@@ -185,6 +183,7 @@
   font-variant-numeric: tabular-nums;
 }
 #recover {
+  white-space: nowrap;
   pointer-events: auto;
   touch-action: none;
   top: calc(var(--top) + 66px);
@@ -192,7 +191,7 @@
   transform: translateX(-50%);
   background: var(--sun);
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 600;
   padding: 10px 20px;
   border-radius: 7px;
   text-shadow: none;
@@ -219,7 +218,7 @@
   filter: drop-shadow(0 3px 4px #01142688);
 }
 #trackName {
-  font-size: clamp(11px, 1.08vw, 16px);
+  font-size: clamp(14px, 1.08vw, 16px);
   background: #05172bb8;
   border-radius: 4px;
   display: inline-block;
@@ -270,8 +269,8 @@
   transform: skewX(-9deg);
 }
 .speed span {
-  font-size: clamp(10px, 1vw, 15px);
-  font-weight: 800;
+  font-size: clamp(14px, 1vw, 16px);
+  font-weight: 600;
   color: #cff9ff;
   text-transform: uppercase;
 }
@@ -361,7 +360,7 @@
 #fps {
   right: var(--pad);
   top: calc(var(--top) + 57px);
-  font: 600 11px/1.4 monospace;
+  font: 500 14px/1.4 var(--body);
   padding: 3px 7px;
 }
 #notice {
@@ -381,7 +380,6 @@ body[data-screen="garage"] #notice {
 }
 @media (max-width: 720px), (max-height: 510px) {
   body[data-screen="garage"] #notice {
-    font-size: 12px;
     padding: 7px 12px;
   }
 }
@@ -391,7 +389,7 @@ body[data-screen="garage"] #notice {
     padding: 9px 16px;
   }
   .data strong {
-    font-size: 22px;
+    font-size: 23px;
   }
   #timer {
     min-width: 107px;
@@ -402,6 +400,11 @@ body[data-screen="garage"] #notice {
   }
   #guidance {
     left: 56%;
+  }
+}
+@media (max-width: 840px) {
+  .data {
+    padding-inline: 10px;
   }
 }
 @media (pointer: coarse), (max-width: 760px), (max-height: 510px) {
@@ -474,33 +477,36 @@ body[data-screen="garage"] #notice {
     font-size: 15px;
   }
   .data {
-    padding: 6px 12px;
+    padding: 4px 12px;
+    gap: 0;
   }
   .data span {
-    font-size: 9px;
+    letter-spacing: 0;
+    text-transform: none;
+    font-weight: 500;
   }
   .data strong {
-    font-size: 18px;
+    font-size: 19px;
   }
   #timer {
     min-width: 88px;
   }
   #guidance {
     padding: 7px 12px;
-    font-size: 13px;
+    font-size: 14px;
   }
   #guidance .icon {
     width: 23px;
     height: 23px;
   }
   #record {
-    font-size: 12px;
-    top: calc(var(--top) + 50px);
+    font-size: 14px;
+    top: calc(var(--top) + 54px);
     padding: 5px 9px;
   }
   #recover {
     top: calc(var(--top) + 54px);
-    font-size: 13px;
+    font-size: 14px;
   }
 }
 @media (max-width: 680px) {
@@ -516,13 +522,10 @@ body[data-screen="garage"] #notice {
     display: none;
   }
   .data {
-    padding: 7px 9px;
+    padding: 4px 8px;
   }
   .data strong {
-    font-size: 16px;
-  }
-  .data span {
-    font-size: 8px;
+    font-size: 18px;
   }
   #timer {
     min-width: 78px;
@@ -547,40 +550,59 @@ body[data-screen="garage"] #notice {
     width: 112px;
   }
   .speed strong {
-    font-size: 31px;
+    font-size: 32px;
   }
-  .speed span {
-    font-size: 9px;
+}
+@media (min-width: 511px) and (max-width: 585px) {
+  #guidance {
+    left: calc(50% + 62px);
+  }
+  #fps {
+    right: 10px;
+    padding-inline: 4px;
   }
 }
 @media (max-width: 510px) {
   #guidance,
   #recover {
-    top: calc(var(--top) + 81px);
+    top: calc(var(--top) + 88px);
     left: 50%;
   }
   #hud:has(#recover:not([hidden])) #guidance {
     left: calc(50% - 58px);
-    font-size: 12px;
+    font-size: 14px;
     padding-inline: 8px;
   }
   #recover {
-    left: calc(50% + 62px);
+    left: calc(50% + 70px);
     padding: 10px 15px;
   }
   #fps {
-    font-size: 10px;
     padding: 3px 4px;
     right: 10px;
     top: calc(var(--top) + 51px);
   }
   #record {
-    font-size: 11px;
     padding-inline: 7px;
   }
   #toast {
     top: calc(var(--top) + 136px);
     font-size: 16px;
+  }
+}
+@media (max-width: 368px) {
+  /* The debug readout shares a narrow column with restart and pause. */
+  body[data-screen="race"] #fps {
+    text-align: center;
+    width: 86px;
+    top: calc(var(--top) + 39px);
+    right: 6px;
+    padding: 2px;
+  }
+}
+@media (max-width: 345px) {
+  .data {
+    padding-inline: 6px;
   }
 }
 @media (min-width: 511px) and (max-height: 620px) {
@@ -595,10 +617,7 @@ body[data-screen="garage"] #notice {
     bottom: calc(var(--bottom) + var(--key) + 11px);
   }
   .speed strong {
-    font-size: 25px;
-  }
-  .speed span {
-    font-size: 8px;
+    font-size: 26px;
   }
   #mapBox {
     width: 100px;

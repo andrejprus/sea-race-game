@@ -13,7 +13,7 @@ SeaRace.weather = (() => {
       wave: 0.83,
       wind: 3,
       angle: 0.45,
-      sun: [0.58, 0.63, 0.55],
+      sun: [0.46, 0.245, 1],
       clouds: 0.4,
       fog: 0.0031,
       palette: day,

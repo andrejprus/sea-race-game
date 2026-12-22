@@ -12,7 +12,7 @@
   color: var(--paper);
   background: linear-gradient(108deg, #143f5b, #102c48);
   box-shadow: inset 0 1px 0 #e6fffe0b;
-  font: 650 14px/1.26 var(--body);
+  font: 600 14px/1.4 var(--body);
   text-align: left;
 }
 .setting-choice i,
@@ -80,7 +80,7 @@
 }
 .race-options small {
   display: block;
-  font: 500 12px/1.25 var(--body);
+  font: 500 14px/1.4 var(--body);
   color: #acccdf;
   margin-top: 3px;
 }
@@ -183,7 +183,7 @@ input[type="range"]:not(.spectrum input)::-moz-range-thumb {
     0 2px 8px #0007;
 }
 .loudness output {
-  font: 700 13px var(--body);
+  font: 400 var(--digits)/1.4 var(--display);
   margin-left: auto;
   color: var(--spray);
   font-variant-numeric: tabular-nums;
@@ -222,7 +222,6 @@ input[type="checkbox"].switch:checked {
 @media (max-width: 380px), (max-height: 550px) {
   .setting-choice,
   .route-picker button.setting-choice {
-    font-size: 13px;
     gap: 6px;
     padding: 5px 8px;
     min-height: 32px;
@@ -256,5 +255,5 @@ input[type="checkbox"].switch:checked {
   background: linear-gradient(110deg, #124261, #081b30);
   border-radius: 6px;
   box-shadow: 0 6px 21px #01081785;
-  font: 620 13px/1.35 var(--body);
+  font: 600 14px/1.4 var(--body);
 }

@@ -5,6 +5,7 @@
   const { Profile, rivals } = SeaRace.profile;
   const { rgb } = SeaRace.fleet;
   const { icon } = SeaRace;
+  const storageNotice = "Данные сохранятся только до закрытия страницы";
   const choose = ["career", "single", "trial", "demo"];
   const colors = rivals.map(rgb);
   const localStore = () => {
@@ -150,6 +151,7 @@
           look,
           difficulty: this.profile.settings.difficulty,
           mode: "demo",
+          build: SeaRace.builds.identify(this.profile, vehicle, tuning),
           laps: 1,
         };
       }
@@ -175,19 +177,18 @@
       this.returnToBench = {
         session: this.session,
         time: this.finishedTime,
-        scroll: this.garage.list.scrollTop,
+        position: this.garage.viewPosition,
       };
       this.garage.close();
       this.show("demo");
     }
     returnToGarage() {
       if (!this.returnToBench) return;
-      const { session, time, scroll } = this.returnToBench;
+      const { session, time, position } = this.returnToBench;
       this.session = session;
       this.finishedTime = time;
       this.returnToBench = null;
-      this.show("garage", true);
-      this.garage.list.scrollTop = scroll;
+      this.show("garage", position);
     }
 
     previewRace() {
@@ -213,7 +214,7 @@
       this.shift =
         rect.width > innerWidth * 0.7 ? [0, 1 - rect.top / innerHeight] : [rect.right / innerWidth, 0];
     }
-    show(screen, restoreBench = false) {
+    show(screen, benchPosition = null) {
       if (screen === "race" && this.renderer?.loss) return;
       this.choices.close();
       const previous = this.screen;
@@ -239,7 +240,10 @@
         if (!this.session?.paused && screen !== "reel") this.renderer.reset();
       }
       if (screen === "garage") {
-        if (restoreBench) this.garage.restore();
+        // The garage already shows the storage warning next to the purchase.
+        const notice = byId("notice");
+        if (notice.textContent === storageNotice) notice.hidden = true;
+        if (benchPosition) this.garage.restore(benchPosition);
         else this.garage.open();
       } else if (screen === "reel") this.reel.open();
       else if (screen !== "home" && !this.panel.hidden) this.panels.render(screen);
@@ -247,8 +251,7 @@
         document.activeElement?.blur();
         this.session.paused = false;
       }
-      if (screen === "home" && !this.profile.persistent)
-        this.notify("Данные сохранятся только до закрытия страницы", 4000);
+      if (screen === "home" && !this.profile.persistent) this.notify(storageNotice, 4000);
       this.align();
       this.governor.reset();
       this.last = null;
@@ -322,6 +325,11 @@
     }
 
     action(action, value) {
+      if (this.sheet) {
+        if (action === "back") this.sheet.back();
+        if (action === "confirm") this.sheet.accept();
+        return;
+      }
       if (this.choices.dialog) {
         if (action === "back") this.choices.close();
         else if (action === "confirm") this.choices.accept();
@@ -362,6 +370,9 @@
         return;
       }
       switch (action) {
+        case "driveReview":
+          if (this.screen === "result" && this.session?.demo) new SeaRace.DriveReview(this).open();
+          break;
         case "tasks": {
           const button = this.panel.querySelector('[data-action="tasks"]');
           const list = button.nextElementSibling;
@@ -439,9 +450,9 @@
           const need =
             action === "jaw"
               ? "Нужен шлем-модуляр"
-              : head.flip
-                ? "Сначала закрой модуляр"
-                : "Установи визор в гараже";
+              : head.position === "none"
+                ? "Установи визор в гараже"
+                : "Сначала закрой модуляр";
           this.dirty = true;
           if (s.paused) this.panels.render("pause");
           else this.hud.message(s, updated ? label : need);
@@ -555,8 +566,8 @@
         view: settings.camera,
         aspect: innerWidth / innerHeight,
       });
-      this.renderer.render(frame, paused ? 0 : (frame.motionDt ?? dt));
-      this.effects.draw(frame, this.screen === "result" ? this.finishedTime : 0);
+      const camera = this.renderer.render(frame, paused ? 0 : (frame.motionDt ?? dt));
+      this.effects.draw(frame, this.screen === "result" ? this.finishedTime : 0, camera);
       if (!fps.hidden) {
         const label = `${this.governor.fps || "…"} FPS · ${this.renderer.canvas.width}×${this.renderer.canvas.height}`;
         if (fps.textContent !== label) fps.textContent = label;

@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const game = globalThis.SeaRace;
-  const { Mesh, patrol, athleteHead, palette: p } = game.craftTools;
+  const { Mesh, helmetSurface, athleteHead, Eyelids, palette: p } = game.craftTools;
   const { transform, multiply } = game.math;
   const sides = [-1, 1];
   const rgb = (hex, m = 2) => [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255, m];
@@ -17,38 +17,11 @@
     rgb(0xfe435b),
     rgb(0xffbc41),
   ];
-  const rail = [
-    [-0.159, 0.158],
-    [-0.151, 0.214],
-    [-0.123, 0.253],
-    [-0.09, 0.282],
-    [-0.058, 0.294],
-    [-0.014, 0.301],
-    [0.042, 0.294],
-    [0.081, 0.278],
-    [0.108, 0.254],
-    [0.131, 0.222],
-    [0.153, 0.201],
-  ];
-  function crest(m, x, width, paint, lift = 0) {
-    const row = (w) =>
-      rail.map(([z, y], i) => {
-        const a = i / 10;
-        return [
-          x + w * width * (0.69 + 0.31 * Math.sin(Math.PI * a)),
-          y - 0.74 * x * x + lift * Math.sin(Math.PI * a),
-          z * (1 - 2 * x * x),
-        ];
-      });
-    m.grid([row(-1), row(1)], paint, [0, 1, 0]);
-    if (lift > 0.005) {
-      for (const k of sides)
-        m.grid([row(k), row(k).map(([x, y, z]) => [x, y - 0.008 - lift, z])], p.trim, [k, 0, 0]);
-    }
-  }
-
-  function fairing(m, style) {
-    const accent = trims[style];
+  const accentFor = (id) =>
+    trims[id] ?? rgb(Number.parseInt(game.wardrobe.series(id).palette[2].slice(1), 16));
+  const { crest } = helmetSurface;
+  function fairing(m, style, id, detail) {
+    const accent = accentFor(id);
     const carbon = p.carbon;
     if (style === 0 || style === 5) crest(m, 0, style ? 0.019 : 0.011, accent);
     if (style === 3 || style === 8 || style === 9) crest(m, 0, 0.022, carbon, 0.009);
@@ -72,7 +45,7 @@
     }
     for (const s of sides) {
       const mirror = ([x, y, z]) => [s * x, y, z];
-      function cap(at, end, y, z, r, paint, n = 12) {
+      function cap(at, end, y, z, r, paint, n = detail ? 28 : 16) {
         m.tube([s * at, y, z], [s * end, y, z], r, paint, n);
       }
       const offset = [0.039, 0.061, 0.019, 0.053, 0.045, 0.026, 0.072, 0.036, 0.068, 0.041][style];
@@ -235,7 +208,7 @@
       p.team,
       p.trim,
     );
-    m.tube([-0.116, 0.263, -0.2], [0.116, 0.263, -0.2], 0.004, trims[style], 6);
+    m.tube([-0.116, 0.263, -0.2], [0.116, 0.263, -0.2], 0.004, accentFor(style), 6);
     if (level < 3) return;
     m.tube([0, 0.288, 0.014], [0, 0.326, 0.014], 0.019, p.metal, 10);
     m.extrude(
@@ -313,7 +286,7 @@
         modular ? p.trim : p.team,
         p.carbon,
       );
-      m.tube([x, 0.044, 0.03], [s * 0.094, 0.049, 0.155], 0.007, trims[gear.helmet], 6);
+      m.tube([x, 0.044, 0.03], [s * 0.094, 0.049, 0.155], 0.007, accentFor(gear.helmet), 6);
       if (modular) {
         m.tube([x, 0.151, 0.02], [s * 0.163, 0.151, 0.02], 0.029, p.carbon, 12);
         m.tube([s * 0.163, 0.151, 0.02], [s * 0.17, 0.151, 0.02], 0.02, p.metal, 10);
@@ -344,7 +317,11 @@
 
   // Removable, wraparound polycarbonate. Both its seal and the lens rotate
   // on the same pair of pins, independently of the chin guard.
-  function visor(style, fit) {
+  function visor(id, fit, detail) {
+    // All lenses use the same hinge axis. Their sweep, depth of the brow,
+    // tint, seals and lower cutouts are independently fitted to that axis.
+    const extra = id - 10;
+    const style = extra < 0 ? id : [1, 0, 3, 7, 9, 1, 6, 2, 0, 9, 5, 4, 1, 8][extra];
     if (fit.position === "none") return {};
     const rim = new Mesh(),
       lens = new Mesh();
@@ -363,17 +340,19 @@
       p.team,
       p.rubber,
     ][style];
-    const tint = rgb(Number.parseInt(game.wardrobe.shades[style].slice(1), 16), 8);
-    const count = style === 4 ? 8 : 28;
+    const tint = rgb(Number.parseInt(game.wardrobe.shades[id].slice(1), 16), 8);
+    const count = style === 4 ? (extra < 0 ? 8 : 12) : detail ? 42 : 28;
+    const flare = extra < 0 ? 0 : 0.0048 + 0.0016 * (extra % 4);
+    const variation = extra < 0 ? 0 : 0.009 * ((extra % 5) - 2);
     const edgeDepth = style === 1 ? 0.003 : style === 2 || style === 8 ? 0.011 : 0.0055;
     const point = (u, v, d = 0) => {
-      const a = u * (width - (v - 0.52) ** 2 * 0.36);
+      const a = u * (width + variation * 4 - (v - 0.52) ** 2 * 0.36);
       const dip =
         [0.014, 0.01, 0.035, 0.03, 0.021, 0, 0.009, 0.017, 0.041, 0][style] *
         Math.max(0, 1 - Math.abs(u) * 3.35);
-      const low = height + dip + u * u * (0.107 - height);
-      const high = top - u * u * (top - 0.173);
-      const bow = 0.006 * Math.sin(Math.PI * v) + d;
+      const low = height + dip + u * u * (0.107 - height) + variation * (1 - u * u) * 0.74;
+      const high = top - u * u * (top - 0.173) + flare * (1 - u * u);
+      const bow = (0.006 + flare) * Math.sin(Math.PI * v) + d;
       const full = fit.type !== "open";
       return [
         (0.16 + bow) * Math.sin(a),
@@ -391,7 +370,7 @@
       rim.grid([border, bevel], frame, [0, k ? 1 : -1, 0.3]);
       rim.pipe(border, k ? edgeDepth : edgeDepth * 0.68, frame, 5);
       if (k && [2, 3, 6, 7, 9].includes(style))
-        rim.pipe(strip(0.97, 0.007, 0.93), 0.0025, trims[style], 5);
+        rim.pipe(strip(0.97, 0.007, 0.93), 0.0025, accentFor(style), 5);
     }
     for (const s of sides) {
       const edge = surface.map((row) => row[s < 0 ? 0 : count]);
@@ -416,19 +395,42 @@
       rim.grid([strip(0.83, 0.002), strip(1, 0.002)], style === 6 ? p.hull : p.team, [0, 0.2, 1]);
       rim.pipe(strip(0.83, 0.002), 0.002, p.bright, 5);
     }
+    if (extra >= 0) {
+      const accent = accentFor(id);
+      const topLip = 0.96 - 0.045 * (extra % 4);
+      rim.pipe(strip(topLip, 0.003), 0.0025, accent, 6);
+      if (extra % 3 === 0) rim.grid([strip(topLip, 0.002), strip(0.99, 0.001)], frame, [0, 0.15, 1]);
+      for (const s of sides) {
+        // Squeegee pull and the detachable laminated tear-off tabs.
+        const tab = point(0.83 * s, 0.012, 0.005);
+        rim.tube(tab, [tab[0] + s * 0.005, tab[1] - 0.012, tab[2] + 0.006], 0.006, frame, 10, 0.008);
+        for (let j = 0; j < 2 + (extra % 3); j++) {
+          const start = 0.23 + 0.11 * j;
+          rim.tube(
+            point(0.86 * s, start, 0.003),
+            point(0.954 * s, start + 0.05, 0.004),
+            0.00155,
+            accent,
+            6,
+          );
+        }
+      }
+    }
     return {
       visor: rim.finish(),
       lens: lens.finish(),
-      clear: style === 0 || style === 1 || style === 9,
+      clear: game.wardrobe.clearLens(id),
     };
   }
 
-  function build(gear, fit, detail = true) {
+  function build(gear, fit, detail = true, occupied = true) {
     const m = new Mesh();
-    patrol(m, (mesh) => athleteHead(mesh, detail));
-    fairing(m, gear.helmet);
+    if (occupied) athleteHead(m, detail);
+    helmetSurface.shell(m, detail);
+    fairing(m, game.wardrobe.series(gear.helmet)?.shell ?? gear.helmet, gear.helmet, detail);
+    helmetSurface.trim(m, gear.helmet, accentFor(gear.helmet), detail);
     hardware(m, fit.level, gear.helmet);
-    return { shell: m.finish(), jaw: chin(gear, fit), ...visor(gear.visor, fit) };
+    return { shell: m.finish(), jaw: chin(gear, fit), ...visor(fit.optic ?? gear.visor, fit, detail) };
   }
 
   function key(fit) {
@@ -448,5 +450,5 @@
       visor: pivoted(head, Math.max(lift * 1.24, opened * 1.77)),
     };
   }
-  game.headgear = { build, key, matrices };
+  game.headgear = { build, key, matrices, Eyelids };
 })();

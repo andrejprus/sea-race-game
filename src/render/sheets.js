@@ -6,7 +6,7 @@ SeaRace.SpraySheets = (() => {
     columns = 28,
     stride = 8;
   const span = (rows + 1) * (columns + 1);
-  const maxSheets = 12;
+  const maxSheets = 24;
 
   // A ruled surface between packets of water thrown off the chine. Each row
   // starts at the actual hull orientation at emission time. This prevents a
@@ -86,6 +86,7 @@ SeaRace.SpraySheets = (() => {
           this.count++;
         }
       }
+      wake.impacts.sheets(this, t, weather, rows, columns, maxSheets);
       return this.count * span;
     }
     get elements() {
@@ -129,6 +130,11 @@ SeaRace.shaders.sheetsFragment = `
     float edge=smoothstep(.0,.21,min(uv.x,1.-uv.x));
     float bubbles=smoothstep(.18,.67,density+.35*(trace.g-.5));
     float filaments=smoothstep(.15,.83,threads*.62+trace.g*.42+spray.b*.22);
+    if(abs(source.z)>1.5){
+      float rip=1.-smoothstep(.263,.93,uv.y+1.36*(density-.447));
+      float tear=smoothstep(.047,.69,.45*spray.g+.55*trace.r+.36*(threads-.48));
+      fall=rip*(.32+.51*tear)*smoothstep(.04,.31,uv.y)*(1.-smoothstep(.67,1.,uv.y));
+    }
     float alpha=fall*edge*clamp(source.x,0.,1.)*(.06+.77*bubbles+.22*filaments);
     float holes=smoothstep(.18,.61,trace.r+.36*(spray.g-.5)+.22*(threads-.5));
     alpha*=mix(.43,1.32,holes)*(.39+.91*trace.g);

@@ -29,6 +29,22 @@
     out vec4 result;
     void main(){
       float lateral=wake.x, age=wake.y, power=wake.z;
+      if(stamp.y<0.){
+        // Energy from a landing spreads across the water as two uneven,
+        // concentric waves. The red channel also displaces the sea grid.
+        float d=length(wake.xw);
+        float scatter=.74*sin(wake.x*3.1+wake.w*1.7+age*7.)+.43*sin(wake.w*5.4-wake.x*3.5);
+        float signedGap=d-stamp.x+.199*scatter;
+        float g=signedGap/(.329+.32*age);
+        float lead=exp(-g*g);
+        float behind=(signedGap+.519+1.173*age)/(.32+.49*age);
+        float second=exp(-behind*behind);
+        float centre=1.-smoothstep(.09,stamp.x+.12,d);
+        float foam=(.92*lead+.61*second+.689*centre)*(.919+.239*scatter);
+        float height=(.386*lead+.158*second)/(1.+age*1.47);
+        result=vec4(height,foam,.73*centre+.82*lead+.67*second,0.)*power;
+        return;
+      }
       float outside=max(sign(lateral)*wake.w,0.);
       float offset=abs(lateral);
       float jitter=sin(stamp.x*37.+lateral*1.6)+.52*sin(stamp.x*61.-lateral*3.1);
@@ -185,7 +201,7 @@ ${oceanWaves}
 
       float glare=max(dot(R,sun),0.);
       float glints=.22*pow(glare,31.)+.88*pow(glare,247.)+3.75*pow(glare,1120.);
-      col+=sunColor*glints*lit*(1.-.72*RAIN)*(1.-.6*NIGHT);
+      col+=sunColor*glints*lit*(1.-.84*RAIN)*(1.-.8*SNOW)*(1.-.6*NIGHT)*(1.-smoothstep(.007,.021,FOG));
       col+=FLASH*.51;
       col*=1.-.54*occlusion;
 

@@ -8,6 +8,7 @@ SeaRace.Effects = (() => {
       this.canvas = canvas;
       this.ctx = canvas.getContext("2d");
       this.rnd = random(9325);
+      this.precipitation = new SeaRace.Precipitation();
       const r = this.rnd;
       this.bits = Array.from({ length: 350 }, () => ({
         x: r(),
@@ -36,7 +37,7 @@ SeaRace.Effects = (() => {
         });
       }
     }
-    draw(frame, celebrate = 0) {
+    draw(frame, celebrate = 0, camera) {
       const ctx = this.ctx,
         w = frame.weather,
         t = frame.t,
@@ -59,25 +60,7 @@ SeaRace.Effects = (() => {
       }
       if (this.active) ctx.clearRect(0, 0, W, H);
       this.active = true;
-      if (w.rain || w.snow) {
-        const rain = !!w.rain;
-        ctx.strokeStyle = w.night ? "#bde6ff59" : "#ddf5ff82";
-        ctx.lineWidth = 1;
-        ctx.lineCap = "round";
-        ctx.fillStyle = "#f1fbffba";
-        ctx.beginPath();
-        for (const p of this.bits) {
-          const speed = (0.45 + p.speed) * (rain ? 1.57 : 0.14);
-          const x =
-            ((((p.x + t * 0.009 * w.windX + 0.012 * Math.sin(p.phase + t * 0.87)) % 1) + 1) % 1) * W;
-          const y = ((p.y + t * speed) % 1) * H;
-          ctx.moveTo(x, y);
-          if (rain) ctx.lineTo(x - w.windX * 0.48, y - 10 - 13 * p.radius);
-          else ctx.arc(x, y, 0.4 + 2.35 * p.radius, 0, TAU);
-        }
-        if (rain) ctx.stroke();
-        else ctx.fill();
-      }
+      if (w.rain || w.snow) this.precipitation.draw(ctx, frame, camera);
       if (boost >= 0.17) {
         ctx.lineWidth = 1.6;
         ctx.strokeStyle = `rgba(204,255,255,${0.23 * boost})`;

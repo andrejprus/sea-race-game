@@ -31,7 +31,9 @@ SeaRace.Models = (() => {
     }
     load(id, rider, gear, jersey, fit) {
       const key =
-        [id, Number(rider), gear?.suit, gear?.helmet, gear?.visor, gear?.gloves].join("-") +
+        [id, Number(rider), gear?.suit, gear?.helmet, gear?.visor, gear?.gloves, gear?.boots ?? 0].join(
+          "-",
+        ) +
         (rider && jersey !== id + 1 ? "-" + jersey : "") +
         (fit ? "@" + SeaRace.headgear.key(fit) : "");
       let model = this.cache.get(key);
@@ -46,7 +48,10 @@ SeaRace.Models = (() => {
       if (id > 2) parts[0] = SeaRace.familyShape(id, parts[0]);
       const kit = id > 2 ? SeaRace.familyKit(id) : null;
       const head = fit ? SeaRace.headgear.build(gear, fit) : null;
-      if (head) parts[3] = head.shell;
+      if (head) {
+        parts[3] = head.shell;
+        this.eyelids ??= new SeaRace.headgear.Eyelids(head.shell);
+      }
       model = {
         pose: craft.pose,
         skin,
@@ -193,6 +198,15 @@ SeaRace.Models = (() => {
         if (!this.strands) this.strands = new Mesh(this.gl, data, undefined, true);
         else this.strands.update(data.vertices, data.vertices.length / 10);
         list.push({ mesh: this.strands, model: base, region: 7 });
+      }
+      if (fit && !frame.reduceMotion) {
+        const amount = SeaRace.headgear.Eyelids.amount(frame.t);
+        if (amount > 0) {
+          const data = this.eyelids.update(amount);
+          if (!this.lids) this.lids = new Mesh(this.gl, data, undefined, true);
+          else this.lids.update(data.vertices, data.vertices.length / 10);
+          list.push({ mesh: this.lids, model: list[3].model, paint, region: 4 });
+        }
       }
       if (model.jaw || model.visor) {
         const pose = SeaRace.headgear.matrices(list[3].model, fit);

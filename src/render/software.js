@@ -29,6 +29,7 @@ SeaRace.SoftwareModel = (() => {
       this.braid = new SeaRace.Braid(true);
       this.fibers = SeaRace.riderMaterial();
       this.tmp = new Float32Array(0);
+      this.waterline = new SeaRace.softwareDetail.Waterline();
     }
     prepare(frame) {
       const { vehicle, gear, tuning, look } = frame;
@@ -60,10 +61,12 @@ SeaRace.SoftwareModel = (() => {
           this.cloth = SeaRace.textiles.fabric(gear.suit);
           this.head = SeaRace.headgear.build(gear, fit, false);
           parts[3] = this.head.shell;
+          this.eyelids ??= new SeaRace.headgear.Eyelids(this.head.shell);
         }
         SeaRace.familyShape(vehicle, parts[0]);
         const extra = SeaRace.fittings(vehicle, tuning, board);
         this.parts = parts;
+        this.racingParts = null;
         this.pose = pose;
         this.addons = [extra, SeaRace.familyKit(vehicle)];
         this.key = key;
@@ -99,23 +102,52 @@ SeaRace.SoftwareModel = (() => {
         this.output.height = h;
         this.image = this.ctx.createImageData(w, h);
         this.depth = new Float32Array(w * h);
+        this.pixels = new Uint32Array(this.image.data.buffer);
+        this.bounds = null;
       }
       this.prepare(frame);
-      this.depth.fill(0);
-      this.image.data.fill(0);
+      // The rider occupies only a small fraction of a chase frame. Clear
+      // last frame's covered rows, including the depth used by spray, then
+      // collect exact screen bounds while rasterizing the new triangles.
+      const last = this.bounds;
+      if (last) {
+        if ((last.right - last.left) * (last.bottom - last.top) > w * h * 0.46) {
+          this.depth.fill(0);
+          this.pixels.fill(0);
+        } else
+          for (let row = last.top; row < last.bottom; row++) {
+            const start = row * w + last.left,
+              end = row * w + last.right;
+            this.depth.fill(0, start, end);
+            this.pixels.fill(0, start, end);
+          }
+      }
+      this.bounds = { left: w, top: h, right: 0, bottom: 0 };
       const b = frame.racers[0];
       const studio = frame.mode === "garage";
       const { y, roll, pitch } = studio
         ? { y: 0.65, roll: 0, pitch: 0 }
         : SeaRace.weather.pose(b, frame.t, frame.weather.wave);
       const model = studio ? transform(0, 0.65, 0) : transform(b.x, y, b.z, b.yaw, roll, pitch);
+      this.wet = !studio && b.jump < 1 && !(b.deck > 1);
+      if (this.wet) this.waterline.update(frame, b);
       const poses = this.pose(b, frame.t);
+      const racing = frame.mode === "race" && !frame.view && this.parts.length > 3;
+      if (racing && !this.racingParts) {
+        this.racingParts = this.parts.map((p, i) =>
+          i === 1 || i === 3 ? SeaRace.softwareDetail.coarse(p, 0.0088) : p,
+        );
+      }
+      const parts = racing ? this.racingParts : this.parts;
       for (let i = 0; i < poses.length; i++) {
-        this.raster(this.parts[i], multiply(model, poses[i]), vp, i);
+        this.raster(parts[i], multiply(model, poses[i]), vp, i);
       }
       if (this.skin) this.raster(this.skin.update(poses), model, vp, 2);
       if (this.head) {
-        const pose = SeaRace.headgear.matrices(multiply(model, poses[3]), this.fit);
+        const head = multiply(model, poses[3]);
+        const closed = frame.reduceMotion ? 0 : SeaRace.headgear.Eyelids.amount(frame.t);
+        if (closed > 0) this.raster(this.eyelids.update(closed), head, vp, 3);
+        const pose = SeaRace.headgear.matrices(head, this.fit);
         if (this.head.jaw) this.raster(this.head.jaw, pose.jaw, vp, 3);
         if (this.head.visor) this.raster(this.head.visor, pose.visor, vp, 3);
         if (this.head.lens) this.raster(this.head.lens, pose.visor, vp, 3);
@@ -128,8 +160,13 @@ SeaRace.SoftwareModel = (() => {
           : braid.update(b, poses, dt, frame.t, frame.weather);
         this.raster(data, model, vp, 12);
       }
-      this.ctx.putImageData(this.image, 0, 0);
-      ctx.drawImage(this.output, 0, 0);
+      const { left, top, right, bottom } = this.bounds;
+      const width = right - left,
+        height = bottom - top;
+      if (width > 0 && height > 0) {
+        this.ctx.putImageData(this.image, 0, 0, left, top, width, height);
+        ctx.drawImage(this.output, left, top, width, height, left, top, width, height);
+      }
     }
 
     raster(mesh, m, vp, part) {
@@ -142,6 +179,13 @@ SeaRace.SoftwareModel = (() => {
       const q = this.tmp,
         M = multiply(vp, m);
       const p = this.palette;
+      const wet = this.wet && part === 0;
+      const sea = this.waterline;
+      if (wet && sea.gaps.length < v.length / 10) {
+        sea.gaps = new Float32Array(v.length / 10);
+        sea.sides = new Uint8Array(v.length / 10);
+      }
+      const { gaps, sides } = sea;
       for (let i = 0, j = 0; i < v.length; i += 10, j += 6) {
         const x = v[i],
           y = v[i + 1],
@@ -152,6 +196,14 @@ SeaRace.SoftwareModel = (() => {
         q[j] = (1 + (M[0] * x + M[4] * y + M[8] * z + M[12]) * inv) * W * 0.5;
         q[j + 1] = (1 - (M[1] * x + M[5] * y + M[9] * z + M[13]) * inv) * H * 0.5;
         q[j + 2] = inv;
+        if (wet) {
+          const X = m[0] * x + m[4] * y + m[8] * z + m[12];
+          const Y = m[1] * x + m[5] * y + m[9] * z + m[13];
+          const Z = m[2] * x + m[6] * y + m[10] * z + m[14];
+          const gap = sea.clearance(X, Y, Z);
+          gaps[i / 10] = gap * inv;
+          sides[i / 10] = gap < -0.017 ? 0 : gap > 1 / 22 ? 2 : 1;
+        }
         const ny = m[1] * v[i + 3] + m[5] * v[i + 4] + m[9] * v[i + 5];
         const nx = m[0] * v[i + 3] + m[4] * v[i + 4] + m[8] * v[i + 5];
         const light = 0.59 + 0.59 * Math.max(0, ny * 0.83 - nx * 0.49);
@@ -168,13 +220,15 @@ SeaRace.SoftwareModel = (() => {
         const glossy = (kind === 2 && this.finish !== 1) || kind === 4 || kind === 8;
         const glint = glossy ? Math.max(0, 1 - Math.abs(ny - 0.73) * 7) * (kind === 4 ? 86 : 39) : 0;
         const opacity =
-          kind === 20
-            ? 0.49 + 0.46 * light
-            : kind === 21 || kind === 22
-              ? light + 0.064
-              : kind === 5
-                ? 1.38
-                : light * (v[i + 6] === -0.5 ? 0.54 : 1);
+          kind === 28
+            ? 0.86 + 0.16 * light
+            : kind === 20
+              ? 0.49 + 0.46 * light
+              : kind === 21 || kind === 22
+                ? light + 0.064
+                : kind === 5
+                  ? 1.38
+                  : light * (v[i + 6] === -0.5 ? 0.54 : 1);
         for (let k = 0; k < 3; k++) {
           let base =
             kind === 27
@@ -195,12 +249,17 @@ SeaRace.SoftwareModel = (() => {
       }
 
       const image = this.image.data,
-        depth = this.depth;
+        depth = this.depth,
+        bounds = this.bounds;
       for (let i = 0; i < f.length; i += 3) {
         const a = 6 * f[i],
           b = 6 * f[i + 1],
           c = 6 * f[i + 2];
         if (!(q[a + 2] * q[b + 2] * q[c + 2])) continue;
+        // A whole triangle on the submerged side of the water plane can
+        // be rejected early. Interpolate only inside the transition band.
+        const side = wet ? sides[f[i]] + sides[f[i + 1]] + sides[f[i + 2]] : 6;
+        if (!side) continue;
         const ax = q[a],
           ay = q[a + 1],
           bx = q[b],
@@ -209,29 +268,48 @@ SeaRace.SoftwareModel = (() => {
           cy = q[c + 1];
         const minX = Math.max(0, Math.ceil(Math.min(ax, bx, cx))),
           maxX = Math.min(W - 1, Math.floor(Math.max(ax, bx, cx)));
+        if (minX > maxX) continue;
         const minY = Math.max(0, Math.ceil(Math.min(ay, by, cy))),
           maxY = Math.min(H - 1, Math.floor(Math.max(ay, by, cy)));
-        if (minX > maxX || minY > maxY) continue;
+        if (minY > maxY) continue;
         const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
         if (Math.abs(det) < 0.001) continue;
+        if (minX < bounds.left) bounds.left = minX;
+        if (minY < bounds.top) bounds.top = minY;
+        if (maxX >= bounds.right) bounds.right = maxX + 1;
+        if (maxY >= bounds.bottom) bounds.bottom = maxY + 1;
         const va = f[i] * 10,
           vb = f[i + 1] * 10,
           vc = f[i + 2] * 10;
-        const ink = !part && this.ink && v[va + 9] !== 5 && v[va + 9] !== 8;
+        const ink = !part && this.ink && v[va + 9] !== 5 && v[va + 9] !== 8 && v[va + 9] !== 21;
         const face = v[va + 9] === 17;
         const hair = v[va + 9] === 27;
         const cloth = v[va + 9] === 22;
         const lens = part === 3 && this.clearLens && v[va + 9] === 8;
-        for (let y = minY; y <= maxY; y++)
-          for (let x = minX; x <= maxX; x++) {
-            const u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / det;
+        // Edge functions vary linearly along a scan line. Increment the
+        // barycentric coordinates rather than dividing at every pixel.
+        const du = (by - cy) / det,
+          dr = (cy - ay) / det;
+        const rowU = (cx - bx) / det,
+          rowR = (ax - cx) / det;
+        const baseU = du * (minX - cx),
+          baseR = dr * (minX - cx);
+        for (let y = minY; y <= maxY; y++) {
+          let u = baseU + rowU * (y - cy),
+            r = baseR + rowR * (y - cy);
+          for (let x = minX; x <= maxX; x++, u += du, r += dr) {
             if (u < 0) continue;
-            const r = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / det;
             const l = 1 - u - r;
             if (l < 0 || r < 0) continue;
             const z = q[a + 2] * u + q[b + 2] * r + q[c + 2] * l;
             const off = x + W * y;
             if (depth[off] >= z) continue;
+            let wetEdge = 0;
+            if (side !== 6) {
+              const gap = (gaps[f[i]] * u + gaps[f[i + 1]] * r + gaps[f[i + 2]] * l) / z;
+              if (gap < -0.017) continue;
+              wetEdge = clamp(1 - gap * 22);
+            }
             depth[off] = z;
             if (hair) {
               const { data, width, height } = this.fibers;
@@ -308,8 +386,9 @@ SeaRace.SoftwareModel = (() => {
                   ? light * (1 - alpha) + this.ink[stamp + k] * alpha
                   : light;
             }
-            image[off * 4 + 3] = 255;
+            image[off * 4 + 3] = wetEdge ? 255 - 151 * wetEdge : 255;
           }
+        }
       }
     }
   }

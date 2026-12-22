@@ -34,6 +34,8 @@
   --line: rgba(196, 239, 255, 0.25);
   --display: Russo, "Arial Black", Arial, sans-serif;
   --body: Golos, Arial, sans-serif;
+  --copy: clamp(14px, 0.96vw, 16px);
+  --digits: clamp(14px, 1vw, 18px);
   --pad: clamp(23px, 5.75vw, 125px);
   --top: max(22px, env(safe-area-inset-top));
   --bottom: max(24px, env(safe-area-inset-bottom));
@@ -90,6 +92,10 @@ input:focus-visible {
 }
 button:active:not(:disabled) {
   transform: scale(0.965);
+}
+b,
+strong {
+  font-weight: 600;
 }
 h1,
 h2,

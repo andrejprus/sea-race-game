@@ -17,6 +17,7 @@ SeaRace.CanvasRenderer = (() => {
       this.camera = new SeaRace.Camera();
       this.boat = new SeaRace.SoftwareModel();
       this.raceWorld = new SeaRace.CanvasWorld();
+      this.spray = new SeaRace.CanvasSpray();
     }
     reset() {
       this.camera.reset();
@@ -37,6 +38,13 @@ SeaRace.CanvasRenderer = (() => {
       this.h = Math.max(1, Math.round(c.clientHeight * ratio));
       if (c.width !== this.w) c.width = this.w;
       if (c.height !== this.h) c.height = this.h;
+      if (frame.cut) {
+        this.render({ ...frame, orbit: frame.cut.from, cut: null, swap: null }, 0);
+        this.layer ??= document.createElement("canvas");
+        if (this.layer.width !== this.w) this.layer.width = this.w;
+        if (this.layer.height !== this.h) this.layer.height = this.h;
+        this.layer.getContext("2d", { alpha: false }).drawImage(c, 0, 0);
+      }
       const cam = this.camera.update(frame, dt);
       const projection = perspective(cam.fov, this.w / this.h, 0.08, 555);
       this.focal = projection[5] * this.h * 0.5;
@@ -72,7 +80,17 @@ SeaRace.CanvasRenderer = (() => {
         }
         this.boat.draw(this.c, frame, dt, this.matrix);
       }
-      if (frame.mode !== "garage") this.droplets(frame);
+      if (frame.cut) {
+        this.c.save();
+        this.c.globalAlpha = frame.cut.weight;
+        this.c.drawImage(this.layer, 0, 0);
+        this.c.restore();
+      }
+      if (frame.mode !== "garage") {
+        this.droplets(frame);
+        const lens = SeaRace.sunlight.project(frame, cam, projection, basis);
+        SeaRace.sunlight.paint(this.c, lens, this.raceWorld.target, this.boat);
+      }
       return cam;
     }
 
@@ -103,26 +121,7 @@ SeaRace.CanvasRenderer = (() => {
     }
 
     droplets(frame) {
-      const c = this.c,
-        d = this.wake.particles;
-      c.fillStyle = frame.weather.night ? "#a4dbffe6" : "#ffffffd0";
-      for (let i = 0; i < this.wake.count; i += 5) {
-        const n = i * 12;
-        const pos = SeaRace.WakeSystem.position(
-          d,
-          n,
-          frame.t,
-          frame.weather.windX,
-          frame.weather.windZ,
-        );
-        if (!pos || pos[1] < -0.1) continue;
-        const q = this.project(...pos);
-        if (!q || q.d < 1 || q.y > this.h || q.x < 0 || q.x > this.w) continue;
-        const size = clamp(q.s * d[n + 8], 0.75, 8);
-        c.globalAlpha = d[n + 10] * (1 - (frame.t - d[n + 3]) / d[n + 7]);
-        c.fillRect(q.x, q.y, size, size * (1.2 + Math.min(1.7, Math.abs(d[n + 5]) * 0.19)));
-      }
-      c.globalAlpha = 1;
+      this.spray.draw(this, frame);
     }
   }
   return CanvasRenderer;

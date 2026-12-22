@@ -13,6 +13,7 @@
     rig,
     buildHull,
     boots,
+    footwear,
     handlebar,
     glovedHand,
     legs,
@@ -216,7 +217,8 @@
     const hull = buildHull(vehicle);
     const parts = [hull, handlebar(vehicle, showRider, gear && glovedHand, detail)];
     if (!showRider) return { parts: parts.map((mesh) => mesh.finish()), pose: barePose };
-    boots(hull);
+    if (gear && footwear) footwear.shoe(hull, gear.boots ?? 0, detail);
+    else boots(hull);
     if (gear) {
       // Player clothing is deformed continuously, leaving just the rigid
       // attachments on individual bones. Rivals keep the lightweight rig.

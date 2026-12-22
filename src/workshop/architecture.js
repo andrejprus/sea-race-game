@@ -398,13 +398,18 @@
   // Fabricated I columns, sill bumpers, grouped wiring and lit observation panes.
   function wall(m, index) {
     const accent = index === 1 || index === 2 ? c.warm : c.ice;
-    m.block(0, 3.35, -0.1, 13.07, 6.7, 0.2, c.ceiling);
+    const glazed = index === 3 && tools.port;
+    if (glazed) {
+      for (const s of sides) m.block(s * 4.53, 3.35, -0.1, 4.01, 6.7, 0.2, c.ceiling);
+      m.block(0, 0.348, -0.1, 5.05, 0.696, 0.2, c.ceiling);
+      m.block(0, 4.86, -0.1, 5.05, 3.68, 0.2, c.ceiling);
+    } else m.block(0, 3.35, -0.1, 13.07, 6.7, 0.2, c.ceiling);
     for (const x of [-4.56, 0, 4.56]) {
       const w = x ? 3.54 : 5.29;
-      m.panel(x, 1.696, 0.008, w, 3.116, c.wall);
+      if (x || !glazed) m.panel(x, 1.696, 0.008, w, 3.116, c.wall);
       m.panel(x, 0.42, 0.012, w, 0.746, c.trim);
       const n = x ? 4 : 6;
-      for (let i = 1; i < n; ++i) {
+      for (let i = 1; (x || !glazed) && i < n; ++i) {
         const u = x + w * (i / n - 0.5);
         m.block(u, 1.714, 0.033, 0.026, 3.04, 0.054, c.blue);
       }

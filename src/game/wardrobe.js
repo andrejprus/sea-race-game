@@ -1,6 +1,33 @@
 "use strict";
 
 SeaRace.wardrobe = (() => {
+  // Permanent ids 0–9 belong to the original equipment. Each new row is
+  // a coordinated kit. The cut controls articulation, the four textile
+  // swatches, panels, trim and surface patterns are individual to each row.
+  // prettier-ignore
+  const lines = [
+    // set, garment, helmet, lens, glove, boot, cut, shell, cuff, jaw, textile inks, tint
+    ["Мини-бикини", "Мини-бикини", "Кай", "Рассвет", "Гибискус", "Лотос", 9, 0, 5, "open", "ff535a 3e1530 ffa888 fff1d6", "ffd1b3"],
+    ["Северный ветер", "Айсберг", "Норд", "Кристалл", "Иней", "Глетчер", 1, 4, 9, "full", "e0f6ff 163a57 50bbfb f6fffe", "8ff9ff"],
+    ["Чёрный жемчуг", "Оникс", "Стелс", "Дымка", "Графит", "Агат", 2, 8, 6, "modular", "525d7f 121524 d2b6f2 efe4ff", "574974"],
+    ["Мандарин", "Цитрус", "Закат", "Мёд", "Огонь", "Искра", 6, 5, 8, "open", "ff7524 401e22 ffce34 fff5d7", "f68946"],
+    ["Морской патруль", "Сигнал", "Берег", "Сапфир", "Поиск", "Дозор", 0, 1, 4, "full", "f52f45 142744 e4f3ff 37abff", "466aee"],
+    ["Коралловый сад", "Актиния", "Атолл", "Опал", "Креветка", "Анемон", 7, 7, 7, "open", "00c2be 08353c ff885b ffe5aa", "7bf7df"],
+    ["Лесной берег", "Тайга", "Беркут", "Хвоя", "Мох", "Кедр", 3, 6, 6, "modular", "749e5e 1b2e31 d7e97f ffb849", "506939"],
+    ["Знак молнии", "Разряд", "Зенит", "Ультра", "Контакт", "Статика", 4, 2, 4, "full", "d3ff33 17202e 12d2fa e9f6fc", "c0fd4b"],
+    ["Розовая пена", "Фуксия", "Лепесток", "Сакура", "Лак", "Пион", 8, 0, 5, "open", "fc339b 460e43 ff7185 f6d9fc", "ffa7d4"],
+    ["Тихая ночь", "Индиго", "Сумрак", "Луна", "Призма", "Орион", 5, 3, 7, "modular", "6154e6 191537 8baaff e0f9ff", "b2b1ff"],
+    ["Золото дюн", "Бархан", "Фараон", "Песок", "Мираж", "Кварц", 6, 9, 9, "open", "f1b03d 2c1f23 ffdf77 fffff4", "e7cf91"],
+    ["Алая волна", "Рубин", "Факел", "Гранат", "Вулкан", "Кратер", 8, 8, 8, "full", "c50730 220e18 ff4e33 f0f4ff", "b82744"],
+    ["Полярный день", "Туман", "Маяк", "Блики", "Мистраль", "Гребень", 7, 6, 9, "open", "edfaff 086775 09bea3 ffd966", "d1f6fc"],
+    ["Орбита 24", "Пульсар", "Квазар", "Затмение", "Фотон", "Метеор", 2, 9, 7, "modular", "ad37f7 18122c 11f2c5 fae8ff", "3e175f"],
+  ].map(([name,suit,helmet,visor,gloves,boots,cut,shell,cuff,jaw,color,tint]) => ({
+    name, suit, helmet, visor, gloves, boots, cut, shell, cuff, jaw,
+    palette:color.split(" ").map(hex=>"#"+hex),tint:"#"+tint
+  }));
+  const series = (id) => lines[id - 10];
+  const cut = (id) => series(id)?.cut ?? id;
+  const clearLens = (id) => [0, 1, 9, 10, 11, 15, 18, 19, 22].includes(id);
   const catalog = {
     suit: {
       name: "Костюм",
@@ -66,7 +93,34 @@ SeaRace.wardrobe = (() => {
       ],
       prices: [0, 180, 270, 410, 450, 490, 530, 580, 640, 710],
     },
+    boots: {
+      name: "Гидроботы",
+      items: [
+        "База",
+        "Волна",
+        "Бриз",
+        "Вега",
+        "Бастион",
+        "Солярис",
+        "Тропик",
+        "Акула",
+        "Прилив",
+        "Форсаж",
+      ],
+      prices: [0, 115, 165, 190, 235, 290, 320, 365, 405, 440],
+    },
   };
+  const costs = {
+    suit: [1580, 1690, 1780, 1880, 1950, 2040, 2120, 2250, 2350, 2430, 2510, 2670, 2790, 3120],
+    helmet: [1760, 1830, 1950, 2120, 2240, 2330, 2450, 2560, 2640, 2770, 2830, 2990, 3170, 3350],
+    visor: [740, 800, 860, 920, 980, 1050, 1120, 1190, 1270, 1360, 1480, 1550, 1610, 1760],
+    gloves: [740, 770, 810, 860, 940, 990, 1060, 1140, 1240, 1310, 1390, 1480, 1590, 1650],
+    boots: [465, 505, 545, 580, 640, 690, 760, 820, 910, 995, 1070, 1180, 1270, 1490],
+  };
+  for (const [key, slot] of Object.entries(catalog)) {
+    slot.items.push(...lines.map((line) => line[key]));
+    slot.prices.push(...costs[key]);
+  }
   const shades = [
     "#1177b6",
     "#c0d3dd",
@@ -78,8 +132,9 @@ SeaRace.wardrobe = (() => {
     "#ff4072",
     "#2cbeff",
     "#6995de",
+    ...lines.map((line) => line.tint),
   ];
-  // Looks reference the same garments as the four individual selectors.
+  // A set uses the same inventory as all five individual selectors.
   // A look never owns or overrides the player's personal paint or number.
   const outfits = [
     ["С обложки", "#ff6418", 6, 5, 0, 0],
@@ -95,14 +150,35 @@ SeaRace.wardrobe = (() => {
   ].map(([name, hue, suit, helmet, visor, gloves]) => ({
     name,
     hue,
-    gear: { suit, helmet, visor, gloves },
+    gear: { suit, helmet, visor, gloves, boots: 0 },
   }));
+  for (const [i, line] of lines.entries()) {
+    const id = 10 + i;
+    outfits.push({
+      name: line.name,
+      hue: line.palette[0],
+      gear: { suit: id, helmet: id, visor: i === 0 ? 0 : id, gloves: id, boots: id },
+    });
+  }
   const matches = (a, b) => Object.keys(catalog).every((key) => a[key] === b[key]);
   const valid = (key, item) =>
     Object.hasOwn(catalog, key) &&
     Number.isInteger(item) &&
     item >= 0 &&
     item < catalog[key].items.length;
+  // The workshop and race use the same hinge travel. Start at the actual
+  // angle so a second command during the stroke never snaps to an endpoint.
+  function hingePose(target, from, elapsed) {
+    const ease = (start, end, duration) => {
+      const t = Math.max(0, Math.min(1, elapsed / duration));
+      return start + (end - start) * t * t * (3 - 2 * t);
+    };
+    return {
+      ...target,
+      lift: ease(from.lift ?? Number(from.position === "up"), Number(target.position === "up"), 0.3),
+      opening: ease(from.opening ?? Number(from.flip), Number(target.flip), 0.45),
+    };
+  }
   // Only keep hinge changes in the highlight window. An entry records
   // the current angle as well as the target, so reversing mid-lift is smooth.
   class Hinges {
@@ -113,18 +189,11 @@ SeaRace.wardrobe = (() => {
     at(time) {
       const target = this.history.findLast((change) => change.time <= time);
       if (!target) return this.base;
-      const dt = Math.max(0, time - target.time);
-      const ease = (from, to, duration) => {
-        const u = Math.min(1, dt / duration);
-        return from + (to - from) * u * u * (3 - 2 * u);
-      };
-      return {
-        ...this.base,
-        position: target.position,
-        flip: target.flip,
-        lift: ease(target.lift, Number(target.position === "up"), 0.3),
-        opening: ease(target.opening, Number(target.flip), 0.45),
-      };
+      return hingePose(
+        { ...this.base, position: target.position, flip: target.flip },
+        target,
+        time - target.time,
+      );
     }
     toggle(key, time, instant = false) {
       const prev = this.at(time);
@@ -141,7 +210,11 @@ SeaRace.wardrobe = (() => {
     }
   }
   const types = { open: "Открытый", full: "Закрытый", modular: "Модуляр" };
-  const positions = { down: "Опущен", up: "Поднят", none: "Без визора" };
+  const positions = { none: "Без визора", down: "Опущен", up: "Поднят" };
+  // The stored optic is a per-helmet memory. It is never a selection while
+  // the mount is empty. A raised chin bar physically lifts any mounted lens.
+  const mounted = (fit) => (fit.position === "none" ? null : fit.optic);
+  const position = (fit) => (mounted(fit) == null ? "none" : fit.flip ? "up" : fit.position);
   // Each higher level includes the hardware in the levels below it.
   const upgrades = [
     { name: "База", cost: 0, detail: "Заводская комплектация" },
@@ -162,11 +235,12 @@ SeaRace.wardrobe = (() => {
     valid("visor", fit.optic);
   function factory(helmet, optic = 0, legacy = false) {
     const type =
-      helmet === 5 || (helmet === 0 && !legacy) || helmet === 7
+      series(helmet)?.jaw ??
+      (helmet === 5 || (helmet === 0 && !legacy) || helmet === 7
         ? "open"
         : helmet === 9
           ? "modular"
-          : "full";
+          : "full");
     return {
       type,
       position: type === "open" && !optic ? "none" : "down",
@@ -209,6 +283,9 @@ SeaRace.wardrobe = (() => {
   }
   return {
     catalog,
+    cut,
+    series,
+    clearLens,
     shades,
     clean,
     valid,
@@ -216,8 +293,11 @@ SeaRace.wardrobe = (() => {
     matches,
     factory,
     Hinges,
+    hingePose,
     types,
     positions,
+    mounted,
+    position,
     upgrades,
     validFit,
   };

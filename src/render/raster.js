@@ -8,64 +8,117 @@ SeaRace.Raster = (() => {
   // The scenery builder emits faces in geographic order. Cull neighbouring
   // groups with a sphere before projecting any of their vertices. Bake the
   // directional light once per course. Moving objects keep their own matrix.
+  const groupSize = 192 * 3;
+  // A boat or a window frame can have several face normals at one point.
+  // Project coincident positions once, retaining the original face colours,
+  // index order and texture coordinates. Each group fits one scratch buffer.
+  function packGroups(surface, xyz, faces, colours) {
+    const bits = new Int32Array(xyz.buffer);
+    const slots = new Uint16Array(2048);
+    const compact = new Float32Array(faces.length * 3);
+    const offsets = (surface.offsets = new Uint16Array(faces.length));
+    const shades = (surface.shades = new Uint32Array(faces.length / 3));
+    let cursor = 0;
+    for (let i = 0; i < faces.length; i += 3) shades[i / 3] = colours[faces[i]];
+    surface.groups = [];
+    for (let start = 0; start < faces.length; start += groupSize) {
+      const end = Math.min(start + groupSize, faces.length),
+        first = cursor;
+      let x0 = Infinity,
+        x1 = -Infinity,
+        y0 = Infinity,
+        y1 = -Infinity,
+        z0 = Infinity,
+        z1 = -Infinity;
+      slots.fill(0);
+      for (let i = start; i < end; i++) {
+        const j = faces[i] * 3,
+          x = xyz[j],
+          y = xyz[j + 1],
+          z = xyz[j + 2];
+        const hash =
+          Math.imul(bits[j], 73856093) ^
+          Math.imul(bits[j + 1], 19349663) ^
+          Math.imul(bits[j + 2], 83492791);
+        let slot = (hash ^ (hash >>> 16)) & 2047;
+        while (slots[slot]) {
+          const at = first + slots[slot] - 1;
+          if (compact[at] === x && compact[at + 1] === y && compact[at + 2] === z) break;
+          slot = (slot + 1) & 2047;
+        }
+        if (!slots[slot]) {
+          slots[slot] = cursor - first + 1;
+          compact[cursor++] = x;
+          compact[cursor++] = y;
+          compact[cursor++] = z;
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+          if (z < z0) z0 = z;
+          if (z > z1) z1 = z;
+        }
+        offsets[i] = slots[slot] - 1;
+      }
+      surface.groups.push({
+        start,
+        end,
+        first,
+        last: cursor,
+        x: (x0 + x1) / 2,
+        y: (y0 + y1) / 2,
+        z: (z0 + z1) / 2,
+        r: Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 0.5,
+      });
+    }
+    surface.positions = compact.slice(0, cursor);
+  }
+
   class Surface {
     constructor(mesh, weather, coast = false) {
       const { vertices: v, indices: f } = mesh;
-      this.indices = f;
       const n = v.length / 10;
-      this.positions = new Float32Array(n * 3);
-      this.shades = new Uint32Array(n);
+      const xyz = new Float32Array(n * 3);
+      const colours = new Uint32Array(n);
       const sun = weather.sun;
       const light = weather.palette[3];
       const dim = weather.night ? 0.24 : 1 - weather.clouds * 0.28;
       for (let i = 0, k = 0; i < n; i++, k += 10) {
         const mat = v[k + 9];
         if (mat === 18 || mat === 19) this.monitors = v;
-        this.positions[i * 3] = v[k];
-        this.positions[i * 3 + 1] = coast ? Math.max(-0.04, v[k + 1]) : v[k + 1];
-        this.positions[i * 3 + 2] = v[k + 2];
+        xyz[i * 3] = v[k];
+        xyz[i * 3 + 1] = coast ? Math.max(-0.04, v[k + 1]) : v[k + 1];
+        xyz[i * 3 + 2] = v[k + 2];
         const incidence = Math.max(0, v[k + 3] * sun[0] + v[k + 4] * sun[1] + v[k + 5] * sun[2]);
         const ambient = (0.52 + 0.17 * v[k + 4]) * (weather.night ? 0.47 : 1);
         const key = incidence * 0.74 * dim;
         const glow = mat === 5 || mat === 13;
+        if (mat === 29) {
+          const slope = v[k + 4];
+          const sheen = 80 * Math.max(0, 1 - Math.abs(slope - 0.16) * 11);
+          const shade = clamp(0.61 + slope * 1.6, 0.24, 1.1) * 255;
+          colours[i] = pack(
+            v[k + 6] * shade + sheen * 0.73,
+            v[k + 7] * shade + sheen * 0.9,
+            v[k + 8] * shade + sheen,
+          );
+          continue;
+        }
+        if ((mat >= 23 && mat <= 26) || mat === 30) {
+          const key = mat === 23 ? 0.8 + 0.35 * incidence : mat >= 26 ? 0.71 + 0.51 * incidence : 1;
+          colours[i] = pack(v[k + 6] * 255 * key, v[k + 7] * 255 * key, v[k + 8] * 255 * key);
+          continue;
+        }
         const r = glow ? 1.46 : ambient * 0.92 + light[0] * key;
         const g = glow ? 1.32 : ambient + light[1] * key;
         const b = glow ? 1.24 : ambient * 1.14 + light[2] * key;
         // A zero denotes a paint zone to be filled at draw time.
-        this.shades[i] =
+        colours[i] =
           v[k + 6] < 0 ? 0 : pack(v[k + 6] * 255 * r, v[k + 7] * 255 * g, v[k + 8] * 255 * b);
       }
       this.matrix = mesh.matrix;
-      this.groups = [];
-      for (let start = 0; start < f.length; start += 576) {
-        const end = Math.min(start + 576, f.length);
-        let x0 = Infinity,
-          x1 = -Infinity,
-          y0 = Infinity,
-          y1 = -Infinity,
-          z0 = Infinity,
-          z1 = -Infinity;
-        for (let i = start; i < end; i++) {
-          const j = f[i] * 3,
-            x = this.positions[j],
-            y = this.positions[j + 1],
-            z = this.positions[j + 2];
-          if (x < x0) x0 = x;
-          if (y < y0) y0 = y;
-          if (z < z0) z0 = z;
-          if (x > x1) x1 = x;
-          if (y > y1) y1 = y;
-          if (z > z1) z1 = z;
-        }
-        this.groups.push({
-          start,
-          end,
-          x: (x0 + x1) / 2,
-          y: (y0 + y1) / 2,
-          z: (z0 + z1) / 2,
-          r: Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 0.5,
-        });
-      }
+      if (this.monitors) this.indices = f;
+      packGroups(this, xyz, f, colours);
     }
   }
 
@@ -73,8 +126,7 @@ SeaRace.Raster = (() => {
     constructor() {
       this.canvas = document.createElement("canvas");
       this.ctx = this.canvas.getContext("2d", { alpha: false });
-      this.stamp = 0;
-      this.projected = new Float32Array(0);
+      this.projected = new Float32Array(groupSize * 3);
     }
     start(width, height, vp) {
       if (this.canvas.width !== width || this.canvas.height !== height || !this.image) {
@@ -88,39 +140,26 @@ SeaRace.Raster = (() => {
       this.depth.fill(0);
     }
     draw(surface, model = identity, paint = null, ghost = false, screens = null) {
-      const { positions: p, indices: f, shades, groups } = surface;
+      const { positions: p, offsets, indices: f, shades, groups } = surface;
       const M = model === identity ? this.vp : multiply(this.vp, model);
       const { width: W, height: H } = this.canvas;
       const depth = this.depth,
         pixels = this.pixels;
-      if (p.length > this.projected.length) {
-        this.projected = new Float32Array(p.length);
-        this.visited = new Uint32Array(p.length / 3);
-      }
-      const q = this.projected,
-        visited = this.visited,
-        tag = ++this.stamp;
-      if (tag >= 0xfffffffe) {
-        visited.fill(0);
-        this.stamp = 0;
-      }
+      const q = this.projected;
+      const map = screens && surface.monitors;
       const rx = 1 + Math.hypot(M[0], M[4], M[8]);
       const ry = 1 + Math.hypot(M[1], M[5], M[9]);
       const tint = paint ? pack(paint[0] * 255, paint[1] * 255, paint[2] * 255) : 0xffd0d0d0;
       for (const group of groups) {
-        const { x, y, z, r, start, end } = group;
+        const { x, y, z, r, start, end, first, last } = group;
         const d = M[3] * x + M[7] * y + M[11] * z + M[15];
         if (d + r < 0.08 || d - r > 520) continue;
         if (Math.abs(M[0] * x + M[4] * y + M[8] * z + M[12]) > d + rx * r) continue;
         if (Math.abs(M[1] * x + M[5] * y + M[9] * z + M[13]) > d + ry * r) continue;
-        for (let i = start; i < end; i++) {
-          const v = f[i];
-          if (visited[v] === tag) continue;
-          visited[v] = tag;
-          const j = v * 3,
-            px = p[j],
-            py = p[j + 1],
-            pz = p[j + 2];
+        for (let i = first, j = 0; i < last; i += 3, j += 3) {
+          const px = p[i],
+            py = p[i + 1],
+            pz = p[i + 2];
           const w = M[3] * px + M[7] * py + M[11] * pz + M[15];
           const inv = w > 0.065 ? 1 / w : 0;
           q[j] = (1 + (M[0] * px + M[4] * py + M[8] * pz + M[12]) * inv) * W * 0.5;
@@ -128,9 +167,9 @@ SeaRace.Raster = (() => {
           q[j + 2] = inv;
         }
         for (let i = start; i < end; i += 3) {
-          const a = f[i] * 3,
-            b = f[i + 1] * 3,
-            c = f[i + 2] * 3;
+          const a = offsets[i],
+            b = offsets[i + 1],
+            c = offsets[i + 2];
           const az = q[a + 2],
             bz = q[b + 2],
             cz = q[c + 2];
@@ -153,11 +192,8 @@ SeaRace.Raster = (() => {
             dyA = (cx - bx) / det,
             dxB = (cy - ay) / det,
             dyB = (ax - cx) / det;
-          let rgb = shades[f[i]] || tint;
-          const map = screens && surface.monitors;
-          const va = f[i] * 10,
-            vb = f[i + 1] * 10,
-            vc = f[i + 2] * 10;
+          let rgb = shades[i / 3] || tint;
+          const va = map ? f[i] * 10 : 0;
           const panel = map && map[va + 9] === 18;
           if (map && map[va + 9] === 19) {
             const glow =
@@ -176,6 +212,8 @@ SeaRace.Raster = (() => {
               if (ghost && (col + row) & 1) continue;
               depth[j] = inv;
               if (panel) {
+                const vb = f[i + 1] * 10,
+                  vc = f[i + 2] * 10;
                 const s = (u * az) / inv,
                   t = (v * bz) / inv;
                 const x = map[va + 6] * s + map[vb + 6] * t + map[vc + 6] * (1 - s - t);

@@ -53,13 +53,13 @@
   }
 
   class Seat {
-    constructor(chain, suit, detail, layout, body, leg) {
+    constructor(chain, suit, detail, layout, body, leg, short = false) {
       this.chain = chain;
       const { side, ring } = chain;
       this.width = ring + 1;
       this.start = layout.count;
       this.rows = detail ? 36 : 18;
-      this.hem = suit === 9 ? this.rows / 3 : 0;
+      this.hem = short ? (this.rows * 4) / 9 : suit === 9 ? this.rows / 3 : 0;
       this.control = new Float32Array(ring * 7 * 3);
       this.rest = new Float32Array(this.control.length);
       this.bind = new Float32Array(ring * 3);

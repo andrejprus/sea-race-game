@@ -561,16 +561,17 @@
     }
   }
 
-  function gloves(parts, style, bareArm) {
+  function gloves(parts, style, bareArm, custom) {
     const [fabric, plate, trim] =
-      style >= 4
+      custom ??
+      (style >= 4
         ? garments.gloves[style - 4]
         : [
             [matte(0x182338), plastic(0x354858), plastic(0xecf3fb)],
             [matte(0xf0f6ff), plastic(0xc5deef), plastic(0x197ac0)],
             [matte(0x1f2731), plastic(0x374151), plastic(0xe69543)],
             [matte(0xd62d19), plastic(0xff6026), plastic(0x37e9e9)],
-          ][style];
+          ][style]);
     // The hand and cuff ride separate bones. Keep the glove on its own
     // material so changing the handlebar grip colour never recolours the hand.
     const finger = matte(0x101a24);
@@ -587,7 +588,7 @@
     for (const s of sides) {
       if (style >= 4) {
         const index = s > 0 ? 5 : 7;
-        parts[index] = extend(parts[index], garments.glove(hand, s, style - 4));
+        parts[index] = extend(parts[index], garments.glove(hand, s, style - 4, custom));
         continue;
       }
       const mirror = ([x, y, z]) => [s * x, y, z];

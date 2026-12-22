@@ -1,17 +1,17 @@
 @font-face {
   font-family: "Exo 2";
   font-style: italic;
-  font-weight: 800;
+  font-weight: 600;
   font-display: swap;
-  src: url("../assets/fonts/exo-2-cyrillic-800-italic.woff2") format("woff2");
+  src: url("../assets/fonts/exo-2-cyrillic-600-italic.woff2") format("woff2");
   unicode-range: U+0400-052F, U+2116;
 }
 @font-face {
   font-family: "Exo 2";
   font-style: italic;
-  font-weight: 800;
+  font-weight: 600;
   font-display: swap;
-  src: url("../assets/fonts/exo-2-latin-800-italic.woff2") format("woff2");
+  src: url("../assets/fonts/exo-2-latin-600-italic.woff2") format("woff2");
   unicode-range: U+0000-024F, U+2000-206F;
 }
 body {
@@ -168,7 +168,8 @@ body[data-screen="home"] .toolbar .tool:active {
   box-shadow: none;
   font-family: "Exo 2", var(--body);
   font-style: italic;
-  font-weight: 800;
+  font-weight: 600;
+  line-height: 1.4;
   letter-spacing: 0.028em;
   height: clamp(46px, 6.65vh, 76px);
   font-size: clamp(16px, min(1.48vw, 2.52vh), 25px);
@@ -333,6 +334,7 @@ body[data-screen="home"] .toolbar .tool:active {
 }
 .home-links .text-button {
   font-size: clamp(14px, 1.1vw, 18px);
+  font-weight: 500;
   text-shadow: inherit;
   position: relative;
   padding: 6px 0;
@@ -448,7 +450,7 @@ body[data-screen="home"] .toolbar .tool:active {
   }
   .modes .action {
     height: 9vh;
-    font-size: clamp(12px, 3.55vh, 16px);
+    font-size: clamp(14px, 3.55vh, 16px);
   }
   .modes .action .mode-surface {
     padding: 0 12px;
@@ -465,7 +467,6 @@ body[data-screen="home"] .toolbar .tool:active {
     gap: 15px;
   }
   .home-links .text-button {
-    font-size: 12px;
     gap: 6px;
   }
 }
@@ -476,7 +477,6 @@ body[data-screen="home"] .toolbar .tool:active {
     padding-inline: 8px;
   }
   .home-links .text-button {
-    font-size: clamp(11px, 3.37vw, 14px);
     gap: 5px;
     white-space: nowrap;
     padding-inline: 0;
@@ -498,7 +498,7 @@ body[data-screen="home"] .toolbar .tool:active {
     padding-inline: 12px;
   }
 }
-@media (max-width: 354px) {
+@media (max-width: 366px) {
   .home-links .text-button > span {
     display: none;
   }

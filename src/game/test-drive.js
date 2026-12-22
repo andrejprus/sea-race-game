@@ -16,6 +16,8 @@ SeaRace.TestDrives = (() => {
       const { config: c, stats, race, recording } = session;
       const result = {
         time: race.time,
+        trace: session.trace,
+        build: c.build,
         speed: stats.topSpeed,
         split: session.split,
         vehicle: c.vehicle,

@@ -58,8 +58,16 @@ SeaRace.CanvasWorld = (() => {
           model = {
             id,
             pose: craft.pose,
-            parts: craft.parts.map((p) => new Surface(p, frame.weather)),
-            kit: id > 2 ? new Surface(SeaRace.familyKit(id), frame.weather) : null,
+            parts: craft.parts.map(
+              (p) => new Surface(SeaRace.softwareDetail.coarse(p, 0.048), frame.weather),
+            ),
+            kit:
+              id > 2
+                ? new Surface(
+                    SeaRace.softwareDetail.coarse(SeaRace.familyKit(id), 0.044),
+                    frame.weather,
+                  )
+                : null,
           };
           boats.set(b.id, model);
         }

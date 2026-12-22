@@ -165,6 +165,36 @@
     sew("M772 76Q1100 124 1362 74");
     ctx.restore();
   }
+  // Print the team insignia on the actual articulated fabric. Thin
+  // contrasting lines are bound to the UVs and survive elbow compression.
+  function pattern(id, cut, inks) {
+    const [main, , edge, tape] = inks;
+    const motifs = [
+      "M-32 -6Q-10 -23 2 -10T32 -8M-31 6Q-12 -8 2 4T32 6",
+      "M-28 15L-15 -12L-7 3L6 -23L28 15Z",
+      "M-23 0L0 -22L23 0L0 22Z M-11 0H11",
+      "M-26 20L-8 -20H4L-13 20ZM-4 20L13 -20H26L9 20Z",
+      "M0 -21V21M-21 0H21",
+      "M-28 0Q-15 -21 0 0T28 0M0 -20V19",
+      "M-24 -13L0 12L24 -13 M-10 -17L0 -7L10 -17",
+    ];
+    const motif = motifs[(id - 10) % motifs.length];
+    const band = (x, y, n, angle) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.globalAlpha = 0.42;
+      for (let i = 0; i < n; i++) {
+        draw(motif, i % 2 ? tape : edge, 4 + (id % 3));
+        ctx.translate(0, 56);
+      }
+      ctx.restore();
+    };
+    band(907 + (id % 2) * 87, 129, cut === 9 ? 3 : 6, 0.22);
+    if (cut < 7) band(292, 402, 5, -0.35);
+    if (cut < 8) band(1214, 1128, 4, 0.28);
+    if (cut !== 9) seal(1155, 328, 94, 105, main);
+  }
   function fabric(suit) {
     if (bitmap && latest === suit) return bitmap;
     if (!ctx) {
@@ -174,8 +204,11 @@
     }
     ctx.lineCap = ctx.lineJoin = "round";
     ctx.clearRect(0, 0, size, size);
-    if (suit < 7) sleeve(suit, colors[suit]);
-    trousers(suit, colors[suit]);
+    const cut = game.wardrobe.cut(suit);
+    const inks = game.wardrobe.series(suit)?.palette ?? colors[cut];
+    if (cut < 7) sleeve(cut, inks);
+    trousers(cut, inks);
+    if (suit >= 10) pattern(suit, cut, inks);
     bitmap = ctx.getImageData(0, 0, size, size);
     latest = suit;
     return bitmap;

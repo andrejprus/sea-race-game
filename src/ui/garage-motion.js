@@ -7,18 +7,44 @@ SeaRace.GarageMotion = class GarageMotion {
   // The actual choice and its price change synchronously. A previous visual
   // loadout lives only until the two renders meet. Never defer a purchase.
   select(garage) {
-    const { id: vehicle, tuning, gear, look, helmetFit, rider } = garage;
-    const state = { vehicle, tuning, gear, look, helmetFit, rider };
-    const key = JSON.stringify(state);
-    if (this.current?.key === key) return;
+    const { id: vehicle, tuning, gear, look, previewFit: helmetFit, rider } = garage;
+    // Only a geometry or material change requires a second render. The lens
+    // and chin bar pivot on the existing shell, even during a new purchase.
+    const key = JSON.stringify({
+      vehicle,
+      tuning,
+      gear,
+      look,
+      rider,
+      helmetFit: SeaRace.headgear.key(helmetFit),
+    });
     const ease =
       !garage.app.reduced && !garage.pickers.dialog && !["paint", "decals"].includes(garage.tab);
     const previous = this.current;
+    if (previous?.key === key) {
+      const old = previous.view.helmetFit;
+      if (!ease || !garage.fittingHead) this.hinge = null;
+      else if (old.flip !== helmetFit.flip || old.position !== helmetFit.position) {
+        this.hinge = { from: this.head(old, garage.time), start: garage.time };
+      }
+      previous.view.helmetFit = { ...helmetFit };
+      return;
+    }
+    if (this.hinge) {
+      previous.view.helmetFit = this.head(previous.view.helmetFit, garage.time);
+      this.hinge = null;
+    }
     const returning = this.outgoing?.key === key;
     // Keep an immutable visual description while sliders mutate the look.
-    this.current = { key, view: { ...JSON.parse(key), colors: [SeaRace.fleet.rgb(look.colors.body)] } };
+    const view = JSON.parse(key);
+    view.helmetFit = { ...helmetFit };
+    view.colors = [SeaRace.fleet.rgb(look.colors.body)];
+    this.current = { key, view };
     if (!ease || !previous) return this.finish();
     if (returning) {
+      if (garage.fittingHead) {
+        this.hinge = { from: this.outgoing.view.helmetFit, start: garage.time };
+      }
       this.outgoing = previous;
       this.progress = 1 - this.progress;
     } else {
@@ -26,7 +52,17 @@ SeaRace.GarageMotion = class GarageMotion {
       this.progress = 0;
     }
   }
-  finish() {
+  head(fit, time, reduced = false) {
+    if (!this.hinge) return fit;
+    const age = time - this.hinge.start;
+    if (reduced || age >= 0.45) {
+      this.hinge = null;
+      return fit;
+    }
+    return SeaRace.wardrobe.hingePose(fit, this.hinge.from, age);
+  }
+  finish(stopHinge = false) {
+    if (stopHinge) this.hinge = null;
     this.progress = 1;
     this.outgoing = null;
   }

@@ -60,6 +60,7 @@ SeaRace.CanvasSea = (() => {
       this.heat.fill(0);
       this.originX = 128 - Math.round(frame.racers[0].x * 2.5);
       this.originZ = 128 - Math.round(frame.racers[0].z * 2.5);
+      wake.impacts.paintCPU(frame.t, this);
       for (const trail of wake.trails) {
         for (const a of trail.samples) {
           const age = frame.t - a.t;
@@ -108,12 +109,23 @@ SeaRace.CanvasSea = (() => {
         dy = 2 / (H * projection[5]);
       const firstX = (1 / W - 1 + projection[8]) / projection[0];
       const firstY = (1 - 1 / H + projection[9]) / projection[5];
-      const flash = 137 * w.lightning;
+      const flash = frame.reduceMotion ? 0 : 137 * w.lightning;
       for (let i = 0; i < 512; i++) fog[i] = 1 - Math.exp(-w.fog * Math.max(0, i - 12) * 0.83);
       const drift = t * (1.9 + w.wind * 0.19);
       const day = w.night ? 0.13 : 1;
+      const transmission = w.rain || w.snow || w.fog > 0.012 ? 0.09 : 1;
+      const tilt = Math.abs(side[1]) * (Math.abs(firstX) + dx * W);
+      const firstWater = Math.max(
+        0,
+        Math.floor((forward[1] + firstY * up[1] - tilt) / (Math.max(0.00001, up[1]) * dy)),
+      );
+      const lastSky = Math.min(
+        H,
+        Math.ceil((forward[1] + firstY * up[1] + tilt) / (Math.max(0.00001, up[1]) * dy)),
+      );
       for (let row = 0; row < H; row++) {
         const y = firstY - row * dy;
+        const underwater = row >= lastSky;
         const vx = forward[0] + up[0] * y,
           vy = forward[1] + up[1] * y,
           vz = forward[2] + up[2] * y;
@@ -129,6 +141,7 @@ SeaRace.CanvasSea = (() => {
             );
             continue;
           }
+          if (underwater) continue;
           const x = firstX + col * dx;
           const ry = vy + x * side[1];
           if (ry < 0) continue;
@@ -138,8 +151,11 @@ SeaRace.CanvasSea = (() => {
           const alt = ry * inv;
           const k = Math.min(1, alt * 1.14);
           const align = Math.max(0, rx * sx + alt * sy + rz * sz);
+          const cube = align * align * align,
+            sixth = cube * cube;
           const glint =
-            align ** 12 * 0.27 + Math.max(0, align - 0.984) * 17 + (align > 0.99956 ? 1.35 : 0);
+            (sixth * sixth * 0.21 + Math.max(0, align - 0.988) * 15 + (align > 0.99959 ? 1.1 : 0)) *
+            transmission;
           const n = sample(field, rx * 133 + drift, rz * 89 + alt * 163 - drift * 0.4);
           const clouds = clamp((n * 0.45 + w.clouds - 0.33) * 1.45) * Math.min(1, alt * 6);
           const a = (1 - clouds) * (1 - k),
@@ -187,12 +203,12 @@ SeaRace.CanvasSea = (() => {
       const ux = t * w.windX * 0.37,
         uz = t * w.windZ * 0.37;
       const hInv = 1 / Math.max(0.001, up[1] * dy);
-      for (let row = 0; row < H; row++) {
+      for (let row = firstWater; row < H; row++) {
         const y = firstY - row * dy;
         const vx = forward[0] + up[0] * y,
           vy = forward[1] + up[1] * y,
           vz = forward[2] + up[2] * y;
-        if (vy >= Math.abs(side[1]) * (Math.abs(firstX) + dx * W)) continue;
+        if (vy >= tilt) continue;
         for (let col = 0, j = row * W; col < W; col++, j++) {
           const x = firstX + col * dx;
           const ny = vy + side[1] * x;

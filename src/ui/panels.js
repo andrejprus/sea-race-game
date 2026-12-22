@@ -180,9 +180,9 @@ SeaRace.Panels = (() => {
         const prev = this.app.drives.get(c);
         const spec = SeaRace.fleet.spec(c.vehicle, c.tuning);
         const compare = prev
-          ? `<p>Прошлый тест · ${vehicles[prev.vehicle].name} · ${seconds(prev.time)}</p>`
+          ? `<p class="build-caption">Прошлый тест · ${SeaRace.DriveReview.nameOf(prev)} · ${seconds(prev.time)}</p>`
           : "";
-        const info = `<p class="small">Один круг бесплатно на текущей сборке. Без покупок, призовых и записи в зачёт.</p>`;
+        const info = `<p class="small build-caption">${c.build ? "Сборка «" + c.build + "». " : ""}Бесплатный круг с замерами по секторам. Без покупок и призовых.</p>`;
         return frame(
           "Тест-драйв",
           course + compare + info,
@@ -217,21 +217,27 @@ SeaRace.Panels = (() => {
       let note =
         "<p>Смени сборку и пройди ту же трассу. Результаты можно сравнить до закрытия игры.</p>";
       if (prev) {
-        const lapDiff = Math.abs(r.time - prev.time),
-          speed = r.speed - prev.speed;
+        const end = SeaRace.DriveTrace.intervals;
+        const lapDiff = Math.abs(r.trace.hundredths(end) - prev.trace.hundredths(end)) / 100,
+          speed = Math.round(r.speed) - Math.round(prev.speed);
         const title =
           lapDiff < 0.01
             ? "То же время"
             : (r.time < prev.time ? "Быстрее" : "Медленнее") + " на " + lapDiff.toFixed(2) + " с";
-        note = `<div class="summary"><p>${title}</p><p>Прошлый тест · ${vehicles[prev.vehicle].name} · ${seconds(prev.time)}</p>
+        note = `<div class="summary"><p>${title}</p><p class="build-caption">Прошлый тест · ${SeaRace.DriveReview.nameOf(prev)} · ${seconds(prev.time)}</p>
         <p>Разница в скорости · ${Math.round(speed) > 0 ? "+" : ""}${number(speed)} км/ч</p></div>`;
       }
       return frame(
         vehicles[r.vehicle].name,
-        stats + note + "<p class='small'>Пробный круг. Баланс и прогресс сохранены.</p>",
+        (r.build ? `<p class="build-caption">Сборка «${r.build}»</p>` : "") +
+          stats +
+          SeaRace.DriveReview.trigger(s) +
+          note +
+          "<p class='small'>Пробный круг. Баланс и прогресс сохранены.</p>",
         "Тест-драйв · " + s.track.name,
         actions("bench", "В гараж", "garage", true) +
           `<div class="link-row">${sub("restart", "Ещё круг", "replay")}${sub("reel", "Повтор", "camera")}</div>`,
+        "drive-result",
       );
     }
 
@@ -373,7 +379,8 @@ SeaRace.Panels = (() => {
         <p>За оранжевыми буями есть ещё 30 м воды с каждой стороны. Вернись по стрелке или нажми «На трассу». Круг засчитывается под аркой. Если срезать поворот далеко изнутри, вернись к отмеченной точке.</p>
         <p>Проходи между бирюзовыми стойками с молнией, чтобы пополнить турбо на 27%. Чистый круг засчитывается без контактов, выезда за буи и возврата на трассу. В заезде на время действует только обычная зарядка.</p>
         <p>Нажми V, чтобы остановиться и посмотреть последние 20 секунд. Вращай камеру мышью или пальцем. «Снимок» сохраняет PNG без интерфейса.</p>
-        <p>В гараже нажми «Тест-драйв», чтобы бесплатно проверить выбранную сборку. Прогони другую модель по тому же маршруту с той же погодой и сравни результаты.</p>
+        <p>В тюнинге открой «Сборки». Сохрани примерку под своим названием или сравни её с установленными деталями. За примерку и тест-драйв кредиты не списываются.</p>
+        <p>После тест-драйва выбери «Разбор круга» и проведи по графику скорости. Чтобы сравнить два заезда, повтори тест на том же маршруте с прежними погодой и сложностью.</p>
         <div class="row keyhead"><b>Действие</b><span>Клавиши</span><span>Геймпад</span></div>
         <ul class="controls">${rows}</ul><p class="small">На сенсорном экране используй кнопки по краям. За пределами трассы появится кнопка возврата.</p>`,
         "Школа пилота",

@@ -161,6 +161,7 @@ SeaRace.profile = (() => {
       settings,
       records,
       garage,
+      builds: SeaRace.builds.clean(raw?.builds),
       credits,
       event,
       medals,
@@ -303,7 +304,8 @@ SeaRace.profile = (() => {
     }
     gearTotal(gear) {
       return Object.keys(SeaRace.wardrobe.catalog).reduce(
-        (sum, key) => sum + this.gearPrice(key, gear?.[key]),
+        (sum, key) =>
+          sum + this.gearPrice(key, key === "boots" && gear?.boots === undefined ? 0 : gear?.[key]),
         0,
       );
     }
@@ -314,7 +316,7 @@ SeaRace.profile = (() => {
       if (!Number.isFinite(price) || this.balance < price) return false;
       const { owned, equipped } = this.data.wardrobe;
       for (const key of Object.keys(SeaRace.wardrobe.catalog)) {
-        const id = gear[key];
+        const id = gear[key] ?? 0;
         if (!owned[key].includes(id)) owned[key].push(id);
         equipped[key] = id;
       }

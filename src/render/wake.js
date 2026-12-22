@@ -14,12 +14,15 @@ SeaRace.WakeSystem = (() => {
     constructor(capacity = 16384) {
       this.capacity = capacity;
       this.particles = new Float32Array(capacity * PARTICLE_FLOATS);
-      this.ribbon = new Float32Array(6 * (MAX_SAMPLES + 1) * 2 * RIBBON_FLOATS);
+      const slots = 6 * (MAX_SAMPLES + 1) * 2 + 4 * SeaRace.ImpactWaves.capacity;
+      this.ribbon = new Float32Array(slots * RIBBON_FLOATS);
+      this.impacts = new SeaRace.ImpactWaves();
       this.clear();
     }
 
     clear() {
       this.emitted = 0;
+      this.impacts.hits.length = 0;
       // A token changes even when a seek happens to emit the same number
       // of drops. It does not keep a finished replay's buffers alive.
       this.stream = {};
@@ -55,7 +58,7 @@ SeaRace.WakeSystem = (() => {
       mesh.uploaded = total;
     }
 
-    spawn(x, y, z, t, vx, vy, vz, life, radius, mist, alpha) {
+    spawn(x, y, z, t, vx, vy, vz, life, radius, mist, alpha, seed) {
       const index = this.emitted++ % this.capacity;
       let i = index * PARTICLE_FLOATS;
       const p = this.particles;
@@ -70,17 +73,18 @@ SeaRace.WakeSystem = (() => {
       p[i++] = radius;
       p[i++] = mist;
       p[i++] = alpha;
-      p[i] = this.random();
+      p[i] = seed ?? this.random();
     }
 
     update(racers, t, dt, weather) {
+      this.impacts.trim(t);
       for (const b of racers) {
         const trail = this.trails[b.id];
         const list = trail.samples;
         while (list.length && t - list[0].t > TRACK_LIFE) list.shift();
         // Until contact, no foam can be emitted from the airborne keel.
         const airborne = b.jump > 0 || b.deck > 0.094;
-        const landed = !airborne && trail.wasFlying;
+        const landed = !airborne && trail.wasFlying && b.impact > 0.001;
         const power = clamp((b.speed - 1.6) / 25, 0, 1.3);
         const fx = Math.sin(b.yaw),
           fz = Math.cos(b.yaw);
@@ -89,7 +93,8 @@ SeaRace.WakeSystem = (() => {
         if (b.finishTime != null || airborne || (power === 0 && !landed)) {
           if (previous) trail.segment++;
           trail.head = null;
-          trail.wasFlying = airborne;
+          // Rolling back down the deck or recovering mid-flight is not a splash.
+          trail.wasFlying = b.jump > 0;
           continue;
         }
         trail.wasFlying = false;
@@ -210,7 +215,10 @@ SeaRace.WakeSystem = (() => {
     }
 
     burst(b, t, surface) {
-      const rnd = this.random;
+      const hit = this.impacts.record(b, t, surface);
+      // Reconstruct the same individual crests and large drops after a seek,
+      // regardless of the number of earlier samples in the replay buffer.
+      const rnd = random((Math.round(t * 120) * 15191 + 914971 + b.id * 8153) >>> 0);
       const count = Math.floor((b.id === 0 ? 4370 : 780) * (0.39 + 0.61 * b.impact));
       const fx = Math.sin(b.yaw),
         fz = Math.cos(b.yaw);
@@ -222,24 +230,28 @@ SeaRace.WakeSystem = (() => {
         // diagonal plumes where the chines hit first.
         const spray = i % 3 !== 0;
         const outward = 2 + rnd() * (6 + b.impact * 6);
-        const mist = rnd() < 0.51;
+        const mist = rnd() < 0.375;
         const up = 0.9 + rnd() * (4.4 + b.impact * (spray ? 7.4 : 5.2));
         const side = (i % 2 ? -1 : 1) * (0.74 + 0.26 * rnd());
         const ahead = 2.68 * rnd() - 1.6;
+        const load = 1 + hit.bias * side * 0.57;
+        const stagger = 0.011 + rnd() ** 1.62 * 0.071;
+        const delay = spray ? stagger : stagger * 0.42;
         const x = spray ? -fz * side : dx;
         const z = spray ? fx * side : dz;
         this.spawn(
-          b.x + x * 0.61 + ahead * fx,
-          surface + 0.1,
-          b.z + z * 0.61 + ahead * fz,
-          t,
-          b.vx * (spray ? 0.42 : 0.24) + x * outward + dx * 2.7,
-          up,
-          b.vz * (spray ? 0.42 : 0.24) + z * outward + dz * 2.7,
-          0.24 + 0.075 * up,
-          mist ? 0.1 + rnd() * 0.16 : 0.017 + rnd() * 0.031,
+          b.x + x * 0.61 + ahead * fx + b.vx * delay * 0.91,
+          surface + 0.046,
+          b.z + z * 0.61 + ahead * fz + b.vz * delay * 0.91,
+          t + delay,
+          b.vx * (spray ? 0.45 : 0.24) + x * outward * load + dx * 2.7,
+          up * (0.79 + 0.18 * load),
+          b.vz * (spray ? 0.45 : 0.24) + z * outward * load + dz * 2.7,
+          0.213 + 0.075 * up,
+          mist ? 0.053 + rnd() * 0.129 : 0.009 + rnd() ** 1.5 * 0.029,
           mist ? 1 : 0,
-          mist ? 0.36 : 0.95,
+          mist ? 0.234 : 0.94,
+          rnd(),
         );
       }
     }
@@ -277,7 +289,7 @@ SeaRace.WakeSystem = (() => {
         }
         if (count - start >= 4) emit(start, count - start);
       }
-      return count;
+      return this.impacts.paint(t, this.ribbon, count, emit);
     }
 
     // Canvas fallback and motion tests use the same ballistic model as GLSL.

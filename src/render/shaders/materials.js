@@ -53,7 +53,9 @@ SeaRace.shaders.solidFragment =
   uniform int region,finish;
   uniform sampler2D designs,floorMap,faceMap,diagnostics,clothMap,riderMap;
   uniform vec3 suitColor;
-  uniform mat4 reflectionVP;
+  uniform mat4 reflectionVP,portVP;
+  uniform sampler2D portMap;
+  uniform bool portPass,portLight;
   uniform vec3 neon;
   vec3 decal(vec3 rgb) {
     // At the two sides the reader always sees lettering the right way round.
@@ -88,6 +90,100 @@ SeaRace.shaders.solidFragment =
     float gloss=.105, exponent=32., ambient=1., emission=0.;
     float waveLine=smoothstep(.0,1.12,p.y);
     
+    if(material>=23 && material<=25) {
+      // The glass is stationary in world space. Project the ceiling tubes
+      // and the coloured edge of the seal onto the ray crossing its pane.
+      if(portPass && (material==25||p.y<.171))discard;
+      vec2 pane=(eye-V*((eye.z+9.49)/max(.001,V.z))).xy;
+      vec3 day=vec3(.99,.88,.69);
+      if(material==24){
+        float h=sat(-V.y);
+        vec2 uv=vec2(-V.x*2.35,h*4.32)+vec2(.013*t,0.);
+        float cloud=noise2d(uv)*.57+noise2d(uv*2.67)*.31+noise2d(uv*6.)*.12;
+        float mist=1.-smoothstep(.0,.13,h);
+        c=mix(vec3(.48,.81,.94),vec3(.066,.36,.78),smoothstep(.025,.43,h));
+        c=mix(c,day,.52*mist);
+        c=mix(c,vec3(1.,.945,.84),.78*smoothstep(.525,.693,cloud));
+      }else if(material==25){
+        vec2 uv=p.xz*vec2(.035,.118)+vec2(.016*t,.017*t);
+        vec4 a=texture(noiseMap,uv);
+        vec4 b=texture(noiseMap,uv.yx*1.67-vec2(.031,.01)*t);
+        vec4 f=texture(noiseMap,uv*2.53+vec2(.032,.023)*t);
+        vec2 disturb=a.ba-.5+.76*(b.ab-.5)+.46*(f.ba-.5);
+        vec3 normal=normalize(vec3(.26*disturb.x,1.,.254*disturb.y));
+        vec3 ray=reflect(-V,normal);
+        vec3 water=mix(vec3(.013,.24,.347),vec3(.039,.601,.627),sat(.37+.016*(p.z+24.)+.44*(a.r+b.r-.884)));
+        vec3 reflected=mix(vec3(.393,.634,.723),vec3(.875,.947,.976),sat(ray.y*3.));
+        if(portLight){
+          vec4 mirrorCoord=portVP*vec4(p.x,.17,p.z,1.);
+          vec2 pos=.5+.5*mirrorCoord.xy/mirrorCoord.w+vec2(.029,.069)*disturb;
+          reflected=texture(portMap,clamp(pos,.002,.998)).rgb;
+        }
+        float weight=.038+.69*pow(1.-sat(dot(V,normal)),3.53);
+        float glint=pow(sat(dot(ray,normalize(vec3(-.232,.244,-.97)))),275.);
+        c=mix(water+c*.093,reflected,weight)+day*glint*.93;
+      }else{
+        vec2 uv=vec2(p.x+.63*p.z,p.y+.181*p.z);
+        vec3 grit=texture(noiseMap,uv*1.82).rgb-.48;
+        float band=noise2d(uv*vec2(.087,.52)+.051*grit.yz);
+        float mottling=noise2d(uv*vec2(.12,.068)+.042*grit.yx);
+        float far=smoothstep(42.,65.,length(eye-p));
+        // A little colour variation on the painted hulls, stucco and cliffs.
+        c*=.879+.132*mottling+.105*band+.143*grit.y;
+        float shore=1.-smoothstep(.17,.5,p.y);
+        c*=1.-.33*shore;
+        c+=vec3(.071,.117,.114)*shore;
+        c*=1.-.34*far*(1.-mottling);
+        N=normalize(N+(.12+.26*far)*grit);
+        float diffuse=.697+.523*sat(dot(N,normalize(vec3(-.69,.55,.49))));
+        c=mix(c*diffuse,vec3(.659,.832,.936),.31*smoothstep(12.,74.,length(eye-p)));
+      }
+      float tube=1.-smoothstep(.012,.06,abs(pane.y-2.89+.065*pane.x));
+      vec2 lamp=vec2(-10.339,8.021);
+      vec3 flash=normalize(vec3(lamp,-37.022)-eye);
+      float glare=pow(sat(dot(-V,flash)),3300.);
+      c+=vec3(1.,.839,.494)*glare*pow(sat(.5+.5*cos(t*1.17)),24.)*.84;
+      float wash=.031+.093*smoothstep(.3,.72,abs(V.x));
+      float gleam=smoothstep(.974,1.,cos(pane.x*1.9-pane.y+4.*V.x));
+      c=mix(c,vec3(.767,.916,1.),wash+.184*tube+.051*gleam);
+      result=vec4(c,1.);
+      return;
+    }
+    if(material==29){
+      // A silvered shield picks up the strips on the workshop ceiling.
+      vec3 R=reflect(-V,N);
+      float rim=pow(1.-sat(dot(V,N)),3.);
+      vec3 metal=c*mix(.17,1.04,smoothstep(-.85,.29,R.y))+.21*rim;
+      result=vec4(metal+studioLight(R)*(.49+.28*rim),1.);
+      return;
+    }
+    if(material==26||material==30){
+      // Warm key from the open bay and cold work lights along the locker.
+      vec3 L=normalize(vec3(-.69,.67,-.28));
+      float side=dot(N,normalize(vec3(.29,.12,.97)));
+      float diff=.387+.501*sat(dot(L,N))+.164*sat(N.y)+.132*sat(dot(N,V));
+      float sheen=pow(1.-sat(dot(V,N)),3.);
+      vec3 rim=vec3(.118,.45,.52)*max(0.,side)+vec3(.38,.178,.105)*max(0.,-side);
+      vec3 shade=vec3(.95,.986,1.08)*diff+.59*rim;
+      if(material==30) {
+        vec2 uv=vec2(p.z+.51*p.x,p.y-.27*p.x);
+        vec2 stitches=vec2(uv.x+uv.y,uv.y-uv.x)*809.;
+        float res=1.-smoothstep(1.7,4.2,max(fwidth(stitches.x),fwidth(stitches.y)));
+        float weave=res*sin(stitches.x)*sin(stitches.y);
+        float fibre=texture(noiseMap,uv*2.7).g-.45;
+        shade*=.964+.16*fibre+.086*weave+.145*sat(p.y-1.08);
+        c=c*shade+vec3(.112,.136,.181)*sheen;
+      }else{
+        vec3 R=reflect(-V,N);
+        float spec=pow(sat(dot(normalize(L+V),N)),58.);
+        float roughness=texture(noiseMap,p.yz*2.6).g;
+        c*=shade;
+        c+=vec3(.21,.32,.38)*spec;
+        c+=studioLight(R)*(.068+.22*sheen)*(.8+.42*roughness);
+      }
+      result=vec4(c,1.);
+      return;
+    }
     if(material==18) {
       vec2 uv=vec2(.007+.986*local.x,(floor(local.z+.5)+.01+.98*local.y)*.25);
       vec3 image=texture(diagnostics,uv).rgb;
@@ -122,6 +218,13 @@ SeaRace.shaders.solidFragment =
       float pearl=pow(sat(dot(normalize(V+sun),N)),30.);
       face+=vec3(1.,.89,.78)*pearl*(.027+.15*eyes);
       result=vec4(studio?face:haze(face,p),1.);
+      return;
+    }
+    if(material==28){
+      vec3 tone=albedo*(.842+.183*smoothstep(-.73,.86,dot(N,sun))+.027*N.y);
+      tone*=mix(vec3(1.,.992,.98),vec3(.657,.729,.897),NIGHT);
+      tone+=vec3(.034,.017,.007);
+      result=vec4(studio?tone:haze(tone,p),1.);
       return;
     }
     if(material==27){
@@ -242,7 +345,7 @@ SeaRace.shaders.solidFragment =
       }
       if(finish==5){gloss=1.;exponent=230.;}
     }
-    if(graphics&&(region==1||region==5)&&material!=5&&material!=8)c=decal(c);
+    if(graphics&&(region==1||region==5)&&material!=5&&material!=8&&material!=21)c=decal(c);
 
     float lambert=max(0.,dot(N,sun));
     float spec=max(0.,dot(N,normalize(sun+V)));

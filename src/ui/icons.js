@@ -3,6 +3,10 @@
 SeaRace.icon = (() => {
   // Each symbol uses the same 24 px grid, including the keyboard and touch HUD.
   const shapes = {
+    trace: '<path d="M3 3v18h18M3 15l4-5 4 3 4-8 3 5 3-3"/>',
+    stacks: '<path d="m2 7 10-5 10 5-10 5L2 7Zm0 5 10 5 10-5M2 17l10 5 10-5"/>',
+    plus: '<path d="M5 12h14M12 5v14"/>',
+    edit: '<path d="m4 15 11-11 5 5L9 20l-6 1 1-6Zm9-9 5 5M14 21h7"/>',
     helmet: '<path d="M4 20v-6a9 9 0 0 1 17-5L11 10l3 5h7v4l-10 2Z"/><circle cx="8" cy="12" r="1.2"/>',
     screen:
       '<rect x="2" y="4" width="20" height="14" rx="2"/><path d="M5 11h3l2-4 3 8 2-4h4m-7 7v3m-4 0h8"/>',

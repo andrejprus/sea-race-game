@@ -1,8 +1,21 @@
 (() => {
   "use strict";
   const game = globalThis.SeaRace;
-  const { Seat, Mesh, contour, sprintSuit, sprintFit, garments, claspGloves, unit, wrist, extend } =
-    game.craftTools;
+  const {
+    Seat,
+    Mesh,
+    contour,
+    shoulder,
+    sprintSuit,
+    sprintFit,
+    garments,
+    collections,
+    footwear,
+    swim,
+    unit,
+    wrist,
+    extend,
+  } = game.craftTools;
 
   const fabrics = game.craftTools.suitFabrics;
   // Midpoints projected onto the endpoint tangent planes round large facets
@@ -72,9 +85,9 @@
 
   // A folded elastic edge covers the join to the torso. It rises over
   // the centre back and flattens across the abdomen.
-  function waistband(style, detail) {
+  function waistband(style, detail, id) {
     const m = new Mesh();
-    const [main, lining, armor, tape] = fabrics[style];
+    const [main, lining, armor, tape] = collections.palette(id) ?? fabrics[style];
     const colors = style === 9 ? [lining, armor, lining] : [lining, tape, lining];
     const n = detail ? 72 : 36;
     const seam = (t, lift = 0) =>
@@ -103,13 +116,16 @@
     }
     return m;
   }
-  function torso(style, jersey, detail) {
+  function torso(style, jersey, detail, id) {
     const mesh =
-      style < 6
-        ? game.technicalSuit(style, jersey, detail, contour.shape)
-        : style === 6
-          ? sprintSuit(jersey, detail, contour)
-          : garments.torso(style - 7, jersey, contour, detail);
+      id === 10
+        ? swim(jersey, detail, collections.palette(id))
+        : style < 6
+          ? game.technicalSuit(style, jersey, detail, contour.shape)
+          : style === 6
+            ? sprintSuit(jersey, detail, contour)
+            : garments.torso(style - 7, jersey, contour, detail);
+    if (id !== 10) collections.trim(mesh, id);
     const v = mesh.vertices;
     for (let i = 0; i < v.length; i += 10) {
       if (v[i + 9] === 0 && Math.abs(v[i + 6] - sprintFit.skin[0]) < 0.001) v[i + 9] = 20;
@@ -125,7 +141,7 @@
       }
     }
     const top = contour.shade(detail && style >= 6 ? soften(mesh) : mesh);
-    return style >= 8 ? extend(top, waistband(style, detail)) : top;
+    return style >= 8 ? extend(top, waistband(style, detail, id)) : top;
   }
   class Layout {
     constructor() {
@@ -184,13 +200,16 @@
 
   class RiderFit {
     constructor(parts, gear, jersey, detail, pose) {
-      const suit = gear.suit;
-      parts[2] = torso(suit, jersey, detail);
+      const suit = game.wardrobe.cut(gear.suit);
+      parts[2] = torso(suit, jersey, detail, gear.suit);
       for (let i = 4; i < 12; i++) {
-        parts[i] = suit >= 7 && i < 8 ? garments.arm(i, suit - 7) : new Mesh().finish();
+        parts[i] =
+          suit >= 7 && i < 8
+            ? collections.trim(garments.arm(i, suit - 7), gear.suit)
+            : new Mesh().finish();
       }
       if (!gear.gloves) for (const i of [5, 7]) parts[i] = extend(parts[i], wrist(detail));
-      claspGloves(parts, gear.gloves, true);
+      collections.gloves(parts, gear.gloves, detail);
       // The grip and glove share the same transform but their finishes and
       // paint zones must remain independent.
       const glove = parts[1].vertices;
@@ -205,6 +224,7 @@
           glove[i + 9] = 21;
         }
       }
+      footwear.cuffs(parts, gear.boots ?? 0, detail);
       this.rig = new game.SkinRig(parts, suit, detail, true);
       const layout = new Layout(),
         lookup = [];
@@ -213,11 +233,18 @@
       const bind = pose({}, 0);
       this.panels = this.rig.chains
         .slice(2)
-        .map((chain, i) => new Seat(chain, suit, detail, layout, bind[2], bind[8 + i * 2]));
+        .map(
+          (chain, i) =>
+            new Seat(chain, suit, detail, layout, bind[2], bind[8 + i * 2], gear.suit === 10),
+        );
       this.mesh = layout.finish();
     }
     update(poses) {
       const skin = this.rig.update(poses).vertices;
+      if (!this.rig.chains[0].covered) {
+        shoulder(skin, this.rig.chains[0], poses[2]);
+        shoulder(skin, this.rig.chains[1], poses[2]);
+      }
       const { lookup, mesh, panels } = this,
         v = mesh.vertices;
       for (let i = 0; i < lookup.length; i++) {

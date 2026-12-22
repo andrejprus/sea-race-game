@@ -74,13 +74,20 @@ SeaRace.Designs = (() => {
 
     paint() {
       const selected = this.look.colors[this.zone];
+      const position = this.zone === "glass" ? SeaRace.wardrobe.position(this.p.helmetFor()) : null;
+      const glassHint =
+        position === "none"
+          ? "Визор снят. Цвет показан на образце. Установить стекло можно в экипировке."
+          : position === "up"
+            ? "Стекло опущено для примерки. В гонке визор останется поднятым."
+            : "";
       const number =
         this.zone === "suit"
           ? `<label class="row shirt-id">Номер на жилете<input type="text" autocomplete="off" spellcheck="false" inputmode="numeric" pattern="[0-9]{2}" maxlength="2" data-design="jersey" value="${SeaRace.ui.two(this.look.jersey)}"></label>`
           : "";
       return `<h3>Зона окраски</h3>${choose("zone", zones, this.zone)}
         ${number}
-        ${this.zone === "glass" && (this.p.helmetFor().position !== "down" || this.p.helmetFor().flip) ? '<p class="small">Стекло опущено для примерки. В гонке сохранится выбранное положение.</p>' : ""}
+        ${glassHint ? `<p class="small">${glassHint}</p>` : ""}
         ${SeaRace.Pickers.trigger("color", selected)}
         ${palette("color", hues, selected)}
         <h3>Покрытие корпуса</h3>${choose("finish", finishes, this.look.finish)}

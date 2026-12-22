@@ -4,12 +4,15 @@ SeaRace.ui = (() => {
   const { clamp, deltaAngle } = SeaRace.math;
   const { rivals } = SeaRace.profile;
   const two = (n) => String(n).padStart(2, "0");
-  const seconds = (t) =>
-    two(Math.floor(t / 60)) +
-    ":" +
-    two(Math.floor(t) % 60) +
-    "." +
-    two(Math.floor(t * 100 + 1e-6) % 100);
+  const seconds = (t) => {
+    // All three fields must roll over together on a minute boundary.
+    const ticks = Math.floor(t * 100 + 1e-6);
+    return (
+      two(Math.floor(ticks / 6000)) + ":" + two(Math.floor(ticks / 100) % 60) + "." + two(ticks % 100)
+    );
+  };
+  const timeDelta = (ticks) =>
+    (ticks < 0 ? "−" : ticks > 0 ? "+" : "") + (Math.abs(ticks) / 100).toFixed(2) + " с";
   const number = (n) => Math.round(n).toLocaleString("ru-RU");
   const text = (node, value) => {
     if (node.textContent !== String(value)) node.textContent = value;
@@ -180,6 +183,8 @@ SeaRace.ui = (() => {
             ? "Рекорд  " + seconds(s.record)
             : "Первый заезд",
       );
+      this.recordLabel = this.record.textContent;
+      delete this.record.dataset.gap;
       text(this.timerLabel, this.trial ? "Секундомер" : "Время");
       text(this.trackName, s.track.name);
       this.toast.textContent = "";
@@ -240,6 +245,7 @@ SeaRace.ui = (() => {
       if (this.infoTime > s.clock) return;
       this.infoTime = s.clock + 0.062;
       this.drawMap(s.race.racers, s.ghost, s.circuit?.gates);
+      if (s.demo) this.sector(s);
       const order = s.race.order();
       if (!this.trial) {
         const active = this.goals.find((g) => !(s.stats[g.key] >= g.target));
@@ -267,6 +273,23 @@ SeaRace.ui = (() => {
       this.direct(s);
     }
 
+    sector(s) {
+      const step = SeaRace.DriveTrace.perSector;
+      const n = s.trace.completed;
+      if (!n || s.race.time - s.trace.times[n * step] > 4) {
+        text(this.record, this.recordLabel);
+        if (this.record.dataset.gap) delete this.record.dataset.gap;
+        return;
+      }
+      const duration = s.trace.split(n - 1);
+      const old = s.previous?.trace.split(n - 1);
+      const gap = old == null ? 0 : duration - old;
+      this.record.dataset.gap = gap < 0 ? "gain" : gap > 0 ? "loss" : "even";
+      text(
+        this.record,
+        "Сектор " + n + " · " + (old == null ? seconds(duration / 100) : timeDelta(gap)),
+      );
+    }
     direct(s) {
       const { player: r, track } = s;
       const wrong = Math.abs(deltaAngle(r.yaw, track.path(r.progress).yaw)) > 2;
@@ -315,5 +338,5 @@ SeaRace.ui = (() => {
       );
     }
   }
-  return { two, seconds, number, paint, map, byId, HUD };
+  return { two, seconds, timeDelta, number, paint, map, byId, HUD };
 })();

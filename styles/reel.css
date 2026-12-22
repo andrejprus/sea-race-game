@@ -34,12 +34,12 @@
   pointer-events: auto;
 }
 .reel-header .action {
+  font: 600 16px/1.4 var(--body);
   width: auto;
   margin-left: auto;
   min-height: 44px;
   padding: 9px 20px;
   gap: 9px;
-  font-size: 16px;
 }
 .reel-controls {
   position: absolute;
@@ -47,6 +47,7 @@
   left: 50%;
   transform: translateX(-50%);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: min(745px, 94vw);
   gap: 9px;
 }
@@ -73,9 +74,9 @@
 }
 .reel-angles nav button {
   font-size: 14px;
-  font-weight: 680;
-  line-height: 1;
-  padding: 12px 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 10px 15px;
   border-radius: 6px;
   color: #c0d8e6;
 }
@@ -101,7 +102,7 @@
   width: 64px;
   border-radius: 6px;
   font-size: 15px;
-  font-weight: 680;
+  font-weight: 600;
 }
 #timecode {
   font: 400 16px var(--display);
@@ -126,11 +127,8 @@ body[data-screen="reel"] #notice {
   .reel-header h2 {
     font-size: 16px;
   }
-  .reel-header .eyebrow {
-    font-size: 10px;
-  }
   .reel-header .action {
-    font-size: 13px;
+    font-size: 14px;
     padding: 8px 13px;
     gap: 6px;
     min-height: 37px;
@@ -149,8 +147,7 @@ body[data-screen="reel"] #notice {
     padding: 3px;
   }
   .reel-angles nav button {
-    padding: 10px 8px;
-    font-size: 12px;
+    padding: 8px;
   }
   .timeline {
     padding: 5px 7px;
@@ -163,11 +160,11 @@ body[data-screen="reel"] #notice {
   }
   .timeline [data-action="rate"] {
     width: 47px;
-    font-size: 13px;
+    font-size: 14px;
   }
   #timecode {
-    font-size: 13px;
-    width: 70px;
+    font-size: 14px;
+    width: 78px;
   }
 }
 @media (max-width: 495px) {
@@ -176,8 +173,8 @@ body[data-screen="reel"] #notice {
     justify-content: space-between;
   }
   .reel-angles nav button {
-    font-size: clamp(10px, 2.93vw, 14px);
-    padding-inline: 1.55vw;
+    font-weight: 500;
+    padding-inline: clamp(2px, calc(5vw - 14px), 8px);
   }
   .reel-zoom {
     position: absolute;

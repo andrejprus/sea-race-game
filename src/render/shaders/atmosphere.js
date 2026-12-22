@@ -102,9 +102,16 @@ SeaRace.shaders = (() => {
         if(AURORA>.5) base+=aurora(d);
       }
       base=mix(base,light,cloud);
-      float disc=smoothstep(.99964-.00023*NIGHT,.99988-.00034*NIGHT,s);
-      float glare=.43*pow(s,148.)+.45*pow(s,540.);
-      base+=(1.-.84*cloud)*(sunColor*glare*(1.-NIGHT*.49)+disc*vec3(1.,.98,.91));
+      // Roll off the bright sky before adding the disc. The outer halo
+      // retains colour, even when the light shines into the camera.
+      float disc=smoothstep(.99966-.00025*NIGHT,.999824-.00034*NIGHT,s);
+      float transmission=(1.-.87*cloud)*(1.-.9*RAIN)*(1.-.78*SNOW);
+      float glare=.31*pow(s,122.)+.54*pow(s,661.);
+      vec3 warmth=mix(sunColor*vec3(1.,.89,.71),sunColor,NIGHT);
+      vec3 halo=warmth*glare*(1.-NIGHT*.49);
+      vec3 openSky=base+halo*(1.-.78*min(base,vec3(1.)));
+      base=mix(base,openSky,transmission);
+      base+=disc*vec3(1.,.98,.91)*transmission;
       return base+FLASH*(.42+.5*w);
     }
   `;

@@ -643,8 +643,8 @@
     [0xc6ced4, 0x28384c, 0xffad2a],
   ].map(([base, pad, edge]) => [tone(base, 0), tone(pad, 2), tone(edge, 2)]);
 
-  function glove(hand, s, style) {
-    const [fabric, plate, trim] = gloves[style];
+  function glove(hand, s, style, custom) {
+    const [fabric, plate, trim] = custom ?? gloves[style];
     const cuff = new Mesh();
     const h = [0.081, 0.056, 0.065, 0.077, 0.069, 0.073][style];
     band(

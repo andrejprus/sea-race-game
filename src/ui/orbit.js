@@ -6,6 +6,10 @@ SeaRace.Orbit = (() => {
   const marks = {
     model: [-1.09, 4.8, 1.88, 1.02, 0],
     telemetry: [-1.182, 5.99, 2.04, 1.88, -4.43, 0.62, 8.28],
+    equipmentWall: [-1.489, 4.632, 1.437, 1.345, -3.797, 0.707, 8.651],
+    helmetBench: [-1.39, 2.951, 1.765, 1.411, -0.013, 0.718, 8.353],
+    rescueStand: [-1.359, 4.808, 1.506, 1.298, -6.716, 0.71, 8.102],
+    harbour: [-0.014, 4.724, 1.547, 1.877, -9.241, 0.766, 0],
     exhaust: [-2.7, 3.17, 1.43, 0.97, -1.44, 0.56],
     engine: [-1.02, 3.55, 2.24, 1.06, 0.59],
     pump: [-2.94, 3.77, 1.19, 0.78, -1.16],
@@ -25,6 +29,7 @@ SeaRace.Orbit = (() => {
     helmet: [-0.7, 2.24, 2.38, 2.19, 0.09, 0.323],
     visor: [-0.31, 2.22, 2.28, 2.18, 0.09, 0.273],
     gloves: [-1.86, 2.44, 2.2, 1.71, 0.37],
+    boots: [-1.754, 1.07, 2.45, 0.977, -0.36, 0.31, -0.362],
     both: [-1.57, 4.22, 1.09, 0.84, 0],
     left: [1.57, 4.22, 1.09, 0.84, 0],
     right: [-1.57, 4.22, 1.09, 0.84, 0],
@@ -39,6 +44,16 @@ SeaRace.Orbit = (() => {
   };
   const { mix, deltaAngle, clamp, smooth } = SeaRace.math;
   class Orbit {
+    static stations = {
+      telemetry: "Серверная стойка",
+      equipmentWall: "Шкаф экипировки",
+      helmetBench: "Стол со шлемами",
+      rescueStand: "Морской экзокостюм",
+      harbour: "Вид на гавань",
+    };
+    get station() {
+      return Object.hasOwn(Orbit.stations, this.key);
+    }
     constructor() {
       this.mark("model");
       this.now = { ...this.goal };
@@ -56,9 +71,27 @@ SeaRace.Orbit = (() => {
         x,
         fov: fov ?? (close ? 0.395 : key === "suit" || key === "back" ? 0.52 : 0.72),
       };
-      if (key === "telemetry" || this.key === "telemetry") this.now = { ...this.goal };
+      // Avoid flying the camera through the walls when switching bays.
+      // The renderer dissolves from the old angle to the new one.
+      if (Object.hasOwn(Orbit.stations, key) || this.station) {
+        if (this.now && this.key !== key && this.crop) {
+          if (!this.from || this.elapsed > 0.14) this.from = this.view();
+          this.elapsed = 0;
+        }
+        this.now = { ...this.goal };
+      }
       this.key = key;
       this.spinning = false;
+    }
+    dissolve(dt, reduced) {
+      if (!this.from) return null;
+      this.elapsed += Math.max(0, dt);
+      const u = this.elapsed / 0.28;
+      if (u >= 1 || reduced) {
+        this.from = null;
+        return null;
+      }
+      return { from: this.from, weight: 1 - u * u * (3 - 2 * u) };
     }
     spin(active) {
       // Freeze at the actual displayed angle, including during interpolation.
@@ -93,7 +126,7 @@ SeaRace.Orbit = (() => {
         return Math.hypot(a.x - b.x, a.y - b.y);
       };
       surface.addEventListener("pointerdown", (e) => {
-        if (e.target.closest("button") || this.key === "telemetry") return;
+        if (e.target.closest("button") || this.station) return;
         this.spin(false);
         this.onManual?.();
         surface.setPointerCapture(e.pointerId);
@@ -160,6 +193,9 @@ SeaRace.Orbit = (() => {
             ? this.now.angle + deltaAngle(this.now.angle, this.goal.angle) * weight
             : mix(this.now[k], this.goal[k], weight);
       }
+      return this.view();
+    }
+    view() {
       return { ...this.now, fov: 2 * Math.atan(Math.tan(this.now.fov * 0.5) * this.crop) };
     }
     close() {
