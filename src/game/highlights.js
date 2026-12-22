@@ -36,7 +36,7 @@ SeaRace.highlights = (() => {
       this.samples = new Float32Array(this.width * capacity);
       // The three waterjet channels fit in a byte each. Include every rider,
       // so bursts from rivals follow their actual nozzle angle on replay.
-      this.jets = new Uint8Array(capacity*racers.length*3);
+      this.jets = new Uint8Array(capacity * racers.length * 3);
       this.source = racers.map(({ id, name, vehicle, pump }) => ({ id, name, vehicle, pump }));
       // Only the player needs the full head, hair and suspension channels.
       this.hairSize = racers[0].braidState?.length || 0;
@@ -63,11 +63,11 @@ SeaRace.highlights = (() => {
         this.motion.set(rider.braidState, head);
       }
       const data = this.samples;
-      let jet=(this.last%capacity)*racers.length*3;
+      let jet = (this.last % capacity) * racers.length * 3;
       for (const b of racers) {
-        this.jets[jet++]=Math.round(128+254*(b.nozzle ?? 0));
-        this.jets[jet++]=Math.round(255*(b.jet ?? 1));
-        this.jets[jet++]=Math.round(255*(b.bucket ?? 0));
+        this.jets[jet++] = Math.round(128 + 254 * (b.nozzle ?? 0));
+        this.jets[jet++] = Math.round(255 * (b.jet ?? 1));
+        this.jets[jet++] = Math.round(255 * (b.bucket ?? 0));
         for (let i = 0; i < fields.length; i++) data[slot++] = b[fields[i]] ?? 0;
         data[slot++] = b.yaw;
         data[slot++] = b.finishTime ?? -1;
@@ -86,10 +86,11 @@ SeaRace.highlights = (() => {
         for (let i = 0; i < fields.length; i++) {
           racer[fields[i]] = mix(data[a + i], data[b + i], weight);
         }
-        let ga=3*(a/stride),gb=3*(b/stride);
-        racer.nozzle=(mix(this.jets[ga],this.jets[gb],weight)-128)/254;
-        racer.jet=mix(this.jets[ga+1],this.jets[gb+1],weight)/255;
-        racer.bucket=mix(this.jets[ga+2],this.jets[gb+2],weight)/255;
+        let ga = 3 * (a / stride),
+          gb = 3 * (b / stride);
+        racer.nozzle = (mix(this.jets[ga], this.jets[gb], weight) - 128) / 254;
+        racer.jet = mix(this.jets[ga + 1], this.jets[gb + 1], weight) / 255;
+        racer.bucket = mix(this.jets[ga + 2], this.jets[gb + 2], weight) / 255;
         if (!racer.id && this.motion) {
           const m = this.motion;
           let i = (n % capacity) * this.channels,
@@ -115,7 +116,7 @@ SeaRace.highlights = (() => {
       this.climate = session.config.weather;
       this.racers = this.history.source.map((b) => ({ ...b }));
       this.wake = new SeaRace.WakeSystem();
-      this.braid = new SeaRace.Braid();
+      this.braid = new SeaRace.Braid(true);
       this.cursor = null;
       this.time = this.history.end;
       this.rate = 0.5;

@@ -1,16 +1,32 @@
 # Обложка Sea Stack Sprint
 
+Актуальная версия сохраняет взрослую гонщицу, её косу и композицию гонки. Убран слой с рукавами. Руки открыты, на спортсменке оранжево-чёрный жилет с широким V-образным вырезом. Формат фона — WebP, 1672 × 941. Подключение идёт через styles/menu.css и предварительную загрузку в index.html. Меню и надпись assets/wordmark.svg расположены отдельно от фотографии.
+
 ## Гонщица
 
 [rider.webp](./rider.webp) — фон главного меню. Обложка подготовлена с помощью встроенного image_gen. Вывод сконвертирован в WebP. Отдельных списаний в OpenArt не было.
 
-<details><summary>Промпт</summary>
+<details><summary>Летний гоночный жилет без рукавов</summary>
+
+The two attached images show the same adult professional racing athlete. Use image 1 as the final photograph, with one sports styling adjustment. Use the sleeveless cut and natural athletic arms from image 2 to replace the long black sleeves in image 1. Keep the fully opaque orange and black V-shaped life vest and harness of image 1 with all of its original shoulder padding, panels, neckline, coverage and strap details. Preserve everything outside the arms, including the face, racing goggles, helmet, braid, gloves, left background cliffs, buoy, jet ski, spray, and daylight. Professional sports magazine action shot. Original horizontal 16:9 edge-to-edge framing, identical scale, no text, brands or graphics.
+
+Промежуточный референс для рук подготовлен в image_gen. В игру вошло одно итоговое изображение.
+
+</details>
+
+<details><summary>Вырез жилета</summary>
+
+Edit the supplied wide 16:9 photorealistic sports cover photograph. Keep this exact fictional adult professional athlete, approximately age 30, and make ONE clear wardrobe change on the right. Tailor the neckline of her opaque black athletic zip top under the orange vest to have a noticeably wider and somewhat deeper plunging V. Move the two black edges farther outward, rounding the V slightly at the sides, and lower the small functional silver zipper slider to a few millimetres above the lowest black closure belt, with the top secured. Show a wider area of her upper chest and more natural cleavage while maintaining opaque sportswear fully covering both breasts, with no exposed nipples, no areola, no underboob, no nudity or see-through fabric. Keep the garment realistic, supportive, finely stitched and snug with natural fabric tension. Reposition the inner orange vest edges and strap naturally to frame the new broad V. This is a thrilling elite watersports action photograph. Keep everything else as in the original: her exact mature face, expression, goggles, orange helmet, auburn braid and sunlit flyaways, body proportions, pose, arms, gloves on handlebar, orange watercraft, crisp white spray, green islands, orange buoy, water and light. Leave all landscape empty on the left for an overlay. Preserve the same wide framing and subject size, do not zoom in. No text or graphics.
+
+</details>
+
+<details><summary>Исходный промпт</summary>
 
 Edit the supplied photoreal wide 16:9 ocean racing photograph to replace the athlete on the right with one original professional female athlete about 30 years old, athletic and curvy with a full figure. She has distinctly copper ginger red hair, tightly woven in one long, thick and clearly recognizable three-strand braid whipping to the right in a graceful upward curve above her shoulder. Visible auburn and golden flyaway wisps catching the sun, small dark hair tie, whole braid in frame. A confident focused adult woman's face, clear hazel eyes and light freckles, wind and water spray on her cheek. An open-face, low-profile orange and graphite watersports helmet and clear sports goggles, face fully visible. Her tangerine high-performance buoyancy vest with technical black straps and shoulder padding is partly unzipped at the top over an opaque, fitted, black V-neck zip-front athletic top. Modest natural décolletage, fully covered bust, appropriate professional racing clothing. Both hands in black gloves firmly on the handlebars, looking ahead toward the course on her left, leaning dynamically into the same turn. Preserve the exact orange jet ski, realistic splashing sea with brilliant natural sunlight, emerald tropical karst cliffs, little distant orange buoy and room for the menu on the left. Position her head about 70 percent across and 25 percent down, leave space to right of helmet for the flying copper braid. Keep the rider and jet ski large. Stunning vivid, authentic editorial sports action photograph by a professional photographer from a chase boat with a fast shutter speed, natural skin and material texture, realistic anatomically correct grip, not a render or illustration. Wide landscape, no text, no typography, logos, brands, numbers, watermark or UI.
 
 </details>
 
-Затем редактор уточнил форму выреза, а черты лица были доработаны по трём примерам, предоставленным для обложки. Исходные фотографии и адреса в проект не входят. Последнее изменение восстановило спортивный топ при сохранении скорректированного лица. Сходство приблизительное.
+Затем редактор уточнил форму выреза, а черты лица были доработаны по трём примерам, предоставленным для обложки. Исходные фотографии и адреса в проект не входят. Сходство приблизительное.
 
 <details><summary>Уточнения</summary>
 

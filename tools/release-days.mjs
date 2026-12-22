@@ -3,6 +3,15 @@ export const dayOf = (time = new Date()) => calendar.format(time);
 const valid = (s) => typeof s === "string" && /[а-яё]{2}/i.test(s) && !/[<>\r\n]/u.test(s);
 const key = (s) => s.trim().replace(/\s+/gu, " ").toLocaleLowerCase("ru");
 
+// The same publication rule applies to old entries and newly merged lines.
+// Normalize typographic variants before testing whole words and word stems.
+const privateTopic =
+  /(?:^|[^\p{L}])(?:груд(?:ь|и|е|н|я|ь?ю|$)|бюст|декольте|вырез|(?:мини[\s\p{Pd}]*)?бикини|breasts?\b|bust\b|neckline|cleavage|(?:mini[\s\p{Pd}]*)?bikini|grud['’]?(?:i|ju)?\b)/iu;
+function publicNote(line) {
+  if (privateTopic.test(line.normalize("NFKC").replace(/\p{Cf}/gu, "")))
+    throw Error("Тема исключена из публикации по просьбе пользователя");
+}
+
 export function validate(days, today = dayOf()) {
   if (!Array.isArray(days) || !days.length) throw Error("Пустая история");
   let previous;
@@ -22,6 +31,8 @@ export function validate(days, today = dayOf()) {
     for (const { title, changes } of sections) {
       if (!valid(title) || !Array.isArray(changes) || !changes.length || !changes.every(valid))
         throw Error("Укажите заголовок и изменения на русском языке");
+      publicNote(title);
+      changes.forEach(publicNote);
       if (names.has(key(title))) throw Error("Объедините одноимённые темы дня");
       if (new Set(changes.map(key)).size !== changes.length) throw Error("Повтор изменения");
       names.add(key(title));
@@ -50,6 +61,7 @@ export function addRelease(days, date, title, changes) {
   }
 }
 export function markdown(days) {
+  validate(days, days[0]?.date);
   const md = [
     "# История обновлений Sea Stack Sprint",
     "",
@@ -65,6 +77,7 @@ export function markdown(days) {
 }
 
 export function script(days) {
+  validate(days, days[0]?.date);
   const rows = [
     '"use strict";',
     "",

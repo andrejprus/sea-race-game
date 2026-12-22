@@ -14,6 +14,7 @@
     buildHull,
     boots,
     handlebar,
+    glovedHand,
     legs,
     arms,
     torso,
@@ -213,7 +214,7 @@
     detail = true,
   ) {
     const hull = buildHull(vehicle);
-    const parts = [hull, handlebar(vehicle, showRider)];
+    const parts = [hull, handlebar(vehicle, showRider, gear && glovedHand, detail)];
     if (!showRider) return { parts: parts.map((mesh) => mesh.finish()), pose: barePose };
     boots(hull);
     if (gear) {

@@ -1,8 +1,10 @@
 (() => {
   "use strict";
   const game = globalThis.SeaRace;
-  const { Seat, Mesh, sprintSuit, sprintFit, garments, claspGloves, unit } = game.craftTools;
+  const { Seat, Mesh, contour, sprintSuit, sprintFit, garments, claspGloves, unit, wrist, extend } =
+    game.craftTools;
 
+  const fabrics = game.craftTools.suitFabrics;
   // Midpoints projected onto the endpoint tangent planes round large facets
   // without blunting the zip teeth and hardware. Reconcile normals where a
   // fabric colour or an edge of the neckline cuts across a continuous panel.
@@ -68,13 +70,46 @@
     return { vertices: new Float32Array(out), indices: new Uint32Array(faces) };
   }
 
+  // A folded elastic edge covers the join to the torso. It rises over
+  // the centre back and flattens across the abdomen.
+  function waistband(style, detail) {
+    const m = new Mesh();
+    const [main, lining, armor, tape] = fabrics[style];
+    const colors = style === 9 ? [lining, armor, lining] : [lining, tape, lining];
+    const n = detail ? 72 : 36;
+    const seam = (t, lift = 0) =>
+      Array.from({ length: n }, (_, i) => {
+        const a = (i * Math.PI * 2) / n,
+          c = Math.cos(a),
+          s = Math.sin(a);
+        const back = Math.max(0, -c);
+        const y = 0.058 + t * 0.035 + (style === 8 ? 0.022 : 0) + 0.004 * back - 0.003 * s * s;
+        const rx = 0.186 - 0.024 * t + lift,
+          rz = 0.14 + 0.019 * back - 0.009 * t - 0.012 * t * back + lift;
+        return [s * rx, y, rz * c];
+      });
+    const layers = [
+      seam(-0.03, -0.009),
+      seam(0.03),
+      seam(0.23),
+      seam(0.36),
+      seam(0.84),
+      seam(0.97, -0.001),
+      seam(1, -0.016),
+    ];
+    for (let i = 1; i < layers.length; i++) {
+      const ink = i === 3 ? colors[1] : i === 5 ? main : colors[0];
+      m.grid([layers[i - 1], layers[i]], [ink[0], ink[1], ink[2], 21], null, true);
+    }
+    return m;
+  }
   function torso(style, jersey, detail) {
     const mesh =
       style < 6
-        ? game.technicalSuit(style, jersey, detail)
+        ? game.technicalSuit(style, jersey, detail, contour.shape)
         : style === 6
-          ? sprintSuit(jersey)
-          : garments.torso(style - 7, jersey);
+          ? sprintSuit(jersey, detail, contour)
+          : garments.torso(style - 7, jersey, contour, detail);
     const v = mesh.vertices;
     for (let i = 0; i < v.length; i += 10) {
       if (v[i + 9] === 0 && Math.abs(v[i + 6] - sprintFit.skin[0]) < 0.001) v[i + 9] = 20;
@@ -89,7 +124,8 @@
         if (v[i + 1] < 0) v[i + 1] *= 0.45;
       }
     }
-    return detail && style >= 6 ? soften(mesh) : mesh;
+    const top = contour.shade(detail && style >= 6 ? soften(mesh) : mesh);
+    return style >= 8 ? extend(top, waistband(style, detail)) : top;
   }
   class Layout {
     constructor() {
@@ -153,7 +189,22 @@
       for (let i = 4; i < 12; i++) {
         parts[i] = suit >= 7 && i < 8 ? garments.arm(i, suit - 7) : new Mesh().finish();
       }
+      if (!gear.gloves) for (const i of [5, 7]) parts[i] = extend(parts[i], wrist(detail));
       claspGloves(parts, gear.gloves, true);
+      // The grip and glove share the same transform but their finishes and
+      // paint zones must remain independent.
+      const glove = parts[1].vertices;
+      for (let i = 0; i < glove.length; i += 10) {
+        const x = Math.abs(glove[i]);
+        if (
+          x > 0.296 &&
+          x < 0.451 &&
+          glove[i + 2] < -0.024 &&
+          (glove[i + 9] === 0 || glove[i + 9] === 3)
+        ) {
+          glove[i + 9] = 21;
+        }
+      }
       this.rig = new game.SkinRig(parts, suit, detail, true);
       const layout = new Layout(),
         lookup = [];

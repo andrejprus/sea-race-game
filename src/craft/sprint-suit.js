@@ -41,7 +41,7 @@
         : 0;
     return [x, y, depth + (-0.159 - depth) * inset + shaping * Math.max(Math.cos(a), 0)];
   }
-  function strip(m, section, color, from, to, offset, n) {
+  function fabric(point, m, section, color, from, to, offset, n) {
     const rows = section.map((row) => {
       const a = from(row),
         b = to(row);
@@ -79,7 +79,12 @@
 
   // Shared adult fit for all garments, including the sleeveless sets.
   tools.sprintFit = { rows, point, skin };
-  tools.sprintSuit = function sprintSuit(jersey) {
+  tools.sprintSuit = function sprintSuit(jersey, detail = false, fit) {
+    const point = fit?.point ?? tools.sprintFit.point;
+    const strip = (m, section, color, from, to, offset, n) => {
+      const dense = fit && detail && offset < 0.01 ? fit.expand(section) : section;
+      fabric(point, m, dense, color, from, to, offset, n);
+    };
     const m = new Mesh();
     m.skin(
       [
@@ -103,40 +108,46 @@
       0.89,
       false,
     );
-    // Fitted opaque neoprene, shoulder yoke and neckline.
-    // The rear and sides are wholly enclosed by the jacket. Limit the fine
-    // fabric grid to the exposed front and a margin beneath both seams.
+    // Cut the neckline into the neoprene. Shared boundaries keep the inner
+    // lining from showing through the chest in the compact racing mesh.
+    const neck = (r) => Math.max(0.018, r[5]);
+    const edge = 1.11,
+      panelSteps = detail ? 10 : 7,
+      collarSteps = detail ? 10 : 6;
+    const collar = rows.slice(7);
     strip(
       m,
       rows,
       lining,
-      () => -1.11,
-      () => 1.11,
+      () => -edge,
+      (r) => -neck(r),
       0,
-      16,
+      panelSteps,
     );
-    const collar = rows.slice(7);
-    strip(
-      m,
-      collar,
-      skin,
-      (r) => -r[5],
-      (r) => r[5],
-      0.0034,
-      10,
-    );
-    m.skin(
-      [
-        [0.518, 0.077, 0.066, 0.029],
-        [0.548, 0.081, 0.072, 0.031],
-        [0.574, 0.069, 0.069, 0.039],
-        [0.598, 0.058, 0.066, 0.045],
-        [0.629, 0.061, 0.071, 0.051],
-        [0.65, 0.079, 0.075, 0.05],
-      ],
-      skin,
-      18,
-    );
+    strip(m, rows, lining, neck, () => edge, 0, panelSteps);
+    strip(m, rows.slice(0, 8), lining, (r) => -neck(r), neck, 0, collarSteps);
+    strip(m, collar, skin, (r) => -neck(r), neck, 0, collarSteps);
+
+    // Carry the shared front ring over the shoulders to the helmet socket.
+    const top = rows.at(-1),
+      cut = neck(top),
+      angles = [];
+    for (const [a, b, n] of [
+      [-edge, -cut, panelSteps],
+      [-cut, cut, collarSteps],
+      [cut, edge, panelSteps],
+      [edge, Math.PI * 2 - edge, detail ? 14 : 10],
+    ]) {
+      for (let i = 0; i < n; i++) angles.push(a + ((b - a) * i) / n);
+    }
+    const rings = [
+      [0.575, 0.076, 0.068, 0.035],
+      [0.598, 0.058, 0.066, 0.045],
+      [0.629, 0.061, 0.071, 0.051],
+      [0.65, 0.079, 0.075, 0.05],
+    ].map((r) => angles.map((a) => oval(r, a)));
+    m.grid([angles.map((a) => point(top, a, 0)), ...rings], skin, null, true);
+    m.face(rings.at(-1), p.rubber, [0, 1, 0]);
     strip(
       m,
       rows,

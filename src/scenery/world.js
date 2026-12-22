@@ -98,6 +98,7 @@
   class World {
     constructor(track) {
       this.track = track;
+      this.waterWidth = track.waterWidth ?? track.width;
       this.seed = Math.imul(track.index + 17, 3193291);
       this.q = stream(this.seed);
       this.parts = [new Batch()];
@@ -135,7 +136,7 @@
         const v = (p.x - x) ** 2 + (p.z - z) ** 2;
         if (v < d2) d2 = v;
       }
-      return Math.sqrt(d2) - this.track.width;
+      return Math.sqrt(d2) - this.waterWidth;
     }
 
     available(m, r, separation = 1) {
@@ -186,7 +187,7 @@
       for (const bank of banks) {
         for (const offset of shifts) {
           const m = this.frame(d + offset).at(
-            bank * (r + this.track.width + margin),
+            bank * (r + this.waterWidth + margin),
             0,
             0,
             (-bank * Math.PI) / 2,
@@ -202,7 +203,7 @@
     crossing(target, kind) {
       const stadium = kind === "stadium";
       for (const r of stadium ? [11, 8] : [18, 15, 12]) {
-        const span = this.track.width + r + 7.5;
+        const span = this.waterWidth + r + 7.5;
         for (let i = 0; i < 35; i++) {
           const m = this.frame(target + (i % 2 ? -1 : 1) * i * 2);
           const ends = [m.at(-span, 0, 0), m.at(span, 0, 0, Math.PI)];
@@ -418,7 +419,8 @@
           const d = ((i + q(-0.19, 0.19)) * length) / count;
           const radius = q(...radii);
           const lod = i < 4 || i >= count - 2 || i % 6 === 0 ? 2 : 1;
-          const margin = q(7, 12) + (type === "fjord" ? 4 : type === "mangrove" ? 5 : 0);
+          // The canopy extends several metres beyond the limestone foot.
+          const margin = q(7, 12) + (type === "fjord" ? 4 : type === "mangrove" ? 5 : bay ? 2.5 : 0);
           const build = (m, local) => {
             if (urban && (biome !== "marina" || i % 4)) {
               this.quay(m, radius);
@@ -496,7 +498,7 @@
           edge = Math.max(edge, (f.x - this.center.x) * x + (f.z - this.center.z) * z);
         }
         const radius = biome === "karst" ? q(22, 51) : q(39, 77);
-        const d = edge + radius + q(83, 122);
+        const d = edge + radius + (this.track.runoff || 0) + q(83, 122);
         const m = this.center.at(x * d, 0, z * d, a + Math.PI);
         terrain(m, shape, radius, q(...heights), stream(this.seed + 819 * i), 0);
       }

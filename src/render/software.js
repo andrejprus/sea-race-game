@@ -26,7 +26,8 @@ SeaRace.SoftwareModel = (() => {
     constructor() {
       this.output = document.createElement("canvas");
       this.ctx = this.output.getContext("2d");
-      this.braid = new SeaRace.Braid();
+      this.braid = new SeaRace.Braid(true);
+      this.fibers = SeaRace.riderMaterial();
       this.tmp = new Float32Array(0);
     }
     prepare(frame) {
@@ -57,7 +58,7 @@ SeaRace.SoftwareModel = (() => {
         this.head = null;
         if (fit) {
           this.cloth = SeaRace.textiles.fabric(gear.suit);
-          this.head = SeaRace.headgear.build(gear, fit);
+          this.head = SeaRace.headgear.build(gear, fit, false);
           parts[3] = this.head.shell;
         }
         SeaRace.familyShape(vehicle, parts[0]);
@@ -175,7 +176,14 @@ SeaRace.SoftwareModel = (() => {
                 ? 1.38
                 : light * (v[i + 6] === -0.5 ? 0.54 : 1);
         for (let k = 0; k < 3; k++) {
-          let base = kind === 22 ? 255 * v[i + 8] : c ? c[k] : 255 * v[i + 6 + k];
+          let base =
+            kind === 27
+              ? 255 * (light * 0.49 + 0.589) * v[i + 8]
+              : kind === 22
+                ? 255 * v[i + 8]
+                : c
+                  ? c[k]
+                  : 255 * v[i + 6 + k];
           if (part === 0 && kind === 2) {
             if (this.finish === 3) base = base * 0.71 + 77 * Math.sin(2.4 * k + ny * 3) ** 2;
             if (this.finish === 4) base *= 0.32 + 0.25 * Math.sin((x + y - z) * 65) ** 2;
@@ -211,6 +219,7 @@ SeaRace.SoftwareModel = (() => {
           vc = f[i + 2] * 10;
         const ink = !part && this.ink && v[va + 9] !== 5 && v[va + 9] !== 8;
         const face = v[va + 9] === 17;
+        const hair = v[va + 9] === 27;
         const cloth = v[va + 9] === 22;
         const lens = part === 3 && this.clearLens && v[va + 9] === 8;
         for (let y = minY; y <= maxY; y++)
@@ -224,6 +233,21 @@ SeaRace.SoftwareModel = (() => {
             const off = x + W * y;
             if (depth[off] >= z) continue;
             depth[off] = z;
+            if (hair) {
+              const { data, width, height } = this.fibers;
+              const s = (u * q[a + 2]) / z,
+                t = (r * q[b + 2]) / z,
+                h = (l * q[c + 2]) / z;
+              const fx = v[va + 6] * s + v[vb + 6] * t + v[vc + 6] * h;
+              const fy = v[va + 7] * s + v[vb + 7] * t + v[vc + 7] * h;
+              const addr = 4 * (((fx * 0.49 * width) | 0) + (((fy * height) | 0) % height) * width);
+              const amt = (q[a + 3] * u + q[b + 3] * r + q[c + 3] * l) / 255;
+              image[4 * off] = data[addr] * amt * 1.59 + 8;
+              image[4 * off + 1] = data[addr + 1] * amt * 1.36;
+              image[4 * off + 2] = data[addr + 2] * amt * 1.16;
+              image[4 * off + 3] = 255;
+              continue;
+            }
             if (cloth) {
               const tex = this.cloth;
               const s = (u * q[a + 2]) / z,

@@ -200,6 +200,8 @@
 
   globalThis.SeaRace.craftTools = {
     Mesh,
+    // Both the actual lip and the water plume use the same projection.
+    nozzleDepth: (level) => 0.094 + 0.035 * (level <= 5 ? level : 5 + (level - 5) * 0.1),
     palette,
     add,
     sub,

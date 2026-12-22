@@ -20,8 +20,10 @@ SeaRace.Models = (() => {
       // 11 the garage displays and 12 the stretch fabric.
       this.face = SeaRace.device.texture(gl, 10, 1, 1, new Uint8Array([219, 149, 112, 255]));
       this.cloth = SeaRace.device.texture(gl, 12, 1, 1, new Uint8Array([0, 0, 0, 255]));
+      const fibers = SeaRace.riderMaterial();
+      this.fibers = SeaRace.device.texture(gl, 14, fibers.width, fibers.height, fibers.data, true);
       this.portraitReady = false;
-      this.braid = SeaRace.Braid ? new SeaRace.Braid() : null;
+      this.braid = SeaRace.Braid ? new SeaRace.Braid(true) : null;
       this.glow = [0, 0, 0];
     }
     reset() {
@@ -77,16 +79,42 @@ SeaRace.Models = (() => {
         this.face = SeaRace.device.texture(gl, 10, image.width, image.height, image.data);
         this.portraitReady = true;
       }
+      // Only two material sets are ever needed during a fitting. Reuse
+      // their GPU handles while rendering both sides of the transition.
+      const gl = this.gl;
+      if (!frame.swap) {
+        if (this.alternateCloth) gl.deleteTexture(this.alternateCloth.tex);
+        this.alternateCloth = null;
+        this.alternateAtlas?.dispose();
+        this.alternateAtlas = null;
+        this.alternateParts?.mesh?.dispose();
+        this.alternateParts = null;
+      }
       const suit = frame.gear?.suit;
       if (suit != null && this.suit !== suit && (frame.rider || frame.mode !== "garage")) {
-        const { width, height, data } = SeaRace.textiles.fabric(suit);
-        this.gl.deleteTexture(this.cloth);
-        this.cloth = SeaRace.device.texture(this.gl, 12, width, height, data);
+        const last = { tex: this.cloth, id: this.suit };
+        if (this.alternateCloth?.id === suit) {
+          this.cloth = this.alternateCloth.tex;
+          gl.activeTexture(gl.TEXTURE0 + 12);
+          gl.bindTexture(gl.TEXTURE_2D, this.cloth);
+        } else {
+          if (this.alternateCloth) gl.deleteTexture(this.alternateCloth.tex);
+          const { width, height, data } = SeaRace.textiles.fabric(suit);
+          this.cloth = SeaRace.device.texture(gl, 12, width, height, data);
+        }
+        if (frame.swap) this.alternateCloth = last;
+        else gl.deleteTexture(last.tex);
         this.suit = suit;
       }
       this.limit = frame.racers.length > 1 ? 7 : 5;
       this.trim(this.limit);
       if (look) {
+        if (frame.swap && look.decals.length && this.atlas.last !== JSON.stringify(look.decals)) {
+          this.alternateAtlas ??= new SeaRace.livery.Atlas(gl);
+          [this.atlas, this.alternateAtlas] = [this.alternateAtlas, this.atlas];
+          gl.activeTexture(gl.TEXTURE5);
+          gl.bindTexture(gl.TEXTURE_2D, this.atlas.tex);
+        }
         this.atlas.update(look.decals);
         this.colors = Object.fromEntries(Object.entries(look.colors).map(([k, hex]) => [k, rgb(hex)]));
         if (frame.gear?.visor) {
@@ -99,17 +127,24 @@ SeaRace.Models = (() => {
         ".",
       );
       if (key === this.current) return;
+      const last = { mesh: this.extras, key: this.current };
       this.current = key;
       this.glow = rgb(neon[tuning?.neon || 0]);
-      const extra = SeaRace.fittings(vehicle, tuning, board);
-      this.extras?.dispose();
-      this.extras = extra.indices.length ? new Mesh(this.gl, extra) : null;
+      if (this.alternateParts?.key === key) this.extras = this.alternateParts.mesh;
+      else {
+        this.alternateParts?.mesh?.dispose();
+        const extra = SeaRace.fittings(vehicle, tuning, board);
+        this.extras = extra.indices.length ? new Mesh(gl, extra) : null;
+      }
+      if (frame.swap) this.alternateParts = last;
+      else last.mesh?.dispose();
     }
 
     uniforms(program, frame) {
       program.int("designs", 5);
       program.int("faceMap", 10);
       program.int("clothMap", 12);
+      program.int("riderMap", 14);
       program.int("graphics", frame.look?.decals.length ? 1 : 0);
       program.int("finish", frame.look?.finish || 0);
       program.vec3("neon", this.glow);

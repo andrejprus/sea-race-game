@@ -22,18 +22,6 @@ SeaRace.Designs = (() => {
     "#652322",
     "#203246",
   ];
-  const styleMarks = [
-    "slashes",
-    "star",
-    "arrows",
-    "wave",
-    "flame",
-    "fins",
-    "wings",
-    "checker",
-    "bolt",
-    "sun",
-  ];
   const palette = (key, values, selected) =>
     `<div class="palette">${values.map((value) => `<button data-action="${key}" data-value="${value}" aria-label="Цвет ${value}" style="--swatch:${value}" class="swatch ${value === selected ? "chosen" : ""}">${value === selected ? icon("check", 16) : ""}</button>`).join("")}</div>`;
   const input = (key, label, min, max, value, unit = "") =>
@@ -53,18 +41,27 @@ SeaRace.Designs = (() => {
       this.p = profile;
       this.orbit = orbit;
       this.zone = "body";
+      this.styleGroup = "all";
       this.index = 0;
       this.reset();
     }
     reset() {
+      this.previewId = null;
       this.look = appearance(this.p.settings.vehicle, this.p.current.look);
       this.index = Math.max(0, this.look.decals.length - 1);
     }
     get active() {
       return this.look.decals[this.index];
     }
+    get selectedStyle() {
+      if (this.previewId !== null) return this.previewId;
+      return SeaRace.styleCatalog.identify(this.p.settings.vehicle, this.look);
+    }
+    get cost() {
+      return this.previewId === null ? 0 : this.p.stylePrice(this.previewId);
+    }
     get dirty() {
-      return JSON.stringify(this.p.current.look) !== JSON.stringify(this.look);
+      return this.cost > 0 || JSON.stringify(this.p.current.look) !== JSON.stringify(this.look);
     }
     get withRider() {
       return ["suit", "helmet", "glass"].includes(this.zone);
@@ -83,6 +80,7 @@ SeaRace.Designs = (() => {
           : "";
       return `<h3>Зона окраски</h3>${choose("zone", zones, this.zone)}
         ${number}
+        ${this.zone === "glass" && (this.p.helmetFor().position !== "down" || this.p.helmetFor().flip) ? '<p class="small">Стекло опущено для примерки. В гонке сохранится выбранное положение.</p>' : ""}
         ${SeaRace.Pickers.trigger("color", selected)}
         ${palette("color", hues, selected)}
         <h3>Покрытие корпуса</h3>${choose("finish", finishes, this.look.finish)}
@@ -128,6 +126,7 @@ SeaRace.Designs = (() => {
         }`;
     }
     icons(panel) {
+      SeaRace.StyleCards.mount(panel, this.p.current.styles);
       for (const canvas of panel.querySelectorAll("[data-mark]")) {
         const ctx = canvas.getContext("2d");
         ctx.translate(68, 33);
@@ -136,23 +135,27 @@ SeaRace.Designs = (() => {
       }
     }
     styles() {
-      const presets = paints
-        .map(({ name, hex, stages }, i) => {
-          const locked = this.p.unlockedStages < stages;
-          return `<button data-action="preset" data-value="${i}" ${locked ? "disabled" : ""}><i style="background:${hex}"></i>${name}${locked ? `<small>${icon("lock", 13)} ${stages}</small>` : ""}</button>`;
-        })
-        .join("");
+      const header = SeaRace.StyleCards.tabs(this.p, this.styleGroup);
+      if (this.styleGroup !== "saved") {
+        const owned = this.styleGroup === "owned";
+        const presets = SeaRace.StyleCards.cards(this.p, this.selectedStyle, owned);
+        return (
+          header +
+          presets +
+          (owned
+            ? ""
+            : `<p class="small">Каждый кубок первого сезона даёт скидку 20% на один из четырёх стилей. Если стиль уже куплен, часть цены вернётся в призовых.</p>`)
+        );
+      }
       const slots = this.p.current.styles
         .map(
           (item, i) => `<div class="row saved-look"><b>${i + 1}</b>
-       ${item ? `<i style="background:linear-gradient(115deg,${item.colors.body} 50%,${item.colors.trim} 50%)"></i><span>${item.decals.length} сл.</span>` : "<span>Пусто</span>"}
-       <button data-action="store" data-value="${i}">${item ? "Заменить" : "Записать"}</button>
+       ${item ? `<span data-saved="${i}" aria-label="Слоёв наклеек — ${item.decals.length}"></span>` : "<span>Пусто</span>"}
+       <button data-action="store" data-value="${i}" ${this.cost ? "disabled" : ""}>${item ? "Заменить" : "Записать"}</button>
        <button data-action="load" data-value="${i}" ${item ? "" : "disabled"}>Примерить</button></div>`,
         )
         .join("");
-      return `<h3>Готовые стили</h3><div class="presets">${presets}</div>
-        <p class="small">Каждые четыре этапа карьеры открывают новый стиль.</p>
-        <h3>Сохранённые варианты</h3>${slots}<p class="small">Вариант хранит цвета, покрытие и все наклейки этой модели.</p>`;
+      return `${header}<h3>Сохранённые варианты</h3>${slots}<p class="small">${this.cost ? "Купи стиль, чтобы сохранить свой вариант." : "Вариант хранит цвета, покрытие и все наклейки этой модели."}</p>`;
     }
     color(hex) {
       this.look.colors[this.zone] = hex;
@@ -207,21 +210,27 @@ SeaRace.Designs = (() => {
           this.index = Math.max(0, this.index - 1);
           break;
         case "store":
-          this.p.storeStyle(i, this.look);
+          if (this.cost || !this.p.storeStyle(i, this.look)) return false;
           break;
         case "load":
+          if (!this.p.current.styles[i]) return false;
+          this.previewId = null;
           this.look = appearance(this.p.settings.vehicle, this.p.current.styles[i]);
           this.index = 0;
           break;
+        case "styleGroup":
+          if (!["all", "owned", "saved"].includes(value)) return false;
+          this.styleGroup = value;
+          break;
         case "preset": {
-          const preset = paints[i];
-          if (!preset || this.p.unlockedStages < preset.stages) break;
-          this.look = appearance(this.p.settings.vehicle);
-          this.colorPreset(i, preset);
+          if (!Number.isInteger(i) || !paints[i]) return false;
+          this.previewId = i;
+          this.look = SeaRace.styleCatalog.preview(i, this.p.settings.vehicle, this.look.jersey);
+          this.index = 0;
           break;
         }
         case "apply":
-          this.p.paint(this.look);
+          if (!this.p.paint(this.look, this.previewId)) return false;
           this.reset();
           break;
         case "cancel":
@@ -231,49 +240,6 @@ SeaRace.Designs = (() => {
           return false;
       }
       return true;
-    }
-    colorPreset(i, preset) {
-      const { colors } = this.look;
-      const bright = i % 3 !== 1;
-      colors.body = preset.hex;
-      colors.helmet = preset.hex;
-      colors.trim = bright ? "#fff1c8" : "#151e35";
-      colors.base = i % 2 ? "#162243" : "#16181d";
-      colors.suit = i < 4 ? colors.body : colors.trim;
-      colors.grip = i % 2 ? colors.body : "#212626";
-      this.look.finish = [0, 2, 1, 3, 2, 4, 3, 5, 2, 3][i];
-      if (i === 8)
-        Object.assign(colors, {
-          trim: "#ff8d24",
-          base: "#180e18",
-          seat: "#270e17",
-          metal: "#d3a075",
-          suit: "#bf202a",
-          grip: "#ed6339",
-          glass: "#ff9116",
-        });
-      if (i === 9)
-        Object.assign(colors, {
-          trim: "#50ffdf",
-          base: "#0c0c31",
-          seat: "#2e1759",
-          metal: "#bacaff",
-          suit: "#00bfac",
-          grip: "#25eecf",
-          glass: "#8451ff",
-        });
-      this.look.decals = [
-        layer({ type: styleMarks[i], color: colors.trim, x: -14, y: 4, size: 152 }),
-        layer({
-          type: "number",
-          text: String(10 + i * 7),
-          area: "top",
-          color: colors.trim,
-          size: 141,
-          angle: 0,
-        }),
-      ];
-      this.index = 0;
     }
     update(el, final) {
       const k = el.dataset.design,

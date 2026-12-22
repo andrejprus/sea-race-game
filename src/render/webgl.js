@@ -32,6 +32,7 @@ SeaRace.WebGLRenderer = (() => {
       // An explicit triangle keeps attribute 0 active on desktop GL drivers.
       this.screen = new Mesh(gl, { vertices: new Float32Array([-1, -1, 3, -1, -1, 3]) }, [2]);
       this.glow = new SeaRace.Glow(gl, this.screen);
+      this.swap = new SeaRace.WorkshopBlend(gl, this.screen);
       this.sheets = new SeaRace.SpraySheets();
       this.veil = new Mesh(gl, this.sheets, [3, 2, 3], true);
       this.drops = new Mesh(gl, { vertices: wake.particles }, [4, 4, 4], true);
@@ -99,7 +100,7 @@ SeaRace.WebGLRenderer = (() => {
       this.models.reset();
     }
 
-    workshop(frame) {
+    workshop(frame, readings) {
       if (!this.shop) {
         this.dashboards = new SeaRace.Telemetry(this.gl);
         this.shop = SeaRace.createWorkshop().batches.map((b) => ({
@@ -107,7 +108,7 @@ SeaRace.WebGLRenderer = (() => {
           matrix: b.matrix,
         }));
       }
-      this.dashboards.update(frame);
+      this.dashboards.update(readings);
       const craft = this.models.parts(frame.racers[0], frame.vehicle, frame.colors[0], frame);
       const list = this.shop.map(({ mesh, matrix }) => ({
         mesh,
@@ -267,6 +268,18 @@ SeaRace.WebGLRenderer = (() => {
       return vp;
     }
 
+    drawGarage(frame, readings, camera, projection) {
+      const { gl, canvas } = this;
+      this.models.prepare(frame);
+      const { list, craft } = this.workshop(frame, readings);
+      this.drawShadow(craft, frame, frame.racers[0]);
+      gl.clearColor(0.027, 0.053, 0.099, 1);
+      this.reflection.bind();
+      this.mirrorVP = this.drawScene(frame, list, camera, projection, true);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      this.drawScene(frame, list, camera, projection);
+    }
     render(frame, dt) {
       const { gl, canvas, programs, wake } = this;
       if (gl.isContextLost()) return;
@@ -275,7 +288,6 @@ SeaRace.WebGLRenderer = (() => {
       const garage = frame.mode === "garage";
       if (!garage) this.loadTrack(frame.track);
       frame.motionDt = dt;
-      this.models.prepare(frame);
       const { width: w, height: h } = canvas;
       const camera = this.camera.update(frame, dt);
       const projection = perspective(camera.fov, w / h, 0.085, 555);
@@ -284,17 +296,17 @@ SeaRace.WebGLRenderer = (() => {
         projection[9] = -frame.shift[1];
       }
       if (garage) {
-        const { list, craft } = this.workshop(frame);
-        this.drawShadow(craft, frame, frame.racers[0]);
-        gl.clearColor(0.027, 0.053, 0.099, 1);
-        this.reflection.bind();
-        this.mirrorVP = this.drawScene(frame, list, camera, projection, true);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.viewport(0, 0, w, h);
-        this.drawScene(frame, list, camera, projection);
+        if (frame.swap) {
+          this.drawGarage({ ...frame, ...frame.swap.from, motionDt: 0 }, frame, camera, projection);
+          this.swap.store();
+        }
+        this.drawGarage(frame, frame, camera, projection);
+        if (frame.swap) this.swap.paint(frame.swap.weight);
         this.glow.run(frame);
         return camera;
       }
+      this.swap.release();
+      this.models.prepare(frame);
       const objects = this.objects(frame, camera);
       const player = frame.racers[0];
       const center = [Math.round(player.x * 10) / 10, Math.round(player.z * 10) / 10, 1 / WAKE_EXTENT];

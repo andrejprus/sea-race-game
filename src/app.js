@@ -175,7 +175,7 @@
       this.returnToBench = {
         session: this.session,
         time: this.finishedTime,
-        scroll: this.panel.querySelector(".bench").scrollTop,
+        scroll: this.garage.list.scrollTop,
       };
       this.garage.close();
       this.show("demo");
@@ -187,7 +187,7 @@
       this.finishedTime = time;
       this.returnToBench = null;
       this.show("garage", true);
-      this.panel.querySelector(".bench").scrollTop = scroll;
+      this.garage.list.scrollTop = scroll;
     }
 
     previewRace() {
@@ -357,6 +357,8 @@
       this.audio.play("select");
       if (this.screen === "garage") {
         this.garage.handle(action, value);
+        if (this.screen === "garage" && !this.reduced)
+          this.garage.motion.feedback(this.panel, action, value);
         return;
       }
       switch (action) {

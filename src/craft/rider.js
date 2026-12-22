@@ -90,7 +90,7 @@
     }
   }
 
-  function handlebar(vehicle, showRider = true) {
+  function handlebar(vehicle, showRider = true, hand, detail) {
     const mesh = new Mesh();
     mesh.tube([0, -0.048, 0], [0, 0.052, -0.012], 0.082, p.trim, 12, 0.07);
     mesh.tube([-0.112, 0.025, 0], [0.112, 0.025, 0], 0.033, p.rubber);
@@ -122,10 +122,10 @@
     for (const s of sides) {
       const grip = (x) => [s * x, 0.052, -0.078];
       mesh.tube([s * 0.083, 0.025, 0], grip(0.228), 0.024, p.metal, 8, 0.019);
-      mesh.tube(grip(0.222), grip(0.469), 0.021, p.rubber, 8);
+      mesh.tube(grip(0.222), grip(0.469), 0.021, p.rubber, hand ? 20 : 8);
       mesh.tube(grip(0.218), grip(0.279), 0.041, p.trim, 8, 0.037);
       mesh.tube(grip(0.279), grip(0.294), 0.045, p.team, 8);
-      mesh.tube(grip(0.455), grip(0.479), 0.029, p.metal, 8);
+      mesh.tube(grip(0.455), grip(0.479), 0.029, p.metal, hand ? 24 : 8);
       mesh.pipe(
         [
           [s * 0.257, 0.056, -0.079],
@@ -184,6 +184,10 @@
       }
 
       if (!showRider) continue;
+      if (hand) {
+        hand(mesh, s, detail);
+        continue;
+      }
       // Finger loops wrap the grip. Knuckle protectors face the wind.
       mesh.blob([s * 0.373, 0.072, -0.089], [0.074, 0.053, 0.061], p.suit, 10, 5);
       mesh.blob(rig.grip(s), [0.058, 0.059, 0.062], p.carbon, 10, 5);

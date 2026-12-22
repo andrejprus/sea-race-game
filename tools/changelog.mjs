@@ -23,7 +23,8 @@ if (mode === "--check") {
   const instructions = await readFile(new URL("../AGENTS.md", import.meta.url), "utf8");
   if (
     !instructions.includes("node tools/changelog.mjs --check") ||
-    !instructions.includes("Одна дата — один раздел")
+    !instructions.includes("Одна дата — один раздел") ||
+    !instructions.includes("Постоянное исключение")
   )
     throw Error("Проверьте правило обновления истории");
 } else {

@@ -6,6 +6,7 @@
   // both ends of those hulls and carries its own factory hardware.
   const game = globalThis.SeaRace;
   const { Mesh, palette: p, sub, add, mul, mix, dot, cross, unit } = game.craftTools;
+  const { nozzleDepth } = game.craftTools;
   const side = [1, 0, 0],
     up = [0, 1, 0],
     front = [0, 0, 1],
@@ -2272,11 +2273,11 @@
   // bolt-on pump stages. Its position is constant throughout the race.
   function jetMount(id, level = 0) {
     if (!validModel(id)) id = 0;
-    if (!Number.isInteger(level) || level < 0 || level > 5) level = 0;
+    if (!Number.isInteger(level) || level < 0 || level > 13) level = 0;
     const type = id % 3;
     const twin = type === 2;
     const size = twin ? 0.77 : 1;
-    const reach = level ? (0.083 + 0.094 + 0.035 * level + 0.009) * size : 0.145 * (twin ? 0.8 : 1);
+    const reach = level ? (0.083 + nozzleDepth(level) + 0.009) * size : 0.145 * (twin ? 0.8 : 1);
     const outlet = (distance, height, depth) => {
       const nozzle = {
         vertices: [distance, height, mounts[type].stern - depth, 0, 0, -1, 0, 0, 0, 0],

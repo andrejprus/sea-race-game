@@ -26,7 +26,8 @@ SeaRace.ui = (() => {
       z0 = Math.min(...ys);
     const width = Math.max(...xs) - x0,
       height = Math.max(...ys) - z0;
-    const zoom = Math.min((w - 52) / width, (h - 46) / height);
+    const margin = 2 * (track.waterWidth ?? track.width);
+    const zoom = Math.min((w - 52) / (width + margin), (h - 52) / (height + margin));
     const pos = (p) => [w / 2 - (p.x - x0 - width / 2) * zoom, h / 2 - (p.z - z0 - height / 2) * zoom];
     const background = document.createElement("canvas");
     background.width = w;
@@ -85,6 +86,23 @@ SeaRace.ui = (() => {
           fg.fillRect(-5, -5, 10, 10);
           fg.restore();
         }
+      }
+      const rider = racers[0];
+      if (rider && (rider.returnAt != null || rider.outside)) {
+        const [tx, ty] = pos(track.path(rider.returnAt ?? rider.progress + 10));
+        fg.save();
+        fg.beginPath();
+        fg.moveTo(...pos(rider));
+        fg.lineTo(tx, ty);
+        fg.setLineDash([6, 4]);
+        fg.lineWidth = 4;
+        fg.strokeStyle = "#ffcc7c";
+        fg.stroke();
+        fg.beginPath();
+        fg.arc(tx, ty, 7, 0, Math.PI * 2);
+        fg.fillStyle = "#ffab37";
+        fg.fill();
+        fg.restore();
       }
       for (let i = racers.length - 1; i >= 0; i--) {
         const r = racers[i];
@@ -178,7 +196,8 @@ SeaRace.ui = (() => {
     event(s, event) {
       if (event.type === "lap") this.message(s, `Круг ${s.laps.length} · ${seconds(s.laps.at(-1))}`);
       if (event.type === "recover") this.message(s, "Снова на трассе");
-      if (event.type === "offcourse") this.message(s, "Вернись между буями");
+      if (event.type === "missed")
+        this.message(s, event.arch ? "Пройди под аркой" : "Срезка · вернись к отметке", 2.2);
       if (event.type === "land" && event.ramp != null)
         this.message(s, `Прыжок · ${event.distance.toFixed(1)} м  /  ${event.air.toFixed(2)} с`, 1.3);
       if (event.type === "charge") this.message(s, "Турбоворота · +27%", 0.85);
@@ -251,7 +270,9 @@ SeaRace.ui = (() => {
     direct(s) {
       const { player: r, track } = s;
       const wrong = Math.abs(deltaAngle(r.yaw, track.path(r.progress).yaw)) > 2;
-      const lost = r.outside || wrong || Math.abs(r.lane) > track.width * 0.95;
+      const outside = Math.max(0, Math.abs(r.lane) - track.width);
+      const missed = r.returnAt != null;
+      const lost = missed || r.outside || wrong || Math.abs(r.lane) > track.width * 0.95;
       this.recover.hidden = !lost;
       this.recover.disabled = s.race.time < r.nextRecover;
       const scale = clamp(r.speed, 12, 39);
@@ -259,7 +280,7 @@ SeaRace.ui = (() => {
       let dir = 0,
         dist = 0;
       if (lost) {
-        const ahead = track.path(r.progress + 10);
+        const ahead = track.path(r.returnAt ?? r.progress + 10);
         dir = -deltaAngle(r.yaw, Math.atan2(ahead.x - r.x, ahead.z - r.z));
       } else {
         for (let i = 0; i < 5; i++) {
@@ -272,13 +293,25 @@ SeaRace.ui = (() => {
           }
         }
       }
-      this.guidance.hidden = !dir || s.prestart > 0;
+      this.guidance.hidden = (!dir && !lost) || s.prestart > 0;
       if (this.guidance.hidden) return;
       this.guidance.classList.toggle("left", dir < 0);
       this.guidance.classList.toggle("urgent", lost || Math.abs(dir) > 0.78);
+      this.guidance.classList.toggle("limit", !missed && outside >= track.runoff - 7);
+      this.guidance.classList.toggle("ahead", lost && Math.abs(dir) < 0.24);
       text(
         this.distance,
-        lost ? (wrong ? "Разворот" : "К трассе") : dist ? Math.round(dist) + " м" : "Поворот",
+        missed
+          ? "К отметке"
+          : outside > 0
+            ? "До буёв " + Math.ceil(outside - 0.0001) + " м"
+            : lost
+              ? wrong
+                ? "Разворот"
+                : "К трассе"
+              : dist
+                ? Math.round(dist) + " м"
+                : "Поворот",
       );
     }
   }

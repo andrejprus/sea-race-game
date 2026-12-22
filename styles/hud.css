@@ -170,6 +170,20 @@
 #guidance.urgent .icon {
   color: #ff921b;
 }
+#guidance.limit {
+  border-color: #ff7465;
+  background: #421929ed;
+}
+#guidance.limit .icon {
+  color: #ff8a76;
+}
+#guidance.ahead .icon {
+  transform: rotate(-90deg);
+}
+#distance {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 #recover {
   pointer-events: auto;
   touch-action: none;
@@ -546,7 +560,9 @@ body[data-screen="garage"] #notice {
     left: 50%;
   }
   #hud:has(#recover:not([hidden])) #guidance {
-    left: calc(50% - 62px);
+    left: calc(50% - 58px);
+    font-size: 12px;
+    padding-inline: 8px;
   }
   #recover {
     left: calc(50% + 62px);

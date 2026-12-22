@@ -26,15 +26,15 @@
     a[0] * b[1] - a[1] * b[0],
   ];
 
-  let pattern;
-  function weave() {
+  const patterns = [];
+  function weave(textured) {
     const vertices = [],
       indices = [],
       station = [];
 
     // Taking derivatives along the lock as well as around it captures the
     // ridges where it folds over its neighbours, including the tapered ends.
-    function lock(from, to, sides, profile, shade, surface = 3) {
+    function lock(from, to, sides, profile, shade, surface = textured ? 27 : 3) {
       const base = vertices.length / 10;
       const rings = [];
       for (let k = from; k <= to; k++) {
@@ -55,7 +55,14 @@
           const j = (i + 1) % sides;
           const rim = diff(rings[p][j], rings[p][(i + sides - 1) % sides]);
           const normal = unit(cross(rim, diff(next[i], prev[i])));
-          vertices.push(...rings[p][i], ...normal, ...shade(k, i), surface);
+          const pigment = shade(k, i);
+          if (surface === 27) {
+            // The hair coordinates travel with the lock, not the camera.
+            // A cylindrical projection with no discontinuity at its seam.
+            const u = 0.49 + 0.46 * cos((tau * i) / sides + 0.33 * sin(k * 0.091 + base));
+            const v = 0.026 + (0.943 * k) / end;
+            vertices.push(...rings[p][i], ...normal, u, v, 0.24 + 0.76 * pigment[0], surface);
+          } else vertices.push(...rings[p][i], ...normal, ...pigment, surface);
           station.push(k);
           if (p)
             indices.push(row + i - sides, row + j - sides, row + i, row + i, row + j - sides, row + j);
@@ -162,6 +169,30 @@
         (k, j) => copper(0.68 + 0.061 * (i % 5) + 0.12 * (j % 2) + (0.3 * (k - 65)) / 15),
       );
     }
+    if (textured) {
+      // A few very fine hairs lift off each broad lock between crossings.
+      // They use the same material frames as the main rope, so seeking a
+      // recording gives exactly the same loose ends as in a live race.
+      for (let j = 0; j < 21; j++) {
+        const from = 2 + ((j * 17) % 47),
+          length = 11 + (j % 5);
+        const theta = 2.39 * j;
+        lock(
+          from,
+          from + length,
+          3,
+          (k) => {
+            const f = (k - from) / length;
+            const [x, y, rx, ry] = strand(j % 3, k);
+            const a = theta + 0.48 * sin(5.3 * f);
+            const gap = 0.75 + 0.61 * sin(Math.PI * f);
+            const r = 0.00046 + 0.00032 * sin(f * Math.PI);
+            return [x + rx * gap * cos(a), y + ry * gap * sin(a), r, r];
+          },
+          () => copper(0.82 + 0.044 * (j % 9)),
+        );
+      }
+    }
     lock(
       62,
       68,
@@ -171,6 +202,7 @@
         return [0, 0, r, r];
       },
       (k) => (k === 65 ? [0.18, 0.16, 0.15] : [0.036, 0.029, 0.042]),
+      3,
     );
     return {
       vertices: new Float32Array(vertices),
@@ -255,8 +287,9 @@
     // whole braid. Its attachment comes from the independently sampled head.
     static size = links * 2;
 
-    constructor() {
-      if (!pattern) pattern = weave();
+    constructor(textured = false) {
+      const pattern = (patterns[+textured] ??= weave(textured));
+      this.pattern = pattern;
       this.mesh = { vertices: pattern.vertices.slice(), indices: pattern.indices };
       this.frames = new Float32Array((end + 1) * 12);
       this.state = new Float32Array(Braid.size);
@@ -590,6 +623,7 @@
         basis[offset + 11] = tz;
       }
 
+      const pattern = this.pattern;
       const output = this.mesh.vertices,
         source = pattern.vertices;
       for (let i = 0, k = 0; i < output.length; i += 10, k++) {

@@ -50,7 +50,28 @@ SeaRace.CanvasRenderer = (() => {
       else {
         this.raceWorld.render(this.c, frame, cam, basis, projection, this.matrix, this.wake);
       }
-      this.boat.draw(this.c, frame, dt, this.matrix);
+      if (frame.mode === "garage" && frame.swap) {
+        // Paint both boats over the same moving room. The old model must
+        // also cover pixels where the new version has no geometry.
+        this.outgoing ??= new SeaRace.SoftwareModel();
+        this.layer ??= document.createElement("canvas");
+        if (this.layer.width !== this.w) this.layer.width = this.w;
+        if (this.layer.height !== this.h) this.layer.height = this.h;
+        const old = this.layer.getContext("2d", { alpha: false });
+        old.drawImage(this.canvas, 0, 0);
+        this.outgoing.draw(old, { ...frame, ...frame.swap.from }, dt, this.matrix);
+        this.boat.draw(this.c, frame, dt, this.matrix);
+        this.c.save();
+        this.c.globalAlpha = frame.swap.weight;
+        this.c.drawImage(this.layer, 0, 0);
+        this.c.restore();
+      } else {
+        if (frame.mode !== "garage") {
+          this.outgoing = null;
+          this.layer = null;
+        }
+        this.boat.draw(this.c, frame, dt, this.matrix);
+      }
       if (frame.mode !== "garage") this.droplets(frame);
       return cam;
     }

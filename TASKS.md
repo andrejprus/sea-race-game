@@ -273,3 +273,105 @@
 > sejcias gotovyx stilej v garaze tolko 10, sdelaj 30 i vse za raznuju summu deneg
 
 В гараже нужны 30 разных готовых оформлений с уникальными положительными ценами в игровых кредитах. Сохранить первые десять рисунков, возможность примерки, ручной настройки и ранее сохранённые расцветки. Проверить покупку, баланс, нехватку средств, повторное применение, сохранение после перезапуска и маленькие экраны.
+
+## Силуэт гонщицы
+
+> sdelaj zenskuju grud namnogo vyrazitelneje, namnogo krasiveje
+
+Сделать грудь взрослой гонщицы более выраженной, с плавной формой и посадкой спортивной одежды во всех десяти костюмах. Проверить вид спереди, сбоку, в наклоне и при движении на обеих системах отрисовки.
+
+## Шкаф и стенд с экипировкой
+
+> v garaze sdelaj shkaf s ekiperovkoj, puskaj slemy gde-to budut na stole lezat, i v kakom nibud uglu puskaj budet kostium zeleznogo celoveka iz filma zeleznyx celovek 3
+
+Сделать в гараже видимый открытый шкаф с одеждой, несколько объёмных гоночных шлемов на рабочем столе и отдельную освещённую стойку в углу. Использовать собственный морской экзокостюм. Копию узнаваемого костюма из фильма не воспроизводить без предоставленного исходника. Осмотреть в WebGL и Canvas, сохранить доступ к окну, мониторам и аппаратуре.
+
+## Естественная форма торса
+
+> sejcias zenskaja grud voobse ne estestvennaja, ne krasivo vygliadit, isprav, a to sejcias uzasno vygliadit
+
+Пересмотреть силуэт с учётом обратной связи. Убрать чрезмерно выступающий угловатый профиль груди, сгладить переходы к шее, плечам и рёбрам, улучшить натяжение ткани и тени. Проверить естественность в движении, с фронтального и бокового ракурсов во всех костюмах. Обратная связь о естественности имеет приоритет над прежним увеличением объёма.
+
+## По десять вариантов тюнинга
+
+> peredelaj v razdele tiuning v kazdom iz 9 kategorij sejcias u nas 6 variantov, sdelaj 10
+
+В каждой из девяти категорий тюнинга должно быть по десять отдельных вариантов с нумерацией 01–10. Добавить четыре новых в каждую, сохранить прежние цены, внешний вид, установки и рекорды. У каждого варианта есть реальная геометрия или видимое световое оформление, собственная цена и возможность отдельной примерки, покупки и установки на каждой из 40 моделей. Проверить работу на трассе, в гараже и на малом экране.
+
+## Автоматический осмотр модели в гараже
+
+> sdelaj ctob po standartu kada zaxodim v gataz ctob avtomaticeski krutilos, no v 2x raza medleneje
+
+> sdelaj ctob po standartu kada zaxodim v gataz ctob avtomaticeski krutilos, no v 2x raza medleneje, s vozmoznostju otkliucit vrasenije
+
+При входе в гараж автоматически начинать плавное вращение со скоростью 0,16 рад/с вместо 0,32. Кнопкой можно остановить или возобновить вращение. Сохранять явный выбор, уважать настройку сокращённого движения по умолчанию. При ручном осмотре и примерке не мешать игроку. Не менять камеру гонки и повторов.
+
+## Цветное сравнение характеристик
+
+> sdelaj v razdele tiuninga kogda ctoto uvelicivaet to sejcias u nas est ciferki u polosok, sdelaj dopolnitelnyj podjom na kazdoj poloske drugim, ctob vizualno bylo drugim cvetom naskolko uvelicitsia parametry po sootnoseniju k teperesnej situaciej
+
+Показывать на каждой шкале исходную величину, цветную прибавку ровно от установленного значения до результата примерки, а при снижении — потерю отдельным цветом. Сохранить числовую разницу, обеспечить видимость на мобильном, сравнение с установленным набором и обновление после покупки, отмены и замены детали.
+
+## По четырнадцать вариантов тюнинга
+
+> peredelaj v razdele tiuning v kazdom iz 9 kategorij sejcias u nas 6 variantov, sdelaj 14
+
+> peredelaj v razdele tiuning v kazdom iz 9 kategorij sejcias u nas 10 variantov, sdelaj 14
+
+Новый размер каталога — 14, включая первые десять позиций. Сохранить критерии предыдущего расширения для первых десяти и расширить проверки на 9 × 14 позиций. Собственная геометрия, цвета, цена и установка у вариантов 11–14 каждой группы. Ключи рекордов и графических моделей должны быть однозначными и совместимыми с прежними сохранениями. Цветные шкалы вмещают все параметры.
+
+## Шесть разделов экипировки и расширенный гардероб
+
+> v ekiperovke sejcias 5 kategorij, sdelaj 6, sam pridumaj i v kazdoj sdelaj maksimalnoje kolicestvo cto tam mozno zasunut, sam pridumaj i sdelaj
+
+Добавить гидроботы шестым разделом. По 24 разных варианта для комплектов, шлемов, визоров, костюмов, перчаток и гидробот. Сохранить предыдущие предметы, работу примерки, покупок, пресетов, цветов, сохранений и скрытие кнопки «Без пилота». Вещи меняют вид гонщицы в гараже, на трассе и в повторе. Номер каждого варианта виден, есть удобный способ просмотреть весь список на телефоне.
+
+## Мягкие переходы в гараже и пластика гонщицы
+
+> v garaze pri nazatije na knopki sdelaj miagkij efekt i sdelaj miagkuju smenu detalej na texnike.. obnovi telo celoveka, ctob bylo nammnogo iziasneje, namnogo plavnye liniji, namnogo elasticeskie liniji, namnogo fotorealisticneje
+
+> v garaze pri nazatije na knopki sdelaj miagkij efekt i sdelaj miagkuju smenu detalej na texnike.. obnovi telo celoveka, ctob bylo nammnogo iziasneje, namnogo plavnye liniji, namnogo elasticeskie liniji, namnogo fotorealisticneje $openart
+
+Во всём гараже нужен плавный отклик кнопок и естественная смена объёмных деталей без рывков, в том числе при быстрой замене. Исключить задержки выбора, повторные покупки и зависание наложений, сохранить настройки уменьшенного движения. Улучшить тело взрослой гонщицы, кривизну контуров, мягкие ткани и соединения суставов в движении, мелкую фактуру и свет. Проверить доступные средства OpenArt, согласовать только фактический новый расход кредитов.
+
+## Приоритет лица, головы, причёски и косы
+
+> v garaze pri nazatije na knopki sdelaj miagkij efekt i sdelaj miagkuju smenu detalej na texnike.. obnovi telo celoveka, ctob bylo nammnogo iziasneje, namnogo plavnye liniji, namnogo elasticeskie liniji, namnogo fotorealisticneje $openart i lico samoe glavnoe, golovu, priciosku, kosu
+
+> v garaze pri nazatije na knopki sdelaj miagkij efekt i sdelaj miagkuju smenu detalej na texnike.. obnovi telo celoveka, ctob bylo nammnogo iziasneje, namnogo plavnye liniji, namnogo elasticeskie liniji, namnogo fotorealisticneje $openart i lico samoe glavnoe, golovu, priciosku, kosu zapuskaj platnye
+
+Приоритет — лицо и голова взрослой гонщицы, реалистичная причёска и рыжая коса с физикой. Разрешены платные генерации OpenArt. В выбранном Personal Project заказаны три материала по 10 кредитов за каждый при настройках GPT Image 2.5 Sunburst, 1K, 1:1, medium, WebP. Интегрировать результат в офлайн-игру, проверить качество с разных ракурсов, соответствие меню, движение, повтор, прозрачные визоры и все варианты шлема.
+
+## Вырез спортивного топа на обложке
+
+> na titulnoj stranice u devuski sdelaj razrez i vyrez namnogo bolse cem sejcias, sejcias on sliskom malenkij
+
+На титульной фотографии взрослой гонщицы сделать заметно шире и глубже V-образный вырез, сохраняя естественную спортивную посадку, непрозрачное покрытие, лицо, косу, освещение, гидроцикл и композицию для меню. Без галереи и без дополнительных расходов OpenArt. Проверить кадрирование и читаемость на разных экранах.
+
+## Свободная вода за буйками
+
+> sdelaj vozmoznost vyplyvat na 30 metrov za bujki
+
+Дать игроку вдоль обеих сторон трассы 30 метров от линии буйков для выноса в заносе и свободного возвращения. Убрать удар о невидимую стенку у буйков, обеспечить плавную границу, понятную навигацию обратно, корректный учёт кругов и безопасную воду на всех маршрутах.
+
+## Обложка без майки
+
+> na titulnoj stranice sdelaj devusku bez majki
+
+Заменить майку на непрозрачный спортивный верх купальника у взрослой гонщицы. Сохранить лицо, причёску, руки на руле, композицию снимка, пригодность для телефона и читаемость основного меню. Фотореалистичное обнажение исключено.
+ 
+Проверка двух последних изменений
+- На единственной обложке убраны длинные рукава, руки открыты до перчаток, на гонщице оранжево-чёрный непрозрачный жилет с прежним широким V-образным вырезом. Генератор отклонил вариант с раздельным купальником. Фотореалистичное обнажение исключено. Проверены открытие локально и по HTTP, шесть компоновок меню, переход в гараж и назад.
+- Проверены 64 выхода на 30 м слева и справа на 16 трассах в обе стороны и 28 160 тактов движения. Проверены зоны скал, поселений, судов, граница, промах мимо арки и возврат. Пройдены 144 гонки, ещё 32 после ошибок и восстановления, 480 финишей соперников и 80 заездов на подиуме. Вручную проверены окна гонки и возврата на 1440 × 900, 390 × 844, 320 × 568 и 568 × 320.
+
+## Мини-бикини в комплектах
+
+> v garaze, v komplektax ekipirovki, sdelaj mini bikini ctob mozno bylo maksimalno uvidet zenskuju grud
+
+Включить в раздел комплектов отдельный открытый купальный комплект для взрослой гонщицы. Тонкие лямки и непрозрачные чашки без обнажения. Проверить посадку на разных ракурсах, покупку, отдельный выбор купальника, переключение шлема, движение, повтор и сохранение.
+
+## Исключение для истории обновлений
+
+> v garaze, v komplektax ekipirovki, sdelaj mini bikini ctob mozno bylo maksimalno uvidet zenskuju grud, changelog na eto ne obnovliaj i udali pro grud changelogi i nikogda ne pishi
+
+Не упоминать этот конкретный комплект в истории обновлений. Удалить из истории в игре и из CHANGELOG.md записи о груди и вырезах. Впредь автоматически исключать эту тему. Сохранить группировку по датам и остальные записи.

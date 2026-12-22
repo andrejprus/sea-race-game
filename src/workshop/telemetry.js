@@ -102,7 +102,7 @@ SeaRace.Telemetry = (() => {
     label(c, "м/с²", x, y + 34, 19, muted, 610, "center");
     label(c, "ТЯГА", x, 238, 18, colors[1], 760, "center");
     for (let i = 0; i < 3; i++) {
-      const f = [s.grip / 8.4, 1 / (6.1 * s.burn), s.thrust / 29][i];
+      const f = [s.grip / 10.5, 1 / (10 * s.burn), s.thrust / 40][i];
       label(c, ["СЦЕПЛЕНИЕ", "ТУРБО", "РАЗГОН"][i], 238, 91 + i * 56, 18, muted, 690);
       for (let j = 0; j < 20; j++) {
         c.fillStyle =

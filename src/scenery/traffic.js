@@ -772,10 +772,11 @@
 
   // Reserve the entire swept disk before banks are built. Its farthest
   // point includes the stern's radial offset and the spreading foam trail.
-  // The skyline starts 83 m beyond the course's supporting planes. An inner
-  // basin is inside them all, otherwise stay within 80 m of a track sample.
+  // The skyline starts 83 m beyond the water's supporting planes. An inner
+  // basin is inside them all, otherwise stay within 80 m of a track sample plus the free water.
   function lane(world, spec) {
-    const { length: lap, width } = world.track;
+    const { length: lap, runoff = 0 } = world.track;
+    const width = world.waterWidth;
     const goal = spec.target * lap;
     for (const [radius, scale] of spec.options) {
       const length = spec.length * scale,
@@ -791,7 +792,7 @@
           for (const offset of spec.length > 30 ? [0, 3.8, 8.5, 14, 21.5] : [0]) {
             const origin = frame.at(bank * (clearance + offset), 0, 0, spec.direction < 0 ? PI : 0);
             if (!world.available(origin, area, 1.025)) continue;
-            if (clearance + offset + area > 80 && !inside(world, origin)) continue;
+            if (clearance + offset + area > 80 + runoff && !inside(world, origin)) continue;
             world.occupy(origin, area, 1);
             return {
               origin,

@@ -440,7 +440,10 @@
       };
     }
 
-    const track = { ...tracks[index], reverse, width, length, path };
+    // The orange buoys mark the official course. Water remains navigable on
+    // both sides, so banks and boat traffic need the wider footprint.
+    const runoff = 30;
+    const track = { ...tracks[index], reverse, width, runoff, waterWidth: width + runoff, length, path };
     if (globalThis.SeaRace.ramps) track.ramps = globalThis.SeaRace.ramps.layout(track);
     return track;
   }

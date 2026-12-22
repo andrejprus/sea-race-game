@@ -454,7 +454,8 @@
   // A single reserved site contains both the port and its ship. The ship's
   // +Z is along the waterfront. The landward side is its negative X.
   function findPort(world) {
-    const { length, width } = world.track;
+    const { length } = world.track;
+    const width = world.waterWidth;
     const bank = world.outside;
     const grid = world.frame(0);
     let best = -Infinity,
@@ -1018,7 +1019,8 @@
     // At a hairpin an island in the middle of the bend often stays entirely
     // behind the rider. Score both approaches from the chase camera and
     // favour a street facing the rider for several seconds in each direction.
-    const { length, width } = world.track;
+    const { length } = world.track;
+    const width = world.waterWidth;
     let best = -Infinity,
       reach,
       bank;

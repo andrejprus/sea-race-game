@@ -986,7 +986,7 @@
 
   // Open patrol helmet. Cross sections describe the adult rider's jaw,
   // cheekbones and forehead. A narrower central profile forms the nose.
-  function faceAndHair(m, complexion) {
+  function faceAndHair(m) {
     const skin = matte(0xe09b78),
       lip = matte(0xa34b41);
     const hair = color(0xa33f1a),
@@ -1055,13 +1055,12 @@
         return [x, y, mid + shape * (front - mid) + (u > 0 ? bridge + wing + cheek : 0)];
       });
     });
-    if (complexion) complexion(m, rows, angles);
-    else m.grid(rows, skin, null, true);
+    m.grid(rows, skin, null, true);
     m.face(rows[0], skin, [0, -1, 0]);
     m.face(rows.at(-1), hair, up);
     for (const s of sides) {
       const mirror = ([x, y, z]) => [s * x, y, z];
-      if (!complexion) {
+      {
         eyes(m, s);
         // Curved lip seam and the lower lip sit on the same jaw profile.
         const contour = [
@@ -1186,7 +1185,8 @@
   }
 
   function patrol(m, complexion) {
-    faceAndHair(m, complexion);
+    if (complexion) complexion(m);
+    else faceAndHair(m);
     const dome = [
       [0.177, 0.128, 0.145, 0.004],
       [0.198, 0.138, 0.153, 0.001],
@@ -1395,6 +1395,7 @@
     [p.jacket, p.carbon, p.rubber, p.chalk, p.chalk],
     ...(garments?.looks || []),
   ];
+  race.craftTools.extend = extend;
   race.craftTools.claspGloves = gloves;
 
   race.dress = function dress(parts, gear = {}, jersey = 1, separateHead = false) {

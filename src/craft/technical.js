@@ -128,7 +128,7 @@
   const back = (x, y) => -0.1714 + 0.992 * x * x + 0.534 * (y - 0.341) ** 2;
   const power = (x) => x * (0.005 + x * x) ** -0.036;
   const hasHarness = (s) => s === 0 || s === 2 || s === 4;
-  function shape(style, raw, angle) {
+  function shape(style, raw, angle, contour) {
     const a = Math.abs(angle);
     const y = raw + rise(style, raw, a);
     const [rx, rz, z, pad] = fit(y);
@@ -160,7 +160,7 @@
     const swell = (bell(x, 0.085, 0.071) + bell(x, -0.085, 0.071)) * 0.799 + 0.201;
     const support = pad * swell * Math.max(ca, 0);
     const front = 0.005 * bridge * bell(angle, 0, 0.4);
-    let depth = z + (rz + add) * power(ca) + support + front;
+    let depth = z + (rz + add) * power(ca) + (contour ? contour(x, y, ca, true) : support + front);
     const plate = ease(1.961, 2.311, a) * ease(0.156, 0.249, y) * (1 - ease(0.433, 0.51, y));
     depth = lerp(depth, back(x, y), plate);
     return [x, y, depth];
@@ -219,7 +219,7 @@
     return y > 0.199 ? tape : main;
   }
 
-  function garment(m, style, detail) {
+  function garment(m, style, detail, contour) {
     const cuts = detail ? fine : coarse;
     const stations = detail ? [...essential, ...extra].sort((a, b) => a - b) : essential;
     const cells = [];
@@ -236,7 +236,7 @@
       const cuts = pattern(style, y);
       return cells.map(({ s, band, t }) => s * lerp(cuts[band], cuts[band + 1], t));
     });
-    const rings = angles.map((row, i) => row.map((a) => shape(style, stations[i], a)));
+    const rings = angles.map((row, i) => row.map((a) => shape(style, stations[i], a, contour)));
     // Share positions AND smooth normals across colour seams. Duplicating
     // only the attribute records means a printed stripe cannot lift or sink.
     const normals = rings.map((row, i) =>
@@ -802,11 +802,11 @@
     );
   }
 
-  race.technicalSuit = (suit, jersey, detail = true) => {
+  race.technicalSuit = (suit, jersey, detail = true, contour) => {
     const style = Number.isInteger(suit) && suit >= 0 && suit < 6 ? suit : 0;
     const bib = Number.isInteger(jersey) && jersey >= 0 && jersey <= 99 ? jersey : 1;
     const m = new Mesh();
-    const at = garment(m, style, detail);
+    const at = garment(m, style, detail, contour);
     zip(m, at, style, detail);
     clasp(m, at, style, detail, 0.137);
     if (hasHarness(style)) clasp(m, at, style, detail, 0.258);

@@ -86,7 +86,7 @@ SeaRace.Camera = (() => {
       // at the outside of a turn, even during sideways recovery.
       const rail = frame.track.path(b.progress - distance);
       const side = (eye[0] - rail.x) * rail.rx + (eye[2] - rail.z) * rail.rz;
-      const limit = frame.track.width + 3.45;
+      const limit = (frame.track.waterWidth ?? frame.track.width) + 3.45;
       const correction = clamp(side, -limit, limit) - side;
       eye[0] += correction * rail.rx;
       eye[2] += correction * rail.rz;

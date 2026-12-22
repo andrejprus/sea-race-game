@@ -5,6 +5,7 @@
   // Build once on an equipment change, draw in one pass on the hull matrix.
   const race = globalThis.SeaRace;
   const { Mesh, palette: p, buildHull, add, sub, mul, mix, unit, dot, cross } = race.craftTools;
+  const { nozzleDepth } = race.craftTools;
   const sides = [-1, 1];
   const up = [0, 1, 0],
     down = [0, -1, 0],
@@ -149,7 +150,27 @@
     mesh.tube(add(p0, mul(axis, -0.005)), add(p0, mul(axis, 0.005)), r, p.metal, 6, r * 0.8);
   }
 
+  const competition = race.craftTools.performanceKit?.({
+    turned,
+    hose,
+    bolt,
+    band,
+    alloy,
+    gold,
+    copper,
+    ice,
+    cobalt,
+    cyan,
+    pink,
+    violet,
+    teal,
+    amber,
+  });
+
+  const kitFor = (level) => (level < 10 ? competition : competition.factory);
+  const variant = (level) => (level - 6) % 4;
   function engine(mesh, mount, level) {
+    if (level >= 6) return kitFor(level).engine(mesh, mount, variant(level));
     const { engineX: x, engineY: y } = mount;
     for (const sign of sides) {
       const side = [sign, 0, 0],
@@ -488,10 +509,26 @@
   function pump(mesh, mount, level) {
     const stern = mount.rail[0][0];
     const scale = mount.pumpScale;
-    const accent = [null, p.team, p.bright, gold, cyan, copper][level];
+    const accent = [
+      null,
+      p.team,
+      p.bright,
+      gold,
+      cyan,
+      copper,
+      teal,
+      gold,
+      violet,
+      cobalt,
+      gold,
+      pink,
+      teal,
+      violet,
+    ][level];
     // Keep the main and auxiliary outlet lips aligned with jetMount(). The
     // vectoring yoke and anti-cavitation plate sit outside these cylinders.
-    const depth = 0.094 + 0.035 * level;
+    const depth = nozzleDepth(level);
+    if (level >= 6) kitFor(level).pump(mesh, mount, variant(level), depth);
     for (const x of mount.pump) {
       const center = [x, 0.017, stern - 0.083 * scale];
       turned(
@@ -711,6 +748,7 @@
   }
 
   function handling(mesh, mount, level) {
+    if (level >= 6) return kitFor(level).handling(mesh, mount, variant(level));
     for (const s of sides) {
       const ext = [0, 0.065, 0.099, 0.134, 0.137, 0.126][level];
       const rail = mount.rail.slice(1, 6);
@@ -1026,6 +1064,7 @@
   }
 
   function boost(mesh, mount, level) {
+    if (level >= 6) return kitFor(level).boost(mesh, mount, variant(level));
     if (level >= 4) return boostPack(mesh, mount, level);
     for (const sign of sides) {
       // The forward clamps are behind the heel. The bottle valves discharge
@@ -1144,6 +1183,7 @@
   }
 
   function nose(mesh, mount, level) {
+    if (level >= 6) return kitFor(level).nose(mesh, mount, variant(level));
     const { rail, canopyY, tipY } = mount;
     const tip = rail.at(-1)[0];
     const lip = [0, 0.043, 0.058, 0.087, 0.092, 0.13][level];
@@ -1450,6 +1490,7 @@
   }
 
   function spoiler(mesh, mount, level) {
+    if (level >= 6) return kitFor(level).spoiler(mesh, mount, variant(level));
     const z = mount.rail[0][0];
     const span = [0, 0.453, 0.609, 0.692, 0.768, 0.755][level];
     const y = [0, 0.661, 0.784, 0.891, 0.773, 0.964][level];
@@ -1770,7 +1811,9 @@
       const sheet = band(corners, v, a, b);
       if (sheet.length < 3) continue;
 
-      if (level === 5) {
+      if (level >= 6) {
+        kitFor(level).vinyl({ sheet, draw, u, v, a, b, pad, skirt }, variant(level));
+      } else if (level === 5) {
         // A broad prism band cuts diagonally across the fairing. Crosswise
         // bands on the seat follow each rib when the saddle is reshaped.
         const spectrum = [p.hull, violet, cobalt, cyan, teal, gold, pink, p.hull];
@@ -1846,6 +1889,7 @@
   }
 
   function neon(mesh, mount, level) {
+    if (level >= 6) return kitFor(level).neon(mesh, mount, variant(level));
     const light = neonColors[level];
     for (const s of sides) {
       const line = mount.rail.map(([z, w, y]) => [s * (w + 0.008), y + 0.004, z]);
@@ -1872,6 +1916,7 @@
   // The dry exhausts are high on the transom, separate from the water-jet
   // outlets. Each replaceable tip has a flared case, lip and recessed core.
   function exhaust(mesh, mount, level) {
+    if (level >= 6) return kitFor(level).exhaust(mesh, mount, variant(level));
     const stern = mount.rail[0][0];
     const x = mount.pump.length === 2 ? 0.472 : 0.489;
     for (const sign of sides) {
@@ -2095,7 +2140,7 @@
     const mesh = new Mesh();
     const fit = (slot, operation) => {
       const level = tuning?.[slot];
-      if (Number.isInteger(level) && level > 0 && level <= 5) operation(mesh, mount, level);
+      if (Number.isInteger(level) && level > 0 && level <= 13) operation(mesh, mount, level);
     };
     fit("engine", engine);
     fit("pump", pump);

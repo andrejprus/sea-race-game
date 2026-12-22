@@ -82,6 +82,8 @@
       lap: 1,
       boosting: false,
       outside: false,
+      returnAt: null,
+      cut: 0,
       nextJump: 0,
       nextRecover: 0,
       nextContact: 0,
@@ -134,7 +136,7 @@
       boost,
       throttle: boost ? 1 : unit(pace ** 2 + (desiredSpeed - v) * 0.23),
       brake: boost ? 0 : unit((v - desiredSpeed - 3.5) * 0.15),
-      recover: r.outside && v < 3,
+      recover: r.returnAt != null || (r.outside && v < 3),
     };
     r.nextDecision = race.time + 0.05;
   }
@@ -144,6 +146,7 @@
   function recover(r, race, track) {
     // Prefer the center. If the pack is crossing that point, choose a clear
     // berth on this same normal instead of materializing inside another hull.
+    if (r.returnAt != null) r.progress = Math.min(r.progress, r.returnAt);
     let p, lane;
     for (const candidate of [0, -3.4, 3.4, -6.8, 6.8, -10.2, 10.2]) {
       p = track.path(r.progress, candidate);
@@ -177,6 +180,8 @@
       turbo: 0,
       boosting: false,
       outside: false,
+      returnAt: null,
+      cut: 0,
       assistUntil: 0,
       nextRecover: race.time + 1,
     });
@@ -306,6 +311,75 @@
     }
   }
 
+  // Inside tight bends the 30 m strip can extend past the local radius
+  // of curvature. A normal may not be unique there. Search only this bend
+  // for the nearest stable foot instead of locking to an inverted normal.
+  function nearestBend(track, r, origin) {
+    let best = Infinity,
+      at = origin;
+    for (let j = -72; j <= 72; j += 3) {
+      const p = track.path(origin + j);
+      const dist = (p.x - r.x) ** 2 + (p.z - r.z) ** 2;
+      if (dist < best) {
+        best = dist;
+        at = origin + j;
+      }
+    }
+    let low = at - 3,
+      high = at + 3;
+    for (let i = 0; i < 13; i++) {
+      const mid = (low + high) * 0.5;
+      const p = track.path(mid);
+      if ((r.x - p.x) * p.fx + (r.z - p.z) * p.fz > 0) low = mid;
+      else high = mid;
+    }
+    return (low + high) * 0.5;
+  }
+
+  // The buoy line is a timing line only. At the far edge absorb just
+  // the outgoing component over the remaining stopping distance. A boat
+  // driving along the edge or already turning in keeps its momentum.
+  function outsideWater(r, race, track, dt, p, excess) {
+    if (!r.outside && !r.id) race.events.push({ type: "offcourse" });
+    r.outside = true;
+    const sign = Math.sign(r.lane);
+    const outward = sign * (r.vx * p.rx + r.vz * p.rz);
+    const gap = (track.runoff ?? 30) - excess;
+    if (gap < 10 && outward > 0) {
+      const stop = gap > 0 ? Math.min(outward, (outward * outward * dt) / (2 * gap)) : outward;
+      r.vx -= sign * stop * p.rx;
+      r.vz -= sign * stop * p.rz;
+    }
+    if (gap < 0) {
+      r.lane += sign * gap;
+      r.x = p.x + r.lane * p.rx;
+      r.z = p.z + r.lane * p.rz;
+    }
+  }
+
+  // Count an ordinary wide turn. A rider cannot earn a lap beside the
+  // arch or skip a bend by passing its centre of curvature. Compare actual
+  // travel with the shortest legal arc, allowing one buoy spacing of error.
+  function judge(r, race, track, prev, p, dt, excess) {
+    if (r.returnAt != null) {
+      if (r.progress <= r.returnAt && excess <= 0) r.returnAt = null;
+      else return false;
+    }
+    if (excess <= 0) {
+      r.cut = 0;
+      return true;
+    }
+    const at = r.progress;
+    const shortest = (at - prev) * Math.max(0.4, 1 - Math.abs(p.curvature) * track.width);
+    r.cut = Math.max(0, r.cut + shortest - Math.hypot(r.vx, r.vz) * dt);
+    const line = r.lap * track.length;
+    if (at >= line || r.cut > 16) {
+      r.returnAt = at >= line ? line - 10 : prev - r.cut - 6;
+      if (!r.id) race.events.push({ type: "missed", arch: at >= line });
+    }
+    return false;
+  }
+
   // Newton projection onto the local normal. Using only the previous station
   // prevents a switch to an adjacent stretch of track or a free lap in reverse.
   function project(r, race, track, dt) {
@@ -321,38 +395,25 @@
       d = clamp(d, prev - 3, prev + 3);
       p = track.path(d);
     }
+    if (
+      Math.abs((r.x - p.x) * p.fx + (r.z - p.z) * p.fz) > 0.008 ||
+      p.curvature * ((r.x - p.x) * p.rx + (r.z - p.z) * p.rz) >= 0.92
+    ) {
+      d = nearestBend(track, r, prev);
+      p = track.path(d);
+    }
     r.progress = d;
     r.lane = (r.x - p.x) * p.rx + (r.z - p.z) * p.rz;
     const excess = Math.abs(r.lane) - track.width;
-    if (excess > 0) {
-      if (!r.outside && !r.id) race.events.push({ type: "offcourse" });
-      r.outside = true;
-      // Soft shallows bleed speed and push the ski back toward open water.
-      // The outer bound protects the scenery even during jumps or a collision.
-      const sign = Math.sign(r.lane);
-      const outward = sign * (r.vx * p.rx + r.vz * p.rz);
-      const drag = Math.exp(-dt * (1.3 + Math.min(excess, 1.8)));
-      const impulse =
-        sign *
-        (excess > 1.6
-          ? Math.max(0, outward * 1.18) + 25 * dt
-          : (16 * excess + 3.2 * Math.max(0, outward)) * dt);
-      r.vx = (r.vx - impulse * p.rx) * drag;
-      r.vz = (r.vz - impulse * p.rz) * drag;
-      if (excess > 1.6) {
-        r.lane = sign * (track.width + 1.6);
-        r.x = p.x + r.lane * p.rx;
-        r.z = p.z + r.lane * p.rz;
-      }
-    } else if (excess < -1.5) {
-      r.outside = false;
-    }
+    if (excess > 0) outsideWater(r, race, track, dt, p, excess);
+    else if (excess < -0.25) r.outside = false;
 
     r.speed = Math.hypot(r.vx, r.vz);
     r.slip = -r.vx * Math.cos(r.yaw) + r.vz * Math.sin(r.yaw);
     const slide = unit((Math.abs(r.slip) - 1.65) / 7) * unit((r.speed - 7) / 10);
     r.drift = approach(r.drift, r.jump ? 0 : slide, 8, dt);
 
+    if (!judge(r, race, track, prev, p, dt, excess)) return;
     if (r.progress >= race.laps * track.length) {
       const finish = race.laps * track.length;
       const fraction = unit((finish - prev) / (r.progress - prev));
@@ -372,7 +433,7 @@
       return a.finishTime - b.finishTime || a.id - b.id;
     if (a.finishTime !== null) return -1;
     if (b.finishTime !== null) return 1;
-    return b.progress - a.progress || a.id - b.id;
+    return (b.returnAt ?? b.progress) - (a.returnAt ?? a.progress) || a.id - b.id;
   }
 
   // The host owns the clock and feeds 1/120 s ticks; jump/recover are edges.

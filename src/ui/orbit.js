@@ -60,6 +60,11 @@ SeaRace.Orbit = (() => {
       this.key = key;
       this.spinning = false;
     }
+    spin(active) {
+      // Freeze at the actual displayed angle, including during interpolation.
+      if (this.spinning && !active) this.goal.angle = this.now.angle;
+      this.spinning = active;
+    }
     zoom(factor) {
       this.goal.fov = clamp(this.goal.fov * factor, 0.265, 1.14);
     }
@@ -89,8 +94,8 @@ SeaRace.Orbit = (() => {
       };
       surface.addEventListener("pointerdown", (e) => {
         if (e.target.closest("button") || this.key === "telemetry") return;
-        this.spinning = false;
-        surface.querySelector('[data-action="rotate"]')?.setAttribute("aria-pressed", "false");
+        this.spin(false);
+        this.onManual?.();
         surface.setPointerCapture(e.pointerId);
         this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       });
@@ -142,7 +147,13 @@ SeaRace.Orbit = (() => {
     }
     update(dt, reduced) {
       const weight = reduced ? 1 : smooth(this.pointers.size ? 23 : 9, dt);
-      if (this.spinning) this.goal.angle += dt * 0.32;
+      if (this.spinning) {
+        // Advance the camera and its target equally, so smoothing and display
+        // refresh rate have no effect on a full rotation (39.27 seconds).
+        const turn = dt * 0.16;
+        this.now.angle += turn;
+        this.goal.angle += turn;
+      }
       for (const k of Object.keys(this.goal)) {
         this.now[k] =
           k === "angle"

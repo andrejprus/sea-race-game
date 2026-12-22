@@ -5,7 +5,7 @@
   // runs up each limb and +Z faces out on the sleeves, forward on the legs.
   const tools = globalThis.SeaRace.craftTools;
   const { Mesh, oval, palette: p, number, sprintFit } = tools;
-  const { rows, point, skin } = sprintFit;
+  const { rows, skin } = sprintFit;
   const sides = [-1, 1],
     pi = Math.PI;
   const up = [0, 1, 0],
@@ -77,25 +77,34 @@
   // The three cuts share every body station with the original sprint
   // garment. Adjacent fabric and skin patches meet on the very same curve.
   // This avoids intersections through a second, coincident body mesh.
-  function torso(kind, jersey) {
+  function torso(kind, jersey, fit, detail = false) {
+    const point = fit?.point ?? sprintFit.point;
     const m = new Mesh();
     const [main, dark, accent, light] = looks[kind];
     const waistEnd = [0, 1, 0][kind],
       topStart = [0, 3, 4][kind];
     const neckline = [];
     const neckStart = [10, 9, 7][kind];
-    const neck = (i) => (i <= neckStart ? 0.025 : rows[i][5] * [0.72, 0.87, 1][kind]);
+    const neck = (i) => {
+      if (i <= neckStart) return 0.025;
+      if (fit && i < 15 && kind !== 2) {
+        const t = (i - neckStart) / (15 - neckStart);
+        return (kind === 0 ? 0.391 : 0.471) * Math.sqrt(1 - (1 - t) ** 2);
+      }
+      return rows[i][5] * [0.72, 0.87, 1][kind];
+    };
     const arm = (i) =>
       i < 10 ? 1.21 : [1.22, 1.08, 1.015][kind] + (i - 10) * [0.029, 0.052, 0.045][kind];
     const back = (i) => (i < 10 ? 1.82 : [1.94, 2.104, 2.245][kind] - (i - 10) * 0.049);
     const cut = (s, start, end, paint, lo, hi, steps, raise = 0) => {
       const section = [];
-      for (let i = start; i <= end; i++) {
-        const a = typeof lo === "function" ? lo(i) : lo;
-        const b = typeof hi === "function" ? hi(i) : hi;
+      const sample = fit?.sample ?? ((fn, i) => (typeof fn === "function" ? fn(i) : fn));
+      for (let i = start; i <= end; i += detail && i >= 4 && i < 12 ? 0.5 : 1) {
+        const a = sample(lo, i);
+        const b = sample(hi, i);
+        const ring = fit ? fit.rings[2 * i] : rows[i];
         const row = [];
-        for (let j = 0; j <= steps; j++)
-          row.push(point(rows[i], s * (a + ((b - a) * j) / steps), raise));
+        for (let j = 0; j <= steps; j++) row.push(point(ring, s * (a + ((b - a) * j) / steps), raise));
         section.push(s > 0 ? row : row.reverse());
       }
       m.grid(section, paint);
@@ -118,6 +127,19 @@
       // Bound edges keep the shoulder straps taut. The same side seam
       // continues behind the arm and into the bib on the back.
       cut(s, neckStart, 15, dark, neck, (i) => neck(i) + 0.074, 2, 0.0038);
+      if (fit) {
+        const thread = tone(0xc0c7ca);
+        cut(
+          s,
+          neckStart,
+          15,
+          thread,
+          (i) => neck(i) + 0.046,
+          (i) => neck(i) + 0.052,
+          1,
+          0.0049,
+        );
+      }
       cut(s, 10, 15, accent, (i) => arm(i) - 0.083, arm, 2, 0.004);
       cut(s, 10, 15, dark, back, (i) => back(i) + 0.11, 2, 0.004);
       cut(s, 13, 14, light, arm, back, 5, 0.004);
@@ -208,7 +230,10 @@
         // Phoenix. Three separate tapered inlays sweep from the lower
         // elastic to the sides. The chest has an uninterrupted opaque base.
         for (let j = 0; j < 3; j++) {
-          const lo = (i) => 0.089 + j * 0.152 + 0.028 * (i - 4) ** 2;
+          const lo = (i) =>
+            0.082 +
+            j * 0.14 +
+            (fit?.sample ? 0.056 * (i - 4) + 0.017 * (i - 4) ** 2 : 0.028 * (i - 4) ** 2);
           cut(
             s,
             4,

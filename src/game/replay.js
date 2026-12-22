@@ -26,7 +26,7 @@ SeaRace.replay = (() => {
   const validKey = (k) =>
     typeof k === "string" &&
     k.length < 96 &&
-    /^trial\.\d{1,2}\.[01]\.[a-z]+\.1\.(rookie|sport|pro)\.\d{1,2}\.[0-5]{4}[1-5]?$/.test(k);
+    /^trial\.\d{1,2}\.[01]\.[a-z]+\.1\.(rookie|sport|pro)\.\d{1,2}\.[0-9a-d]{4}[1-9a-d]?$/.test(k);
 
   // Quantized samples at 12 Hz keep a normal lap small. Rendering interpolates
   // both position and orientation, independently of display refresh rate.

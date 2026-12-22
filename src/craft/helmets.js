@@ -1,8 +1,8 @@
 (() => {
   "use strict";
   const game = globalThis.SeaRace;
-  const { Mesh, patrol, palette: p } = game.craftTools;
-  const { transform, multiply, clamp } = game.math;
+  const { Mesh, patrol, athleteHead, palette: p } = game.craftTools;
+  const { transform, multiply } = game.math;
   const sides = [-1, 1];
   const rgb = (hex, m = 2) => [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255, m];
   const trims = [
@@ -44,34 +44,6 @@
     if (lift > 0.005) {
       for (const k of sides)
         m.grid([row(k), row(k).map(([x, y, z]) => [x, y - 0.008 - lift, z])], p.trim, [k, 0, 0]);
-    }
-  }
-
-  // Landmark rows from chin to forehead. Centerline nose, cheekbones and
-  // recessed orbits contour the photograph on a real, fully closed head.
-  function complexion(m, rows, angles) {
-    const yMap = [
-      0.954, 0.916, 0.876, 0.832, 0.783, 0.727, 0.674, 0.654, 0.627, 0.598, 0.522, 0.435, 0.346, 0.257,
-      0.16, 0.07,
-    ];
-    const start = m.vertices.length;
-    const shaped = rows.map((row) =>
-      row.map(([x, y, z], i) => {
-        if (Math.cos(angles[i]) < 0) return [x, y, z];
-        const eye = Math.exp(-((y - 0.123) ** 2) / 0.00014 - (Math.abs(x) - 0.046) ** 2 / 0.00044);
-        const mouth = Math.exp(-((y - 0.047) ** 2) / 0.000068 - (x * x) / 0.00115);
-        return [x, y, z - 0.0038 * eye + 0.0041 * mouth];
-      }),
-    );
-    m.grid(shaped, [0, 0, 0, 17], null, true);
-    for (let i = 0; i < rows.length; i++) {
-      rows[i].forEach(([x], j) => {
-        const k = start + (i * angles.length + j) * 10;
-        m.vertices[k + 6] = clamp(0.505 + x * 3.13, 0.185, 0.815);
-        m.vertices[k + 7] = yMap[i];
-        m.vertices[k + 8] =
-          clamp((Math.cos(angles[j]) - 0.05) * 2.9, 0, 1) * clamp((0.102 - Math.abs(x)) / 0.018, 0, 1);
-      });
     }
   }
 
@@ -451,9 +423,9 @@
     };
   }
 
-  function build(gear, fit) {
+  function build(gear, fit, detail = true) {
     const m = new Mesh();
-    patrol(m, complexion);
+    patrol(m, (mesh) => athleteHead(mesh, detail));
     fairing(m, gear.helmet);
     hardware(m, fit.level, gear.helmet);
     return { shell: m.finish(), jaw: chin(gear, fit), ...visor(gear.visor, fit) };

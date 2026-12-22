@@ -11,18 +11,7 @@ SeaRace.profile = (() => {
   const { setup, appearance } = SeaRace.customize;
   const initialCredits = 4800;
   const maxCredits = 999999999;
-  const paints = [
-    { name: "Мандарин", hex: "#ff510b", stages: 0 },
-    { name: "Лёд", hex: "#f3f8ff", stages: 0 },
-    { name: "Кобальт", hex: "#105dff", stages: 0 },
-    { name: "Лайм", hex: "#a0f515", stages: 0 },
-    { name: "Коралл", hex: "#fa2053", stages: 4 },
-    { name: "Лазурь", hex: "#02e9ce", stages: 8 },
-    { name: "Ультрафиолет", hex: "#9541fe", stages: 12 },
-    { name: "Чемпион", hex: "#ffbd1f", stages: 16 },
-    { name: "Магма", hex: "#9e1028", stages: 0 },
-    { name: "Полярная ночь", hex: "#161d49", stages: 0 },
-  ];
+  const { paints } = SeaRace.styleCatalog;
 
   const storageKey = "sea-stack-sprint.profile.v1";
   const defaultSettings = {
@@ -32,6 +21,7 @@ SeaRace.profile = (() => {
     quality: "auto",
     camera: 0,
     reduced: false,
+    autoOrbit: true,
     volume: 0.62,
     vehicle: 0,
     ghost: true,
@@ -89,7 +79,7 @@ SeaRace.profile = (() => {
   function clean(raw) {
     const s = raw?.settings || {};
     const settings = { ...defaultSettings };
-    for (const key of ["sound", "music", "reduced", "ghost", "fps"]) {
+    for (const key of ["sound", "music", "reduced", "autoOrbit", "ghost", "fps"]) {
       if (typeof s[key] === "boolean") settings[key] = s[key];
     }
     if (typeof s.difficulty === "string" && Object.hasOwn(difficulties, s.difficulty))
@@ -147,6 +137,23 @@ SeaRace.profile = (() => {
           : SeaRace.tracks[index].weather,
     };
     const medals = SeaRace.challenges.clean(raw?.medals);
+    const ownedStyles = [
+      ...new Set(
+        Array.isArray(raw?.ownedStyles)
+          ? raw.ownedStyles.filter((id) => ordinal(id, paints.length))
+          : [],
+      ),
+    ];
+    if (raw?.garage && !Object.hasOwn(raw, "ownedStyles")) {
+      // Saves made before pricing keep their installed or stored presets.
+      for (const [key, model] of Object.entries(garage)) {
+        for (const look of [model.look, ...model.styles]) {
+          if (!look) continue;
+          const i = SeaRace.styleCatalog.identify(+key, look);
+          if (i !== null && i < 10 && !ownedStyles.includes(i)) ownedStyles.push(i);
+        }
+      }
+    }
     return {
       season,
       results,
@@ -157,6 +164,7 @@ SeaRace.profile = (() => {
       credits,
       event,
       medals,
+      ownedStyles,
       wardrobe: SeaRace.wardrobe.clean(raw?.wardrobe),
     };
   }
@@ -327,9 +335,23 @@ SeaRace.profile = (() => {
         level: prev.level,
       };
     }
-    paint(look) {
-      this.current.look = appearance(this.settings.vehicle, look);
+    stylePrice(id) {
+      if (!ordinal(id, paints.length)) return Infinity;
+      if (this.data.ownedStyles.includes(id)) return 0;
+      const { price, stages } = paints[id];
+      return stages && this.unlockedStages >= stages ? Math.round(price * 0.8) : price;
+    }
+    paint(look, id = null) {
+      const price = id === null ? 0 : this.stylePrice(id);
+      if (!look || !Number.isFinite(price) || price > this.balance) return false;
+      const final = appearance(this.settings.vehicle, look);
+      if (price > 0) {
+        this.data.ownedStyles.push(id);
+        this.data.credits -= price;
+      }
+      this.current.look = final;
       this.save();
+      return true;
     }
     storeStyle(slot, look) {
       if (!ordinal(slot, 3)) return false;
@@ -419,6 +441,8 @@ SeaRace.profile = (() => {
         result.totalPlace = getPlace(this.scores);
         if (this.completed && result.totalPlace === 1) stats.championships++;
         result.unlock = paints.find((c) => c.stages === this.unlockedStages);
+        if (result.unlock && this.data.ownedStyles.includes(paints.indexOf(result.unlock)))
+          result.rebate = Math.round(result.unlock.price * 0.2);
       }
       const prize = trial ? 520 : 660 + points[place - 1] * 94;
       const bonus = career ? (result.cupFinished ? 2600 : 900) : 0;
@@ -429,7 +453,9 @@ SeaRace.profile = (() => {
       this.data.medals.push(...result.earned.map((g) => g.id));
       result.skillReward = result.earned.reduce((sum, g) => sum + g.reward, 0);
       result.reward =
-        Math.round(((prize * Math.sqrt(config.laps) + bonus) * factor) / 10) * 10 + result.skillReward;
+        Math.round(((prize * Math.sqrt(config.laps) + bonus) * factor) / 10) * 10 +
+        result.skillReward +
+        (result.rebate || 0);
       this.data.credits = Math.min(maxCredits, this.balance + result.reward);
       this.save();
       return result;
