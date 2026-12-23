@@ -11,6 +11,7 @@
     length,
     unit,
     rig,
+    Mesh,
     buildHull,
     boots,
     footwear,
@@ -76,6 +77,8 @@
   // Sleeves and trouser legs run up the local Y axis.
   function limb(start, end, size, front) {
     const axis = sub(end, start);
+    if (Math.abs(dot(axis, front)) > .99 * length(axis) * length(front))
+      front = Math.abs(axis[1]) < size * .85 ? [0, 1, 0] : [1, 0, 0];
     const x = unit(cross(axis, front));
     const z = unit(cross(x, axis));
     return frame(x, mul(axis, 1 / size), z, start);
@@ -92,9 +95,45 @@
     parts.push(limb(joint, root, upper, front), limb(tip, joint, lower, front));
   }
 
+  // Transport the transverse axis by the shortest rotation from jacket +Y
+  // to the bone. Projecting a fixed "front" onto a tumbling limb can change
+  // its roll abruptly near parallel vectors, even between two replay samples.
+  function freeLimb(start, end, size, side) {
+    const axis = sub(end, start), y = unit(axis);
+    const rest = side ? [0,0,-side] : [1,0,0];
+    const d = 1 + y[1];
+    // Exactly upside down there is no unique shortest rotation.
+    const tx = d > 1e-8 ? sub(rest, mul([y[0], d, y[2]], dot(rest,y) / d)) : rest;
+    const z = unit(cross(tx, y));
+    return frame(cross(y, z), mul(axis, 1 / size), z, start);
+  }
+
+  // Joint coordinates are relative to the rider's centre, in jacket axes.
+  // Use those coordinates directly for the joint centres, including on seek.
+  function fallingPose(racer) {
+    const parts = barePose(racer);
+    // Skinning uses rider space here. The deck's seat pad no longer applies.
+    parts.offSeat = true;
+    const joint = i => racer.jointPose.subarray(3*i, 3*i+3);
+    const hip = sub(mul(add(joint(0), joint(1)), .5), [0, rig.hip(1)[1], rig.hip(1)[2]]);
+    const body = rotate(hip, 0, 0, 0);
+    const neck = point(body, rig.neck);
+    const up = unit(sub(joint(6), neck));
+    const forward = unit(cross([1,0,0], up));
+    parts.push(body, frame(cross(up,forward), up, forward, neck));
+    for (const {joint:mid, tip, arm, side} of race.ragdoll.chains) {
+      const a = point(body, arm ? rig.shoulder(side) : rig.hip(side));
+      const b = joint(mid), c = joint(tip);
+      parts.push(freeLimb(b, a, arm ? rig.upperArm : rig.thigh, arm ? side : 0),
+        freeLimb(c, b, arm ? rig.forearm : rig.shin, arm ? side : 0));
+    }
+    return parts;
+  }
+
   // One stateless pose can be sampled at simulation time, menu time or ghost
   // playback time. The caller applies hull pitch, banking and jumps separately.
   function pose(racer, time = 0) {
+    if (racer.fallen > 0.5 && racer.jointPose) return fallingPose(racer);
     const {
       id = 0,
       speed = 0,
@@ -140,26 +179,43 @@
         (live ? 0.032 * racer.fold : 0.047 * impact) +
         0.059 * Math.abs(turn),
     ];
+    const dynamic = Number.isFinite(racer.massSide);
+    const stretch = racer.freeFeet || 0;
+    if (dynamic) {
+      const origin = race.mass.defaults.rider_mass_position;
+      const seat = racer.body?.seat ?? racer.seat ?? origin;
+      hip[0] = seat.x - origin.x + 0.58 * racer.massSide;
+      hip[1] = seat.y - origin.y + 0.816 + racer.massRise + 0.006 * breath + 0.08 * stretch;
+      hip[2] = seat.z - origin.z - 0.266 + 0.61 * racer.massForward - 0.08 * stretch;
+    }
     const tuck =
+      0.79 * stretch +
       0.213 +
       0.226 * run +
       0.141 * turbo +
       0.063 * drift +
-      (racer.fold ?? -0.086 * air + 0.129 * impact) +
+      (racer.fold ?? (dynamic ? race.riding.fold(racer) : -0.086 * air + 0.129 * impact)) +
       0.009 * breath +
       0.011 * bounce;
     const body = rotate(
       hip,
       (live ? -0.164 : -0.254) * steer - 0.047 * turn + (racer.reach ?? 0) + 0.062 * glance,
-      (live ? 0.147 : 0.201) * turn + 0.017 * idle + (racer.shoulder ?? 0),
+      (live ? 0.147 : 0.201) * turn + 0.017 * idle + (racer.shoulder ?? (dynamic ? -0.93*racer.massSide : 0)),
       tuck,
     );
 
+    const freeHand = s => (s === 1 ? racer.freeLeft : racer.freeRight) || 0;
+    const hand = s => {
+      const p = point(bars, rig.grip(s)), f = freeHand(s);
+      if (!f) return p;
+      const shoulder = point(body, rig.shoulder(s));
+      return add(mul(p, 1-f), mul(add(shoulder, [s*0.49, 0.31, 0.08]), f));
+    };
     // At full lock the outside hand moves forward. Load that arm by shifting
     // the rider's weight along its line of pull before solving both elbows.
     // This leaves a small bend, including in the air and under countersteer.
     for (const s of leftAndRight) {
-      const reach = sub(point(bars, rig.grip(s)), point(body, rig.shoulder(s)));
+      const reach = sub(hand(s), point(body, rig.shoulder(s)));
       const distance = length(reach);
       const give = distance - (rig.upperArm + rig.forearm - 0.018);
       if (give <= 0) continue;
@@ -182,7 +238,7 @@
       bend(
         transforms,
         point(body, rig.shoulder(s)),
-        point(bars, rig.grip(s)),
+        hand(s),
         [s * (0.78 + 0.35 * run + 0.21 * drift), -0.56 + 0.38 * run - 0.19 * air, -0.62],
         [s, 0.12, 0],
         rig.upperArm,
@@ -193,7 +249,7 @@
       bend(
         transforms,
         point(body, rig.hip(s)),
-        rig.ankle(s),
+        add(rig.ankle(s), [0, 0.62*stretch, -0.75*stretch]),
         [s * (0.31 + 0.076 * drift), 0.09, 1],
         [0, 0, 1],
         rig.thigh,
@@ -205,6 +261,55 @@
 
   if (race.riding) race.riding.pose = pose;
 
+  // Mounted gloves and boots normally share draw calls with the bars and
+  // deck. Detach them for a fall or a released grip, including in replay.
+  function riderFrame(b, base) {
+    if (!(b.fallen > 0.5)) return base;
+    const seat = b.body?.seat ?? b.seat ?? race.mass.defaults.rider_mass_position;
+    const mat = race.math.transform(b.fallX, b.fallY, b.fallZ, b.fallYaw, b.fallAngle, b.fallTrim);
+    if (b.jointPose) return mat;
+    // The drift integrator follows the separated rider's centre, while
+    // the rig still uses local coordinates relative to the deck.
+    for (let i=0;i<3;i++) mat[12+i] -= mat[i]*seat.x + mat[4+i]*seat.y + mat[8+i]*seat.z;
+    return mat;
+  }
+
+  function splitPose(racer, time) {
+    const matrices = pose(racer, time);
+    const fallen = racer.fallen > 0.5 && racer.jointPose;
+    function attachment(segment, anchor, hand) {
+      let matrix;
+      if (fallen) {
+        // The shin and forearm already provide an orthogonal local frame.
+        // Re-selecting a world axis here can flip a boot or glove when
+        // quantization moves the replay across the axis switch.
+        const axis = unit(segment.subarray(4,7));
+        const x = hand ? mul(segment.subarray(8,11), Math.sign(anchor[0])) : segment.subarray(0,3);
+        const normal = cross(x, axis);
+        matrix = frame(x, hand ? normal : axis, hand ? mul(axis,-1) : normal, [0,0,0]);
+      } else {
+        matrix = hand ? matrices[1].slice() : rotate([0,0,0],0,0,0);
+      }
+      const at = point(matrix, anchor);
+      for (let k=0;k<3;k++) matrix[12+k] += segment[12+k]-at[k];
+      return matrix;
+    }
+    matrices.push(attachment(matrices[9], rig.ankle(1), false));
+    for (const s of leftAndRight) {
+      const hand = matrices[s === 1 ? 5 : 7];
+      const swing = (s === 1 ? racer.freeLeft : racer.freeRight) || 0;
+      if (fallen || !swing) matrices.push(attachment(hand, rig.grip(s), true));
+      else {
+        const glove = rotate([0,0,0], 0, s*.27*swing, 1.4*swing);
+        const at = point(glove, rig.grip(s));
+        for (let k=0;k<3;k++) glove[12+k] += hand[12+k]-at[k];
+        matrices.push(glove);
+      }
+    }
+    matrices.push(attachment(matrices[11], rig.ankle(-1), false));
+    return matrices;
+  }
+
   // Mesh order matches pose(): deck and boots, bars and gloves, body, helmet,
   // both arm chains, both leg chains. Within each chain the upper limb is first.
   race.createCraft = function createCraft(
@@ -213,22 +318,62 @@
     jersey,
     gear = null,
     detail = true,
+    detached = false,
   ) {
     const hull = buildHull(vehicle);
-    const parts = [hull, handlebar(vehicle, showRider, gear && glovedHand, detail)];
+    const bars = handlebar(vehicle, showRider && !detached, gear && glovedHand, detail);
+    const parts = [hull, bars];
     if (!showRider) return { parts: parts.map((mesh) => mesh.finish()), pose: barePose };
-    if (gear && footwear) footwear.shoe(hull, gear.boots ?? 0, detail);
-    else boots(hull);
+    let rightBoot;
+    if (detached) {
+      parts[0] = new Mesh();
+      parts[1] = new Mesh();
+      rightBoot = new Mesh();
+      glovedHand(parts[1], 1, detail);
+      glovedHand(parts[1], -1, detail);
+    }
+    function shoe(mesh, side) {
+      if (gear && footwear) footwear.shoe(mesh, gear.boots ?? 0, detail, side);
+      else boots(mesh, side);
+    }
+    shoe(parts[0], detached ? 1 : 0);
+    if (detached) shoe(rightBoot, -1);
+    function finish(fixed, skin) {
+      if (!detached) return { parts: fixed, pose, skin };
+      // Fit both gloves before separating them. Individual styles can add
+      // knuckle guards to either hand in the same mesh as the grip.
+      const {vertices,indices} = fixed[1];
+      const hands = leftAndRight.map(side => {
+        const mesh = new Mesh(), map = new Map();
+        for (const i of indices) {
+          if (side*vertices[10*i] < 0) continue;
+          if (!map.has(i)) {
+            map.set(i, mesh.vertices.length/10);
+            mesh.vertices.push(...vertices.subarray(10*i,10*i+10));
+          }
+          mesh.indices.push(map.get(i));
+        }
+        return mesh.finish();
+      });
+      fixed.push(fixed[0], ...hands, rightBoot.finish());
+      fixed[0] = hull.finish();
+      fixed[1] = bars.finish();
+      return { parts: fixed, pose: splitPose, skin };
+    }
     if (gear) {
       // Player clothing is deformed continuously, leaving just the rigid
       // attachments on individual bones. Rivals keep the lightweight rig.
       const fixed = parts.map((m) => m.finish());
       const skin = new race.RiderFit(fixed, gear, jersey, detail, pose);
-      return { parts: fixed, pose, skin };
+      return finish(fixed, skin);
     }
     parts.push(torso(vehicle, jersey), helmet(vehicle));
     for (const s of leftAndRight) parts.push(...arms(s));
     for (const s of leftAndRight) parts.push(...legs(s));
-    return { parts: parts.map((mesh) => mesh.finish()), pose };
+    return finish(parts.map((mesh) => mesh.finish()));
   };
+  Object.assign(race.createCraft, {rig, point, riderFrame});
+  race.createCraft.hullCenters = buildHull.centers;
+  race.createCraft.separateParts = (b) => b?.fallen > 0.5 || b?.freeFeet > 0.001 ||
+    b?.freeLeft > 0.001 || b?.freeRight > 0.001;
 })();

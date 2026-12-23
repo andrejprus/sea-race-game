@@ -15,8 +15,33 @@ SeaRace.ui = (() => {
     (ticks < 0 ? "−" : ticks > 0 ? "+" : "") + (Math.abs(ticks) / 100).toFixed(2) + " с";
   const number = (n) => Math.round(n).toLocaleString(SeaRace.i18n.locale());
   const text = SeaRace.i18n.write;
+  const landings = { level: "Ровно", bow: "Носом", stern: "Кормой", side: "Бортом" };
   const paint = (id, config) => (id ? rivals[id - 1] : config.look.colors.body);
   const byId = (id) => document.getElementById(id);
+  function windHeading({ windX, windZ }, yaw, previous) {
+    const speed = Math.hypot(windX, windZ);
+    if (speed < 0.05) return "Штиль";
+    const along = windX * Math.sin(yaw) + windZ * Math.cos(yaw);
+    // A small deadband prevents flicker near a diagonal during a turn.
+    const limit = previous == null ? Math.SQRT1_2 : previous === "Боковой" ? 0.74 : 0.68;
+    if (Math.abs(along) < speed * limit) return "Боковой";
+    return along > 0 ? "Попутный" : "Встречный";
+  }
+  const compass = [
+    "вверх", "вверх вправо", "вправо", "вниз вправо",
+    "вниз", "вниз влево", "влево", "вверх влево",
+  ];
+  // Map axes point left (+X) and up (+Z). Always use the actual vector,
+  // since two strong winds can cancel during a change of weather.
+  function vane(arrow, x, z, speed, label) {
+    const direction = speed < 0.05 ? null : Math.atan2(-x, z);
+    arrow.style.transform = `rotate(${direction ?? 0}rad)`;
+    const sector = direction == null ? -1 : (Math.round((4 * direction) / Math.PI) + 8) % 8;
+    if (sector === arrow.sector) return;
+    arrow.sector = sector;
+    arrow.style.opacity = sector < 0 ? 0 : 1;
+    arrow.setAttribute("aria-label", sector < 0 ? "Штиль" : label + " " + compass[sector] + " по карте");
+  }
   function map(track, canvas) {
     const w = canvas.width,
       h = canvas.height;
@@ -150,6 +175,7 @@ SeaRace.ui = (() => {
     constructor() {
       for (const id of [
         "hud",
+        "massPanel",
         "positionBox",
         "lapLabel",
         "position",
@@ -165,9 +191,21 @@ SeaRace.ui = (() => {
         "windMeter",
         "windVane",
         "windSpeed",
+        "windHeading",
+        "gustMark",
+        "currentMeter",
+        "currentVane",
+        "currentSpeed",
         "speedArc",
+        "engineTemp",
+        "hullDamage",
+        "engineDamage",
+        "engineFuel",
+        "speedReverse",
+        "speedUnit",
         "speed",
         "boostBar",
+        "touchBoost",
         "drift",
         "countdown",
         "toast",
@@ -177,6 +215,7 @@ SeaRace.ui = (() => {
         this[id] = byId(id);
     }
     init(s) {
+      this.tricks = new SeaRace.TrickView();
       this.drawMap = map(s.track, this.map);
       this.trial = s.demo || s.config.mode === "trial";
       this.ko = s.race.knockout;
@@ -204,47 +243,48 @@ SeaRace.ui = (() => {
       this.recordLabel = SeaRace.i18n.original(this.record);
       delete this.record.dataset.gap;
       this.sky = null;
-      this.windMeter.hidden = !this.ko;
+      this.windMeter.hidden = false;
+      this.currentMeter.hidden = true;
+      this.heading = null;
       this.timerLabel.textContent = this.ko ? "Вылет" : this.trial ? "Секундомер" : "Время";
       text(this.trackName, s.track.name);
       this.toast.textContent = "";
       this.lastOrder = "";
       this.countdown.textContent = "";
+      this.massTime = -1;
       this.infoTime = -1;
       this.toastTime = 0;
       this.update(s);
     }
-    wind({ windX, windZ }) {
-      // The map projects +X to the left and +Z up. Measure the actual vector:
-      // during a reversal the two preset winds can almost cancel one another.
+    wind(weather, rider) {
+      const { windX, windZ, gust } = weather;
       const speed = Math.hypot(windX, windZ);
       text(this.windSpeed, speed.toFixed(1).replace(".", ","));
-      const direction = speed < 0.05 ? null : Math.atan2(-windX, windZ);
-      this.windVane.style.transform = `rotate(${direction ?? 0}rad)`;
-      const sector = direction == null ? -1 : (Math.round((4 * direction) / Math.PI) + 8) % 8;
-      if (sector === this.windSector) return;
-      this.windSector = sector;
-      const names = [
-        "вверх",
-        "вверх вправо",
-        "вправо",
-        "вниз вправо",
-        "вниз",
-        "вниз влево",
-        "влево",
-        "вверх влево",
-      ];
-      this.windVane.style.opacity = sector < 0 ? 0 : 1;
-      this.windVane.setAttribute(
-        "aria-label",
-        sector < 0 ? "Штиль" : "Ветер дует " + names[sector] + " по карте",
-      );
+      vane(this.windVane, windX, windZ, speed, "Ветер дует");
+      if (!rider) return;
+      this.heading = windHeading(weather, rider.yaw, this.heading);
+      text(this.windHeading, this.heading);
+      const burst = gust > 0.32 && speed > 1;
+      this.windMeter.classList.toggle("gust", burst);
+      if (this.gustMark.hidden === burst) this.gustMark.hidden = !burst;
+
+      // Ignore the short orbital velocity of individual wave crests.
+      const { currentX, currentZ } = rider.surface;
+      const current = Math.hypot(currentX, currentZ);
+      const hidden = current < (this.currentMeter.hidden ? 1 : 0.85);
+      if (this.currentMeter.hidden !== hidden) this.currentMeter.hidden = hidden;
+      if (!this.currentMeter.hidden) {
+        text(this.currentSpeed, current.toFixed(1).replace(".", ","));
+        vane(this.currentVane, currentX, currentZ, current, "Течение");
+      }
     }
     message(s, value, duration = 1.5) {
       text(this.toast, value);
       this.toastTime = s.clock + duration;
     }
     event(s, event) {
+      if (event.type === "trick") this.tricks.result(s, event);
+      if (event.type === "recover") this.tricks.until = 0;
       if (this.ko) {
         if (event.type === "survived") {
           this.infoTime = -1;
@@ -260,15 +300,77 @@ SeaRace.ui = (() => {
           return;
       }
       if (event.type === "lap") this.message(s, `Круг ${s.laps.length} · ${seconds(s.laps.at(-1))}`);
+      if (event.type === "fall") this.message(s, "Падение", 2);
       if (event.type === "recover") this.message(s, "Снова на трассе");
       if (event.type === "missed")
         this.message(s, event.arch ? "Пройди под аркой" : "Срезка · вернись к отметке", 2.2);
-      if (event.type === "land" && event.ramp != null)
-        this.message(s, `Прыжок · ${event.distance.toFixed(1)} м  /  ${event.air.toFixed(2)} с`, 1.3);
+      if (event.type === "land" && !event.contact?.second && !s.player.fallen) {
+        const hit = event.contact;
+        const label = hit?.rebound ? "Отскок" : landings[hit?.kind] || "Прыжок";
+        if (event.ramp != null)
+          this.message(s, `${label} · ${event.distance.toFixed(1)} м  /  ${event.air.toFixed(2)} с`, 1.3);
+        else if (hit) {
+          const angle = hit.kind === "side" ? hit.roll : hit.pitch;
+          this.message(s, `${label} · ${Math.round(Math.abs(angle) * 180 / Math.PI)}°`, 1.1);
+        }
+      }
       if (event.type === "charge") this.message(s, "Турбоворота · +27%", 0.85);
+    }
+    damageStatus(r) {
+      const hull = Math.round(r.damage.hull*100);
+      const engine = Math.round(r.damage.engine*100);
+      const key = hull*101 + engine;
+      if (this.wearKey === key && this.wearLang === SeaRace.i18n.language) return;
+      this.wearKey = key;
+      this.wearLang = SeaRace.i18n.language;
+      for (const [el, label, amount] of [[this.hullDamage, "Корпус", hull],
+                                          [this.engineDamage, "Двигатель", engine]]) {
+        const row = el.parentElement;
+        row.hidden = !key;
+        row.classList.toggle("warning", amount > 0);
+        row.classList.toggle("critical", amount >= 50);
+        row.setAttribute("aria-label", SeaRace.i18n.t(label) + " −" + amount + "%");
+        el.textContent = (amount ? "−" : "") + amount + "%";
+      }
+    }
+    engineStatus(r) {
+      const e = r.engine;
+      const fuel = r.body.fuelCapacity ? e.fuelKg / r.body.fuelCapacity : 0;
+      const temp = Math.round(e.temperature);
+      const percent = fuel > 0 ? Math.max(1, Math.round(100 * fuel)) : 0;
+      const { language, t } = SeaRace.i18n;
+      if (this.engineLanguage !== language || this.temp !== temp || this.hot !== e.overheated) {
+        this.temp = temp;
+        this.hot = e.overheated;
+        const heat = this.engineTemp.parentElement;
+        heat.classList.toggle("warning", temp >= SeaRace.engineState.trip - 5);
+        heat.classList.toggle("critical", e.overheated);
+        heat.setAttribute("aria-label", t("Температура") + " " + temp + " °C");
+        text(this.engineTemp, temp + "°C");
+      }
+      if (this.engineLanguage !== language || this.fuelPercent !== percent) {
+        this.fuelPercent = percent;
+        const tank = this.engineFuel.parentElement;
+        tank.classList.toggle("warning", percent <= 20);
+        tank.classList.toggle("critical", percent <= 10);
+        tank.setAttribute("aria-label", t("Топливо") + " " + percent + "%");
+        text(this.engineFuel, percent + "%");
+      }
+      this.engineLanguage = language;
+      return !fuel ? "Бак пуст" : e.overheated ? "Перегрев" : "";
     }
     update(s) {
       const r = s.player;
+      if (s.track.hydro) {
+        const station = r.surface?.zone;
+        text(this.trackName,station && station!=="open" ? station : s.track.name);
+      }
+      if (s.profile.settings.physicsDebug) {
+        if (this.massTime <= s.clock || this.massPanel.hidden) {
+          SeaRace.massPanel(this.massPanel, r);
+          this.massTime = s.clock + 0.1;
+        }
+      } else if (!this.massPanel.hidden) this.massPanel.hidden = true;
       const count = s.prestart > 0 ? Math.ceil(s.prestart - 1e-7) : s.race.time < 0.72 ? "Старт!" : "";
       if (this.countdown.textContent !== String(SeaRace.i18n.t(count))) {
         text(this.countdown, count);
@@ -284,12 +386,26 @@ SeaRace.ui = (() => {
           );
       }
       if (s.clock >= this.toastTime) text(this.toast, "");
-      text(this.speed, Math.round(r.speed * 3.6));
-      this.speedArc.style.strokeDashoffset = 100 - 100 * clamp(r.speed / 49);
+      this.tricks.update(s);
+      const mph = s.profile.settings.mph || r.speedConfig.speedometer_unit === "mph";
+      text(this.speed, Math.round(r.velocity.dial * (mph ? 2.23693629 : 3.6)));
+      text(this.speedUnit, mph ? "mph" : "км/ч");
+      this.speedReverse.hidden = !!r.jump || !r.velocity.reverse;
+      this.speedArc.style.strokeDashoffset = 100 - 100 * clamp(r.velocity.dial / 60);
+      if (s.profile.settings.speedDebug || this.speedView) (this.speedView ??= new SeaRace.SpeedView()).update(s);
       this.boostBar.style.transform = `scaleX(${r.boost})`;
+      const charge = Math.round(r.boost * 100);
+      if (this.charge !== charge) {
+        this.charge = charge;
+        this.touchBoost.style.transform = `scaleX(${charge / 100})`;
+      }
       this.boostBar.classList.toggle("on", r.turbo > 0.2);
+      this.wind(s.weather, r);
+      if (s.climate?.variable && this.sky !== s.weather.id) {
+        this.sky = s.weather.id;
+        this.timerLabel.innerHTML = `${this.trial ? "Секундомер" : "Время"} <i data-sky="${this.sky}" role="img" aria-label="${s.weather.name}">${SeaRace.Choices.weatherIcon(this.sky, 17)}</i>`;
+      }
       if (this.ko) {
-        this.wind(s.weather);
         const id = s.climate?.ids?.[this.ko.round - 1];
         if (id && id !== this.sky) {
           this.sky = id;
@@ -306,9 +422,12 @@ SeaRace.ui = (() => {
         text(this.timer, seconds(s.race.time));
         text(this.lap, Math.min(s.config.laps, r.lap) + "/" + s.config.laps);
       }
+      this.damageStatus(r);
+      const warning = this.engineStatus(r);
+      this.drift.classList.toggle("alert", !!warning);
       text(
         this.drift,
-        r.jump > 0.049
+        warning || (r.jump > 0.049
           ? `↑ ${r.jump.toFixed(1)} м`
           : r.reverse
             ? "Реверс"
@@ -316,7 +435,7 @@ SeaRace.ui = (() => {
               ? `Занос ${Math.round((Math.abs(deltaAngle(r.yaw, Math.atan2(r.vx, r.vz))) * 180) / Math.PI)}°`
               : r.turbo > 0.2
                 ? "Турбо"
-                : "",
+                : ""),
       );
       if (this.infoTime > s.clock) return;
       this.infoTime = s.clock + 0.062;
@@ -382,11 +501,13 @@ SeaRace.ui = (() => {
     }
     direct(s) {
       const { player: r, track } = s;
-      const wrong = Math.abs(deltaAngle(r.yaw, track.path(r.progress).yaw)) > 2;
+      // A stunt can turn the bow through 180° without reversing travel.
+      const course = r.jump && r.speed > 1 ? Math.atan2(r.vx, r.vz) : r.yaw;
+      const wrong = Math.abs(deltaAngle(course, track.path(r.progress).yaw)) > 2;
       const outside = Math.max(0, Math.abs(r.lane) - track.width);
       const missed = r.returnAt != null;
       const lost = missed || r.outside || wrong || Math.abs(r.lane) > track.width * 0.95;
-      this.recover.hidden = !lost;
+      this.recover.hidden = !lost && !r.fallen;
       this.recover.disabled = s.race.time < r.nextRecover;
       const scale = clamp(r.speed, 12, 39);
       const step = scale * 0.36;
@@ -394,7 +515,7 @@ SeaRace.ui = (() => {
         dist = 0;
       if (lost) {
         const ahead = track.path(r.returnAt ?? r.progress + 10);
-        dir = -deltaAngle(r.yaw, Math.atan2(ahead.x - r.x, ahead.z - r.z));
+        dir = -deltaAngle(course, Math.atan2(ahead.x - r.x, ahead.z - r.z));
       } else {
         for (let i = 0; i < 5; i++) {
           const d = r.progress + step * i;
@@ -428,5 +549,5 @@ SeaRace.ui = (() => {
       );
     }
   }
-  return { two, seconds, timeDelta, number, text, paint, map, byId, HUD };
+  return { two, seconds, timeDelta, number, text, paint, map, byId, windHeading, HUD };
 })();

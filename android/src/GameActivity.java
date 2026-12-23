@@ -2,6 +2,7 @@ package dev.prus.searace;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -79,7 +80,10 @@ public final class GameActivity extends Activity {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             Updates.check(GameActivity.this, false, null);
-            game.postDelayed(this, Updates.HOUR);
+            long elapsed = System.currentTimeMillis() - Updates.state(GameActivity.this).getLong("checked", 0);
+            // Resuming shortly before the next check must not reset the clock.
+            game.postDelayed(this, elapsed < 0 || elapsed >= Updates.HOUR
+                    ? Updates.HOUR : Updates.HOUR - elapsed);
         }
     };
 
@@ -98,6 +102,7 @@ public final class GameActivity extends Activity {
 
     @Override public void onPause() {
         game.removeCallbacks(tick);
+        game.removeCallbacks(retry);
         game.onPause();
         foreground = null;
         super.onPause();
@@ -145,10 +150,13 @@ public final class GameActivity extends Activity {
                         else {
                             Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                                     Uri.parse("package:" + getPackageName()));
-                            if (settings.resolveActivity(getPackageManager()) != null) {
+                            try {
                                 requestingPermission = true;
                                 startActivity(settings);
-                            } else message("Установка приложений запрещена на этом устройстве.");
+                            } catch (ActivityNotFoundException | SecurityException e) {
+                                requestingPermission = false;
+                                message("Установка приложений запрещена на этом устройстве.");
+                            }
                         }
                     }).show();
         });

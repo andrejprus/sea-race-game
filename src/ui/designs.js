@@ -98,7 +98,7 @@ SeaRace.Designs = (() => {
       const count = SeaRace.knockoutCup.total(this.p.data.knockout, 1);
       const slot = this.look.decals.findIndex((d) => d.type === "champion") + 1;
       const note = !owned
-        ? `«На вылет» · Золото ${count}/${SeaRace.tracks.length}`
+        ? `«На вылет» · Золото ${count}/${SeaRace.knockoutCup.championTarget}`
         : slot
           ? `Уже добавлена · слой ${slot}`
           : full

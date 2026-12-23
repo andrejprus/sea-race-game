@@ -1,23 +1,27 @@
 "use strict";
 
 SeaRace.profile = (() => {
-  const TRACKS_PER_CUP = 4;
-  const cups = ["Лагуны", "Горизонт", "Полярный круг", "Огни океана"];
+  const { calendar } = SeaRace;
+  const cups = calendar.map((entry) => entry.name);
   const points = [15, 12, 10, 8, 6, 4];
   const racers = ["Вы", "Maverick", "Coral", "Storm", "Reef", "Tide"];
   const rivals = ["#108aec", "#ff1f48", "#ffc30a", "#15ce86", "#9646ee"];
-  const difficulties = { rookie: "Любитель", sport: "Спорт", pro: "Профи" };
+  const difficulties = SeaRace.difficulty.names;
   const { vehicles, validId, validOption, performanceKey, price } = SeaRace.fleet;
   const { setup, appearance } = SeaRace.customize;
-  const prizePercent = (difficulty) => ({ rookie: 100, sport: 115, pro: 135 })[difficulty] || 100;
+  const prizePercent = (difficulty) => SeaRace.difficulty.get(difficulty).prizePercent;
   const initialCredits = 4800;
   const maxCredits = 999999999;
   const { paints } = SeaRace.styleCatalog;
 
   const storageKey = "sea-stack-sprint.profile.v1";
+  const otherInstruments = ["waveDebug", "balanceDebug", "speedDebug", "inertiaDebug", "brakingDebug", "accelerationDebug"];
   const defaultSettings = {
+    ...SeaRace.steering.settings,
+    ...SeaRace.cameraSettings.defaults,
     language: "ru",
-    difficulty: "sport",
+    difficulty: SeaRace.difficulty.get().id,
+    careerCycle: true,
     sound: true,
     music: false,
     quality: "auto",
@@ -28,6 +32,20 @@ SeaRace.profile = (() => {
     vehicle: 0,
     ghost: true,
     fps: false,
+    riderMass: SeaRace.mass.defaults.rider_mass_kg,
+    physicsDebug: false,
+    speedDebug: false,
+    waveDebug: false,
+    waveMask: 0b11110000100101101,
+    waveShake: 100,
+    motionBlur: 0,
+    mph: false,
+    inertiaDebug: false,
+    brakingDebug: false,
+    accelerationDebug: false,
+    stabilization: "balanced",
+    balanceDebug: false,
+    balanceMask: (1 << 18) - 1,
   };
 
   function encodeKey(config) {
@@ -35,9 +53,9 @@ SeaRace.profile = (() => {
       config.mode,
       config.index,
       Number(config.reverse),
-      config.weather,
+      SeaRace.forecast.variable(config) ? "dynamic" : config.weather,
       config.laps,
-      config.difficulty,
+      SeaRace.difficulty.recordId(config.difficulty),
       config.vehicle,
       performanceKey(config.tuning),
     ].join(".");
@@ -81,13 +99,31 @@ SeaRace.profile = (() => {
   function clean(raw) {
     const s = raw?.settings || {};
     const settings = { ...defaultSettings };
+    for (const key in SeaRace.cameraSettings.defaults)
+      if (SeaRace.cameraSettings.valid(key, s[key])) settings[key] = s[key];
+    for(const key in SeaRace.steering.settings) if(SeaRace.steering.valid(key,s[key])) settings[key]=s[key];
     if (SeaRace.i18n.valid(s.language)) settings.language = s.language;
-    for (const key of ["sound", "music", "reduced", "autoOrbit", "ghost", "fps"]) {
+    for (const key of ["careerCycle", "sound", "music", "reduced", "autoOrbit", "ghost", "fps", "inertiaDebug", "brakingDebug", "accelerationDebug", "physicsDebug"]) {
       if (typeof s[key] === "boolean") settings[key] = s[key];
     }
-    if (typeof s.difficulty === "string" && Object.hasOwn(difficulties, s.difficulty))
-      settings.difficulty = s.difficulty;
+    settings.difficulty = SeaRace.difficulty.get(s.difficulty).id;
     if (["auto", "low", "medium", "high", "ultra"].includes(s.quality)) settings.quality = s.quality;
+    if (SeaRace.mass.selectable(s.riderMass)) settings.riderMass = s.riderMass;
+    if (Object.hasOwn(SeaRace.balanceControl.profiles, s.stabilization)) settings.stabilization = s.stabilization;
+    if (typeof s.balanceDebug === "boolean") settings.balanceDebug = s.balanceDebug;
+    if (ordinal(s.balanceMask, 1 << 18)) settings.balanceMask = s.balanceMask;
+    for (const key of ["speedDebug", "mph"]) if (typeof s[key] === "boolean") settings[key] = s[key];
+    if (settings.physicsDebug) for (const key of otherInstruments) settings[key] = false;
+    if (settings.accelerationDebug) {
+      for (const key of otherInstruments) if (key !== "accelerationDebug") settings[key] = false;
+      settings.cornerDebug = false;
+    }
+    if (ordinal(s.waveShake,101)) settings.waveShake=s.waveShake;
+    if (ordinal(s.waveMask,1<<17)) settings.waveMask=s.waveMask;
+    if (s.waveDebug===true) {
+      for (const key in settings) if (key.endsWith("Debug")) settings[key]=key==="waveDebug";
+    }
+    if (ordinal(s.motionBlur, 101)) settings.motionBlur = s.motionBlur;
     if (ordinal(s.camera, 3)) settings.camera = s.camera;
 
     if (Number.isFinite(s.volume) && s.volume >= 0 && s.volume <= 1) settings.volume = s.volume;
@@ -128,18 +164,30 @@ SeaRace.profile = (() => {
       const value = raw?.stats?.[name];
       if (Number.isFinite(value) && value >= 0) stats[name] = value;
     }
+    const speedRecords = {};
+    for (const { id } of vehicles) {
+      const kmh = raw?.speedRecords?.[id];
+      if (Number.isFinite(kmh) && kmh > 0 && kmh <= SeaRace.propulsion.defaults.emergency_velocity_limit * 3.6)
+        speedRecords[id] = kmh;
+    }
     const last = raw?.event;
     const index = ordinal(last?.index, SeaRace.tracks.length) ? last.index : 0;
     const event = {
       index,
       laps: [1, 2, 3, 4, 5, 7].includes(last?.laps) ? last.laps : 3,
       reverse: last?.reverse === true,
+      variableWeather: last?.variableWeather !== false,
       weather:
         typeof last?.weather === "string" && Object.hasOwn(SeaRace.weather.presets, last.weather)
           ? last.weather
           : SeaRace.tracks[index].weather,
     };
     const knockout = SeaRace.knockoutCup.clean(raw?.knockout);
+    // A season won in the original game can continue at stage 17. Keep
+    // the title already counted in statistics, even after another reload.
+    const titleCredited = results.length >= 16 && stats.championships > 0 &&
+      (raw?.titleCredited === true ||
+        (raw?.knockout?.best?.length === 16 && results.length === 16 && getPlace(standings(results)) === 1));
     // Entitlement follows track results, never a separate, stale unlock flag.
     if (!SeaRace.knockoutCup.champion(knockout)) {
       for (const model of Object.values(garage)) {
@@ -169,7 +217,9 @@ SeaRace.profile = (() => {
     return {
       season,
       results,
+      titleCredited,
       stats,
+      speedRecords,
       settings,
       records,
       garage,
@@ -206,13 +256,14 @@ SeaRace.profile = (() => {
       return (this.data.season - 1) * SeaRace.tracks.length + this.data.results.length;
     }
     get currentCup() {
-      return Math.floor(Math.min(this.data.results.length, SeaRace.tracks.length - 1) / TRACKS_PER_CUP);
+      return SeaRace.tracks[Math.min(this.data.results.length, SeaRace.tracks.length - 1)].cup;
     }
     get scores() {
       return standings(this.data.results);
     }
     cupScores(index = this.currentCup) {
-      return standings(this.data.results.slice(index * TRACKS_PER_CUP, (index + 1) * TRACKS_PER_CUP));
+      const { start, end } = calendar[index];
+      return standings(this.data.results.slice(start, end));
     }
     save() {
       if (!this.storage) return false;
@@ -227,13 +278,38 @@ SeaRace.profile = (() => {
     set(key, value) {
       if (!Object.hasOwn(defaultSettings, key) || typeof value !== typeof defaultSettings[key])
         return false;
+      if(Object.hasOwn(SeaRace.steering.settings,key)&&!SeaRace.steering.valid(key,value))return false;
+      if (Object.hasOwn(SeaRace.cameraSettings.ranges, key) && !SeaRace.cameraSettings.valid(key, value)) return false;
+      if (key==="waveMask" && !ordinal(value,1<<17)) return false;
+      if (key==="waveShake" && !ordinal(value,101)) return false;
+      if (value && key.endsWith("Debug")) this.settings.waveDebug=false;
+      if(value&&(key==="cornerDebug" || key==="waveDebug")){
+        for(const other in this.settings)if(other.endsWith("Debug"))this.settings[other]=false;
+      }else if(value&&key.endsWith("Debug"))this.settings.cornerDebug=false;
       if (key === "vehicle" && (!validId(value) || !this.data.garage[value])) return false;
       if (key === "language" && !SeaRace.i18n.valid(value)) return false;
       if (key === "difficulty" && !Object.hasOwn(difficulties, value)) return false;
       if (key === "quality" && !["auto", "low", "medium", "high", "ultra"].includes(value))
         return false;
+      if (key === "riderMass" && !SeaRace.mass.selectable(value)) return false;
       if (key === "volume" && !(value >= 0 && value <= 1)) return false;
+      if (key === "balanceMask" && !ordinal(value, 1 << 18)) return false;
+      if (key === "stabilization" && !Object.hasOwn(SeaRace.balanceControl.profiles, value)) return false;
+      if (key === "motionBlur" && !ordinal(value, 101)) return false;
       if (key === "camera" && !ordinal(value, 3)) return false;
+      // These views share the same space. The last instrument the player
+      // selects must also be the one visible on the water.
+      if (value && key === "physicsDebug") {
+        for (const other of otherInstruments) this.settings[other] = false;
+      } else if (value && otherInstruments.includes(key)) {
+        this.settings.physicsDebug = false;
+        if (key === "inertiaDebug" || key === "accelerationDebug") {
+          for (const other of otherInstruments) this.settings[other] = false;
+        } else {
+          this.settings.inertiaDebug = false;
+          this.settings.accelerationDebug = false;
+        }
+      }
       this.settings[key] = value;
       this.save();
     }
@@ -254,6 +330,31 @@ SeaRace.profile = (() => {
         prizePercent(config.difficulty),
         maxCredits - this.balance,
       );
+    }
+    // Quote before recording the finish. Without performance data only
+    // objectives guaranteed by the finishing position can be earned.
+    racePrize(config, place, performance = {}) {
+      const { mode, index, laps, difficulty } = config;
+      const trial = mode === "trial";
+      const prize = trial ? 520 : 660 + points[place - 1] * 94;
+      const factor = prizePercent(difficulty) / 100;
+      const payment = {};
+      let bonus = 0;
+      if (mode === "career") {
+        payment.cupFinished = index + 1 === calendar[SeaRace.tracks[index].cup].end;
+        bonus = payment.cupFinished ? 2600 : 900;
+        const unlock = paints.find((c) => c.stages === this.unlockedStages + 1);
+        payment.unlock = unlock;
+        if (unlock && this.data.ownedStyles.includes(paints.indexOf(unlock)))
+          payment.rebate = Math.round(unlock.price * 0.2);
+      }
+      const base = Math.round(((prize * Math.sqrt(laps) + bonus) * factor) / 10) * 10;
+      payment.earned = trial ? [] : SeaRace.challenges.earned(index, performance, place, this.data.medals);
+      payment.skillReward = payment.earned.reduce((sum, g) => sum + g.reward, 0);
+      const total = base + payment.skillReward + (payment.rebate || 0);
+      payment.reward = Math.min(maxCredits - this.balance, total);
+      payment.limited = payment.reward < total;
+      return payment;
     }
     get balance() {
       return this.data.credits;
@@ -397,6 +498,7 @@ SeaRace.profile = (() => {
       return {
         ...config,
         vehicle: this.settings.vehicle,
+        riderMass: this.settings.riderMass,
         difficulty: this.settings.difficulty,
         gear: { ...this.data.wardrobe.equipped },
         helmetFit: this.helmetFor(),
@@ -415,12 +517,14 @@ SeaRace.profile = (() => {
         laps: 3,
         reverse: season % 2 === 0,
         weather: SeaRace.weather.seasonal(track, season),
+        variableWeather: this.settings.careerCycle,
       });
     }
     nextSeason() {
       if (!this.completed) return false;
       this.data.season++;
       this.data.results = [];
+      this.data.titleCredited = false;
       this.save();
       return true;
     }
@@ -467,35 +571,24 @@ SeaRace.profile = (() => {
         time: race.time,
         points: career ? points[place - 1] : 0,
       };
-      if (career) {
-        results.push({ time: race.time, order });
-        const cupIndex = Math.floor(config.index / TRACKS_PER_CUP);
-        result.cupFinished = results.length % TRACKS_PER_CUP === 0;
-        result.cupPlace = getPlace(this.cupScores(cupIndex));
-        if (result.cupFinished && result.cupPlace === 1) stats.cups++;
-        result.seasonFinished = this.completed;
-        result.totalPlace = getPlace(this.scores);
-        if (this.completed && result.totalPlace === 1) stats.championships++;
-        result.unlock = paints.find((c) => c.stages === this.unlockedStages);
-        if (result.unlock && this.data.ownedStyles.includes(paints.indexOf(result.unlock)))
-          result.rebate = Math.round(result.unlock.price * 0.2);
-      }
       if (knockout) {
         const payment = this.knockoutPrize(config, place);
         SeaRace.knockoutCup.award(this.data.knockout, config.index, result, payment);
       } else {
-        const factor = prizePercent(config.difficulty) / 100;
-        const prize = trial ? 520 : 660 + points[place - 1] * 94;
-        const bonus = career ? (result.cupFinished ? 2600 : 900) : 0;
-        result.earned = trial
-          ? []
-          : SeaRace.challenges.earned(config.index, performance, place, this.data.medals);
+        Object.assign(result, this.racePrize(config, place, performance));
         this.data.medals.push(...result.earned.map((g) => g.id));
-        result.skillReward = result.earned.reduce((sum, g) => sum + g.reward, 0);
-        result.reward =
-          Math.round(((prize * Math.sqrt(config.laps) + bonus) * factor) / 10) * 10 +
-          result.skillReward +
-          (result.rebate || 0);
+      }
+      if (career) {
+        results.push({ time: race.time, order });
+        const cupIndex = SeaRace.tracks[config.index].cup;
+        result.cupPlace = getPlace(this.cupScores(cupIndex));
+        if (result.cupFinished && result.cupPlace === 1) stats.cups++;
+        result.seasonFinished = this.completed;
+        result.totalPlace = getPlace(this.scores);
+        if (this.completed && result.totalPlace === 1 && !this.data.titleCredited) {
+          stats.championships++;
+          this.data.titleCredited = true;
+        }
       }
       this.data.credits = Math.min(maxCredits, this.balance + result.reward);
       this.save();
@@ -513,6 +606,5 @@ SeaRace.profile = (() => {
     difficulties,
     vehicles,
     paints,
-    TRACKS_PER_CUP,
   };
 })();

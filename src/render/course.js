@@ -7,6 +7,10 @@ SeaRace.course = (() => {
     amber = [1, 0.264, 0.017],
     cyan = [0.03, 0.82, 0.96];
 
+  const steel = [0.41, 0.53, 0.59],
+    rubber = [0.058, 0.078, 0.096],
+    reflector = [1, 0.68, 0.16];
+
   class Builder {
     vertices = [];
     indices = [];
@@ -39,10 +43,9 @@ SeaRace.course = (() => {
       }
     }
 
-    ring(y1, y2, r1, r2, color, material = 2) {
-      const slices = 16;
+    ring(y1, y2, r1, r2, color, material = 2, x = 0, slices = 24) {
       const point = (i, r, y) => [
-        Math.cos((i / slices) * TAU) * r,
+        x + Math.cos((i / slices) * TAU) * r,
         y,
         Math.sin((i / slices) * TAU) * r,
       ];
@@ -64,24 +67,29 @@ SeaRace.course = (() => {
 
   function buoy() {
     const m = new Builder();
-    const float = [
-      [-0.63, 0.37, dark],
-      [-0.04, 0.71, dark],
-      [0.065, 0.735, amber],
-      [0.32, 0.68, amber],
-      [0.36, 0.68, white],
-      [0.5, 0.614, white],
-      [0.53, 0.61, amber],
-      [0.9, 0.31, amber],
-      [0.99, 0.21, dark],
-      [1.06, 0.17, [1, 0.43, 0.01]],
-      [1.16, 0.155, [1, 0.55, 0.09]],
-      [1.19, 0.01, dark],
+    // A rounded rubber fender, a retroreflective belt and a guarded
+    // fresnel lantern. The moulding stays inside the original hit radius.
+    const bands = [
+      [-.63, .37], [-.08, .641, rubber, 3], [.011, .714, rubber, 3],
+      [.102, .735, rubber, 3], [.18, .71, rubber, 3], [.214, .663, rubber, 3],
+      [.217, .638, steel, 4], [.32, .67, amber],
+      [.35, .675, dark], [.38, .67, white], [.53, .606, white],
+      [.56, .59, dark], [.89, .325, amber], [.945, .285, reflector],
+      [.966, .245, rubber, 3], [1.01, .237, steel, 4], [1.02, .157, dark],
+      [1.175, .151, reflector, 5], [1.193, .184, steel, 4],
+      [1.225, .17, dark], [1.242, .001, dark],
     ];
-    for (let i = 1; i < float.length; i++) {
-      const [y0, r0] = float[i - 1],
-        [y, r, c] = float[i];
-      m.ring(y0, y, r0, r, c, i === 9 || i === 10 ? 5 : 2);
+    for (let i = 1; i < bands.length; i++) {
+      const [y0, r0] = bands[i - 1], [y, r, color, mat] = bands[i];
+      m.ring(y0, y, r0, r, color, mat);
+    }
+    for (let j = 0; j < 8; j++) {
+      const a = TAU * j / 8;
+      const at = (u, r, y) => [Math.cos(a + u) * r, y, Math.sin(a + u) * r];
+      m.quad(at(-.078,.592,.575),at(-.078,.36,.867),
+        at(.078,.36,.867),at(.078,.592,.575),j%2 ? white : dark);
+      m.box(.173*Math.cos(a),1.1,.173*Math.sin(a),.024,.185,.024,dark,4);
+      m.box(.271*Math.cos(a),.953,.271*Math.sin(a),.046,.044,.046,steel,4);
     }
     return m.finish();
   }
@@ -101,6 +109,85 @@ SeaRace.course = (() => {
     return list;
   }
 
+  // Both renderers can reuse scenery across restarts, but never across layouts.
+  function routeKey(track) {
+    return track.index + "/" + Number(track.reverse) + "/" + (track.hydro ? "lab" : track.difficulty);
+  }
+
+  // Bake the distance to navigable water once, in world space. Measuring
+  // from the closest station cuts off loops where inward offsets fold over
+  // on a hairpin. The other channels follow the arc of each bank, so the
+  // arrow spacing stays uniform even where the two sides differ in length.
+  const limitExtent = 512;
+  function limitMap(track) {
+    const width = track.waterWidth;
+    const radius = width + 6;
+    // Keep one texel per metre. Only expand maps whose banks would be clipped.
+    const size = Math.max(limitExtent, 64 * Math.ceil(((track.extent || 0) + radius + 1) / 32));
+    const count = Math.ceil(track.length / 3);
+    const distance = new Float32Array(size * size).fill(radius * radius);
+    const nearest = new Uint16Array(size * size);
+    const stations = [];
+    let leftArc = 0, rightArc = 0;
+    for (let i = 0; i <= count; i++) {
+      const p = track.path((i * track.length) / count);
+      const x = p.x + size / 2 - 0.5;
+      const z = p.z + size / 2 - 0.5;
+      if (i) {
+        const last = stations[i - 1];
+        const bendX = width * (p.rx - last.rx), bendZ = width * (p.rz - last.rz);
+        leftArc += Math.hypot(x - last.x - bendX, z - last.z - bendZ);
+        rightArc += Math.hypot(x - last.x + bendX, z - last.z + bendZ);
+      }
+      if (i === count) break;
+      stations.push({ x, z, fx: p.fx, fz: p.fz, rx: p.rx, rz: p.rz, leftArc, rightArc });
+      const left = Math.max(0, Math.ceil(x - radius)), right = Math.min(size - 1, x + radius);
+      const bottom = Math.min(size - 1, z + radius);
+      for (let j = Math.max(0, Math.ceil(z - radius)); j <= bottom; j++) {
+        const dz2 = (z - j) ** 2;
+        for (let k = left, n = j * size + k; k <= right; k++, n++) {
+          const d = (x - k) ** 2 + dz2;
+          if (d >= distance[n]) continue;
+          distance[n] = d;
+          nearest[n] = i;
+        }
+      }
+    }
+    // Fit a whole number of repeats through the start/finish seam.
+    const frequency = (arc) => (TAU * Math.round(arc / 4.6)) / arc;
+    const leftHz = frequency(leftArc), rightHz = frequency(rightArc);
+    const data = new Uint8Array(size * size * 4);
+    for (let n = 0; n < distance.length; n++) {
+      if (distance[n] >= radius * radius) continue;
+      const k = n * 4;
+      const gap = width - Math.sqrt(distance[n]);
+      data[k] = Math.min(255, Math.round(((gap + 6) * 255) / 12));
+      if (gap > 5) continue;
+      const p = stations[nearest[n]];
+      const dx = n % size - p.x, dz = Math.floor(n / size) - p.z;
+      const along = dx * p.fx + dz * p.fz;
+      const angle = dx * p.rx + dz * p.rz < 0
+        ? (p.leftArc + along) * leftHz
+        : (p.rightArc + along) * rightHz;
+      data[k + 1] = Math.round(127.5 + 127.5 * Math.cos(angle));
+      data[k + 2] = Math.round(127.5 + 127.5 * Math.sin(angle));
+      data[k + 3] = 255;
+    }
+    return { data, size };
+  }
+
+  function limitStrength(track, boat) {
+    if (!Number.isFinite(boat.lane)) return 0;
+    const gap = track.waterWidth - Math.abs(boat.lane);
+    const amount = SeaRace.math.clamp((28 - gap) / 16);
+    return amount * amount * (3 - 2 * amount);
+  }
+
+  function limitLight(frame) {
+    const time = frame.reduceMotion ? 0 : frame.t;
+    return [0.5 + 0.5 * Math.sin(4.2 * time), Math.cos(3 * time), Math.sin(3 * time)];
+  }
+
   function gantry(width) {
     const m = new Builder();
     for (const s of [-1, 1]) {
@@ -110,6 +197,16 @@ SeaRace.course = (() => {
       m.box(x, 5.08, 0, 0.92, 6.17, 1.71, dark);
       m.box(x, 5.11, 0, 0.27, 5.92, 1.75, white, 5);
       m.box(x, 1.15, 0, 1.88, 0.32, 2.31, white);
+      for (const z of [-1, 1]) {
+        for (const k of [-1, 1]) {
+          m.box(x + k * 1.08, .22, z * 2, .38, 1.71, .24, rubber, 3);
+          m.box(x + k * .59, 4.34, z * .86, .087, 6.32, .095, steel, 4);
+        }
+        for (let j = 0; j < 6; j++)
+          m.box(x, 1.82 + j * .97, z * .89, 1.33, .058, .07, steel, 4);
+        m.box(x, .62, z * 2.035, 1.8, .26, .12, amber);
+        m.box(x, .29, z * 2.035, 1.8, .102, .12, white);
+      }
       m.box(x, 9.24, 0, 0.12, 3, 0.12, dark);
       m.box(x + s * 0.66, 10.03, 0, 1.36, 1.02, 0.08, amber, 14);
     }
@@ -124,32 +221,62 @@ SeaRace.course = (() => {
         m.box(x, 7.72 + 0.328 * j, 0, w, 0.328, 1.65, (i + j) % 2 === 0 ? white : dark, 0);
       }
     }
+    for (const s of [-1, 1]) {
+      m.box(0, 7.3, s * .69, width * 2, .17, .18, steel, 4);
+      for (let i = -7; i <= 7; i++) {
+        const x = i * width / 8;
+        m.box(x, 9.09, s * .65, .115, .45, .123, steel, 4);
+        m.box(x, 9.34, s * .65, .24, .12, .18, i%2 ? amber : white, 5);
+      }
+    }
     m.box(0, 8.22, 0, width * 0.49, 1.33, 1.68, dark);
     return m.finish();
   }
 
   function lamp() {
     const m = new Builder();
-    m.box(0, 0, 0, 1.2, 0.53, 0.2, [-1, 0, 0], 5);
+    m.box(0, 0, 0, 1.36, .72, .19, steel, 4);
+    m.box(0, 0, -.1, 1.28, .64, .1, rubber, 3);
+    m.box(0, .34, -.19, 1.39, .061, .31, dark);
+    for (const x of [-.4,0,.4]) m.box(x, 0, -.155, .36, .51, .053, [-1,0,0], 5);
     return m.finish();
   }
 
   function sign() {
     const m = new Builder();
-    m.box(0, 0.52, 0, 0.19, 2.98, 0.2, dark);
-    m.box(0, 2.42, 0, 4.58, 2.05, 0.14, dark);
-    for (let j = -1; j < 2; j++) {
-      const x = j * 1.35;
-      for (const s of [-1, 1]) {
-        for (const z of [-0.08, 0.08]) {
-          m.quad(
-            [x - 0.72, 2.42 + s * 0.83, z],
-            [x + 0.065, 2.42 + s * 0.83, z],
-            [x + 0.76, 2.42, z],
-            [x - 0.025, 2.42, z],
-            [1, 0.54, 0.04],
-            5,
-          );
+    // Twin floating feet and a through-bolted, double-sided sign. The
+    // arrows remain high contrast in fog even with the lamps turned down.
+    for (const s of [-1, 1]) {
+      const x = s * .72;
+      m.ring(-.49, .03, .23, .365, rubber, 3, x, 12);
+      m.ring(.03, .24, .365, .35, amber, 2, x, 12);
+      m.ring(.24, .315, .35, .317, white, 2, x, 12);
+      m.ring(.315, .38, .317, .16, dark, 2, x, 12);
+      m.box(x, .9, 0, .165, 1.24, .18, steel, 4);
+      for (let i = 0; i < 3; i++)
+        m.box(x, .59 + .29 * i, 0, .184, .14, .2, amber);
+      m.box(x, 1.346, 0, .34, .18, .24, dark);
+      m.box(2.218*s, 2.42, 0, .122, 1.97, .233, steel, 4);
+      m.box(0, 2.42+s*.966, 0, 4.39, .116, .233, steel, 4);
+      m.box(0, 2.42+s*.878, 0, 4.37, .052, .20, reflector, 5);
+      for (const dy of [-.78, .78])
+        m.box(2.208*s, 2.42+dy, 0, .082, .082, .258, white, 4);
+      m.box(2.209*s, 2.42, 0, .13, .52, .254, amber, 5);
+    }
+    m.box(0, .39, 0, 1.78, .16, .238, rubber, 3);
+    m.box(0, 2.42, 0, 4.37, 1.86, .164, dark, 3);
+    for (const z of [-.104, .104]) {
+      for (const x of [-1.34, 0, 1.34]) {
+        for (const s of [-1, 1]) {
+          const y = 2.42 + s * .765;
+          const strip = (a, b, depth, color) => {
+            const corners = [[x+a,y,depth],[x+b,y,depth],
+              [x+b+.691,2.42,depth],[x+a+.691,2.42,depth]];
+            if (s*z > 0) corners.reverse();
+            m.quad(...corners, color, 5);
+          };
+          strip(-.705, .023, z, [1,.47,.012]);
+          strip(.023, .109, z, white);
         }
       }
     }
@@ -173,6 +300,11 @@ SeaRace.course = (() => {
         [y, r, c] = shell[i];
       m.ring(y0, y, r0, r, c, c === cyan ? 5 : 2);
     }
+    for (let i = 0; i < 4; i++) {
+      const a = i * TAU / 4;
+      m.box(Math.cos(a)*.133, .49, Math.sin(a)*.133, .066, .18, .066, steel, 4);
+    }
+    for (const y of [.65, 1.41, 2.24]) m.ring(y, y+.061, .092, .089, steel, 4);
     m.ring(0.46, 2.4, 0.064, 0.043, dark);
     m.ring(0.72, 2.21, 0.074, 0.064, [0.02, 0.94, 0.98], 5);
     m.ring(2.28, 2.46, 0.099, 0.063, white, 5);
@@ -236,7 +368,8 @@ SeaRace.course = (() => {
     const { transform } = SeaRace.math;
     const waveHeight = SeaRace.weather.height;
     const { t, weather, racers, countdown } = frame;
-    const w = weather.wave;
+    const w = frame.water ?? weather.wave;
+    const sample = {};
     const { markers, arch, start } = scene;
     const near = (p, r) => (p.x - camera.eye[0]) ** 2 + (p.z - camera.eye[2]) ** 2 < r * r;
     const target = racers[frame.passTarget];
@@ -268,33 +401,71 @@ SeaRace.course = (() => {
         });
       }
     }
-    for (const p of markers) {
+    for (let i = 0; i < markers.length; ++i) {
+      const p = markers[i];
       if (!near(p, 135)) continue;
-      const { x, z, side, yaw, rx, rz } = p;
-      const y = waveHeight(x, z, t, w);
+      const { side, yaw, rx, rz } = p;
+      const buoy = frame.buoys?.[i];
+      const { x, z } = buoy ?? p;
+      const floating = buoy?.floating && Number.isFinite(buoy.hullY);
+      if (!floating) {
+        if (frame.water) frame.water.sample(x, z, t, sample);
+        else SeaRace.water.defaultSample(x, z, t, w, sample);
+      }
+      const y = floating ? buoy.hullY : sample.height;
       list.push({
-        mesh: props.buoy,
+        mesh: props.buoy, waterline: y,
         model: transform(
           x,
           y - 0.05,
           z,
           0,
-          0.135 * Math.sin(x + t * 2) * w,
-          0.096 * Math.cos(t * 2 + z) * w,
+          floating ? buoy.bank : Math.atan(sample.dx),
+          floating ? buoy.trim : -Math.atan(sample.dz),
         ),
       });
       if (p.sign) {
         const angle = side === 1 ? yaw : yaw + Math.PI;
-        list.push({
-          mesh: props.sign,
-          model: transform(x + side * rx * 1.9, y * 0.31, z + side * rz * 1.9, angle),
-        });
+        // Filter short chop over the two feet. Project world slopes onto
+        // the sign's own axes, including signs facing the opposite way.
+        const sx = p.x + side * rx * 1.9, sz = p.z + side * rz * 1.9;
+        const c = Math.cos(angle), s = Math.sin(angle);
+        let rise = 0, bank = 0, trim = 0;
+        for (const foot of [-.72, .72]) {
+          const u = sx + foot*c, v = sz - foot*s;
+          if (frame.water) frame.water.sample(u, v, t, sample);
+          else SeaRace.water.defaultSample(u, v, t, w, sample);
+          rise += sample.height * .5;
+          bank += (sample.dx*c - sample.dz*s) * .5;
+          trim -= (sample.dx*s + sample.dz*c) * .5;
+        }
+        const response = frame.reduceMotion ? 0 : 1;
+        const roll = .25 * Math.tanh(4 * bank) * response;
+        const pitch = .19 * Math.tanh(4 * trim) * response;
+        list.push({ mesh: props.sign, waterline: rise,
+          model: transform(sx, rise, sz, angle, roll, pitch) });
+      }
+    }
+    const hazards = frame.track.hazards;
+    if (hazards && hazards.path === frame.track.path) {
+      for (const p of hazards.fixed) {
+        if (near(p, 200)) list.push({mesh:props[p.kind],model:transform(p.x,0,p.z,p.yaw)});
+      }
+      for (const q of frame.cargo ?? frame.water?.cargo ?? hazards.cargo) {
+        if (!near(q,140)) continue;
+        if (frame.water) frame.water.sample(q.x,q.z,t,sample);
+        else SeaRace.water.defaultSample(q.x,q.z,t,w,sample);
+        list.push({mesh:props.cargo,waterline:sample.height,model:transform(q.x,sample.height,q.z,0,
+          Math.atan(sample.dx),-Math.atan(sample.dz))});
       }
     }
     for (const ramp of frame.track.ramps || []) {
       if (!near(ramp, 198)) continue;
       const y = SeaRace.ramps.seaLevel(ramp, t, w);
-      list.push({ mesh: props.ramp, model: transform(ramp.x, y, ramp.z, ramp.yaw) });
+      const model = transform(ramp.x, y, ramp.z, ramp.yaw,
+        SeaRace.ramps.roll(ramp, t, frame.water), SeaRace.ramps.pitch(ramp, t, frame.water));
+      for (let k = 4; k < 7; k++) model[k] *= ramp.heightScale ?? 1;
+      list.push({ mesh: props.ramp, waterline: y - SeaRace.ramps.defaults.freeboard, model });
     }
     for (const gate of frame.gates || []) {
       const ahead = gate.distance - racers[frame.follow ?? 0].progress;
@@ -304,10 +475,13 @@ SeaRace.course = (() => {
         const d = s * SeaRace.challenges.halfWidth;
         const gx = x + d * rx,
           gz = z + d * rz;
-        const y = waveHeight(gx, gz, t, w);
+        if (frame.water) frame.water.sample(gx, gz, t, sample);
+        else SeaRace.water.defaultSample(gx, gz, t, w, sample);
+        const roll = Math.atan(-rx * sample.dx - rz * sample.dz);
+        const pitch = -Math.atan(rz * sample.dx - rx * sample.dz);
         list.push({
-          mesh: props.chargePylon,
-          model: transform(gx, y, gz, yaw, 0.07 * Math.cos(3 * t + s)),
+          mesh: props.chargePylon, waterline: sample.height,
+          model: transform(gx, sample.height, gz, yaw, roll, pitch),
         });
       }
       if (ahead > 1.3) {
@@ -320,6 +494,12 @@ SeaRace.course = (() => {
     }
   }
   return {
+    ...SeaRace.hazardMeshes,
+    routeKey,
+    limitExtent,
+    limitMap,
+    limitStrength,
+    limitLight,
     ramp: () => SeaRace.buildRamp(Builder),
     place,
     markers,

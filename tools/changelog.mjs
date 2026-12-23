@@ -17,7 +17,9 @@ if (mode === "--add") {
   validate(days, today);
 }
 const content = markdown(days);
+const version = days[0].sections[0].versions[0];
 if (mode === "--check") {
+  if (ctx.SeaRace.version !== version) throw Error("Версия в меню расходится с историей");
   if ((await readFile(file, "utf8")) !== content)
     throw Error("История в файле расходится с игрой. Запустите node tools/changelog.mjs");
   const instructions = await readFile(new URL("../AGENTS.md", import.meta.url), "utf8");
@@ -28,11 +30,12 @@ if (mode === "--check") {
   )
     throw Error("Проверьте правило обновления истории");
 } else {
-  if (mode === "--add" && source !== script(days)) await writeFile(feed, script(days));
+  const updated = script(days);
+  if (source !== updated) await writeFile(feed, updated);
   await writeFile(file, content);
 }
 console.log(
-  "changelog synchronized · дат",
+  "changelog synchronized · версия", version, "· дат",
   days.length,
   "· тем",
   days.reduce((n, day) => n + day.sections.length, 0),

@@ -1,0 +1,34 @@
+body:not(.reduced) .reduced-camera-hint {
+  display: none;
+}
+#settings-camera .range-setting {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 0;
+  padding-block: 9px 3px;
+}
+#settings-camera .range-setting input {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+#settings-camera .small {
+  margin: 0 0 8px;
+}
+#settings-camera .text-button {
+  margin-top: 8px;
+}
+@media (max-width: 580px) {
+  .settings-tabs button {
+    flex-direction: column;
+    font-size: clamp(11px, 3.2vw, 15px);
+    gap: 4px;
+  }
+}
+@media (max-height: 520px) {
+  #settings-camera .range-setting {
+    padding-block: 3px 0;
+  }
+  #settings-camera .text-button {
+    margin-top: 0;
+  }
+}

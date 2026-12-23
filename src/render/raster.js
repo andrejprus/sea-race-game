@@ -130,7 +130,7 @@ SeaRace.Raster = (() => {
   const white = [1, 1, 1];
 
   class Surface {
-    constructor(mesh, weather, coast = false, preview = false) {
+    constructor(mesh, weather, coast = false, preview = false, marine = false) {
       const { vertices: v, indices: f } = mesh;
       const n = v.length / 10;
       const xyz = new Float32Array(n * 3);
@@ -147,6 +147,19 @@ SeaRace.Raster = (() => {
         for (const id of new Set(ids)) this.skies.set(id, lighting(v, f, SeaRace.weather.presets[id]));
         this.select(weather, preview);
       } else this.shades = lighting(v, f, weather);
+      // Four bytes per face, only for the race environment. Keep normals
+      // separate from the shared palettes so the reflected sky can move.
+      if (marine) {
+        const normals = this.finish = new Int8Array(f.length/3*4);
+        for (let i=0, j=0; i<f.length; i+=3, j+=4) {
+          const k=f[i]*10, type=v[k+9];
+          if (type!==8 && type!==4 && type!==7 && type!==2) continue;
+          normals[j]=Math.round(127*v[k+3]);
+          normals[j+1]=Math.round(127*v[k+4]);
+          normals[j+2]=Math.round(127*v[k+5]);
+          normals[j+3]=type;
+        }
+      }
       this.matrix = mesh.matrix;
       if (this.monitors) this.indices = f;
       packGroups(this, xyz, f);
@@ -188,6 +201,8 @@ SeaRace.Raster = (() => {
         pixels = this.pixels;
       const q = this.projected;
       const map = screens && surface.monitors;
+      const finish = this.sky && surface.finish;
+      const sky = this.sky;
       const rx = 1 + Math.hypot(M[0], M[4], M[8]);
       const ry = 1 + Math.hypot(M[1], M[5], M[9]);
       const light = this.light?.tint || white;
@@ -245,6 +260,32 @@ SeaRace.Raster = (() => {
                 mix((rgb >>> 8) & 255, (to >>> 8) & 255, front.k) + 0.5,
                 mix((rgb >>> 16) & 255, (to >>> 16) & 255, front.k) + 0.5,
               );
+          }
+          // One reflection direction per visible triangle. The depth
+          // gradients above already give a projected view of each face.
+          const k = i/3*4;
+          if (finish && finish[k+3] && Math.abs(det)>.8) {
+            const nx=finish[k], ny=finish[k+1], nz=finish[k+2];
+            const x=(model[0]*nx+model[4]*ny+model[8]*nz)/127;
+            const y=(model[1]*nx+model[5]*ny+model[9]*nz)/127;
+            const z=(model[2]*nx+model[6]*ny+model[10]*nz)/127;
+            const a=(ax+bx+cx)*2/(3*W)-1, b=1-(ay+by+cy)*2/(3*H);
+            const u=sky.forward[0]+sky.right[0]*a+sky.up[0]*b;
+            const v=sky.forward[1]+sky.right[1]*a+sky.up[1]*b;
+            const w=sky.forward[2]+sky.right[2]*a+sky.up[2]*b;
+            const inv=1/Math.sqrt(u*u+v*v+w*w);
+            const dot=u*x+v*y+w*z;
+            const ry=(v-2*y*dot)*inv;
+            const rim=1-clamp(Math.abs(dot)*inv);
+            const type=finish[k+3];
+            const env=ry<-.07 ? sky.water : ry>.24 ? sky.zenith : sky.horizon;
+            const power=type===8 ? .41 : type===4 ? .33 : type===7 ? .17 : .047;
+            const gain=power+.32*rim*rim*rim;
+            const glint=clamp(22*((u-2*dot*x)*sky.sun[0]*inv+ry*sky.sun[1]+
+              (w-2*dot*z)*sky.sun[2]*inv-.955));
+            const spec=glint*glint*sky.power;
+            rgb=pack(mix(rgb&255,env[0],gain)+spec,
+              mix(rgb>>>8&255,env[1],gain)+spec,mix(rgb>>>16&255,env[2],gain)+spec);
           }
           const va = map ? f[i] * 10 : 0;
           const panel = map && map[va + 9] === 18;

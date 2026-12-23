@@ -12,6 +12,11 @@ SeaRace.Panels = (() => {
   const check = (key, label, on) =>
     `<label class="row"><span>${label}</span><input type="checkbox" class="switch" data-option="${key}" ${on ? "checked" : ""}></label>`;
   const credits = (amount) => `<span class="credits">${number(amount)} <span>CR</span></span>`;
+  function stuntResult({ stats }) {
+    if (!stats?.trickAttempts) return "";
+    const combo = stats.bestCombo > 1 ? ` · Комбо ×${stats.bestCombo}` : "";
+    return `<p class="build-caption">Трюки · ${number(stats.trickPoints)} очков${combo}</p>`;
+  }
   function board(rows, config, order = false) {
     return `<ol class="board">${rows
       .map((entry, i) => {
@@ -40,17 +45,55 @@ SeaRace.Panels = (() => {
   const level = (p) => pick("difficulty", p.settings.difficulty);
   function details(config) {
     const tr = SeaRace.tracks[config.index];
-    const w = SeaRace.weather.presets[config.weather];
+    const hydro=config.mode==="demo"&&SeaRace.waveLab.isHydro(config.waveCourse);
+    const front=hydro&&[0,38,40].includes(+config.waveCourse-SeaRace.waveLab.circuit);
+    const w = SeaRace.weather.presets[front?"fog":config.weather];
+    const conditions = SeaRace.forecast.variable(config)
+      ? ["clear", "rain", "storm", "clear"].map(id =>
+        `<i data-sky="${id}" role="img" aria-label="${SeaRace.weather.presets[id].name}">${SeaRace.Choices.weatherIcon(id, 17)}</i>`
+      ).join(" → ")
+      : `${w.name} · ${Math.round(w.wind)} м/с`;
     return `<div class="location">
-      <div><span class="eyebrow">${two(config.index + 1)} / 16</span>
-      <h3>${tr.name}</h3>
-      <p class="small">${w.name} · ${Math.round(w.wind)} м/с${config.reverse ? " · Реверс" : ""}</p>
-      <p class="small"><span id="routeLength"></span> · ${config.laps} ${config.laps === 1 ? "круг" : config.laps > 4 ? "кругов" : "круга"}</p></div>
+      <div><span class="eyebrow">${hydro?"Полигон · 40 зон":two(config.index + 1)+" / "+SeaRace.tracks.length}</span>
+      <h3>${hydro?"Гидрополигон":tr.name}</h3>
+      <p class="small">${conditions}${config.reverse ? " · Реверс" : ""}</p>
+      <p class="small route-distance">Круг · <b id="routeLength"></b></p>
+      ${config.laps > 1 ? `<p class="small route-distance">${config.laps} ${config.laps > 4 ? "кругов" : "круга"} · <b id="raceDistance"></b></p>` : ""}</div>
       <canvas id="route" width="310" height="236" aria-label="Маршрут"></canvas></div>`;
+  }
+  function experiment(c) {
+    const n=+c.waveCourse-SeaRace.waveLab.circuit;
+    if(n===0)return "Проедь все 40 зон за круг. На прямой после второго поворота разгоняйся, затем держи курс на девять трамплинов.";
+    if(n===16||n===17||n===18)return "Следи за осадкой и плавучестью с начала обратного отсчёта. Дай корпусу выровняться без газа.";
+    if(n===19)return "После сигнала гидроцикл упадёт в воду с высоты 2,3 м. Сравни силу удара и время восстановления.";
+    if(n===27)return "Старт с хода. Отпусти газ и проследи за переходом от глиссирования к плаванию.";
+    if(n>=29&&n<=37)return "Для контрольного прыжка держи полный газ от старта без турбо. Скорость и модель меняют место посадки.";
+    if(n===38)return "Каждые восемь секунд погода меняется от тумана до шторма и обратно.";
+    if(n===40)return "Пять соперников, смена погоды, течение и пересекающиеся следы. Следи за временем расчёта физики.";
+    return "На стартовой прямой работает выбранная зона. Остальной круг можно использовать для сравнения.";
   }
   function equipment(p) {
     return `<button class="row vehicle" data-action="garage">${icon("garage", 21)}
       <b>${vehicles[p.settings.vehicle].name}</b>${credits(p.balance)}${icon("right", 18)}</button>`;
+  }
+  function prizes(p, c) {
+    const first = p.racePrize(c, 1);
+    const limit = first.limited ? '<p class="warning">Итог ограничен максимальным балансом.</p>' : "";
+    if (c.mode === "trial")
+      return `<div class="row trial-prize"><span>Призовые</span>${credits(first.reward)}</div>${limit}`;
+    const places = racers.map((_, i) => {
+      const { reward } = i ? p.racePrize(c, i + 1) : first;
+      const amount = number(reward);
+      return `<li aria-label="${i + 1} место · ${amount} CR"><span>${i + 1}</span><bdi dir="ltr">${amount}</bdi></li>`;
+    });
+    const included = first.earned.map(g => `${g.title} +${number(g.reward)} CR`);
+    if (first.rebate) included.push(`Возврат +${number(first.rebate)} CR`);
+    const note = included.length ? `<p class="small">Уже учтено · ${included.join(" · ")}</p>` : "";
+    return `<section class="race-prizes">
+      <h3>${icon("trophy", 17)}Призовые за место <bdi dir="ltr">CR</bdi></h3>
+      <ol aria-label="Призовые за место в кредитах">${places.join("")}</ol>
+      ${limit || note}
+    </section>`;
   }
   function tasks(p, c, session) {
     if (c.mode === "trial" || c.mode === "demo" || c.mode === "knockout") return "";
@@ -71,7 +114,7 @@ SeaRace.Panels = (() => {
       return `<li class="row ${done ? "done" : ""}"><b>${read}</b>${done ? icon("check", 17) : credits(g.reward)}</li>`;
     });
     return `<section class="tasks"><button class="row" data-action="tasks" aria-expanded="false">
-      ${icon("trophy", 17)}<b>${label}</b>${count} / ${goals.length} ${icon("down", 15)}
+      ${icon("trophy", 17)}<b>${label}</b><bdi dir="ltr">${count} / ${goals.length}</bdi>${icon("down", 15)}
       </button><div hidden><ul>${rows.join("")}</ul><p class="small">Награда за каждое задание выдаётся один раз на финише. При попытке в другой гонке можно выполнить оставшиеся.</p></div></section>`;
   }
 
@@ -83,20 +126,20 @@ SeaRace.Panels = (() => {
       this.pager = new SeaRace.SheetScroll(app);
       this.pager.el = this.panel;
     }
-    render(screen) {
-      this.panel.className = ["single", "trial", "career", "result", "demo", "knockout"].includes(
-        screen,
-      )
-        ? "showcase"
-        : "centered";
+    render(screen, settingsTab) {
+      const showcase = ["single", "trial", "career", "result", "demo", "knockout"].includes(screen);
+      this.panel.className = screen === "pause" ? "pause-panel" : showcase ? "showcase" : "centered";
       this.panel.innerHTML = this[screen]();
+      if (screen === "settings" || screen === "updates") this.panel.classList.add("fullscreen-panel");
+      if (screen === "settings") SeaRace.Settings.bind(this.panel, settingsTab);
       if (screen === "apk") SeaRace.apk.bind(this.panel);
-      // Localize before measuring the sheet or indexing update text for search.
+      // Localize before measuring the sheet.
       SeaRace.i18n.refresh(this.panel);
       const gift = this.panel.querySelector(".ko-gift canvas");
       if (gift)
         gift.getContext("2d").drawImage(SeaRace.livery.champion(), 0, 0, gift.width, gift.height);
       const sheet = this.panel.querySelector(".sheet");
+      if (screen === "pause") sheet.focus({ preventScroll: true });
       if (["updates", "stats", "help"].includes(screen) || sheet?.matches(".ko-setup, .ko-result")) {
         sheet.classList.add("paged");
         sheet
@@ -106,7 +149,6 @@ SeaRace.Panels = (() => {
             '<button class="sheet-next" data-action="sheetPage" hidden></button>',
           );
         this.pager.watch(".sheet-main");
-        if (screen === "updates") SeaRace.updateSearch(sheet, this.pager);
       }
       this.panel.querySelectorAll('input[type="range"]').forEach(SeaRace.Choices.range);
       const route = byId("route");
@@ -114,6 +156,8 @@ SeaRace.Panels = (() => {
         const tr = this.app.preview.track;
         map(tr, route)();
         byId("routeLength").textContent = number(tr.length) + " м";
+        const total = byId("raceDistance");
+        if (total) total.textContent = number(this.app.preview.race.finishDistance) + " м";
       }
     }
     career() {
@@ -122,7 +166,8 @@ SeaRace.Panels = (() => {
       if (p.completed) return this.season();
       const index = results.length,
         cup = p.currentCup;
-      const stages = SeaRace.tracks.slice(4 * cup, 4 * cup + 4);
+      const { start, end } = SeaRace.calendar[cup];
+      const stages = SeaRace.tracks.slice(start, end);
       const tabs = cups
         .map(
           (name, i) =>
@@ -137,12 +182,14 @@ SeaRace.Panels = (() => {
           ${result ? `<span>${result.order.indexOf(0) + 1} место</span>` : active ? icon("flag", 19) : icon("lock", 17)}</li>`;
         })
         .join("");
-      const body = `<div class="cup-tabs">${tabs}</div>${details(p.stage())}<ol class="stages">${rows}</ol>
-       ${tasks(p, p.stage())}${level(p)}${equipment(p)}${notice(p)}`;
+      const stage = this.app.preview.config;
+      const body = `<div class="cup-tabs">${tabs}</div>${details(stage)}${level(p)}${prizes(p, stage)}
+       ${check("careerCycle", "Переменная погода", p.settings.careerCycle)}<ol class="stages">${rows}</ol>
+       ${tasks(p, stage)}${equipment(p)}${notice(p)}`;
       return frame(
         cups[cup],
         body,
-        `Сезон ${season} · Кубок ${cup + 1} из 4`,
+        `Сезон ${season} · Кубок ${cup + 1} из ${cups.length}`,
         actions("launch", "На старт", "flag", true) + sub("standings", "Таблица сезона", "stats"),
       );
     }
@@ -152,7 +199,7 @@ SeaRace.Panels = (() => {
       return frame(
         `${place} место в сезоне`,
         board(p.scores, p.configure({})) +
-          `<p>В следующем сезоне все 16 трасс меняют направление и погоду. Гараж и рекорды сохраняются.</p>`,
+          `<p>В следующем сезоне все ${SeaRace.tracks.length} трасс меняют направление и погоду. Гараж и рекорды сохраняются.</p>`,
         `Сезон ${p.data.season} завершён`,
         actions("season", "Новый сезон", "trophy", true) + sub("home", "В меню", "back"),
       );
@@ -161,10 +208,14 @@ SeaRace.Panels = (() => {
       const p = this.p;
       const cup = this.app.boardCup;
       const scores = cup === -1 ? p.scores : p.cupScores(cup);
-      const nav = `<div class="pager">${[-1, 0, 1, 2, 3].map((i) => `<button class="${cup === i ? "picked" : ""}" data-action="cup" data-value="${i}">${i === -1 ? "Сезон" : two(i + 1)}</button>`).join("")}</div>`;
-      const history = (cup === -1 ? p.data.results : p.data.results.slice(cup * 4, cup * 4 + 4)).map(
+      const nav = `<div class="pager cup-picker">${[-1, ...cups.keys()].map((i) =>
+        `<button class="${cup === i ? "picked" : ""}" data-action="cup" data-value="${i}"
+          aria-pressed="${cup === i}" aria-label="${i === -1 ? "Сезон" : two(i + 1) + " · " + cups[i]}">${i === -1 ? "Сезон" : two(i + 1)}</button>`
+      ).join("")}</div>`;
+      const { start, end } = SeaRace.calendar[cup] ?? { start: 0, end: SeaRace.tracks.length };
+      const history = p.data.results.slice(start, end).map(
         (r, i) => {
-          const track = SeaRace.tracks[(cup === -1 ? 0 : 4 * cup) + i];
+          const track = SeaRace.tracks[start + i];
           return `<li class="row"><b>${track.name}</b>${seconds(r.time)} · ${r.order.indexOf(0) + 1} место</li>`;
         },
       );
@@ -174,14 +225,13 @@ SeaRace.Panels = (() => {
           board(scores, p.configure({})) +
           `<p class="small">За места с первого по шестое начисляются 15, 12, 10, 8, 6 и 4 очка.</p>` +
           (history.length ? `<ol class="stages">${history.join("")}</ol>` : ""),
-        `Сезон ${p.data.season} · ${p.data.results.length} из 16`,
+        `Сезон ${p.data.season} · ${p.data.results.length} из ${SeaRace.tracks.length}`,
         actions("back", "Продолжить", "next", true),
       );
     }
     refreshKnockout() {
       const c = this.app.preview.config;
       c.period = this.p.data.knockout.options.period;
-      c.difficulty = this.p.settings.difficulty;
       ko.refreshRules(this.panel, this.p, c);
       const warning = this.panel.querySelector(".ko-setup .warning");
       if (warning.hidden === this.p.persistent) return;
@@ -204,7 +254,7 @@ SeaRace.Panels = (() => {
     }
     setup(trial) {
       const p = this.p,
-        c = this.app.config();
+        c = this.app.preview.config;
       const record = c.mode === "knockout" ? null : p.record(c);
       const selector = `<div class="pager route-picker"><button data-action="track" data-value="-1" aria-label="Предыдущая трасса">${icon("left")}</button>
         ${pick("index", c.index)}
@@ -212,10 +262,10 @@ SeaRace.Panels = (() => {
       if (c.mode === "knockout") {
         const body =
           selector +
+          level(p) +
           ko.settings(p, c) +
           SeaRace.ForecastSheet.trigger(c) +
           check("reverse", "Обратный маршрут", c.reverse) +
-          level(p) +
           equipment(p) +
           notice(p, true);
         return frame(
@@ -226,10 +276,15 @@ SeaRace.Panels = (() => {
           "ko-setup",
         );
       }
+      const hydro=c.mode==="demo"&&SeaRace.waveLab.isHydro(c.waveCourse);
       const course =
         selector +
         details(c) +
-        pick("weather", c.weather) +
+        (hydro ? "" : level(p)) +
+        (c.mode === "single" ? pick("laps", c.laps) : "") +
+        (c.mode === "demo" ? "" : prizes(p, c)) +
+        (hydro&&[0,38,40].includes(+c.waveCourse-SeaRace.waveLab.circuit)
+          ? '<p class="small">Переменная погода · интервал 8 с</p>' : pick("weather", SeaRace.forecast.variable(c) ? "dynamic" : c.weather)) +
         check("reverse", "Обратный маршрут", c.reverse);
       if (c.mode === "demo") {
         const prev = this.app.drives.get(c);
@@ -241,15 +296,20 @@ SeaRace.Panels = (() => {
         const info = `<p class="small build-caption">${build}Бесплатный круг с замерами по секторам. Без покупок и призовых.</p>`;
         return frame(
           "Тест-драйв",
-          course + compare + info,
+          pick("waveCourse",c.waveCourse || "0") +
+          (hydro ? '<p class="small">'+experiment(c)+'</p>'+check("waveDebug","Телеметрия и JSON (Y)",p.settings.waveDebug)
+            : +c.waveCourse ?  '<p class="small">'+
+            (+c.waveCourse===SeaRace.waveLab.firstHeight+SeaRace.waveLab.heights.length
+              ?"За круг высота волн вырастет от 0 до 5 м.":"Тестовый участок на стартовой прямой.")+
+            " Графики открываются клавишей Y или в настройках.</p>"
+            : pick("waveProfile",c.waveProfile || "weather")) + course + compare + info,
           vehicles[c.vehicle].name + " · " + number(spec.power) + " л. с.",
           actions("launch", "На старт", "flag", true),
         );
       }
       const body =
         course +
-        (trial ? check("ghost", "Призрак рекорда", p.settings.ghost) : pick("laps", c.laps)) +
-        level(p) +
+        (trial ? check("ghost", "Призрак рекорда", p.settings.ghost) : "") +
         tasks(p, c) +
         equipment(p) +
         `<p class="small">${record ? "Личный рекорд · " + seconds(record) : trial ? "Один круг без соперников. Побей своё лучшее время." : "Бирюзовые ворота пополняют турбо. Награды за задания входят в призовые."}</p>` +
@@ -286,7 +346,7 @@ SeaRace.Panels = (() => {
       return frame(
         vehicles[r.vehicle].name,
         (r.build ? `<p class="build-caption">Сборка «<bdi translate="no">${r.build}</bdi>»</p>` : "") +
-          stats +
+          stats + stuntResult(s) +
           SeaRace.DriveReview.trigger(s) +
           note +
           "<p class='small'>Пробный круг. Баланс и прогресс сохранены.</p>",
@@ -313,7 +373,7 @@ SeaRace.Panels = (() => {
         const main = actions("restart", "Ещё заезд", "replay", true);
         return frame(
           r.place === 1 ? "Победа!" : r.place + " место",
-          ko.finish(s, credits) + ko.recordButton(p) + equipment(p) + notice(p),
+          ko.finish(s, credits) + stuntResult(s) + ko.recordButton(p) + equipment(p) + notice(p),
           '<span class="ko-prefix">На вылет · </span>' + s.track.name,
           main +
             `<div class="link-row">${sub("knockout", "Трасса", "pin")}${sub("reel", "Повтор", "camera")}${sub("home", "В меню", "back")}</div>`,
@@ -335,12 +395,12 @@ SeaRace.Panels = (() => {
         ["Лучший круг", seconds(Math.min(...s.laps))],
         ["Макс. скорость", number(s.stats.topSpeed) + " км/ч"],
       ]);
-      body += tasks(p, c, s);
+      body += stuntResult(s) + tasks(p, c, s);
       if (career) {
         const lines =
           `<p>+${r.points} очков · ${r.totalPlace} место в сезоне</p>` +
           (r.cupFinished
-            ? `<p>Кубок «${cups[Math.floor(c.index / 4)]}» · ${r.cupPlace} место</p>`
+            ? `<p>Кубок «${cups[SeaRace.tracks[c.index].cup]}» · ${r.cupPlace} место</p>`
             : "") +
           (r.unlock
             ? `<p>${r.rebate ? `Возврат ${number(r.rebate)} CR за` : "Скидка 20% на"} стиль «${r.unlock.name}»</p>`
@@ -351,7 +411,7 @@ SeaRace.Panels = (() => {
           .order()
           .map(
             (b, i) =>
-              `<li class="${b.id ? "" : "me"}"><small>${i + 1}</small><i style="background:${paint(b.id, c)}"></i><b>${b.id ? b.name : "Вы"}</b><span>${b.finishTime ? seconds(b.finishTime) : "−" + number(c.laps * s.track.length - (b.returnAt ?? b.progress)) + " м"}</span></li>`,
+              `<li class="${b.id ? "" : "me"}"><small>${i + 1}</small><i style="background:${paint(b.id, c)}"></i><b>${b.id ? b.name : "Вы"}</b><span>${b.finishTime ? seconds(b.finishTime) : "−" + number(s.race.finishDistance - (b.returnAt ?? b.progress)) + " м"}</span></li>`,
           )
           .join("")}</ol>`;
       } else {
@@ -374,7 +434,7 @@ SeaRace.Panels = (() => {
       return frame(
         label,
         body,
-        `${s.track.name} · ${SeaRace.weather.presets[c.weather].name}`,
+        `${s.track.name} · ${SeaRace.forecast.variable(c) ? "Переменная погода" : SeaRace.weather.presets[c.weather].name}`,
         main +
           `<div class="link-row">${career ? sub("standings", "Зачёт", "stats") : sub(c.mode, "Маршрут", "pin")}${sub("reel", "Повтор", "camera")}${sub("home", "В меню", "back")}</div>`,
       );
@@ -382,45 +442,23 @@ SeaRace.Panels = (() => {
 
     pause() {
       const s = this.app.session;
-      const head = s.hinges.at(s.renderTime);
-      const glass =
-        head.position !== "none" && !head.flip
-          ? sub("visor", head.position === "up" ? "Опустить визор" : "Поднять визор", "helmet")
-          : "";
-      const chin =
-        head.type === "modular"
-          ? sub("jaw", head.flip ? "Закрыть модуляр" : "Открыть модуляр", "helmet")
-          : "";
-      return frame(
-        "Пауза",
-        `<p class="small">${s.race.knockout ? ko.pause(s) : `Круг ${s.player.lap} из ${s.config.laps} · ${seconds(s.race.time)}`}</p>${tasks(this.p, s.config, s)}
-      ${glass || chin ? `<div class="link-row">${glass}${chin}</div>` : ""}
-      <div class="actions">${actions("resume", "Продолжить", "play", true)}${actions("reel", "Повтор и фото", "camera")}${actions("restart", "Начать заново", "replay")}
-      ${actions("settings", "Настройки", "settings")}${actions("help", "Управление", "keys")}${s.demo ? actions("bench", "В гараж", "garage") : actions("home", "В меню", "back")}</div>`,
-        s.track.name,
-        "",
-        "compact",
-      );
+      return SeaRace.pauseView.render(s, tasks(this.p, s.config, s));
     }
     settings() {
-      const p = this.p,
-        s = p.settings;
-      const body = `${pick("language", s.language)}
-        <h3>Изображение</h3>${pick("quality", s.quality)}
-        ${pick("camera", s.camera)}
-        ${check("reduced", "Меньше движения", s.reduced)}${check("fps", "Показывать FPS", s.fps)}
-        <h3>Звук</h3>${check("sound", "Звуки игры", s.sound)}${check("music", "Музыка", s.music)}
-        <label class="row loudness"><span>Громкость</span><output>${Math.round(100 * s.volume)}%</output><input type="range" min="0" max="100" step="1" value="${Math.round(100 * s.volume)}" data-option="volume"></label>
-        <h3>Гонка</h3>${!this.app.session ? level(p) : ""}${check("ghost", "Призрак рекорда", s.ghost)}
-        <p class="small">${this.app.renderer?.name || "Режим графики выбирается при первом заезде"}</p>${notice(p)}`;
-      return frame("Настройки", body, "", actions("back", "Готово", "check", true));
+      return SeaRace.Settings.render(this.app, check, pick, notice(this.p));
     }
     help() {
       const keys = [
         ["Газ", "W / ↑", "RT"],
+        ["Волны и плавучесть", "Y", ""],
+        ["Телеметрия разгона", "G", ""],
         ["Тормоз и задний ход", "S / ↓", "LT"],
+        ["Руль и повороты", "U", ""],
         ["Руль", "A D / ← →", "Стик"],
         ["Прыжок", "Пробел", "A"],
+        ["Инерция и силы", "I", ""],
+        ["Трюки в воздухе", "1–9", ""],
+        ["Центр масс", "B", ""],
         ["Турбо", "Shift", "RB"],
         ["Вернуться", "X / Q", "X"],
         ["Камера", "C", "Y"],
@@ -440,15 +478,28 @@ SeaRace.Panels = (() => {
         .join("");
       return frame(
         "Управление",
-        `<p>Держи газ и проходи между оранжевыми буями. Начинай поворот до стрелки. Чтобы сорвать корму, поверни и коротко нажми тормоз. Выравнивай курс встречным рулём.</p>
+        `<div class="touch-help">
+          <h3>Управление двумя пальцами</h3>
+          <p>Слева — руль, справа — газ и тормоз. Над ними — прыжок и турбо с индикатором заряда.</p>
+          <p>Нажми на газ для полного разгона. Чтобы уменьшить тягу, потяни палец вниз. Верни его вверх, чтобы прибавить газ.</p>
+          <p>Для мягкого торможения потяни палец вниз от тормоза. При одновременном нажатии газа и тормоза действует тормоз.</p>
+          <p>Веди палец между стрелками, чтобы менять направление. Проведи с газа на молнию и удерживай для турбо. Газ останется нажатым.</p>
+        </div>
+        <p>Держи газ и проходи между оранжевыми буями. Начинай поворот до стрелки. Чтобы сорвать корму, поверни и коротко нажми тормоз. Выравнивай курс встречным рулём.</p>
         <p>Под тягой водомёт быстрее разворачивает нос. После остановки отпусти тормоз и нажми снова, чтобы сдать назад. Угол заноса показан над спидометром.</p>
         <p>На трамплин заходи прямо. В полёте струя не толкает корпус. Перед касанием выровняй нос по направлению движения, чтобы сохранить скорость.</p>
+        <p>В полёте газ поднимает нос, тормоз опускает его, руль меняет крен и курс. «Стабилизация» в настройках меняет силу помощи. Для ручной проверки развесовки включи «Центр масс» и выбери показания.</p>
+        <p>В полёте удерживай 1 для сальто вперёд, 2 для сальто назад, 3 для бочки. Клавиши 4, 5 и 6 задают поворот на 180°, 360° и 720°. Чем больше оборотов, тем выше нужен прыжок.</p>
+        <p>На телефоне веди палец от прыжка вверх для сальто вперёд, по диагонали вправо вверх для сальто назад или влево вверх для бочки. Потяни влево до отметки 180°, 360° или 720° и удерживай.</p>
+        <p>7 — Superman, 8 — No Hands, 9 — One Hand. Веди палец от прыжка влево вниз или зажми позу над рулём вторым пальцем. Для комбо добавь позу к вращению или удерживай две цифры вращения. Гидроцикл выполнит обороты по очереди.</p>
+        <p>Подсвеченные цифры показывают, что ещё успеешь начать. Удерживай команду до галочки. Газ ускоряет вращение, тормоз замедляет. После отпускания корпус крутится по инерции. Пилот сам возвращает руки и ноги перед водой.</p>
+        <p>Выровняй корпус по волне и курсу. После 180° заходи кормой вперёд. Чистая посадка даёт очки и 8% турбо, каждый следующий трюк в комбо добавляет 4% до 24%. За незавершённый трюк теряешь 100 очков и 8% турбо. Поздняя команда без старта не штрафуется.</p>
         <p>Занос заряжает турбо. На прямой удерживай газ вместе с ускорителем. Для прыжка разгонись до 19 км/ч.</p>
         <p>За оранжевыми буями есть ещё 30 м воды с каждой стороны. Вернись по стрелке или нажми «На трассу». Круг засчитывается под аркой. Если срезать поворот далеко изнутри, вернись к отмеченной точке.</p>
-        <p>Проходи между бирюзовыми стойками с молнией, чтобы пополнить турбо на 27%. Чистый круг засчитывается без контактов, выезда за буи и возврата на трассу. В заезде на время действует только обычная зарядка.</p>
+        <p>Проходи между бирюзовыми стойками с молнией, чтобы пополнить турбо на 27%. Чистый круг засчитывается без контактов, выезда за буи и возврата на трассу. В заезде на время ворот нет. Трюки пополняют турбо во всех режимах.</p>
         <p>Нажми V, чтобы остановиться и посмотреть последние 20 секунд. Вращай камеру мышью или пальцем. «Снимок» сохраняет PNG без интерфейса.</p>
         <p>В гонке «На вылет» последний выбывает по сигналу таймера. Если ты на последнем месте, обгони отмеченного соперника. «Запас» показывает расстояние до последнего. Для победы продержись пять раундов.</p>
-        <p>Под мини-картой в гонке на вылет видна скорость ветра. Бирюзовая стрелка показывает, куда он дует на карте. Порывы ветра могут сносить гидроцикл в сторону.</p>
+        <p>Стрелка под мини-картой показывает, куда дует ветер. При порыве она становится золотой. Голубая стрелка показывает сильное течение. Оно сносит гидроцикл даже без газа.</p>
         <p>В таблице повторов видны выбывший гонщик и разрыв между двумя последними на момент сигнала. Нажми на строку раунда, чтобы увидеть его последние пять секунд. Выбери камеру по имени гонщика. Кнопка с текущим отрывом остановит запись на последней смене мест двух последних гонщиков. Если они не менялись местами, увидишь момент с наименьшим разрывом.</p>
         <p>В тюнинге открой «Сборки». Сохрани примерку под своим названием или сравни её с установленными деталями. За примерку и тест-драйв кредиты не списываются.</p>
         <p>В «Наклейках» выбери слой и нажми «Разместить на корпусе». Двигай рисунок одним пальцем, меняй размер и угол двумя. Стрелки на клавиатуре и колесо мыши тоже работают. Для сохранения нажми «Готово», затем «Применить».</p>
@@ -497,9 +548,9 @@ SeaRace.Panels = (() => {
           });
           const topics = sections
             .map(
-              ({ title, changes }) => `<section>
+              ({ title, changes, versions }) => `<section>
               <h3>${title}</h3>
-              <ul>${changes.map((change) => `<li>${change}</li>`).join("")}</ul>
+              <ul>${changes.map((change, j) => `<li><bdi dir="ltr">${versions[j]}</bdi><span>${change}</span></li>`).join("")}</ul>
             </section>`,
             )
             .join("");
@@ -510,9 +561,9 @@ SeaRace.Panels = (() => {
       return frame(
         "Обновления",
         `<div class="changes">${entries}</div>`,
-        "История игры",
-        actions("back", "В меню", "back", true),
-        "wide updates",
+        `<span>Версия игры</span> <bdi dir="ltr">${SeaRace.version}</bdi>`,
+        "",
+        "updates",
       );
     }
   }

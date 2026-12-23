@@ -9,29 +9,37 @@ SeaRace.ImpactWaves = (() => {
     static capacity = 24;
     constructor() {
       this.hits = [];
+      this.pool = [];
     }
     trim(t) {
-      while (this.hits.length && t - this.hits[0].t > life) this.hits.shift();
+      while (this.hits.length && t - this.hits[0].t > life) this.pool.push(this.hits.shift());
     }
-    record(b, t, surface) {
-      if (this.hits.length === ImpactWaves.capacity) this.hits.shift();
+    record(b, t, surface, spray = 1) {
+      if (this.hits.length === ImpactWaves.capacity) this.pool.push(this.hits.shift());
       const fx = Math.sin(b.yaw),
         fz = Math.cos(b.yaw);
       const slide = clamp((-b.vx * fz + b.vz * fx) / 11, -1, 1);
       const roll = clamp((b.bank || 0) * 1.3, -0.56, 0.56);
-      const bias = clamp(0.65 * slide + 0.49 * roll, -0.65, 0.65);
-      const hit = {
-        x: b.x,
-        z: b.z,
-        t,
-        surface,
-        fx,
-        fz,
-        bias,
-        vx: b.vx,
-        vz: b.vz,
-        force: clamp(b.impact),
-      };
+      const m = b.body ?? b.railState;
+      const rail = (m?.starboardWet || 0) - (m?.portWet || 0);
+      const bias = clamp(.65 * slide + .49 * roll + .41 * rail, -.65, .65);
+      const hit = this.pool.pop() ?? {};
+      hit.x = b.entry?.x ?? b.x;
+      hit.z = b.entry?.z ?? b.z;
+      hit.t = t;
+      hit.surface = surface;
+      hit.spray = spray;
+      hit.fx = fx;
+      hit.fz = fz;
+      hit.bias = bias;
+      hit.vx = b.vx;
+      hit.vz = b.vz;
+      hit.force = clamp(b.impact);
+      hit.nx = b.surface?.nx ?? 0;
+      hit.nz = b.surface?.nz ?? 0;
+      hit.currentX = b.surface?.currentX ?? 0;
+      hit.currentZ = b.surface?.currentZ ?? 0;
+      hit.speed = b.landingSpeed ?? 0;
       this.hits.push(hit);
       return hit;
     }
@@ -42,10 +50,12 @@ SeaRace.ImpactWaves = (() => {
         const age = t - b.t;
         if (age < 0 || age > life) continue;
         const carry = 0.11 * (1 - Math.exp(-4.1 * age));
-        const radius = 0.56 + (2.18 + 2.32 * b.force) * age + 0.64 * (1 - Math.exp(-7 * age));
+        const radius = b.speed ? .35 + b.speed * age
+          : .56 + (2.18 + 2.32 * b.force) * age + .64 * (1 - Math.exp(-7 * age));
         const length = 1 + 1.54 * Math.exp(-2.53 * age);
         const intensity = (0.23 + 0.98 * b.force) * (1 - age / life) ** 1.62 * clamp(age / 0.06);
-        draw(b, b.x + b.vx * carry, b.z + b.vz * carry, age, radius, length, intensity);
+        draw(b, b.x + b.vx * carry + b.currentX * age, b.z + b.vz * carry + b.currentZ * age,
+          age, radius, length, intensity);
       }
     }
     paint(t, ribbon, count, emit) {
@@ -96,16 +106,16 @@ SeaRace.ImpactWaves = (() => {
     // Each column follows a separate trajectory, from a churning foot on
     // the local surface to the falling edge of a torn sheet. Two open fans
     // leave the view of the pilot and course clear down the centre.
-    sheets(mesh, t, weather, rows, columns, capacity) {
+    sheets(mesh, t, weather, rows, columns, capacity, water) {
       const vertices = mesh.vertices;
       for (let k = this.hits.length - 1; k >= 0 && mesh.count + 2 <= capacity; k--) {
         const hit = this.hits[k],
           age = t - hit.t;
         const duration = 0.396 + 0.307 * hit.force;
-        if (age <= 0.001 || age >= duration) continue;
+        if (!hit.spray || age <= 0.001 || age >= duration) continue;
         const drag = (1 - Math.exp(-1.72 * age)) / 1.72;
         const phase = age / duration;
-        const alpha = clamp(age * 25) * clamp((1 - phase) * 2.29);
+        const alpha = hit.spray * clamp(age * 25) * clamp((1 - phase) * 2.29);
         const windX = weather.windX * (age - drag) * 0.37,
           windZ = weather.windZ * (age - drag) * 0.37;
         for (const side of [-1, 1]) {
@@ -131,7 +141,7 @@ SeaRace.ImpactWaves = (() => {
               x - hit.fz * side * root,
               z + hit.fx * side * root,
               t,
-              weather.wave,
+              water ?? weather.wave,
             );
             for (let i = 0; i <= rows; i++) {
               const v = i / rows;

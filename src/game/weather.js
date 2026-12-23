@@ -1,7 +1,7 @@
 "use strict";
 
 SeaRace.weather = (() => {
-  const { normalize, mix } = SeaRace.math;
+  const { normalize, mix, clamp, random } = SeaRace.math;
   // The same conditions drive sky colour, swells, wind force, particles and engine audio.
   // Palettes are in display space, in horizon/zenith/cloud/sunlight/deep/shallow order.
   const day = ["b3e4fc", "0b64be", "fffaf0", "fff0d6", "01366a", "05cdbe"];
@@ -40,6 +40,7 @@ SeaRace.weather = (() => {
     },
     rain: {
       name: "Ливень",
+      current: 1.15,
       wave: 1.31,
       wind: 9,
       angle: 2.6,
@@ -61,6 +62,7 @@ SeaRace.weather = (() => {
     },
     wind: {
       name: "Сильный ветер",
+      current: 1.95,
       wave: 1.53,
       wind: 15,
       angle: 1.8,
@@ -81,6 +83,7 @@ SeaRace.weather = (() => {
     },
     storm: {
       name: "Гроза",
+      current: 2.65,
       wave: 1.75,
       wind: 16,
       angle: -1.07,
@@ -136,19 +139,45 @@ SeaRace.weather = (() => {
     preset.palette = preset.palette.map(color);
   }
 
-  function at(id, seconds) {
-    const p = presets[id] || presets.clear;
-    const wind = p.wind * (0.92 + 0.12 * Math.sin(seconds * 0.52) + 0.085 * Math.cos(seconds * 1.07));
-    const angle = p.angle + 0.17 * Math.sin(seconds * 0.19);
+  // Address each gust by race time. Seeking or dropping a render frame
+  // must never advance a random stream shared with the physics solver.
+  function at(id, seconds, seed) {
+    return sample(presets[id] || presets.clear, seconds, seed);
+  }
+  function sample(p, seconds, seed = 7301) {
+    const t = Math.max(0, seconds);
+    const slot = Math.floor(t / 8);
+    const rng = random(seed ^ Math.imul(slot + 1, 0x9e3779b1));
+    const duration = 1.8 + 1.65 * rng();
+    const start = 0.6 + (7 - duration) * rng();
+    const age = clamp((t - slot * 8 - start) / duration);
+    const pulse = 4 * age * (1 - age);
+    const gust = pulse * pulse * (0.48 + 0.52 * rng());
+    const swell = Math.sin(t * 0.23) * 0.65 + Math.sin(t * 0.41) * 0.35;
+    const mean = p.angle + 0.26 * Math.sin(t * 0.19) + 0.12 * Math.sin(t * 0.37);
+    const angle = mean + gust * (rng() - 0.5) * 0.78;
+    const wind = p.wind * (0.94 + 0.12 * Math.sin(t * 0.52) + 0.065 * Math.cos(t * 1.07) + 0.52 * gust);
+    // Sustained winds set up a slower surface stream. Ease it in after
+    // the start so the grid stays moored throughout the countdown.
+    const u = clamp(t / 7);
+    const flow = (p.current || 0) * (1 + 0.19 * swell) * u * u * (3 - 2 * u);
+    const shower = clamp(0.87 + 0.16 * swell + 0.16 * gust, 0, 1);
     const flashTime = (seconds + 3.1) % 12.7;
     // Low-frequency, soft flashes keep the course readable in storms.
-    const lightning = p.storm ? Math.exp(-flashTime * 4.8) * 0.45 : 0;
+    const lightning = p.flashAt != null
+      ? 0.4 * Math.exp(-(((t - p.flashAt) / 0.18) ** 2))
+      : p.storm ? Math.exp(-flashTime * 4.8) * 0.45 : 0;
     return {
       ...p,
       lightning,
+      gust,
       windX: Math.sin(angle) * wind,
       windZ: Math.cos(angle) * wind,
-      wave: p.wave * (1 + 0.043 * Math.sin(seconds * 0.33)),
+      streamX: Math.sin(mean) * flow,
+      streamZ: Math.cos(mean) * flow,
+      rain: (p.rain || 0) * shower,
+      fog: p.rain ? p.fog * (0.6 + 0.4 * shower) : p.fog,
+      wave: p.wave * (1 + 0.13 * swell + 0.14 * gust),
     };
   }
 
@@ -170,27 +199,16 @@ SeaRace.weather = (() => {
     return rotation[(i + (season - 1) * 3) % rotation.length];
   }
 
-  // Shared wave spectrum: spatial frequencies, angular speed and amplitude.
-  // The vertex shader is built from this table, so buoys and hulls follow its surface.
-  const swell = [
-    [0.217, 0.121, 1.52, 0.31],
-    [-0.086, 0.337, -1.82, 0.212],
-    [0.5, -0.226, 2.25, 0.115],
-    [0.72, 0.39, -2.86, 0.062],
-    [-0.56, 1.42, 3.8, 0.036],
-    [1.73, 1.08, -4.39, 0.022],
-  ];
-  function height(x, z, t, wave) {
-    let h = 0;
-    for (const [kx, kz, speed, amplitude] of swell) {
-      const s = Math.sin(kx * x + kz * z + speed * t);
-      h += amplitude * (s + 0.19 * (s * s - 0.5));
-    }
-    return h * wave;
+  // Menus and legacy ghosts pass a numeric sea state. Live geometry
+  // passes its race provider, including local packets and shallow zones.
+  const scratch = {};
+  function height(x,z,t,wave) {
+    return SeaRace.water.defaultSample(x,z,t,wave,scratch).height;
   }
 
   // Average the surface under the keel so that short ripples don't shake the rider.
   function waterline(b, t, wave) {
+    if (b.water?.ready) wave = b.water;
     const fx = Math.sin(b.yaw),
       fz = Math.cos(b.yaw);
     const sample = (along, across) =>
@@ -220,9 +238,99 @@ SeaRace.weather = (() => {
       roll: bank * 0.64 * (1 - blend) * (1 - free) + b.lean * 0.44,
     };
   }
-  function pose(b, t, wave) {
+  function pose(b, t, wave, out = {}) {
+    if (b.water?.ready) wave = b.water;
     if (b.hullY == null) return waterline(b, t, wave);
-    return { y: b.hullY, pitch: b.trim, roll: b.bank, surface: height(b.x, b.z, t, wave) };
+    const vibration = (b.motorShake || 0) * (b.drive?.hull_vibration ?? 0);
+    out.y = b.hullY + vibration;
+    out.pitch = b.trim;
+    out.roll = b.bank;
+    out.surface = height(b.x,b.z,t,wave);
+    return out;
   }
-  return { presets, at, seasonal, swell, height, waterline, pose };
+
+  function sprayRise(b) {
+    return b.sprayRise ?? clamp((b.acceleration || 0) / (b.drive?.acceleration_scale ?? 7));
+  }
+
+  // Sample the water at the two chines. A short wave that meets the bow
+  // before the stern lifts the spray locally, even with a level rider.
+  function contact(b, t, wave, previous, out = {}) {
+    if (b.water?.ready) wave = b.water;
+    const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw);
+    const poseNow = pose(b, t, wave, out.pose);
+    const spray = b.cornerSpray || 0;
+    const slide = clamp(b.slip / 10, -1, 1);
+    const patch = b.body ?? b.patch;
+    const arm = patch?.arm ?? 1.04;
+    const rail = patch?.rail ?? 0.5;
+    const keel = patch?.keel ?? 0.19;
+    // Same vertical projection as motion.afloat. Motor vibration only
+    // moves the model and must not pump water out of a dry hull.
+    const roll = Math.sin(poseNow.roll), upright = Math.cos(poseNow.roll);
+    const pitch = upright * Math.sin(poseNow.pitch);
+    const bottom = (b.hullY ?? poseNow.y) - keel * upright * Math.cos(poseNow.pitch);
+    const radius = 1.13 * rail * upright;
+    const levels = patch?.levels ?? b.waterLevels;
+    const elapsed = previous ? t - previous.t : 0;
+    function chine(side, last, result = {}) {
+      // Reuse buoyancy samples, including the wake of nearby racers.
+      const k = side < 0 ? 0 : 1;
+      const x = b.x - fz * side * rail, z = b.z + fx * side * rail;
+      const bow = levels?.[k] ?? height(x + fx * arm, z + fz * arm, t, wave);
+      const stern = levels?.[k + 2] ?? height(x - fx * arm, z - fz * arm, t, wave);
+      const base = side * rail * roll - bottom;
+      const depth = 0.5 * (Math.max(0, bow + base + arm * pitch) +
+        Math.max(0, stern + base - arm * pitch));
+      const closing = elapsed > 0 && elapsed < 0.05 ? (depth - last.depth) / elapsed : 0;
+      const impact = clamp(closing / 4, -0.5, 1);
+      const wet = clamp(0.58 + depth * 3.8 + 0.31 * impact, 0.22, 1.42);
+      // Crossflow is caught by the outer rail even when the rider banks
+      // towards the inside. Keep that source separate from static immersion.
+      const outward = Math.max(0, side * slide);
+      const load = wet * (1 - 0.54 * Math.max(0, -side * slide)) + (0.94 + .38 * spray) * outward;
+      result.bow = bow;
+      result.stern = stern;
+      result.depth = depth;
+      result.load = load;
+      return result;
+    }
+    const port = chine(-1, previous?.port, out.port);
+    const starboard = chine(1, previous?.starboard, out.starboard);
+    const speed = b.flowSpeed ?? b.speed;
+    // A wave can leave the entire hull dry for a few ticks without a
+    // jump event. Fade the sources through the last 2 cm of immersion.
+    const wet = clamp((port.depth + starboard.depth) / 0.04);
+    const flow = Math.max(0, speed - 1.6);
+    const power = wet * (SeaRace.speed?.response(b, "water_spray_speed_curve", flow) ?? Math.min(1.3, flow / 25));
+    const wake = SeaRace.speed?.response(b, "wake_intensity_curve", speed) ?? 1;
+    const drive = b.fallen ? 0 : b.jetOutput ?? (b.jet ?? 1) * (1 - (b.bucket || 0));
+    const rise = sprayRise(b);
+    const plane = b.planing || 0;
+    const braking = wet * (b.brakeSpray || 0);
+    const surge = wet * drive * (.08 + .18 * rise + .36 * plane * (1 - plane));
+    const direction = Math.hypot(b.vx, b.vz);
+    out.t = t;
+    out.x = b.x;
+    out.z = b.z;
+    out.fx = fx;
+    out.fz = fz;
+    out.arm = arm;
+    out.radius = radius;
+    out.port = port;
+    out.starboard = starboard;
+    out.slide = slide;
+    out.drive = drive;
+    out.wake = wake;
+    out.braking = braking;
+    out.vx = b.vx;
+    out.vz = b.vz;
+    out.pose = poseNow;
+    out.tx = direction > .1 ? b.vx / direction : fx;
+    out.tz = direction > .1 ? b.vz / direction : fz;
+    out.power = power * (.56 + .23 * spray + .22 * (port.load + starboard.load)) +
+      wet * (.33 * b.impact + .22 * (b.brakeBow || 0)) + surge + .28 * braking;
+    return out;
+  }
+  return { presets, at, sample, seasonal, height, waterline, pose, sprayRise, contact };
 })();

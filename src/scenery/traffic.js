@@ -173,6 +173,20 @@
         }
       }
     }
+    // Racers see the hull broadside. Add a rubbing strip under the rail,
+    // a line of scuppers and paired navigation lights.
+    for (const sign of sides) {
+      const shell = m.at(0,0,0,sign*Math.PI/2);
+      const w = beam*.499;
+      const n = Math.ceil(length/3);
+      for (let j=0; j<n; j++) {
+        const x = (j/(n-1)-.5)*length*.41 + sign*length*.04;
+        const port = shell.at(x,.64*deck,w);
+        port.quad([-.16,-.058,0],[.16,-.058,0],[.16,.058,0],[-.16,.058,0],rubber,M.fabric);
+      }
+      shell.box(sign*.043*length,.89*deck,w,.618*length,.041,.046,steel,M.metal);
+      m.box(sign*beam*.48,deck+.099,.124*length,.15,.186,.39,sign>0?0xff4319:0x25eb98,M.light);
+    }
     const deckEdge = edges.at(-1);
     m.cap(
       deckEdge.map(([x, y, z]) => [x, y, z, teak]),
@@ -793,7 +807,10 @@
             const origin = frame.at(bank * (clearance + offset), 0, 0, spec.direction < 0 ? PI : 0);
             if (!world.available(origin, area, 1.025)) continue;
             if (clearance + offset + area > 80 + runoff && !inside(world, origin)) continue;
-            world.occupy(origin, area, 1);
+            // The later vegetation pass projects branches past the nominal
+            // bank radius. Reserve clearance for that overhang as well as
+            // the entire swept disk of the vessel and its foam trail.
+            world.occupy(origin, area, 1.09);
             return {
               origin,
               length,
@@ -817,17 +834,13 @@
     // callbacks are time samples of one route, so replay can seek freely.
     const head = (t) => rate * (t - arrival) + 0.057 * sin(0.42 * t + phase);
     const ship = world.move(origin, (t) => {
-      const a = head(t),
-        swell = (1.017 + power * 0.77) * t + phase;
-      const heave = (0.057 + power * 0.087) * sin(swell) + 0.017 * cos(1.69 * swell);
-      const pitch = (0.005 + 0.031 * power) * cos(swell * 0.87) - 0.009 * power;
-      const roll = (0.008 + power * 0.052) * sin(swell * 1.3) + (turn * speed * speed) / (radius * 83);
-      return [-turn * radius * cos(a), heave, radius * sin(a), turn * a, pitch, roll];
-    });
+      const a = head(t);
+      return [-turn*radius*cos(a),0,radius*sin(a),turn*a,-.009*power,turn*speed*speed/(radius*83)];
+    }, {length,beam:route.beam,draft:length*.06});
     const wake = world.move(origin, (t) => {
       const a = head(t);
-      return [-turn * radius * cos(a), 0.023 * sin(2.94 * t + phase), radius * sin(a), turn * a];
-    });
+      return [-turn * radius * cos(a), 0, radius * sin(a), turn * a];
+    },{foam:true});
     return { ship, wake };
   }
 
@@ -838,14 +851,7 @@
     const tone = world.track.index % routes.length;
     const berth = world.berths?.[0];
     if (berth) {
-      const anchored = world.move(berth, (t) => [
-        0,
-        0.048 * sin(1.136 * t) + 0.012 * sin(0.67 * t),
-        0,
-        0,
-        0.00143 * sin(0.718 * t),
-        0.00381 * cos(0.892 * t),
-      ]);
+      const anchored = world.move(berth, () => [0,0,0], {length:50,beam:10.16,draft:3});
       liner(anchored, routes[tone], random, true);
       moorings(berth);
     }

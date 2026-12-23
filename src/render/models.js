@@ -28,8 +28,9 @@ SeaRace.Models = (() => {
     reset() {
       this.braid?.reset();
     }
-    load(id, rider, gear, jersey, fit) {
+    load(id, rider, gear, jersey, fit, detached) {
       const key =
+        (detached ? "fall-" : "") +
         [id, Number(rider), gear?.suit, gear?.helmet, gear?.visor, gear?.gloves, gear?.boots ?? 0].join(
           "-",
         ) +
@@ -41,7 +42,7 @@ SeaRace.Models = (() => {
         this.cache.set(key, model);
         return model;
       }
-      const craft = SeaRace.createCraft(id % 3, rider, jersey, fit ? gear : null);
+      const craft = SeaRace.createCraft(id % 3, rider, jersey, fit ? gear : null, true, detached);
       const parts = !fit && rider && gear ? SeaRace.dress(craft.parts, gear, jersey) : craft.parts;
       const skin = craft.skin;
       if (id > 2) parts[0] = SeaRace.familyShape(id, parts[0]);
@@ -171,17 +172,18 @@ SeaRace.Models = (() => {
       const number = SeaRace.fleet.jerseyNumber(b.id, frame);
       const gear = own && rider ? frame.gear : null;
       const fit = gear ? (frame.helmetFit ?? SeaRace.wardrobe.factory(gear.helmet, gear.visor)) : null;
-      const model = this.load(id, rider, gear, number, fit);
+      const model = this.load(id, rider, gear, number, fit, SeaRace.createCraft.separateParts(b));
       const { y, roll, pitch } = garage
         ? { y: 0.65, roll: 0, pitch: 0 }
-        : SeaRace.weather.pose(b, frame.t, frame.weather.wave);
+        : SeaRace.weather.pose(b, frame.t, frame.water ?? frame.weather.wave);
       const base = garage ? transform(0, y, 0) : transform(b.x, y, b.z, b.yaw, roll, pitch);
+      const riderBase = SeaRace.createCraft.riderFrame(b, base);
       const poses = model.pose(b, frame.t);
       const list = model.meshes.map((mesh, i) => ({
         mesh,
-        model: multiply(base, poses[i]),
+        model: multiply(i < 2 ? base : riderBase, poses[i]),
         paint,
-        region: custom ? regions[i] : 0,
+        region: custom ? (regions[i] ?? 3) : 0,
       }));
       for (const mesh of [model.kit, own && this.extras]) {
         if (mesh) list.push({ mesh, model: base, paint, region: custom ? 5 : 0 });
@@ -190,7 +192,7 @@ SeaRace.Models = (() => {
         const data = model.skin.update(poses);
         if (!model.skinMesh) model.skinMesh = new Mesh(this.gl, data, undefined, true);
         else model.skinMesh.update(data.vertices, data.vertices.length / 10);
-        list.push({ mesh: model.skinMesh, model: base, paint, region: 3 });
+        list.push({ mesh: model.skinMesh, model: riderBase, paint, region: 3 });
       }
       if (own && rider && this.braid) {
         const braid = frame.braid || this.braid;
@@ -199,7 +201,7 @@ SeaRace.Models = (() => {
           : braid.update(b, poses, frame.motionDt, frame.t, frame.weather);
         if (!this.strands) this.strands = new Mesh(this.gl, data, undefined, true);
         else this.strands.update(data.vertices, data.vertices.length / 10);
-        list.push({ mesh: this.strands, model: base, region: 7 });
+        list.push({ mesh: this.strands, model: riderBase, region: 7 });
       }
       if (fit && !frame.reduceMotion) {
         const amount = SeaRace.headgear.Eyelids.amount(frame.t);

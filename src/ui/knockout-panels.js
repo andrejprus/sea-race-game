@@ -20,30 +20,6 @@ SeaRace.knockoutView = (() => {
   ) => `<button class="ko-medals-link" data-action="koMedals" aria-expanded="false" aria-haspopup="dialog">
       Зачёт трасс<span>${totals(p.data.knockout)}</span>${icon("right", 17)}</button>`;
 
-  // Silhouettes come from the same spline used on the water. Cache just
-  // the small vector paths, not a second copy of the course geometry.
-  const routes = new Map();
-  function silhouette(index) {
-    if (routes.has(index)) return routes.get(index);
-    const track = SeaRace.createTrack(index);
-    const nodes = Array.from({ length: 96 }, (_, i) => track.path((i * track.length) / 96));
-    const xs = nodes.map((n) => -n.x),
-      zs = nodes.map((n) => -n.z);
-    const bounds = (a) => [Math.min(...a), Math.max(...a)];
-    const [x0, x1] = bounds(xs),
-      [z0, z1] = bounds(zs);
-    const scale = Math.min(62 / (x1 - x0), 40 / (z1 - z0));
-    const xy = xs.map((x, i) => [
-      (36 + (x - (x0 + x1) / 2) * scale).toFixed(1),
-      (26 + (zs[i] - (z0 + z1) / 2) * scale).toFixed(1),
-    ]);
-    const d = "M" + xy.map((pair) => pair.join(" ")).join("L") + "Z";
-    const svg = `<svg class="ko-track" viewBox="0 0 72 52" aria-hidden="true">
-      <path d="${d}" fill="none" stroke="currentColor" stroke-width="3.3" stroke-linejoin="round"/>
-      <circle cx="${xy[0][0]}" cy="${xy[0][1]}" r="3.8" fill="#ffb553" stroke="#092842" stroke-width="1.5"/></svg>`;
-    routes.set(index, svg);
-    return svg;
-  }
   class MedalTable extends SeaRace.WorkshopSheet {
     constructor(app) {
       super(app, "ko-cup", app.panel.querySelector("[data-action=koMedals]"));
@@ -60,7 +36,7 @@ SeaRace.knockoutView = (() => {
           const i = t.index,
             place = data.best[i];
           return `<button data-cmd="route" data-arg="${i}" ${i === data.options.index ? 'aria-current="true"' : ""}>
-          ${silhouette(i)}
+          ${SeaRace.Choices.silhouette(i)}
           <span><b>${t.name}</b>${medal(place)}</span>${icon("right", 16)}</button>`;
         });
       this.el.innerHTML =
@@ -70,7 +46,7 @@ SeaRace.knockoutView = (() => {
          <button data-cmd="pending" aria-pressed="${this.remaining}" ${left ? "" : "disabled"}>Без золота · ${left}</button>
        </div>
        <div class="ko-list">
-        <p>${left ? "За золото на всех трассах откроется наклейка «Чемпион». За улучшение медали получишь разницу между наградами." : "Золото на всех трассах! Наклейка «Чемпион» доступна в гараже для любой модели."}</p>
+        <p>${!left ? "Золото на всех трассах! Наклейка «Чемпион» доступна в гараже для любой модели." : cup.champion(data) ? "Наклейка «Чемпион» доступна в гараже для любой модели." : "За золото на 16 трассах откроется наклейка «Чемпион». За улучшение медали получишь разницу между наградами."}</p>
         <div class="ko-prizes">${[1, 2, 3].map((place) => `<div>${medal(place)}<b>${number(cup.value(place))} CR</b></div>`).join("")}</div>
         <div class="ko-tracks">${cards.join("")}</div>
        </div>`;
@@ -183,9 +159,11 @@ SeaRace.knockoutView = (() => {
   }
   function pause(s) {
     const k = s.race.knockout;
-    const id = s.climate?.ids?.[k.round - 1];
-    const sky = id ? " · " + SeaRace.weather.presets[id].name : "";
-    return `На вылет · Раунд ${k.round} из 5${sky} · До вылета ${Math.ceil(k.next - s.race.time)} с`;
+    return {
+      label: `На вылет · Раунд ${k.round} из 5`,
+      sky: s.climate?.ids?.[k.round - 1] ?? s.weather.id,
+      remaining: Math.ceil(k.next - s.race.time - 1e-7) + " с",
+    };
   }
   function gapText(gap) {
     if (gap === 0) return "0 м";
@@ -217,11 +195,12 @@ SeaRace.knockoutView = (() => {
       place === 1
         ? `Отрыв от ${racers[rescue.out]} · ${gap}`
         : `Раунд ${rescue.number}. До ${racers[rescue.safe]} не хватило ${gap}.`;
-    const unlocked = place === 1 && pay.before !== 1 && s.profile.champion;
+    const unlocked = place === 1 && pay.before !== 1 &&
+      cup.total(s.profile.data.knockout, 1) === cup.championTarget;
     const gift = unlocked
       ? `<button type="button" class="champion-layer ko-gift" data-action="champion">
       <canvas width="272" height="136" aria-hidden="true"></canvas>
-      <span><b>Наклейка «Чемпион»</b>Золото ${tracks.length}/${tracks.length} · В гараж</span>
+      <span><b>Наклейка «Чемпион»</b>Золото ${cup.championTarget}/${cup.championTarget} · В гараж</span>
       ${icon("right", 18)}</button>`
       : "";
     return `${gift}<div class="ko-award">

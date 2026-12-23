@@ -6,8 +6,12 @@ SeaRace.Choices = (() => {
   const labels = {
     language: "Язык",
     difficulty: "Сложность",
+    helmCurve: "Отклик руля",
+    stabilization: "Стабилизация",
     index: "Трасса",
     weather: "Погода",
+    waveCourse: "Волновой стенд",
+    waveProfile: "Вода",
     laps: "Круги",
     quality: "Графика",
     camera: "Камера",
@@ -17,14 +21,29 @@ SeaRace.Choices = (() => {
       return SeaRace.i18n.names;
     },
     index: SeaRace.tracks.map((t, i) => SeaRace.ui.two(i + 1) + "  " + t.name),
-    weather: Object.fromEntries(Object.entries(SeaRace.weather.presets).map(([k, v]) => [k, v.name])),
+    waveCourse: SeaRace.waveLab.names,
+    waveProfile: SeaRace.waveLab.profiles,
+    weather: { dynamic: "Переменная", ...Object.fromEntries(Object.entries(SeaRace.weather.presets).map(([k, v]) => [k, v.name])) },
     difficulty: SeaRace.profile.difficulties,
+    helmCurve: {model:"По модели",linear:"Линейный",exponential:"Степенной",s:"S-образный"},
+    stabilization: { arcade: "Arcade", balanced: "Balanced", simulation: "Simulation" },
     laps: { 1: "1", 2: "2", 3: "3", 4: "4", 5: "5", 7: "7" },
     quality: { auto: "Авто", low: "Экономная", medium: "Средняя", high: "Высокая", ultra: "Ультра" },
     camera: ["Обычная", "Ближняя", "Дальняя"],
   };
   const subtitles = {
-    difficulty: { rookie: "Помощь в поворотах", sport: "Полный контроль", pro: "Быстрые соперники" },
+    stabilization: {
+      arcade: "Больше помощи на воде и в полёте",
+      balanced: "Умеренная помощь при выравнивании",
+      simulation: "Минимальное вмешательство",
+    },
+    difficulty: {
+      novice: "Спокойный темп",
+      rookie: "Помощь в поворотах",
+      sport: "Полный контроль",
+      pro: "Быстрые соперники",
+      legend: "Максимальный темп",
+    },
     camera: ["За гидроциклом", "Ближе к гонщице", "Широкий обзор"],
     quality: {
       auto: "Подстраивается под частоту кадров",
@@ -34,27 +53,58 @@ SeaRace.Choices = (() => {
       ultra: "Максимальная детализация",
     },
   };
-  const info = (key, id) => {
+  const info = (key, id, startYaw) => {
+    if(key==="waveCourse"&&+id===SeaRace.waveLab.circuit)return "Весь круг, девять трамплинов";
     if (key === "weather") {
+      if (id === "dynamic") return "Ясно → Ливень → Гроза → Ясно";
       const w = SeaRace.weather.presets[id];
-      return `Ветер ${String(w.wind).replace(".", ",")} м/с`;
+      const heading = SeaRace.ui.windHeading(SeaRace.weather.at(id, 0), startYaw);
+      return `Старт · ${heading} · ${String(w.wind).replace(".", ",")} м/с`;
     }
-    if (key === "index") return SeaRace.weather.presets[SeaRace.tracks[id].weather].name;
+    if (key === "index") {
+      const track = SeaRace.tracks[id];
+      return SeaRace.weather.presets[track.weather].name + " · " + SeaRace.calendar[track.cup].name;
+    }
     if (key === "laps") return "";
     return subtitles[key]?.[id] || "";
   };
+  function difficultyRow(id, preview) {
+    const level = SeaRace.difficulty.get(id);
+    const distance = preview
+      ? SeaRace.ui.number(SeaRace.lapLength(preview.track.index, id)) + " м"
+      : level.lengthPercent + "%";
+    const mode = preview?.config.mode;
+    const solo = mode === "trial" || mode === "demo";
+    const note = solo ? (level.assist ? subtitles.difficulty.rookie : subtitles.difficulty.sport) : subtitles.difficulty[id];
+    const prize = mode === "demo" ? "" :
+      `<bdi dir="ltr">CR ×${(level.prizePercent / 100).toLocaleString(SeaRace.i18n.locale())}</bdi>`;
+    return `<span><span class="difficulty-title">${level.name}<b>Круг · ${distance}</b></span>
+      <small class="difficulty-note">${note}${prize}</small></span>`;
+  }
+  // Keep the numeric course IDs stable for comparisons. The selector and
+  // D-pad both use the same presentation order.
+  function optionIds(key, mode) {
+    const ids=Object.keys(names[key]);
+    if (key === "weather" && mode !== "single" && mode !== "trial") return ids.filter(id => id !== "dynamic");
+    if(key!=="waveCourse")return ids;
+    const start=SeaRace.waveLab.circuit;
+    return [ids[0],...ids.slice(start),...ids.slice(1,start)];
+  }
   const weatherIcon = (id, size = 18) =>
-    icon({ clear: "sun", breeze: "wave", rain: "cloud", storm: "bolt", night: "moon" }[id] ?? id, size);
+    icon({ dynamic: "reverse", clear: "sun", breeze: "wave", rain: "cloud", storm: "bolt", night: "moon" }[id] ?? id, size);
   function glyph(key, id) {
     if (key === "difficulty" || key === "quality") {
       const keys = Object.keys(names[key]);
       if (id === "auto") return icon("settings", 18);
-      const n = key === "difficulty" ? 3 : 4;
+      const n = key === "difficulty" ? keys.length : 4;
       const active = keys.indexOf(id) + (key === "difficulty" ? 1 : 0);
-      return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">${Array.from({ length: n }, (_, i) => `<path d="M${3 + i * 5} 20v-${5 + 4 * i}h3.5V20Z" opacity="${i < active ? 1 : 0.2}"/>`).join("")}</svg>`;
+      const step = 20 / n;
+      return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">${Array.from({ length: n }, (_, i) =>
+        `<path d="M${3 + i * step} 20v-${5 + 16 * i / n}h${step * 0.7}V20Z" opacity="${i < active ? 1 : 0.2}"/>`).join("")}</svg>`;
     }
+    if (key === "waveCourse" || key==="waveProfile") return icon("wave",18);
     if (key === "weather") return weatherIcon(id);
-    return icon({ index: "pin", camera: "camera", laps: "flag" }[key], 18);
+    return icon({ helmCurve:"steer", stabilization: "wave", index: "pin", camera: "camera", laps: "flag" }[key], 18);
   }
   const chevron =
     '<svg class="chevron" aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="m5 8 5 5 5-5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -111,13 +161,51 @@ SeaRace.Choices = (() => {
     popup.style.left = clamp(x, 8, Math.max(8, innerWidth - w - 8)) + "px";
     popup.style.top = clamp(y, 8, Math.max(8, innerHeight - h - 8)) + "px";
   }
+  // Silhouettes come from the same spline used on the water. Cache just
+  // the small vector paths, not a second copy of the course geometry.
+  const routes = new Map();
+  function silhouette(index) {
+    if (routes.has(index)) return routes.get(index);
+    const nodes = SeaRace.outline(index);
+    const xs = nodes.map((n) => -n.x),
+      zs = nodes.map((n) => -n.z);
+    const bounds = (a) => [Math.min(...a), Math.max(...a)];
+    const [x0, x1] = bounds(xs),
+      [z0, z1] = bounds(zs);
+    const scale = Math.min(62 / (x1 - x0), 40 / (z1 - z0));
+    const xy = xs.map((x, i) => [
+      (36 + (x - (x0 + x1) / 2) * scale).toFixed(1),
+      (26 + (zs[i] - (z0 + z1) / 2) * scale).toFixed(1),
+    ]);
+    const d = "M" + xy.map((pair) => pair.join(" ")).join("L") + "Z";
+    const svg = `<svg class="ko-track" viewBox="0 0 72 52" aria-hidden="true">
+      <path d="${d}" fill="none" stroke="currentColor" stroke-width="3.3" stroke-linejoin="round"/>
+      <circle cx="${xy[0][0]}" cy="${xy[0][1]}" r="3.8" fill="#ffb553" stroke="#092842" stroke-width="1.5"/></svg>`;
+    routes.set(index, svg);
+    return svg;
+  }
   class Choices {
+    static silhouette = silhouette;
     static trigger = trigger;
     static weatherIcon = weatherIcon;
     static range(el) {
       const ratio = clamp((Number(el.value) - Number(el.min)) / (Number(el.max) - Number(el.min) || 1));
       el.style.setProperty("--fill", 100 * ratio + "%");
-      if (el.dataset.option === "volume") el.previousElementSibling.textContent = el.value + "%";
+      const key = el.dataset.option;
+      if (Object.hasOwn(SeaRace.cameraSettings.ranges, key)) {
+        let value = el.value + (key === "cameraFov" ? "°" : "%");
+        if (key === "cameraDistance" || key === "cameraHeight") {
+          const view = Number(el.closest('[role="tabpanel"]').querySelector('[data-option="camera"]').value);
+          const measure = key === "cameraDistance" ? SeaRace.cameraSettings.distance : SeaRace.cameraSettings.height;
+          const metres = measure(view, Number(el.value)).toLocaleString(SeaRace.i18n.locale(), { maximumFractionDigits: 2 });
+          value = metres + " " + SeaRace.i18n.t("м");
+        }
+        el.previousElementSibling.textContent = value;
+        el.setAttribute("aria-valuetext", value);
+        return;
+      }
+      if (el.dataset.option === "riderMass") el.previousElementSibling.textContent = el.value + " kg";
+      if (el.dataset.option?.startsWith("helm") || ["volume","motionBlur","waveShake"].includes(el.dataset.option)) el.previousElementSibling.textContent = el.value + "%";
     }
     constructor(app) {
       this.app = app;
@@ -145,7 +233,7 @@ SeaRace.Choices = (() => {
     }
     cycle(el, dir) {
       const key = el.dataset.option,
-        ids = Object.keys(names[key]);
+        ids = optionIds(key, this.app.screen);
       this.choose(el, key, ids[(ids.indexOf(el.value) + dir + ids.length) % ids.length]);
     }
     choose(el, key, id) {
@@ -155,6 +243,8 @@ SeaRace.Choices = (() => {
       if (key !== "language") el.setAttribute("aria-label", labels[key] + " · " + names[key][id]);
       this.app.audio.play("select");
       this.app.option(key, id);
+      if (key === "camera")
+        this.app.panel.querySelectorAll('[data-option="cameraDistance"],[data-option="cameraHeight"]').forEach(Choices.range);
       if (key === "language")
         this.app.panel.querySelector("#language-value")?.focus({ preventScroll: true });
     }
@@ -167,15 +257,18 @@ SeaRace.Choices = (() => {
       const d = document.createElement("dialog");
       this.dialog = d;
       d.className = "picker-popup race-options";
+      if (key === "difficulty") d.classList.add("difficulty-picker");
       d.id = "options";
       d.setAttribute("aria-labelledby", "option-title");
       const languages = key === "language";
-      const entries = Object.entries(names[key]);
+      const startYaw = key === "weather" ? this.app.preview?.track.path(0).yaw ?? 0 : 0;
+      const entries = optionIds(key, this.app.screen).map(id=>[id,names[key][id]]);
       const rows = entries.map(([value, name]) => {
-        const note = info(key, value);
-        const body = languages
+        const note = info(key, value, startYaw);
+        const symbol = languages ? "" : key === "index" ? silhouette(+value) : `<i>${glyph(key, value)}</i>`;
+        const body = key === "difficulty" ? symbol + difficultyRow(value, this.app.preview) : languages
           ? languageName(value)
-          : `<i>${glyph(key, value)}</i><span>${name}${note ? `<small>${note}</small>` : ""}</span>`;
+          : `${symbol}<span>${name}${note ? `<small>${note}</small>` : ""}</span>`;
         return `<button type="button" role="option" data-choice="${value}" aria-selected="${value === anchor.value}">${body}${icon("check", 18)}</button>`;
       });
       const title = languages
@@ -185,6 +278,45 @@ SeaRace.Choices = (() => {
         <button type="button" aria-label="Закрыть" class="dismiss">${icon("close", 17)}</button></header>
         <div class="choice-list" role="listbox" aria-label="${labels[key]}">${rows.join("")}</div>`;
       const buttons = [...d.querySelectorAll("[data-choice]")];
+      if (key === "index" || key === "waveCourse") {
+        const {circuit,firstHeight}=SeaRace.waveLab;
+        const courses = key === "index";
+        const links = courses
+          ? entries.filter((_, i) => i % 10 === 0).map(([id]) =>
+              [id, SeaRace.ui.two(+id + 1) + "–" + Math.min(+id + 10, entries.length)])
+          : [[circuit,"Полигон"],[circuit+20,"Следы"],[circuit+29,"Трамплины"],[1,"Волны"],[firstHeight,"Высота"]];
+        d.classList.add(courses ? "track-picker" : "wave-picker");
+        const jumps=document.createElement("nav");
+        jumps.setAttribute("aria-label", courses ? "Трасса" : "К разделу стенда");
+        for(const [id,title] of links){
+          const button=document.createElement("button");
+          button.type="button"; button.textContent=title;
+          button.onclick=()=>{
+            const target=d.querySelector('[data-choice="'+id+'"]');
+            target.focus({preventScroll:true});
+            target.scrollIntoView({block:"start"});
+          };
+          jumps.append(button);
+        }
+        d.querySelector("header").after(jumps);
+        if (courses) {
+          const list = d.querySelector(".choice-list");
+          // Follow the middle visible row even after a swipe or End/Home.
+          const markGroup = () => {
+            const middle = list.scrollTop + list.clientHeight / 2;
+            let group = 0;
+            while (group + 1 < links.length && buttons[links[group + 1][0]].offsetTop - list.offsetTop <= middle)
+              group++;
+            const current = jumps.querySelector("[aria-current]");
+            const visible = jumps.children[group];
+            if (visible === current) return;
+            current?.removeAttribute("aria-current");
+            visible.setAttribute("aria-current", "true");
+          };
+          list.addEventListener("scroll", markGroup);
+          requestAnimationFrame(markGroup);
+        }
+      }
       const half = Math.ceil(buttons.length / 2);
       if (languages) {
         d.classList.add("language-picker");
@@ -273,7 +405,7 @@ SeaRace.Choices = (() => {
       window.addEventListener("resize", this.place);
       const selected = d.querySelector('[aria-selected="true"]');
       selected.focus({ preventScroll: true });
-      selected.scrollIntoView({ block: "nearest" });
+      selected.scrollIntoView({ block: key === "index" ? "center" : "nearest" });
     }
     close() {
       if (!this.dialog) return;

@@ -141,11 +141,13 @@ final class Updates {
             SharedPreferences prefs = state(c);
             long now = System.currentTimeMillis();
             long age = now - prefs.getLong("checked", 0);
-            boolean due = manual || age < 0 || age >= (done == null ? HOUR : 300000);
+            // The persisted job may run a few minutes early in its flex window.
+            long interval = done == null ? HOUR : HOUR - TimeUnit.MINUTES.toMillis(5);
+            boolean due = manual || age < 0 || age >= interval;
             String result = null;
             try {
                 long installed = local(c);
-                if (prefs.getLong("pending", 0) <= installed) clear(c);
+                if (prefs.contains("pending") && prefs.getLong("pending", 0) <= installed) clear(c);
                 if (due) {
                     long next = remote();
                     if (next <= installed) {
@@ -168,6 +170,9 @@ final class Updates {
                     game.offer(manual);
                 } else if (pending(c) && canAutoInstall(c)) {
                     install(c, false);
+                    // Finish the job after the queued write and commit.
+                    if (done != null) worker.execute(() -> main.post(done));
+                    return;
                 }
                 if (done != null) done.run();
             });
@@ -188,7 +193,11 @@ final class Updates {
             try {
                 File file = staged(c);
                 validate(c, file, state(c).getLong("pending", 0));
-                if (!installer.getMySessions().isEmpty()) return;
+                for (PackageInstaller.SessionInfo info : installer.getMySessions()) {
+                    if (info.isActive()) return;
+                    // Discard an unfinished write left by an interrupted process.
+                    installer.abandonSession(info.getSessionId());
+                }
                 PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
                         PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 params.setAppPackageName(c.getPackageName());
@@ -210,7 +219,7 @@ final class Updates {
                 }
             } catch (Exception e) {
                 Log.w("SeaUpdate", "Install failed", e);
-                if (id >= 0) installer.abandonSession(id);
+                if (id >= 0 && installer.getSessionInfo(id) != null) installer.abandonSession(id);
                 if (e instanceof SecurityException) clear(c);
                 main.post(() -> {
                     if (GameActivity.foreground != null)

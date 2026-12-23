@@ -6,6 +6,19 @@ SeaRace.Session = (() => {
   // Game time is advanced here only. Pausing, rendering a menu, or changing the
   // graphics preset never advances the race or the competition standings.
   class Session {
+    // Both the starting grid and the menu must use the same physical layout.
+    // The preview only needs the player's craft, even in a six-rider event.
+    static prepare(config, preview = false) {
+      const { index, reverse, difficulty } = config;
+      const track = SeaRace.createTrack(index, reverse, difficulty);
+      const demo = config.mode === "demo";
+      const water = demo ? SeaRace.waveLab.options(track, config) : config.water;
+      let mode = demo ? (water.test === 40 ? "single" : "trial") : config.mode;
+      if (preview) mode = "trial";
+      const race = SeaRace.createRace(track, { ...config, mode, water });
+      return { track, race, water };
+    }
+
     constructor(config, profile, library, wake) {
       this.config = { ...config };
       this.hinges = new SeaRace.wardrobe.Hinges(config.helmetFit);
@@ -13,16 +26,30 @@ SeaRace.Session = (() => {
       this.library = library;
       this.wake = wake;
       this.wake.clear();
-      this.track = SeaRace.createTrack(config.index, config.reverse);
       this.demo = config.mode === "demo";
-      this.race = SeaRace.createRace(this.track, this.demo ? { ...config, mode: "trial" } : config);
-      this.climate = SeaRace.forecast.compile(config);
-      if (this.climate?.ids) this.config.forecast = this.climate.ids;
+      const { track, race, water } = Session.prepare(config);
+      this.track = track;
+      this.race = race;
+      this.waterOptions = water;
+      if (!config.physics?.stabilization && !config.physics?.cornering_physics_profile && profile.settings.stabilization)
+        SeaRace.balanceControl.profile(this.player, profile.settings.stabilization, config.physics);
+      this.player.handling = profile.settings.helmGain == null
+        ? { ...SeaRace.steering.settings, ...profile.settings }
+        : profile.settings;
+      this.player.velocity.record = (profile.data?.speedRecords?.[this.player.vehicle] || 0) / 3.6;
+      if (SeaRace.forecast.variable(config) && config.mode !== "trial")
+        this.config.weatherSeed = config.weatherSeed ?? water?.wave_seed ?? Math.floor(Math.random() * 2147483647);
+      this.climate = this.demo ? SeaRace.waveLab.schedule(config) : SeaRace.forecast.compile(this.config, track.length);
+      if (this.climate?.ids && !this.climate.variable) this.config.forecast = this.climate.ids;
       this.weather = SeaRace.forecast.at(this.climate, 0);
+      SeaRace.waveRace.update(this.race, this.track, 0, 0, this.weather);
       for (const b of this.race.racers) SeaRace.motion.reset(b, 0, this.weather.wave);
+      if (this.demo && water.test) SeaRace.waveLab.prepare(this.player,water.test);
       this.rider = new SeaRace.riding.Rider(this.player, this.weather);
+      this.rivals = this.race.racers.slice(1).map(b => new SeaRace.riding.Rider(b, this.weather));
       this.poses = new SeaRace.pacing.Poses(this.race.racers);
       this.history = new SeaRace.highlights.History(this.race.racers, this.race.knockout);
+      this.history.waves = new SeaRace.WaveTape.Tape(this.history,this.race);
       if (this.race.knockout) this.roundClips = [];
       if (this.demo) this.trace = new SeaRace.DriveTrace(this.track.length, this.player);
       this.previous = this.demo ? library.get(config) : null;
@@ -44,6 +71,9 @@ SeaRace.Session = (() => {
       this.events = [];
       this.stats = {
         jumps: 0,
+        trickPoints: 0,
+        trickAttempts: 0,
+        bestCombo: 0,
         topSpeed: 0,
         meters: 0,
         drift: 0,
@@ -55,6 +85,7 @@ SeaRace.Session = (() => {
       if (!this.demo && config.mode !== "trial")
         this.circuit = new SeaRace.challenges.Circuit(this.track, this.race.knockout ? 2 : config.laps);
       this.queued = {};
+      this.tickInput = {};
       this.laps = [];
       this.lastLap = 0;
     }
@@ -75,40 +106,93 @@ SeaRace.Session = (() => {
       return b;
     }
 
-    advance(dt, input) {
+    stepRiders() {
+      for (const b of this.race.racers) {
+        const rider = b.id ? this.rivals[b.id - 1] : this.rider;
+        // A remount resets just this rider, even when the AI recovered
+        // without emitting a player-facing event.
+        if (b.inertia.reset) rider.reset(b, this.clock, this.weather);
+        else rider.step(b, this.clock, DT, this.weather);
+      }
+    }
+
+    advance(dt, input = {}) {
       this.events.length = 0;
       if (this.paused || this.finished) return;
-      this.carry += Math.min(0.25, Math.max(0, dt));
+      const water=this.race.water;
+      water.debug=!!(this.profile.settings.waveDebug || water.config.wave_debug_enabled);
+      if (water.debug) this.waveLog ??= new SeaRace.WaveLog(this.player);
+      else this.waveLog = null;
+      const log=this.waveLog;
+      const first=log?.count;
+      if(log) log.physicsFrameMs=0;
+      if (this.profile.settings.brakingDebug) this.player.brake.log ??= new SeaRace.BrakingLog();
+      else this.player.brake.log = null;
+      if (this.profile.settings.accelerationDebug) this.accelerationLog ??= new SeaRace.AccelerationLog();
+      else this.accelerationLog = null;
+      if (this.profile.settings.speedDebug) this.player.velocity.log ??= new SeaRace.SpeedLog();
+      else this.player.velocity.log = null;
+      const c=this.player.cornerConfig;
+      if (this.profile.settings.cornerDebug||c.cornering_telemetry_enabled||c.cornering_debug_enabled||c.steering_debug_enabled)
+        this.player.corner.log ??= new SeaRace.CornerLog();
+      else this.player.corner.log=null;
+      // A bad frame timestamp must not poison the accumulator or discard
+      // a short button press. After a stall run at most 30 fixed ticks.
+      if (Number.isFinite(dt) && dt > 0) this.carry += Math.min(0.25, dt);
       for (const action of ["jump", "recover"]) if (input[action]) this.queued[action] = true;
       while (this.carry + 1e-10 >= DT && !this.finished) {
-        this.carry -= DT;
+        this.carry = Math.max(0, this.carry - DT);
         this.clock += DT;
+        const physicsStart=log?performance.now():0;
         if (this.prestart > 0) {
           this.poses.capture();
-          for (const b of this.race.racers) SeaRace.motion.step(b, this.clock, this.weather.wave, DT);
-          this.rider.step(this.player, this.clock, DT, this.weather);
+          SeaRace.waveRace.update(this.race, this.track, this.clock, DT, this.weather);
+          for (const b of this.race.racers) {
+            SeaRace.motion.step(b, this.clock, this.weather.wave, DT);
+            SeaRace.immersion.state(b);
+          }
+          if(log){
+            log.physicsFrameMs+=performance.now()-physicsStart;
+            log.sample(this.player,this.clock);
+          }
+          this.stepRiders();
           const label = Math.ceil(this.prestart - 1e-8);
           this.prestart = Math.max(0, 3 - this.clock);
           if (this.prestart < 1e-8) this.prestart = 0;
           const next = Math.ceil(this.prestart - 1e-8);
           if (label !== next) this.events.push({ type: next === 0 ? "go" : "beep", count: next });
-          if (!this.prestart) this.history.restart(this.race.racers);
+          if (!this.prestart) {
+            this.history.restart(this.race.racers);
+            this.history.waves.capture(0,this.race);
+          }
           continue;
         }
         this.weather = SeaRace.forecast.at(this.climate, this.race.time);
         this.poses.capture();
-        this.race.step(
-          DT,
-          { ...input, jump: !!this.queued.jump, recover: !!this.queued.recover },
-          this.weather,
-        );
+        const tick = this.tickInput;
+        tick.throttle = input.throttle;
+        tick.steer = input.steer;
+        tick.brake = input.brake;
+        tick.boost = input.boost;
+        tick.trick = input.trick;
+        tick.jump = !!this.queued.jump;
+        tick.recover = !!this.queued.recover;
+        // Use the very same sum as race.step. Accumulating the countdown
+        // separately can put a packet a few ulps ahead of the field clock.
+        if (this.waterOptions?.source)
+          SeaRace.waveLab.emit(this.race.water,this.waterOptions.source,this.race.time+DT+3,+this.config.waveCourse,this.player);
+        this.race.step(DT, tick, this.weather);
+        if(log){
+          log.physicsFrameMs+=performance.now()-physicsStart;
+          log.sample(this.player,this.clock);
+        }
+        this.accelerationLog?.sample(this.player, this.race.time, DT);
         this.queued.jump = false;
         this.queued.recover = false;
         this.circuit?.advance(this.race, this.stats, DT, this.events);
-        if (this.race.events.some((e) => e.type === "recover"))
-          this.rider.reset(this.player, this.clock, this.weather);
-        else this.rider.step(this.player, this.clock, DT, this.weather);
+        this.stepRiders();
         this.history.push(this.race.racers);
+        this.history.waves.capture(this.history.last,this.race);
         const b = this.player;
         this.trace?.step(this.race);
         if (this.demo && this.split === undefined) {
@@ -119,11 +203,16 @@ SeaRace.Session = (() => {
         this.wake?.update(this.race.racers, this.clock, DT, this.weather);
         this.recording?.push(this.race.time, b);
         this.stats.meters += b.speed * DT;
-        this.stats.topSpeed = Math.max(this.stats.topSpeed, b.speed * 3.6);
+        this.stats.topSpeed = b.velocity.peak * 3.6;
         if (b.drift > 0.46 && !b.jump) this.stats.drift += DT;
         for (const ev of this.race.events) {
           if (ev.type === "cutoff") this.roundClips.push(this.history.roundClip(ev.mark));
           if (ev.type === "jump") this.stats.jumps++;
+          if (ev.type === "trick") {
+            this.stats.trickAttempts++;
+            this.stats.trickPoints += ev.points;
+            if (ev.outcome === "clean") this.stats.bestCombo = Math.max(this.stats.bestCombo, ev.tricks.length);
+          }
           if (ev.type === "lap" || (ev.type === "finish" && !this.race.knockout)) {
             this.laps.push(this.race.time - this.lastLap);
             this.lastLap = this.race.time;
@@ -132,9 +221,23 @@ SeaRace.Session = (() => {
         }
         if (this.race.finished) this.complete();
       }
+      log?.endFrame(first);
+    }
+
+    saveSpeed() {
+      const records = this.profile.data?.speedRecords, id = this.player.vehicle;
+      if (!records || this.demo || this.player.velocity.alarms) return;
+      // Preserve the measured drift, but do not write an idle hull's
+      // sub-threshold motion into the garage on pause or page hide.
+      if (this.player.velocity.peak <= this.player.body.inertia_config.idle_speed) return;
+      if (this.stats.topSpeed > (records[id] || 0)) {
+        records[id] = this.stats.topSpeed;
+        this.profile.save();
+      }
     }
 
     complete() {
+      this.saveSpeed();
       this.finished = true;
       if (this.demo) {
         this.result = this.library.finish(this);

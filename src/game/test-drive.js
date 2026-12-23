@@ -1,7 +1,7 @@
 "use strict";
 
 SeaRace.TestDrives = (() => {
-  const keyOf = (c) => [c.index, c.weather, c.reverse, c.difficulty].join(".");
+  const keyOf = (c) => [c.index, c.weather, c.reverse, c.difficulty, c.waveCourse || "0", c.waveProfile || "weather"].join(".");
   // Test times only compare identical courses. Hardware is allowed to change.
   // Keep the last complete pass per course in memory, separate from records.
   class TestDrives {

@@ -12,8 +12,32 @@ function publicNote(line) {
     throw Error("Тема исключена из публикации по просьбе пользователя");
 }
 
+// A release number is an integer count of hundredths. Never round a float.
+function nextVersions(current, count) {
+  const last = current ? Number(current.replace(".", "")) : 99;
+  if (last + count > 9999) throw Error("Достигнут предел формата XX.XX");
+  return Array.from({ length: count }, (_, i) => {
+    const digits = String(last + count - i).padStart(4, "0");
+    return digits.slice(0, 2) + "." + digits.slice(2);
+  });
+}
+
+// On the first publication, number the original list from the bottom up.
+// Subsequent additions keep their own numbers even if a topic moves to the top.
+function numberHistory(days) {
+  if (days[0].sections[0].versions) return;
+  let current;
+  for (const section of days.flatMap(day => day.sections).reverse()) {
+    section.versions = nextVersions(current, section.changes.length);
+    current = section.versions[0];
+  }
+}
+
 export function validate(days, today = dayOf()) {
   if (!Array.isArray(days) || !days.length) throw Error("Пустая история");
+  const numbered = days[0]?.sections?.[0]?.versions !== undefined;
+  const seen = new Set();
+  let ceiling = "99.99";
   let previous;
   for (const { date, sections } of days) {
     if (
@@ -28,7 +52,9 @@ export function validate(days, today = dayOf()) {
     previous = date;
     if (!Array.isArray(sections) || !sections.length) throw Error("Укажите темы дня");
     const names = new Set();
-    for (const { title, changes } of sections) {
+    let newest = ceiling;
+    let oldest = ceiling;
+    for (const { title, changes, versions } of sections) {
       if (!valid(title) || !Array.isArray(changes) || !changes.length || !changes.every(valid))
         throw Error("Укажите заголовок и изменения на русском языке");
       publicNote(title);
@@ -36,12 +62,27 @@ export function validate(days, today = dayOf()) {
       if (names.has(key(title))) throw Error("Объедините одноимённые темы дня");
       if (new Set(changes.map(key)).size !== changes.length) throw Error("Повтор изменения");
       names.add(key(title));
+      if (!numbered && versions === undefined) continue;
+      if (!numbered || !Array.isArray(versions) || versions.length !== changes.length)
+        throw Error("У каждого изменения должна быть версия");
+      if (versions[0] > newest) throw Error("Сначала укажите самую свежую тему");
+      newest = versions[0];
+      for (const [i, version] of versions.entries()) {
+        if (typeof version !== "string" || !/^\d{2}\.\d{2}$/.test(version) || version < "01.00")
+          throw Error("Нужна версия в формате XX.XX");
+        if (seen.has(version) || version > ceiling || (i && version > versions[i - 1]))
+          throw Error("Повтор или неверный порядок версий");
+        seen.add(version);
+        if (version < oldest) oldest = version;
+      }
     }
+    ceiling = oldest;
   }
 }
 
 export function addRelease(days, date, title, changes) {
   validate([{ date, sections: [{ title, changes }] }], date);
+  const current = days[0]?.sections[0].versions?.[0];
   let day = days[0];
   if (!day || day.date !== date) {
     if (day && day.date > date) throw Error("Проверьте порядок дат");
@@ -49,35 +90,52 @@ export function addRelease(days, date, title, changes) {
     days.unshift(day);
   }
   const i = day.sections.findIndex((s) => key(s.title) === key(title));
-  if (i < 0) day.sections.unshift({ title: title.trim(), changes: changes.map((s) => s.trim()) });
-  else {
-    const section = day.sections[i];
-    const seen = new Set(section.changes.map(key));
-    const extra = changes.filter((s) => !seen.has(key(s)));
-    if (!extra.length) return;
-    section.changes.unshift(...extra);
-    day.sections.splice(i, 1);
-    day.sections.unshift(section);
-  }
+  const section = day.sections[i] ?? { title: title.trim(), changes: [] };
+  const seen = new Set(section.changes.map(key));
+  const extra = changes.map(s => s.trim()).filter(s => !seen.has(key(s)));
+  if (!extra.length) return;
+  if (current) section.versions = [...nextVersions(current, extra.length), ...(section.versions ?? [])];
+  section.changes.unshift(...extra);
+  if (i >= 0) day.sections.splice(i, 1);
+  day.sections.unshift(section);
 }
+
 export function markdown(days) {
   validate(days, days[0]?.date);
+  numberHistory(days);
   const md = [
     "# История обновлений Sea Stack Sprint",
     "",
-    "Эта же история доступна в главном меню игры в разделе «Обновления».",
+    `**Текущая версия ${days[0].sections[0].versions[0]}**`,
+    "",
+    "Чтобы открыть историю в игре, нажмите на номер версии в правом нижнем углу главного меню.",
     "",
   ];
   for (const day of days) {
     md.push(`## ${day.date}`, "");
     for (const entry of day.sections)
-      md.push(`### ${entry.title}`, "", ...entry.changes.map((s) => "- " + s), "");
+      md.push(`### ${entry.title}`, "", ...entry.changes.map((s, i) => `- **${entry.versions[i]}** · ${s}`), "");
   }
   return md.join("\n");
 }
 
+// Wrap long paragraphs only in the generated JS. Keep every space in
+// the original string so the game, translations and Markdown stay in sync.
+function changeLine(text) {
+  const parts = [];
+  while (JSON.stringify(text).length > 203) {
+    const space = text.lastIndexOf(" ", 160);
+    if (space < 1) break;
+    parts.push(JSON.stringify(text.slice(0, space + 1)));
+    text = text.slice(space + 1);
+  }
+  parts.push(JSON.stringify(text));
+  return "          " + parts.join(" +\n            ") + ",";
+}
+
 export function script(days) {
   validate(days, days[0]?.date);
+  numberHistory(days);
   const rows = [
     '"use strict";',
     "",
@@ -87,16 +145,17 @@ export function script(days) {
   ];
   for (const { date, sections } of days) {
     rows.push("  {", "    date: " + JSON.stringify(date) + ",", "    sections: [");
-    for (const { title, changes } of sections)
+    for (const { title, changes, versions } of sections)
       rows.push(
         "      {",
         "        title: " + JSON.stringify(title) + ",",
         "        changes: [",
-        ...changes.map((c) => "          " + JSON.stringify(c) + ","),
+        ...changes.map(changeLine),
         "        ],",
+        "        versions: [" + versions.map(v => JSON.stringify(v)).join(", ") + "],",
         "      },",
       );
     rows.push("    ],", "  },");
   }
-  return [...rows, "];", ""].join("\n");
+  return [...rows, "];", "SeaRace.version = SeaRace.updates[0].sections[0].versions[0];", ""].join("\n");
 }

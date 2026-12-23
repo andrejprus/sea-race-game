@@ -34,8 +34,9 @@
     else mesh.panel(profile, color, mirror(ends), mirror(starts), count, shape);
   }
 
-  function boots(mesh) {
+  function boots(mesh, side) {
     for (const s of sides) {
+      if (side && side !== s) continue;
       const [x, y, z] = rig.ankle(s);
       const stations = [
         [0.263, 0.07, 0.139, z + 0.057, x],

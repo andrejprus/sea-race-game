@@ -47,16 +47,18 @@ SeaRace.apk = (() => {
   function bind(panel) {
     const button = panel.querySelector(".primary");
     const version = panel.querySelector("#apk-version");
+    let filename = "sea-stack-sprint.apk";
     button.addEventListener("click", () => {
       if (installed) return location.assign("/check");
       const link = document.createElement("a");
       link.href = url;
-      link.download = "sea-stack-sprint.apk";
+      link.download = filename;
       link.click();
     });
     if (location.protocol === "file:") return;
     metadata().then(({ versionName, size }) => {
       const mb = size ? " · " + (size / 1000000).toFixed(2) + " MB" : "";
+      if (/^[0-9]{2}\.[0-9]{2}$/.test(versionName)) filename = "sea-stack-sprint-" + versionName + ".apk";
       version.textContent = "v" + versionName + mb;
     }).catch(() => {
       // A server without byte ranges can still serve the download.

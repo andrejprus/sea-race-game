@@ -5,6 +5,7 @@
 SeaRace.MainMenu = class MainMenu {
   constructor(home, panel) {
     this.home = home;
+    home.querySelector("#gameVersion").textContent = SeaRace.version;
     this.panel = panel;
     this.toolbar = document.querySelector(".toolbar");
     this.fade = null;

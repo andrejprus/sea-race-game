@@ -253,8 +253,8 @@
           count = v[a + 9] === 20 ? 9 : 6;
         for (let j = 0; j < count; j++) v[a + j] = skin[b + j];
       }
-      panels[0].update(v, skin, poses[2], poses[8]);
-      panels[1].update(v, skin, poses[2], poses[10]);
+      panels[0].update(v, skin, poses[2], poses[8], !poses.offSeat);
+      panels[1].update(v, skin, poses[2], poses[10], !poses.offSeat);
       const left = panels[0].joins,
         right = panels[1].joins;
       for (let i = 0; i < left.length; i++) {

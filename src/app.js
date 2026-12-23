@@ -29,6 +29,12 @@
       this.effects = new SeaRace.Effects(byId("atmosphere"));
       this.garage = new SeaRace.Garage(this);
       this.hud = new HUD();
+      window.addEventListener("pagehide", () => this.session?.saveSpeed());
+      this.cornerView = new SeaRace.CornerView();
+      this.inertiaView = new SeaRace.InertiaView();
+      this.brakingView = new SeaRace.BrakingView();
+      this.accelerationView = new SeaRace.AccelerationView();
+      this.balanceScene = byId("balanceScene");
       this.panels = new SeaRace.Panels(this);
       this.panel = byId("panel");
       this.menu = new SeaRace.MainMenu(byId("home"), this.panel);
@@ -37,6 +43,7 @@
         (key) => this.action(key),
         () => this.screen === "race",
         () => this.audio.unlock(),
+        this.profile.settings,
       );
       this.options = this.profile.data.event;
       this.time = 0;
@@ -153,6 +160,7 @@
           helmetFit,
           look,
           difficulty: this.profile.settings.difficulty,
+          riderMass: this.profile.settings.riderMass,
           mode: "demo",
           build: SeaRace.builds.identify(this.profile, vehicle, tuning),
           laps: 1,
@@ -201,9 +209,8 @@
         this.preview = null;
         return;
       }
-      const track = SeaRace.createTrack(config.index, config.reverse);
-      const { racers } = SeaRace.createRace(track, { ...config, mode: "trial" });
-      this.preview = { track, config, racers, t: 0 };
+      const { track, race } = SeaRace.Session.prepare(config, true);
+      this.preview = { track, race, config, racers: race.racers, t: 0 };
     }
     align() {
       this.shift = null;
@@ -231,7 +238,10 @@
       this.shift = null;
       this.effects.clear();
       if (["home", ...choose].includes(screen)) {
+        this.session?.saveSpeed();
         this.session = null;
+        if (this.waveView) this.waveView.session=null;
+        this.accelerationView.update(null);
         if (screen === "demo") this.drives.wake.clear();
         else this.wake.clear();
       }
@@ -276,7 +286,12 @@
       if (!config || this.renderer?.loss) return;
       const demo = config.mode === "demo";
       const updated = demo ? config : this.profile.configure(config);
+      // A new free race draws a seed once. A restart, comparison, timed
+      // ghost or laboratory run must keep its original sea.
+      if(updated.mode==="single"&&!updated.water)
+        updated.water={wave_seed:Math.floor(Math.random()*2147483647)};
       if (!demo && config.mode !== "career") this.profile.save();
+      this.session?.saveSpeed();
       this.session = new SeaRace.Session(
         updated,
         this.profile,
@@ -378,6 +393,50 @@
         return;
       }
       switch (action) {
+        case "waveDebug":
+          this.option("waveDebug",!this.profile.settings.waveDebug);
+          break;
+        case "cornerDebug":
+          this.option("cornerDebug",!this.profile.settings.cornerDebug);
+          break;
+        case "helmNeutral":
+          this.profile.set("helmTilt",true);
+          this.panel.querySelector('[data-option="helmTilt"]').checked=true;
+          this.input.helm.configure(true);
+          break;
+        case "cameraReset":
+          Object.assign(this.profile.settings, SeaRace.cameraSettings.defaults, { camera: 0 });
+          this.profile.save();
+          this.panels.render("settings", "camera");
+          this.panel.querySelector('[data-action="cameraReset"]').focus();
+          this.dirty = true;
+          break;
+        case "helmReset": {
+          const s=this.profile.settings;
+          for(const [key,value] of Object.entries(SeaRace.steering.settings))if(key.startsWith("helm"))s[key]=value;
+          s.stabilization="balanced";
+          if(this.session)SeaRace.balanceControl.profile(this.session.player,s.stabilization);
+          this.profile.save();
+          this.panels.render("settings", "controls");
+          this.panel.querySelector('[data-action="helmReset"]').focus();
+          this.input.helm.configure(false);
+          break;
+        }
+        case "balance":
+          this.option("balanceDebug", !this.profile.settings.balanceDebug);
+          break;
+        case "braking":
+          this.profile.set("brakingDebug", !this.profile.settings.brakingDebug);
+          break;
+        case "acceleration":
+          this.profile.set("accelerationDebug", !this.profile.settings.accelerationDebug);
+          break;
+        case "speedDebug":
+          this.option("speedDebug", !this.profile.settings.speedDebug);
+          break;
+        case "inertia":
+          this.profile.set("inertiaDebug", !this.profile.settings.inertiaDebug);
+          break;
         case "sheetPage":
           this.panels.pager.pageContent();
           break;
@@ -463,7 +522,7 @@
         case "restart":
           if (["race", "pause", "result"].includes(this.screen)) {
             if (this.session.finished && this.session.config.mode === "career") this.show("career");
-            else this.start(this.session.config);
+            else this.start({ ...this.session.config, riderMass: this.profile.settings.riderMass });
           }
           break;
         case "track":
@@ -499,7 +558,7 @@
                 ? "Установи визор в гараже"
                 : "Сначала закрой модуляр";
           this.dirty = true;
-          if (s.paused) this.panels.render("pause");
+          if (s.paused) SeaRace.pauseView.updateHelmet(this.panel, s, action);
           else this.hud.message(s, updated ? label : need);
           break;
         }
@@ -525,6 +584,19 @@
     }
 
     option(key, value) {
+      if (key.startsWith("waveBit")) {
+        const bit=1<<Number(key.slice(7)), mask=this.profile.settings.waveMask;
+        this.profile.set("waveMask",value ? mask|bit : mask&~bit);
+        return;
+      }
+      if (key.startsWith("balanceBit")) {
+        const bit = 1 << Number(key.slice(10));
+        const mask = this.profile.settings.balanceMask;
+        this.profile.set("balanceMask", value ? mask | bit : mask & ~bit);
+        return;
+      }
+      if (key === "stabilization" && this.session)
+        SeaRace.balanceControl.profile(this.session.player, value);
       if (key === "language") {
         if (!SeaRace.i18n.valid(value)) return;
         this.profile.set(key, value);
@@ -534,24 +606,33 @@
         return;
       }
       if (key === "index") this.route(Number(value));
+      else if (this.screen==="demo" && (key==="waveCourse" || key==="waveProfile")) this.driveOptions[key]=value;
+      else if (key === "weather" && (this.screen === "single" || this.screen === "trial")) {
+        this.options.variableWeather = value === "dynamic";
+        if (!this.options.variableWeather) this.options.weather = value;
+      }
       else if (key === "weather" || key === "reverse") this.routeOptions[key] = value;
       else if (key === "laps") this.options.laps = +value;
       else {
-        const val = key === "volume" ? value / 100 : key === "camera" ? Number(value) : value;
+        const numeric = Object.hasOwn(SeaRace.steering.ranges, key) || Object.hasOwn(SeaRace.cameraSettings.ranges, key)
+          || ["waveShake", "motionBlur", "camera", "riderMass"].includes(key);
+        const val = key === "volume" ? value / 100 : numeric ? Number(value) : value;
         this.profile.set(key, val);
+        if(key==="helmTilt"||key==="helmStick")this.input.helm.configure(key==="helmTilt");
+        if (val && key.endsWith("Debug") && this.screen === "settings") {
+          for (const box of this.panel.querySelectorAll('input[type="checkbox"][data-option$="Debug"]'))
+            box.checked = this.profile.settings[box.dataset.option];
+        }
         if (["sound", "volume", "music"].includes(key)) {
           if (this.profile.settings.sound) this.audio.unlock();
           this.audio.apply();
         }
       }
-      if (this.screen === "knockout" && (key === "difficulty" || key === "sound")) {
-        this.panels.refreshKnockout();
-        if (key === "difficulty") return;
-      }
+      if (this.screen === "knockout" && key === "sound") this.panels.refreshKnockout();
       if (this.screen !== "demo" && ["weather", "reverse", "laps"].includes(key)) this.profile.save();
       if (
         choose.includes(this.screen) &&
-        ["index", "weather", "reverse", "laps", "difficulty", "ghost"].includes(key)
+        ["index", "weather", "careerCycle", "reverse", "laps", "difficulty", "ghost", "waveCourse", "waveProfile"].includes(key)
       ) {
         const scroll = this.panel.querySelector(".sheet-main").scrollTop;
         this.show(this.screen);
@@ -566,11 +647,16 @@
         s.advance(dt, input);
         for (const e of s.events) {
           if (e.type === "recover") this.renderer.reset();
-          if (e.type === "land") this.effects.spray(s, e.impact);
+          if (e.type === "land" || e.type === "waveLand" || e.type === "waveHit") this.effects.spray(s, e.impact);
           this.hud.event(s, e);
-          this.audio.play(e.type);
+          if (e.type === "fall" && e.capsize) this.effects.spray(s, .55 + .45 * e.impact);
+          this.audio.play(e.type,e,s.race.water.config.wave_audio_intensity);
         }
         this.hud.update(s);
+        this.accelerationView.update(s);
+        this.brakingView.update(s);
+        this.cornerView.update(s);
+        this.input.helm.feedback(s);
         if (s.finished) {
           this.finishedTime = 0;
           this.show("result");
@@ -587,18 +673,18 @@
       if (this.preview) {
         mode = "preview";
         t = this.preview.t += dt;
-        weather = SeaRace.weather.at(this.sheet?.previewWeather ?? c.forecast?.[0] ?? c.weather, t);
+        const sky = SeaRace.forecast.variable(c) ? "clear" : this.sheet?.previewWeather ?? c.forecast?.[0] ?? c.weather;
+        weather = SeaRace.weather.at(sky, t);
+        SeaRace.waveRace.update(s.race,s.track,t,dt,weather);
       } else {
         mode = s.finished ? "finish" : "race";
         if (s.finished) this.finishedTime += dt;
         t = s.renderTime + this.finishedTime;
         // Use the interpolated race clock here and on replay. The first
         // three seconds belong to the starting countdown.
-        weather = s.climate?.ids
+        weather = s.climate?.ids || s.finished
           ? SeaRace.forecast.at(s.climate, t - 3)
-          : s.finished
-            ? SeaRace.weather.at(c.weather, t)
-            : s.weather;
+          : s.weather;
       }
       return {
         ...c,
@@ -607,6 +693,8 @@
         mode,
         weather,
         track: s.track,
+        water: s.race.water,
+        buoys: s.race?.buoys,
         racers: s.racers,
         shift: this.shift,
         gates: s.circuit?.gates,
@@ -635,15 +723,33 @@
       Object.assign(frame, this.governor.read(settings.quality), {
         capture,
         reduceMotion: this.reduced,
+        cameraSettings: settings,
+        waveShake: settings.waveShake/100,
+        motionBlur: settings.motionBlur / 100,
         view: settings.camera,
         aspect: innerWidth / innerHeight,
       });
       if (capture) frame.resolution = 1;
-      const camera = this.renderer.render(frame, paused ? 0 : (frame.motionDt ?? dt));
+      if (frame.mode === "race")
+        this.wake.density = frame.quality === "low" ? .48 : frame.quality === "medium" ? .74 : frame.quality === "ultra" ? 1 : .9;
+      const diagnostics=this.screen==="race" && !capture ? this.session?.waveLog : null;
+      const camera = this.renderer.render(frame, paused ? 0 : (frame.motionDt ?? dt),diagnostics);
       if (!camera) return;
       const celebrate =
         this.screen === "result" && (!this.session.result?.knockout || this.session.result.place === 1);
-      this.effects.draw(frame, celebrate ? this.finishedTime : 0, camera);
+      this.effects.draw(frame, celebrate ? this.finishedTime : 0, camera, this.renderer.canvas,
+        this.renderer.backend.refraction);
+      this.cornerView.drawScene?.(this.session,camera,frame.racers[0],this.screen==="race"&&!capture);
+      if (this.screen === "race" && !capture)
+        this.inertiaView.draw(this.session, camera, frame.racers[0], settings.inertiaDebug);
+      if (this.screen === "race" && !capture) {
+        if (this.waveView || settings.waveDebug || this.session.race.water.debug)
+          (this.waveView ??= new SeaRace.WaveView()).update(this.session,camera,frame);
+        if (settings.balanceDebug) {
+          this.balanceScene.hidden = false;
+          SeaRace.BalanceView.draw(this.balanceScene, camera, frame.racers[0], this.session.player, settings.balanceMask);
+        } else if (!this.balanceScene.hidden) this.balanceScene.hidden = true;
+      }
       if (capture) return this.renderer.canvas;
       if (!fps.hidden) {
         const label = `${this.governor.fps || "…"} FPS · ${this.renderer.canvas.width}×${this.renderer.canvas.height}`;
@@ -655,9 +761,12 @@
       if (document.hidden) return;
       const dt = this.last === null ? 0 : Math.min(0.25, (t - this.last) * 0.001);
       this.last = t;
+      const log=this.screen==="race" && this.session?.waveLog;
+      const start=log?performance.now():0;
       const input = this.input.read();
       this.update(dt, input);
       this.draw(dt);
+      if (log) log.cpuFrameMs=performance.now()-start;
     }
   }
 

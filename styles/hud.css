@@ -80,7 +80,7 @@
   border-radius: 5px;
   white-space: pre;
 }
-@media (max-width: 760px), (max-height: 510px), (pointer: coarse) {
+@media (max-width: 760px), (max-height: 510px), (any-pointer: coarse) {
   #objective {
     top: calc(var(--top) + 54px);
     left: var(--edge);
@@ -313,9 +313,53 @@
 .boost .on {
   filter: brightness(1.5) drop-shadow(0 0 8px var(--spray));
 }
+#engineReadout {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: .75em;
+  border-radius: 6px;
+  padding: .38em .7em;
+  background: #04182cdb;
+  font: 700 clamp(13px, 1.04vw, 16px)/1.15 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #e8f8ff;
+}
+#engineReadout span {
+  display: flex;
+  align-items: center;
+  gap: .2em;
+}
+#engineReadout i { display: contents }
+#engineReadout svg {
+  width: 1.18em;
+  height: 1.18em;
+  fill: none;
+  stroke: var(--spray);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#engineReadout:has(.wear:not([hidden])) {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  row-gap: .35em;
+}
+#engineReadout .wear[hidden] { display: none }
+#engineReadout .wear { font-size: .96em }
+#gauge:has(.wear:not([hidden])) .drift { margin-bottom: 1.15em }
+#engineReadout .warning { color: #ffd070 }
+#engineReadout .critical { color: #ff917a }
+#engineReadout :is(.warning, .critical) svg { stroke: currentColor }
+#gauge .drift.alert {
+  color: #ffe0aa;
+  text-shadow: 0 1px 3px #331207, 0 0 6px #331207;
+}
 .drift {
   position: absolute;
-  bottom: 106%;
+  bottom: calc(100% + 41px);
   width: 100%;
   text-align: center;
   font: 400 22px var(--display);
@@ -344,7 +388,8 @@
   font-size: clamp(18px, 2.1vw, 32px);
   color: #fff8e4;
 }
-#touch {
+#touch,
+.touch-help {
   display: none;
 }
 #fps,
@@ -424,65 +469,196 @@ body[data-screen="garage"] #notice {
     padding-inline: 10px;
   }
 }
-@media (pointer: coarse), (max-width: 760px), (max-height: 510px) {
+@media (any-pointer: coarse), (max-width: 760px), (max-height: 510px) {
+  .touch-help {
+    display: block;
+  }
+  .touch-help h3 {
+    color: var(--spray);
+  }
   #hud {
     --edge: max(14px, env(safe-area-inset-left));
-    --key: clamp(43px, min(13.1vw, 16vh), 75px);
+    --hand: clamp(121px, min(38vw, 46vh), 198px);
+    --pedal: clamp(54px, min(18vw, 17vh), 86px);
+    --aux: max(48px, var(--pedal) * 0.83);
+    --grip: clamp(12px, 3.2vw, 34px);
+    --left: max(var(--grip), env(safe-area-inset-left));
+    --right: max(var(--grip), env(safe-area-inset-right));
+    --base: max(var(--bottom), min(4vh, 38px));
   }
   #touch {
     position: absolute;
-    inset: auto var(--edge) var(--bottom);
+    inset: auto var(--right) var(--base) var(--left);
     display: flex;
     align-items: end;
     justify-content: space-between;
   }
   #touch > div {
-    display: flex;
-    align-items: end;
-    gap: clamp(5px, 1.2vw, 14px);
+    width: var(--hand);
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
   }
+  /* The hit boxes meet at the seams. Only the faces tilt and depress. */
   #touch button {
+    --face: linear-gradient(160deg, #17486aef, #071e37f5 75%);
+    --rim: #a4e6ff85;
+    --tilt: -8deg;
+    --radius: 12px;
+    position: relative;
+    isolation: isolate;
     pointer-events: auto;
     touch-action: none;
+    -webkit-touch-callout: none;
     display: grid;
     place-items: center;
-    width: var(--key);
-    height: var(--key);
-    border-radius: 50%;
-    background: #031a31ad;
-    box-shadow: 0 5px 8px #08213c40;
-    border: 1.6px solid #d5faff9f;
-    backdrop-filter: blur(4px);
+    transition: none;
+    transform: none;
+  }
+  #touch button::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 3px;
+    border-radius: var(--radius);
+    pointer-events: none;
+    transform: skewX(var(--tilt));
+    border: 1px solid var(--rim);
+    background: var(--face);
+    box-shadow:
+      inset 0 2px 1px #ffffff20,
+      inset 0 -4px 1px #00132c38,
+      0 2px 1px #00182bbf,
+      0 5px 12px #00132b55;
+    transition: transform 110ms ease-out;
+  }
+  #touch button > * {
+    pointer-events: none;
   }
   #touch .icon {
-    width: 54%;
+    width: calc(var(--pedal) * 0.52);
     height: auto;
+    filter: drop-shadow(0 2px 1px #01142657);
   }
-  #touch [data-control="gas"] {
-    background: var(--sun);
-    border-color: #ffb857;
-    color: #04122b;
+  #touch .steering {
+    position: relative;
+    height: calc(var(--pedal) * 1.15);
+    margin-bottom: calc(var(--aux) * 0.28);
+    border-radius: 32px;
+    background: #041628ce;
+    box-shadow: 0 0 0 1px #cdf8ff73, 0 5px 15px #02142c59;
+  }
+  #touch .steering button {
+    --tilt: 0deg;
+    --radius: 30px 7px 7px 30px;
+    --face: linear-gradient(165deg, #195075, #0d2f4d 55%, #0c2641);
+    --rim: #85dfff66;
+  }
+  #touch [data-control="left"] .icon {
+    transform: scaleX(-1);
+  }
+  #touch .steering [data-control="right"] {
+    --radius: 7px 30px 30px 7px;
+  }
+  #touch .steering::after {
+    content: "";
+    position: absolute;
+    top: 34%;
+    left: calc(50% - 1px);
+    width: 2px;
+    height: 32%;
+    border-radius: 2px;
+    background: var(--spray);
+    box-shadow: 0 0 6px #4ef4efaa;
+  }
+  #touch .pedals {
+    grid-template-columns: 44% 56%;
+    grid-template-rows: var(--aux) var(--pedal);
+  }
+  #touch [data-control="jump"] .icon {
+    width: calc(var(--aux) * 0.51);
   }
   #touch [data-control="boost"] {
+    --face: linear-gradient(140deg, #086775ec, #05394af5);
+    --rim: #64fff6c9;
     color: var(--spray);
-    border-color: var(--spray);
+    align-content: center;
+    gap: 3px;
   }
-  #touch .pressed {
-    background: #f3fbff !important;
-    color: #011423 !important;
-    transform: scale(0.91);
+  #touch [data-control="boost"] .icon {
+    width: calc(var(--aux) * 0.47);
+    fill: currentColor;
+  }
+  #touch .charge {
+    width: 56%;
+    height: 4px;
+    background: #00192c;
+    transform: skewX(-18deg);
+  }
+  #touch .charge i {
+    display: block;
+    height: 100%;
+    background: currentColor;
+    transform-origin: left;
+  }
+  #touch [data-control="brake"] {
+    --face: linear-gradient(145deg, #542d40ee, #221c34f5);
+    --rim: #ff9986bf;
+    color: #ff947b;
+  }
+  #touch [data-control="brake"] .icon {
+    width: calc(var(--pedal) * 0.46);
+  }
+  #touch [data-control="gas"] {
+    --face: linear-gradient(130deg, #ffbe43, #ff8d21 55%, #ff6815);
+    --rim: #ffdf97;
+    color: var(--ink);
+  }
+  #touch [data-control="gas"] .icon {
+    filter: none;
+  }
+  #touch button.pressed::before {
+    background: #c3fffb;
+    border-color: white;
+    transform: skewX(var(--tilt)) translateY(2px) scale(0.94);
+    transition-duration: 35ms;
+    box-shadow: 0 0 14px #4ef4efab, inset 0 3px 4px #0f799273;
+  }
+  #touch button.pressed {
+    color: var(--ink);
+  }
+  #touch [data-control="gas"].pressed::before {
+    background: linear-gradient(to top, #ffdc7f var(--pedal-fill, 100%), #de7127 var(--pedal-fill, 100%));
+    box-shadow: 0 0 17px #ff921bb3, inset 0 3px 4px #ee690478;
+  }
+  #touch .pressed .charge {
+    background: #6bc3cc;
   }
   #order,
   #trackName {
     display: none;
   }
   #gauge {
-    bottom: calc(var(--bottom) + var(--key) + 16px);
+    right: calc(var(--right) + var(--hand) / 2);
+    transform: translateX(50%);
+    bottom: calc(var(--base) + var(--pedal) + var(--aux) + 13px);
     width: 135px;
   }
+  #engineReadout {
+    font-size: 11px;
+    padding: 3px 4px;
+    gap: .5em;
+  }
   #mapBox {
+    left: calc(var(--left) + var(--hand) / 2);
+    transform: translateX(-50%);
     width: 128px;
-    bottom: calc(var(--bottom) + var(--key) + 14px);
+    bottom: calc(var(--base) + var(--pedal) * 1.15 + var(--aux) * 0.28 + 12px);
+  }
+  .boost [data-icon="bolt"] {
+    width: 18%;
+  }
+  .boost .icon {
+    width: 100%;
   }
   .boost div {
     height: 6px;
@@ -491,6 +667,7 @@ body[data-screen="garage"] #notice {
     font-size: 38px;
   }
   .drift {
+    bottom: calc(100% + 26px);
     font-size: 15px;
   }
   .data {
@@ -628,10 +805,16 @@ body[data-screen="garage"] #notice {
     font-size: 16px;
   }
 }
+@media (min-width: 1151px) and (max-height: 640px) {
+  /* The standings and the map share one column on wide screens. */
+  #mapBox {
+    width: min(16vw, max(150px, 30vh));
+  }
+}
 @media (max-height: 500px) {
   #gauge {
     width: 96px;
-    bottom: calc(var(--bottom) + var(--key) + 11px);
+    bottom: calc(var(--base) + var(--pedal) + var(--aux) + 8px);
   }
   .speed strong {
     font-size: 26px;
@@ -639,10 +822,179 @@ body[data-screen="garage"] #notice {
   #mapBox {
     width: 100px;
   }
-  #touch {
-    --key: min(12vw, 15vh);
-  }
   #toast {
     font-size: 15px;
+  }
+}
+/* On small screens keep the gauges out of the rider's line and leave
+   the space between them free for recovery and gate warnings. */
+@media (max-width: 535px) {
+  #engineReadout {
+    left: auto;
+    right: 0;
+    transform: none;
+    width: max-content;
+  }
+  #mapBox {
+    left: var(--left);
+    transform: none;
+  }
+  #gauge {
+    right: var(--right);
+    transform: none;
+    width: min(112px, 30vw);
+  }
+}
+@media (max-height: 355px), (max-width: 535px) and (max-height: 420px) {
+  #hud {
+    --base: max(10px, env(safe-area-inset-bottom));
+  }
+  #gauge {
+    width: 96px;
+    height: 45px;
+    border-radius: 9px;
+    background: var(--glass);
+  }
+  #gauge > svg {
+    display: none;
+  }
+  .speed {
+    inset: 3px 0 auto;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 5px;
+  }
+  .speed strong {
+    font-size: 22px;
+  }
+  .boost {
+    bottom: 10%;
+    width: 76%;
+    left: 12%;
+  }
+}
+@media (max-width: 510px) and (max-height: 420px) {
+  #mapBox {
+    left: max(5px, env(safe-area-inset-left));
+    width: 96px;
+  }
+  #gauge {
+    right: max(5px, env(safe-area-inset-right));
+  }
+}
+
+/* Diagnostics occupy the standings column only while explicitly enabled. */
+#massPanel {
+  position: absolute;
+  top: calc(var(--top) + 116px);
+  left: var(--edge);
+  width: min(292px, 90vw);
+  border-left: 3px solid var(--spray);
+  border-radius: 5px;
+  padding: 6px 11px;
+  font: 500 13px/1.53 var(--body);
+  font-variant-numeric: tabular-nums;
+  background: #04182dec;
+  color: #b7dfed;
+}
+#massPanel div {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  white-space: nowrap;
+}
+#massPanel b {
+  color: white;
+  font-weight: 600;
+}
+#massPanel small {
+  display: none;
+}
+#massPanel div:nth-child(3) b,
+#massPanel div:nth-child(13) b {
+  color: var(--spray);
+}
+#massPanel div:nth-child(4n + 5) {
+  border-top: 1px solid #9deffd39;
+}
+@media (min-height: 626px) and (max-height: 800px) {
+  #massPanel {
+    font-size: 12px;
+    line-height: 1.26;
+  }
+}
+#hud:has(#massPanel:not([hidden])) #order {
+  display: none;
+}
+@media (max-width: 760px), (max-height: 625px), (any-pointer: coarse) {
+  #massPanel {
+    top: calc(var(--top) + 83px);
+    width: min(239px, 90vw);
+    padding: 4px 7px;
+    font-size: 11px;
+    line-height: 1.33;
+  }
+}
+@media (max-height: 510px) {
+  #massPanel {
+    top: calc(var(--top) + 48px);
+    font-size: 10px;
+    line-height: 1.12;
+    width: 213px;
+  }
+  #hud:has(#massPanel:not([hidden])) :is(#record, #objective) {
+    display: none;
+  }
+}
+@media (max-height: 600px), (any-pointer: coarse) and (max-height: 710px) {
+  #hud:has(#massPanel:not([hidden])) #mapBox {
+    display: none;
+  }
+}
+@media (max-height: 355px) {
+  #massPanel {
+    font-size: 9px;
+    line-height: 1;
+    width: 194px;
+    padding-block: 2px;
+  }
+}
+@media (max-width: 510px) {
+  #hud:has(#massPanel:not([hidden])) :is(#record, #objective) {
+    display: none;
+  }
+  #hud:has(#massPanel:not([hidden])) :is(#recover, #guidance) {
+    top: calc(var(--top) + 52px);
+  }
+  #massPanel {
+    top: calc(var(--top) + 98px);
+  }
+}
+@media (max-width: 510px) and (max-height: 580px) {
+  #massPanel {
+    columns: 2;
+    column-gap: 12px;
+    column-rule: 1px solid #9deffd39;
+    width: min(374px, calc(100vw - 2 * var(--edge)));
+    font-size: clamp(9px, 2.8vw, 11px);
+    line-height: 1.35;
+  }
+  #massPanel div {
+    break-inside: avoid;
+    gap: 2px;
+  }
+  #massPanel:not(:has(div:nth-child(17))) div:nth-child(9),
+  #massPanel:has(div:nth-child(17)) div:nth-child(10) {
+    break-before: column;
+    border: 0;
+  }
+  #massPanel span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  #massPanel small {
+    display: block;
+    font: inherit;
   }
 }

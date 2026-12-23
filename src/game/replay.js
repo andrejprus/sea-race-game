@@ -23,10 +23,12 @@ SeaRace.replay = (() => {
   const low = [-65000, -65000, -20000000, 0, -150, 0, -4500, 0, -15000, -2500000];
   const high = [65000, 65000, 20000000, 15000, 150, 2000, 4500, 100, 15000, 2500000];
   const maxBytes = maxFrames * stride * 11 + 96;
-  const validKey = (k) =>
-    typeof k === "string" &&
-    k.length < 96 &&
-    /^trial\.\d{1,2}\.[01]\.[a-z]+\.1\.(rookie|sport|pro)\.\d{1,2}\.[0-9a-d]{4}[1-9a-d]?$/.test(k);
+  function validKey(k) {
+    if (typeof k !== "string" || k.length >= 96) return false;
+    // Older ghosts can have an earlier distance suffix or no suffix at all.
+    const match = /^trial\.\d{1,2}\.[01]\.[a-z]+\.1\.([a-z]+)(?:-\d{2,3})?\.\d{1,2}\.[0-9a-d]{4}[1-9a-d]?$/.exec(k);
+    return !!match && Object.hasOwn(SeaRace.difficulty.names, match[1]);
+  }
 
   // Quantized samples at 12 Hz keep a normal lap small. Rendering interpolates
   // both position and orientation, independently of display refresh rate.

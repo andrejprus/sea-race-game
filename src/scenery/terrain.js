@@ -198,6 +198,10 @@
       true,
       false,
     );
+    if (close) for (let j=0; j<4; j++) {
+      const fruit=m.at(x,h,0,j*1.57).at(0,-.43,.31);
+      fruit.turn([[-.21,.094,0x473b20],[0,.21,0x80742e],[.27,.12,0x99a343]],5,M.leaf);
+    }
     const n = close ? 15 : 10;
     for (let i = 0; i < n; i++) {
       const frond = m.at(x, h, 0, (TAU * i) / n + q(-0.18, 0.18));
@@ -374,6 +378,39 @@
     }
   }
 
+  // Build outcrops from the actual waterline, within the reserved island
+  // footprint. A separate seed keeps trees, houses and shipping lanes stable.
+  function reef(m, ring, r, h, type, lod) {
+    const pick = kit.stream(Math.round(m.x*971 + m.z*2321));
+    const frozen = ["floe","ice","tundra","fjord"].includes(type);
+    const hot = type==="basalt" || type==="volcano";
+    const sand = type==="coral" || type==="dunes";
+    const rock = frozen ? 0x5bb4ce : hot ? 0x392c39 : sand ? 0xad8252 :
+      type==="canyon" ? 0xac5234 : type==="karst" ? 0x4c5f6d : 0x62615b;
+    const sun = frozen ? 0xe7fbff : hot ? 0x715658 : sand ? 0xffdc92 :
+      type==="karst" ? 0xa2ac9e : tint(rock,1.42);
+    const clumps = lod ? 3 + lod * 2 : 2;
+    for (let j=0; j<clumps; j++) {
+      const [x,,z] = ring[Math.floor((j+pick(.05,.95))*ring.length/clumps)];
+      const root = m.at(x,0,z,Math.atan2(x,z));
+      const size = Math.min(r*.109,2.65)*pick(.52,1);
+      const tall = Math.min(7,h*.46)*pick(.47,1.13);
+      for (let k=0; k<=lod; k++) {
+        const a = size*(1-.23*k), b = tall*(1-.31*k);
+        const point = root.at((k===1 ? 1 : k===2 ? -1 : 0)*size*.94,0,-a*.16,pick(-.32,.32));
+        point.turn([
+          [-1.4,a,tint(rock,.44),0,0,.68],
+          [.16*b,a*.94,tint(rock,.76),0,.05*a,.72],
+          [.78*b,a*.77,rock,.11*a,-.14*a,.63],
+          [b,a*pick(.22,.62),sun,.23*a,-.25*a,.59]
+        ],hot ? 6 : 5, frozen ? M.ice : M.rock,false);
+        if (!k && lod && !frozen && !hot && type!=="canyon") {
+          leafFan(point.at(.23*a,b-.17,-.25*a),a*.59,sand ? 0xb7af4e : 0x6a8c32,pick,6);
+        }
+      }
+    }
+  }
+
   function dune(m, r, h, q, lod) {
     // Windward slope, a sinuous crest line, and a steeper lee slip face.
     // A cross-section grid keeps long dunes from reading as conical hills.
@@ -409,6 +446,7 @@
       0.91 * r * Math.sin((i * TAU) / 18),
     ]);
     s.batch.shoreline(s, ring, r, lod);
+    reef(s,ring,r,h,"dunes",lod);
     if (!lod || r < 11) return;
     const oasis = q() < 0.36;
     for (let i = 0; i < 8; i++) {
@@ -466,6 +504,27 @@
     }
     const material = ice ? M.ice : type === "coral" ? M.sand : M.rock;
     m.batch.shoreline(m, rows[1], r, lod);
+    reef(m,rows[1],r,h,type,lod);
+    // Extrude broken buttresses on the steep faces. Reuse vertices at
+    // the edges so the pale seam and shaded split meet the cliff exactly.
+    if (angular && type !== "floe") {
+      for (let i=0; i<sections-1; i+=lod ? 3 : 5) {
+        const from = 2, to = count-1;
+        const ridge = [];
+        for (let j=from; j<=to; j++) {
+          const a=rows[j][i], b=rows[j][i+1];
+          const v=(j-from)/(to-from), reach=1+.14*Math.sin(Math.PI*v);
+          const shade=ice ? 0x77daef : karst ? 0x45535e : tint(a[3],.65);
+          ridge.push([(a[0]*.63+b[0]*.37)*reach, a[1]*.63+b[1]*.37,
+            (a[2]*.63+b[2]*.37)*reach, mix(shade,b[3],.22)]);
+          if (j>from) {
+            const tip=ridge.at(-1), prev=ridge.at(-2);
+            m.quad(rows[j-1][i],a,tip,prev,null,material);
+            m.quad(prev,tip,b,rows[j-1][i+1],null,material);
+          }
+        }
+      }
+    }
     m.skin(rows, material, !angular);
     const crest = [r * lean, h * profile.at(-1)[0], 0, profile.at(-1)[2]];
     const snowy = type === "tundra" || type === "floe" || type === "fjord";
@@ -623,7 +682,8 @@
     for (let j = 0; j <= 38; j++) {
       const x = ((2 * j) / 38 - 1) * span;
       const f = x / span;
-      const base = 18.7 - 12.7 * Math.abs(f) ** 1.78 + 0.62 * Math.sin(f * 3.1);
+      // Even an oblique approach to a shoulder needs ten metres of headroom.
+      const base = Math.max(11.25, 18.7 - 12.7 * Math.abs(f) ** 1.78 + 0.62 * Math.sin(f * 3.1));
       const crown = 22.8 + 1.55 * Math.sin(f * 4) + f * f * 2.7 + q(-0.9, 0.9);
       const depth = 5 + f * f * 5 + q(-0.55, 0.55);
       const row = [];
@@ -651,6 +711,16 @@
     }
     const material = ice ? M.ice : M.rock;
     m.skin(rows, material, false);
+    for (let i=1; i<rows.length-1; i+=2) {
+      for (const k of [1,8,12,15]) {
+        const [x,y,z] = rows[i][k];
+        const d = .66+.31*Math.cos(i*4.4+k);
+        const len = Math.min(Math.max(0,y-10.6),d*(ice ? 2.91 : 1.77));
+        if (len < .12) continue;
+        m.at(x,y,z).turn([[-len,d*.19,tint(stone,.54),0,d*.29],
+          [-len*.27,d,tint(stone,.81)],[.76,d*.63,stone]],5,material,false);
+      }
+    }
     m.cap(rows[0], [-span, 16, 0, stone], material, true);
     m.cap(rows.at(-1), [span, 16, 0, stone], material);
     if (lush) {

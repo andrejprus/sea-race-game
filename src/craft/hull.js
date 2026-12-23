@@ -936,4 +936,11 @@
   }
 
   tools.buildHull = buildHull;
+  // Midpoints of the actual shell bounds, excluding bars and saddle.
+  // Kept with the drawing data so the solver never needs a render mesh.
+  buildHull.centers = stations.map((lines) => ({
+    x: 0,
+    y: (Math.min(...lines.map((s) => s[3])) + Math.max(...lines.map((s) => s[4]))) / 2,
+    z: (lines[0][0] + lines.at(-1)[0]) / 2,
+  }));
 })();

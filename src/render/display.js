@@ -68,11 +68,43 @@ SeaRace.Display = class Display {
     this.loss = false;
     this.backend = new SeaRace.CanvasRenderer(this.canvas, this.wake);
   }
-  render(frame, dt) {
+  // At most one asynchronous diagnostic query. Never fence the GPU or
+  // attribute a software renderer's wall time to a graphics device.
+  timedRender(frame, dt, log) {
+    const backend=this.backend, gl=backend.gl;
+    if(!gl || !gl.createQuery) return backend.render(frame,dt);
+    if(backend.timerQuery && backend.timerLog!==log){
+      gl.deleteQuery(backend.timerQuery);
+      backend.timerQuery=backend.timerLog=null;
+    }
+    if(!log) return backend.render(frame,dt);
+    if(backend.timerExt===undefined)
+      backend.timerExt=gl.getExtension("EXT_disjoint_timer_query_webgl2");
+    const ext=backend.timerExt;
+    if(!ext) return backend.render(frame,dt);
+    let query=backend.timerQuery;
+    if(query && gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE)){
+      const valid=!gl.getParameter(ext.GPU_DISJOINT_EXT) && backend.timerLog===log;
+      log.gpuFrameMs=valid?gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6:null;
+      gl.deleteQuery(query);
+      backend.timerLog=null;
+      backend.timerQuery=query=null;
+    }
+    if(query || gl.getQuery(ext.TIME_ELAPSED_EXT,gl.CURRENT_QUERY))
+      return backend.render(frame,dt);
+    query=gl.createQuery();
+    if(!query)return backend.render(frame,dt);
+    backend.timerQuery=query;
+    backend.timerLog=log;
+    gl.beginQuery(ext.TIME_ELAPSED_EXT,query);
+    try {return backend.render(frame,dt);}
+    finally {gl.endQuery(ext.TIME_ELAPSED_EXT);}
+  }
+  render(frame, dt, log) {
     if (this.loss) return;
     this.backend.wake = frame.replayWake || this.wake;
     try {
-      return this.backend.render(frame, dt);
+      return this.timedRender(frame,dt,log);
     } catch (error) {
       if (this.backend instanceof SeaRace.CanvasRenderer) throw error;
       console.warn("WebGL 2", error);

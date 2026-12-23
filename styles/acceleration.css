@@ -1,0 +1,89 @@
+:is(#accelerationPanel,#brakingPanel) {
+  position: absolute;
+  z-index: 8;
+  top: calc(var(--top) + 82px);
+  left: var(--edge);
+  width: min(332px, 42vw);
+  max-height: calc(100% - var(--top) - 102px);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #58adb9 transparent;
+  background: #04182bf2;
+  color: #ebf7ff;
+  border: 1px solid #ace6ff42;
+  border-radius: 12px;
+  pointer-events: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  font: 12px/1.35 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 6px 22px #02152745;
+}
+:is(#accelerationPanel,#brakingPanel) header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  position: sticky;
+  top: 0;
+  background: #0a2339;
+  padding: 5px 7px 5px 12px;
+  border-bottom: 1px solid #ace6ff38;
+}
+:is(#accelerationPanel,#brakingPanel) header span {
+  color: #96b4c7;
+  font-size: 11px;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:is(#accelerationPanel,#brakingPanel) button {
+  min-height: 32px;
+  min-width: 32px;
+  font: 600 12px system-ui, sans-serif;
+  border: 0;
+  padding: 0 7px;
+  color: var(--spray);
+  background: #60def113;
+  border-radius: 6px;
+  cursor: pointer;
+}
+:is(#accelerationPanel,#brakingPanel) button:disabled { opacity: .5 }
+:is(#accelerationPanel,#brakingPanel) button:last-child { color: white; font-size: 20px }
+:is(#accelerationPanel,#brakingPanel) button:hover { background: #60def12a }
+:is(#accelerationPanel,#brakingPanel) canvas { width: 100%; padding: 4px 12px 10px }
+.acc-readings { padding: 4px 12px 8px }
+.acc-readings > div { display: flex; justify-content: space-between; gap: 6px; padding: 2px 0 }
+.acc-readings span { color: #b7cde0 }
+.acc-readings b { white-space: nowrap; font-weight: 600 }
+#accelerationPanel .acc-readings > div:is(:nth-child(5),:nth-child(11),:nth-child(16),:nth-child(20),:nth-child(25)),
+#brakingPanel .acc-readings > div:is(:nth-child(5),:nth-child(10),:nth-child(14),:nth-child(19)) {
+  margin-bottom: 4px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #ace6ff27;
+}
+#hud:has(:is(#accelerationPanel,#brakingPanel):not([hidden])) :is(#order,#record) { visibility: hidden }
+@media (pointer:coarse) {
+  :is(#accelerationPanel,#brakingPanel) { max-height: calc(100% - var(--top) - 240px) }
+}
+@media (max-width: 720px), (max-height: 550px) {
+  #hud:has(#accelerationPanel:not([hidden])) #mapBox { visibility: hidden }
+  :is(#accelerationPanel,#brakingPanel) {
+    top: calc(var(--top) + 52px);
+    left: max(8px, env(safe-area-inset-left));
+    width: min(304px, 91vw);
+    max-height: max(98px, calc(100% - var(--top) - 198px));
+    font-size: 11px;
+  }
+  :is(#accelerationPanel,#brakingPanel) header { padding-block: 2px }
+}
+@media (orientation:portrait) {
+  :is(#accelerationPanel,#brakingPanel) { max-height: 36vh }
+}
+
+#brakingPanel { z-index: 10 }
+#brakingPanel header { justify-content: space-between }
+#brakingPanel output { display: block; color: #69e5d7; padding: 5px 0 }
+#brakingPanel canvas { height: auto }
+#touch [data-control="brake"].pressed::before {
+  background: linear-gradient(to top, #ff8769 var(--pedal-fill, 100%), #ffcbbf var(--pedal-fill, 100%));
+}

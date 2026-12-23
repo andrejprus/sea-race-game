@@ -95,6 +95,108 @@ SeaRace.challenges = (() => {
       ["topSpeed", 126],
       ["win", 1],
     ],
+    // Пассаты
+    [["jumps", 3], ["topSpeed", 115], ["clean", 1]],
+    [["boostTime", 6], ["gates", 5], ["podium", 1]],
+    [["drift", 4], ["air", 2], ["podium", 1]],
+    [["gates", 6], ["drift", 3], ["win", 1]],
+    // Речные долины
+    [["boostTime", 7], ["topSpeed", 122], ["clean", 1]],
+    [["jumps", 4], ["gates", 5], ["podium", 1]],
+    [["drift", 4], ["gates", 6], ["clean", 1]],
+    [["air", 3], ["boostTime", 6], ["win", 1]],
+    // Тёплые моря
+    [["gates", 5], ["topSpeed", 122], ["clean", 1]],
+    [["drift", 4], ["boostTime", 7], ["podium", 1]],
+    [["jumps", 4], ["air", 3], ["clean", 1]],
+    [["boostTime", 8], ["gates", 7], ["win", 1]],
+    // Край льдов
+    [["jumps", 3], ["boostTime", 7], ["clean", 1]],
+    [["gates", 6], ["drift", 4], ["podium", 1]],
+    [["air", 3], ["gates", 7], ["podium", 1]],
+    [["drift", 4], ["jumps", 4], ["win", 1]],
+    // Мегаполисы
+    [["boostTime", 8], ["topSpeed", 125], ["clean", 1]],
+    [["jumps", 4], ["drift", 5], ["podium", 1]],
+    [["air", 3], ["boostTime", 8], ["clean", 1]],
+    [["drift", 5], ["gates", 7], ["win", 1]],
+    // Вулканы
+    [["jumps", 4], ["topSpeed", 125], ["clean", 1]],
+    [["boostTime", 8], ["gates", 7], ["podium", 1]],
+    [["drift", 5], ["air", 3], ["podium", 1]],
+    [["jumps", 5], ["boostTime", 8], ["win", 1]],
+    // Дальние острова
+    [["gates", 6], ["jumps", 4], ["clean", 1]],
+    [["drift", 5], ["boostTime", 8], ["podium", 1]],
+    [["air", 3], ["drift", 5], ["clean", 1]],
+    [["jumps", 5], ["gates", 7], ["podium", 1]],
+    [["boostTime", 9], ["drift", 5], ["win", 1]],
+    // Мировая серия
+    [["gates", 7], ["topSpeed", 126], ["podium", 1]],
+    [["jumps", 5], ["air", 3], ["clean", 1]],
+    [["drift", 5], ["gates", 8], ["clean", 1]],
+    [["boostTime", 9], ["jumps", 5], ["win", 1]],
+    [["gates", 8], ["drift", 6], ["win", 1]],
+    // Эгейское море
+    [["gates", 6], ["boostTime", 6], ["podium", 1]],
+    [["jumps", 4], ["air", 3], ["clean", 1]],
+    [["drift", 5], ["gates", 7], ["podium", 1]],
+    [["boostTime", 8], ["topSpeed", 119], ["clean", 1]],
+    [["jumps", 5], ["drift", 5], ["win", 1]],
+    // Фьорды
+    [["drift", 4], ["gates", 6], ["clean", 1]],
+    [["air", 3], ["jumps", 5], ["podium", 1]],
+    [["gates", 7], ["boostTime", 9], ["clean", 1]],
+    [["topSpeed", 123], ["drift", 5], ["podium", 1]],
+    [["gates", 8], ["jumps", 5], ["win", 1]],
+    // Карибы
+    [["jumps", 3], ["boostTime", 7], ["podium", 1]],
+    [["topSpeed", 118], ["gates", 7], ["clean", 1]],
+    [["drift", 5], ["air", 3], ["podium", 1]],
+    [["boostTime", 9], ["jumps", 5], ["clean", 1]],
+    [["air", 4], ["gates", 8], ["win", 1]],
+    // Альпийские озёра
+    [["gates", 6], ["topSpeed", 115], ["clean", 1]],
+    [["drift", 4], ["jumps", 4], ["podium", 1]],
+    [["air", 3], ["boostTime", 8], ["clean", 1]],
+    [["gates", 7], ["drift", 6], ["podium", 1]],
+    [["boostTime", 10], ["topSpeed", 124], ["win", 1]],
+    // Океания
+    [["jumps", 4], ["gates", 6], ["podium", 1]],
+    [["air", 3], ["topSpeed", 118], ["clean", 1]],
+    [["boostTime", 8], ["drift", 5], ["podium", 1]],
+    [["jumps", 5], ["gates", 8], ["clean", 1]],
+    [["drift", 6], ["air", 4], ["win", 1]],
+    // Япония
+    [["drift", 4], ["boostTime", 7], ["clean", 1]],
+    [["gates", 7], ["air", 3], ["podium", 1]],
+    [["topSpeed", 120], ["jumps", 5], ["clean", 1]],
+    [["gates", 8], ["boostTime", 9], ["podium", 1]],
+    [["drift", 6], ["topSpeed", 126], ["win", 1]],
+    // Красное море
+    [["topSpeed", 116], ["gates", 6], ["podium", 1]],
+    [["boostTime", 7], ["jumps", 4], ["clean", 1]],
+    [["gates", 7], ["topSpeed", 122], ["clean", 1]],
+    [["air", 4], ["drift", 5], ["podium", 1]],
+    [["jumps", 6], ["boostTime", 9], ["win", 1]],
+    // Патагония
+    [["air", 3], ["gates", 6], ["clean", 1]],
+    [["jumps", 4], ["drift", 5], ["podium", 1]],
+    [["boostTime", 8], ["gates", 7], ["clean", 1]],
+    [["drift", 6], ["jumps", 5], ["podium", 1]],
+    [["gates", 8], ["air", 4], ["win", 1]],
+    // Индийский океан
+    [["gates", 6], ["jumps", 4], ["clean", 1]],
+    [["topSpeed", 119], ["boostTime", 8], ["podium", 1]],
+    [["drift", 5], ["gates", 8], ["clean", 1]],
+    [["jumps", 5], ["air", 4], ["podium", 1]],
+    [["boostTime", 10], ["drift", 6], ["win", 1]],
+    // Кубок столиц
+    [["boostTime", 8], ["air", 3], ["podium", 1]],
+    [["jumps", 5], ["drift", 5], ["clean", 1]],
+    [["gates", 8], ["topSpeed", 124], ["podium", 1]],
+    [["air", 4], ["boostTime", 9], ["clean", 1]],
+    [["gates", 9], ["jumps", 6], ["win", 1]],
   ];
   const goals = sets.map((list, index) =>
     list.map(([key, target], slot) => {

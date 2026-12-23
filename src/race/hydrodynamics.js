@@ -3,201 +3,182 @@
 SeaRace.hydro = (() => {
   // Hull-frame forward and starboard speeds are independent of yaw. Positive
   // helm is starboard, which decreases yaw in the renderer’s +Z-forward frame.
-  const g = 9.80665;
+  const { defaults } = SeaRace.mass;
+  const { set } = SeaRace.inertia;
   const unit = (v) => Math.max(0, Math.min(1, v));
   const limit = (v, max) => Math.min(max, Math.max(-max, v));
   const relax = (v, target, rate, dt) => v + (target - v) * -Math.expm1(-rate * dt);
   const smooth = (v) => unit(v) ** 2 * (3 - 2 * unit(v));
-  const turnRate = (speed) => 0.85 + 0.96 * unit(speed / 8) - 0.55 * unit((speed - 12) / 19);
+  const C = SeaRace.cornering, { turnRate } = C;
 
   function reset(r) {
+    C.reset(r);
+    r.turnLoad = 0;
     r.jet = r.nozzle = r.bucket = r.yawRate = r.skid = r.acceleration = 0;
-    r.kickRoll = r.kickPitch = r.chine = r.rpm = 0;
+    r.chine = r.rpm = r.plunge = r.planing = r.flowSpeed = 0;
+    r.skip = r.skipCount = r.splash = 0;
     r.reverse = r.braking = false;
     r.immersion = 1;
-    r.entry = null;
+    r.entry = {};
+    r.body.entrySpeed = r.body.landingImpulse = 0;
+    r.inertia.lastLanding = null;
+    r.inertia.landing_loss = 0;
+    SeaRace.propulsion.reset(r);
+    SeaRace.braking.reset(r);
   }
 
-  // At low speed a jet is thrust limited, at high speed it is power limited.
-  // Nominal bollard pull and shaft power are specific to the installed parts.
-  function thrust(hull, v) {
-    const limit = hull.power * 735.499 * 0.8;
-    const pull = hull.thrust * hull.mass;
-    return pull / Math.hypot(1, (pull * v) / limit);
+  // Setup grows plain records in stages. Materialize the complete layouts
+  // once, before binding water and contacts. Existing references to vectors,
+  // sensors and typed arrays must survive. Never rebind on a rescue/reset.
+  function finalize(r) {
+    r.body = { ...r.body };
+    r.corner = { ...r.corner };
+    r.engine = { ...r.engine };
+    r.brake = { ...r.brake };
   }
 
-  function controls(r, throttle, brake, steer, dt) {
-    const reversed = r.steer * steer <= 0;
-    r.steer = relax(r.steer, steer, reversed ? 14 : 9.8, dt);
-    r.nozzle = relax(r.nozzle, r.steer * 0.465, 26, dt);
-    if (brake > 0.1 && !r.braking) r.reverse = r.speed < 0.38 && !r.onRamp && !r.jump;
-    r.braking = brake > 0.1;
-    if (!r.braking) r.reverse = false;
-    r.bucket = relax(r.bucket, brake, brake > r.bucket ? 15 : 19, dt);
-    r.jet = relax(r.jet, throttle, throttle > r.jet ? 11.2 : 13.6, dt);
-    const dry = r.jump > 0 || r.deck > 0.095;
-    const load = dry ? 0 : 1 - unit((r.heave || 0) / 6) * 0.19;
-    r.immersion = relax(r.immersion, load, dry ? 30 : 14, dt);
-    const rev = Math.max(0.69 * r.bucket, r.jet);
-    r.rpm = relax(
-      r.rpm,
-      Math.sqrt(rev) * (0.78 + 0.14 * unit(r.speed / 26) + 0.19 * (1 - r.immersion)),
-      12,
-      dt,
-    );
-    r.kickRoll *= Math.exp(-7 * dt);
-    r.kickPitch *= Math.exp(-8 * dt);
-    r.chine *= Math.exp(-6 * dt);
+  function controls(r, throttle, brake, steer, dt, sea) {
+    // Keep driver demand even when the brake interlock blocks forward power.
+    r.engine.input = throttle;
+    if (r.chine > 0 && !r.jump && !r.onRamp && r.body.wetPoints) {
+      r.chine *= Math.exp(-dt / r.body.inertia_config.landing_grip_time);
+      if (r.chine < .001) r.chine = 0;
+    }
+    const a=r.corner;
+    a.sin=Math.sin(r.yaw); a.cos=Math.cos(r.yaw);
+    const vx=r.vx-(sea?.currentX||0), vz=r.vz-(sea?.currentZ||0);
+    a.forward=vx*a.sin+vz*a.cos;
+    a.side=-vx*a.cos+vz*a.sin;
+    r.flowSpeed=Math.hypot(vx,vz);
+    const boost=SeaRace.braking.controls(r, throttle, brake, dt);
+    SeaRace.steering.controls(r,steer,dt);
+    return boost;
+  }
+
+  function glide(r, sea, dt) {
+    const m = r.body;
+    const ax = sea.windX - r.vx, az = sea.windZ - r.vz;
+    // Both the deck on ascent and the exposed bottom on descent add drag
+    // in proportion to the air flow normal to the keel.
+    const R=m.R;
+    const normal = Math.abs(ax*R[3] - r.jumpVelocity*R[4] + az*R[5]);
+    const flow = Math.hypot(ax, az, r.jumpVelocity);
+    const k = 0.5 * m.air_density * SeaRace.speed.frontal(r) * m.inertia_config.air_drag_coefficient * (flow + m.inertia_config.air_normal_drag * normal) * m.inverse;
+    const impulse = -Math.expm1(-k * dt);
+    const f = m.total_mass_kg * impulse / dt;
+    set(r.inertia.air, f * ax, -f * r.jumpVelocity, f * az);
+    r.engine.airDrag = f * flow;
+    r.vx += impulse * ax;
+    r.vz += impulse * az;
+    r.jumpVelocity *= 1 - impulse;
+  }
+
+  function resistance(r, plane, rough, coast, slope, loss, forward, dt) {
+    const m = r.body, v = Math.abs(r.corner.forward), p = m.inertia_config, d = r.drive;
+    const rho = m.localDensity || m.water_density;
+    const c=m.immersionConfig, curve=SeaRace.propulsion.curve;
+    r.velocity.wetArea = m.wettedArea;
+    const hump = p.hump_drag * Math.exp(-(((v - p.hump_speed_fraction * m.planingSpeed) / p.hump_width) ** 2));
+    const a=r.corner;
+    const spray=SeaRace.propulsion.curve(r.cornerConfig.cornering_drag_curve,
+      Math.abs(a.side)/Math.max(r.cornerConfig.min_speed,r.flowSpeed));
+    const area = m.dragArea * (1 + .55 * r.damage.hull) *
+      (1 + d.turn_drag * spray + d.bow_wave_drag * Math.max(0,slope));
+    const wetted=unit(m.depth/p.wetted_depth);
+    const profile=curve(c.planing_drag_coefficient_curve,plane);
+    const form=p.forward_drag_coefficient*p.water_drag_coefficient;
+    const glide=profile*(1+plane*(p.planing_drag_coefficient-1));
+    const scale=area*form*(glide+d.immersion_drag*(1-plane));
+    r.velocity.dragQ=m.dragQ*scale;
+    r.inertia.waterFactor=form*glide*wetted;
+    const chop = plane * (p.rough_drag * rough + p.spray_drag * r.chine);
+    const entry = .5 * rho * m.area * p.entry_drag * v * v * r.plunge;
+    // Redirecting momentum throws water outboard. Pay that work once
+    // along the keel, using only the non-dissipative part of rail force.
+    const pressure = .5 * rho * a.sideArea * v * v;
+    const induced = pressure > 0
+      ? Math.min(d.induced_limit * Math.abs(a.lift), d.induced_drag * a.lift ** 2 / pressure)
+      : 0;
+    const fixed=-Math.sign(forward)*form*wetted*((p.skin_drag+hump+p.coast_drag*coast+chop+entry+induced)
+      *unit(v/p.low_speed_blend)+loss);
+    const drag=m.patchForward*scale+fixed;
+    // Do not change the direction of relative travel in a single impulse.
+    const cap=drag*forward<0?Math.min(1,Math.abs(forward*m.total_mass_kg/(dt*drag))):1;
+    a.forwardDrag=drag*cap;
+    r.engine.waterDrag=Math.abs(a.forwardDrag);
+    m.planingDrag=Math.abs(m.patchForward*area*form*glide*plane*cap);
+    SeaRace.immersion.distribute(r,scale,fixed,cap);
   }
 
   function propel(r, sea, assisted, dt) {
-    const h = r.hull,
-      v = r.speed,
-      airborne = r.jump > 0;
-    const plane = smooth((v - 3) / 10);
-    const rough = sea.wave - 0.75;
-    const helm = r.nozzle / 0.465;
-    const bank = Math.abs(helm) * plane;
-    const counter = helm * r.slip > 0;
-    const drive = r.jet * (1 - r.bucket);
+    if (!r.water?.debug) return integrate(r, sea, assisted, dt);
+    const start = performance.now();
+    integrate(r, sea, assisted, dt);
+    r.body.hydroMs = performance.now() - start;
+  }
+
+  function integrate(r, sea, assisted, dt) {
+    const a = r.corner, m = r.body;
+    const cx = sea.currentX || 0, cz = sea.currentZ || 0;
+    const vx = r.vx - cx, vz = r.vz - cz;
+    const v = r.flowSpeed;
+    const plane = SeaRace.propulsion.planing(r, v, dt);
+    r.velocity.fast = plane * smooth((v - 16) / 26);
+    r.velocity.wetArea = r.velocity.dragQ = 0;
+    SeaRace.propulsion.update(r, dt, assisted);
+    const e = r.engine;
+    const drive = r.fallen ? 0 : e.command * r.immersion * (1 - r.bucket);
+    const force = e.thrust + e.assist;
+    const alongJet = force * Math.cos(r.nozzle), sideJet = force * Math.sin(r.nozzle);
+    SeaRace.balance.point(m.jetForce,sideJet,0,alongJet);
+    SeaRace.balance.point(m.dragForce,0,0,0);
+    C.turn(r,sea,plane,drive,dt);
+    if (r.jump > 0) return glide(r, sea, dt);
+    if (r.onRamp) return;
+    const fx=a.sin, fz=a.cos, side=a.side;
+    const rough = Math.max(0, sea.wave - 0.75) + (sea.turbulence || 0);
     const coast = (1 - drive) * plane;
-    const wide = smooth((bank - 0.42) / 0.51);
-    const sideways = smooth((Math.abs(r.slip) - 2.4) / 6);
-    const release = wide * smooth((v - 10) / 11) * (0.49 + 0.51 * sideways);
-    // Loss of transverse grip has memory: unloaded chines do not bite
-    // instantly when the helm returns to centre. Opposite lock helps.
-    const request = unit(release + sideways * (0.26 * coast + 0.43 * r.bucket));
-    r.skid = relax(
-      r.skid,
-      airborne ? r.skid : counter ? 0 : request,
-      counter ? 15 : request > r.skid ? 8.2 : 2.45,
-      dt,
-    );
-
-    const flow = 0.27 + 0.73 * Math.sqrt(drive) + (0.39 - 0.22 * drive) * r.bucket;
-    const authority = (1 - plane) * (0.94 + 0.06 * flow) + plane * flow;
-    const yawTarget =
-      -helm * turnRate(v) * authority * (1 + 0.11 * wide + 0.18 * r.bucket) * (r.reverse ? -1 : 1);
-    // A nozzle moment about the centre of mass is opposed by hydrodynamic
-    // yaw damping. In free flight, bar movement alone cannot redirect the ski.
-    const inertia = (h.mass * (h.length ** 2 + h.beam ** 2)) / 12;
-    const damping = (counter ? 9400 : 5100) * (1 - 0.18 * r.skid);
-    const jetMoment =
-      yawTarget * damping * (1 - 0.63 * unit((Math.abs(r.slip) / (v || 1) - 0.79) / 0.2));
-    const env = plane * rough * (r.bank || 0) * 0.17;
-    if (airborne) {
-      r.yawRate *= Math.exp(-0.59 * dt);
-      r.yawRate += (-0.71 * helm + 0.24 * r.lean) * dt;
-    } else {
-      const rudder = r.onRamp ? 0.16 : 1;
-      r.yawRate = relax(r.yawRate, (rudder * jetMoment) / damping + env, damping / inertia, dt);
-    }
-    r.yaw += r.yawRate * dt;
-    r.lean = relax(
-      r.lean,
-      limit(r.steer * (0.24 + 0.56 * plane) - 0.16 * r.yawRate * plane, 1),
-      7.3,
-      dt,
-    );
-    if (airborne) {
-      // Aerodynamic drag depends on the wind relative to the moving rider.
-      const ax = sea.windX - r.vx,
-        az = sea.windZ - r.vz;
-      const k = (0.5 * 1.225 * 0.36 * Math.hypot(ax, az) * dt) / h.mass;
-      r.vx += k * ax;
-      r.vz += k * az;
-      return;
-    }
-    const fx = Math.sin(r.yaw),
-      fz = Math.cos(r.yaw);
-    let forward = r.vx * fx + r.vz * fz;
-    const side = -r.vx * fz + r.vz * fx;
-    const traction =
-      h.grip *
-      (1 - rough * 0.14) *
-      (assisted ? 1.18 : 1) *
-      (counter ? 1.64 : 1) *
-      (1 - 0.32 * bank) *
-      (1 - 0.68 * r.skid) *
-      (1 - 0.23 * coast);
-    const sideLimit =
-      g *
-      (0.46 + 0.34 * h.grip + 0.93 * Number(counter)) *
-      (1 - 0.41 * r.skid) *
-      (1 - 0.215 * rough * wide);
-    const bite = r.onRamp ? 0.67 : 1 - 0.34 * r.chine;
-    let lateral = side - limit(side * -Math.expm1(-traction * dt), sideLimit * dt) * bite;
-    // The part of the reaction normal to motion redirects the velocity;
-    // the remainder is work lost to turbulent water along the exposed rail.
-    if (forward > 0)
-      forward = Math.sqrt(forward ** 2 + (0.76 - 0.27 * r.skid) * (side * side - lateral * lateral));
-
-    const wet = h.mass;
-    const pressure = r.onRamp ? 0 : r.immersion;
-    const engine = thrust(h, v) * drive * (1 + ((1.28 * h.extra) / h.thrust) * r.turbo);
-    const force = engine * pressure;
-    const cruise = thrust(h, h.top);
-    const skin = 0.39 * wet;
-    const hump = 0.91 * wet * Math.exp(-(((v - 5.7) / 3.2) ** 2));
-    const drag =
-      skin +
-      (cruise - skin) * (v / h.top) ** 2 +
-      hump +
-      wet * (1.12 * coast + 0.66 * plane * rough + 0.54 * plane * r.chine);
-    const braking = !r.reverse ? (11.4 + 3.1 * plane) * r.bucket * pressure : 0;
-    const damp = Math.max(
-      0,
-      1 - ((Math.max(0, drag / wet) + braking) * dt) / (Math.hypot(forward, lateral) || 1),
-    );
-    forward *= damp;
-    lateral *= damp;
-    // Side force of the deflected jet is applied at the stern.
-    forward += (force * Math.cos(r.nozzle) * dt) / wet;
-    lateral -= (force * Math.sin(r.nozzle) * dt) / wet;
-    if (r.reverse) forward -= 4.25 * r.bucket * unit(1 + forward / 3.15) * dt;
-    if (r.braking && !r.reverse && v < 0.23 && r.jet < 0.07) forward = lateral = 0;
-    const sail = plane * dt * 0.065 * (415 / h.mass);
-    r.vx = forward * fx - lateral * fz + sea.windX * sail;
-    r.vz = forward * fz + lateral * fx + sea.windZ * sail;
-    r.acceleration = relax(r.acceleration, (Math.hypot(r.vx, r.vz) - v) / dt, 11, dt);
-  }
-  // Project relative velocity onto a moving, inclined water surface. The
-  // bottom is broad along the keel while a chine catches transverse motion.
-  // A glancing touchdown therefore costs less speed than landing sideways.
-  function touchdown(r) {
-    const contact = r.entry ?? { dx: 0, dz: 0, rate: 0, pitch: 0, roll: 0 };
-    const { dx, dz, rate, pitch, roll } = contact;
-    const c = Math.cos(r.yaw),
-      s = Math.sin(r.yaw);
-    const normalY = 1 / Math.hypot(dx, 1, dz);
-    const relative = rate + dx * r.vx + dz * r.vz - r.jumpVelocity;
-    const normal = Math.max(0, relative * normalY);
-    const forward = r.vx * s + r.vz * c;
-    const side = -r.vx * c + r.vz * s;
-    const fall = normal + Math.max(0, pitch) * Math.abs(forward) * 0.31 + Math.abs(roll * side) * 0.62;
-    const load = Math.sqrt(r.hull.mass / 408);
-    const wet = unit((fall * load) / 9.2);
-    const chine = unit((Math.abs(side) * 0.066 + Math.abs(roll) * 0.76) * wet);
-    const alongLoss = Math.min(0.27, wet * (0.031 + 0.24 * Math.abs(pitch)) + 0.042 * chine);
-    const sidewaysLoss = 0.09 * wet + 0.25 * chine;
-    const ahead = forward * (1 - alongLoss);
-    const lateral = side * (1 - sidewaysLoss);
-    const pressure = normal * normalY * 0.36;
-    r.vx = ahead * s - lateral * c - dx * pressure;
-    r.vz = ahead * c + lateral * s - dz * pressure;
-    const loss = Math.min(1, Math.hypot(ahead, lateral) / (Math.hypot(r.vx, r.vz) || 1));
-    r.vx *= loss;
-    r.vz *= loss;
-    r.kickPitch = limit(-pitch * wet * 0.55 - 0.036 * wet, 0.16);
-    r.kickRoll = limit(-roll * wet * 0.57 + 0.009 * side * wet, 0.23);
-    r.yawRate += limit(-side * 0.031 * wet, 0.4);
-    r.impact = wet;
-    r.chine = chine;
-    r.skid = Math.max(r.skid, chine * 0.9);
-    r.immersion = 0.46 + 0.25 * (1 - wet);
-    r.entry = null;
-    return { normal, side, pitch, roll, impulse: normal * r.hull.mass };
+    C.rail(r,rough,assisted,coast,dt);
+    let forward=a.u, lateral=a.w;
+    const slope = limit((m.along * forward + m.cross * side) / (v || 1), r.drive.face_slope);
+    // Project wave pressure along both hull axes. Relative orbital
+    // velocity is already present in the fluid-frame speeds above.
+    e.waveForce = -m.support * limit(m.along,r.drive.face_slope) * r.drive.wave_gravity * plane;
+    const crossForce = -m.support * limit(m.cross,r.drive.face_slope) * (r.water?.config.wave_pressure_side || 0);
+    const loss = Math.max(0, slope * v + m.surfaceRate - r.heave) * Math.abs(slope) * r.drive.wave_loss * m.total_mass_kg;
+    const p = m.inertia_config;
+    resistance(r,plane,rough,coast,slope,loss,forward,dt);
+    e.waveForce *= r.inertia.waterFactor;
+    forward += (a.forwardDrag + e.waveForce)*dt*m.inverse;
+    lateral += crossForce*dt*m.inverse;
+    const q = r.brake;
+    SeaRace.braking.resolve(r, forward, lateral, dt);
+    SeaRace.balance.point(m.dragForce,(side-lateral)*m.total_mass_kg/dt,0,
+      (forward-a.forward)*m.total_mass_kg/dt);
+    set(r.inertia.water,(forward*fx-lateral*fz-vx)*m.total_mass_kg/dt,0,
+      (forward*fz+lateral*fx-vz)*m.total_mass_kg/dt);
+    set(r.inertia.jet, alongJet * fx + sideJet * fz, 0, alongJet * fz - sideJet * fx);
+    set(r.inertia.brake, q.along * fx + q.across * fz, 0, q.along * fz - q.across * fx);
+    forward += (alongJet + q.along) * dt * m.inverse;
+    lateral -= (sideJet + q.across) * dt * m.inverse;
+    const ax = sea.windX - r.vx, az = sea.windZ - r.vz;
+    const wind = Math.hypot(ax, az);
+    const air = .5 * m.air_density * SeaRace.speed.frontal(r) * p.air_drag_coefficient * wind;
+    set(r.inertia.air, air * ax, 0, air * az);
+    e.airDrag = air * wind;
+    r.vx = cx + forward * fx - lateral * fz + r.inertia.air.x * dt * m.inverse;
+    r.vz = cz + forward * fz + lateral * fx + r.inertia.air.z * dt * m.inverse;
   }
 
-  return { g, reset, controls, propel, turnRate, touchdown };
+  // Read back after collisions and course limits, so the HUD, spray and
+  // boost reward measure the same real motion regardless of steering input.
+  function measure(r, dt, sea) {
+    const previous = r.inertia.prevV;
+    const before = Math.hypot(previous.x, previous.z);
+    r.speed = Math.hypot(r.vx, r.vz);
+    r.acceleration = r.inertia.reset ? 0 : relax(r.acceleration, (r.speed - before) / dt, r.drive.acceleration_filter, dt);
+    r.slip = -(r.vx - sea.currentX) * Math.cos(r.yaw) + (r.vz - sea.currentZ) * Math.sin(r.yaw);
+  }
+
+  return { get g() { return defaults.gravity; }, reset, finalize, controls, propel, measure, turnRate, touchdown:SeaRace.waterEntry.touchdown };
 })();

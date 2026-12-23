@@ -187,6 +187,12 @@
     const lit = q() < (s.night ? 0.58 : s.north ? 0.28 : 0.119);
     const glass = lit ? mix(0xff9543, 0xffedaf, q()) : mix(0x123e54, 0x37758b, q());
     pane(m, x, y, z, w, h, glass, lit ? M.light : M.glass);
+    if (w>1.8) pane(m,x,y+h*.76,z+.017,w,.054,iron,M.metal);
+    if (w>1.8) pane(m,x,y-.054,z+.021,w+.13,.083,cream,M.paint);
+    // Short, independently lowered sun blinds. Derive their lengths from
+    // the bay location so a lighting change never moves a window.
+    const blind = .09 + .078*Math.cos(x*16+y+m.x);
+    pane(m,x,y+h*(1-blind),z+.025,w,blind*h,tint(s.wall,.84),M.fabric);
   }
 
   function canopyStripe(m, w, d, color) {
@@ -322,6 +328,10 @@
         }
       }
     }
+    for (const sign of [-1,1]) {
+      pane(m,sign*(w*.5-.13),0,d*.5+.108,.095,h,chrome,M.metal);
+      pane(m,0,h-.29,sign*(d*.5+.078),w+.18,.135,slate,M.wood);
+    }
     roof(m.at(0, h, 0), s, w, d, q);
   }
 
@@ -405,6 +415,11 @@
       const scale = 1 - 0.072 * k;
       const x = -0.318 * k;
       const glass = tint(glazing, q(0.73, 1.16));
+      for (const j of [0,1,2,3,6,9,10,11]) {
+        const wall=lip.at(x,0,0,j*TAU/12);
+        pane(wall,0,.375,r*scale+.054,.126,2.825,chrome,M.metal);
+        if ((i+j)%3===0) pane(wall,0,2.84,r*scale+.069,.79,.095,warm,M.light);
+      }
       lip.turn(
         [
           [0, r * scale, glass, x],
@@ -475,7 +490,7 @@
       const score =
         opening * (0.32 + Math.max(0, view(grid, 1))) +
         view(world.frame(d - 75), 1) +
-        view(world.frame(d + 75), -1);
+        view(world.frame(d + 75), -1) + 10 * frontage(world, m.at(0, 0, 23), 32);
       if (score > best) {
         best = score;
         position = m;
@@ -515,6 +530,11 @@
         m.box(x + 2, 1.49, 20.149, 3.52, 0.022, 0.091, cream, M.paint);
         m.box(x + 2, 0.575, 21.46, 3.7, 0.26, 0.23, 0x344c56, M.wood);
       }
+    }
+    for (const x of [-22,-10,10,22]) {
+      m.ladder(x,21.73,-.71,1.48);
+      for (const offset of [-.78,.78])
+        m.box(x+offset,1.356,21.72,.79,.18,.07,red,M.paint);
     }
     for (const z of [-20, -11, 11, 20]) {
       const b = berth.at(-7.8, 1.48, z);
@@ -714,6 +734,9 @@
     car.box(0, -2.861, 0, 2.413, 0.179, 2.548, iron, M.metal);
     for (const side of [-1, 1]) {
       for (const i of [-1, 0, 1]) car.box(side * 1.244, -1.481, i * 1.31, 0.123, 1.528, 0.121, cream);
+      car.box(0,-.94,side*1.36,2.38,.093,.092,iron,M.metal);
+      for (const offset of [-.93,.93])
+        car.box(offset,-2.523,side*1.42,.28,.18,.055,cream,M.light);
       car.box(0, -2.188, side * 1.421, 2.267, 0.154, 0.072, warm, M.light);
       car.box(0, -1.46, side * 1.355, 0.118, 1.393, 0.087, cream);
     }
@@ -928,26 +951,19 @@
         const face = room.at(0, 0, 0, side * HALF);
         windowGlass(face, s, q, 0, 0.529, w * 0.5 + 0.036, d * 0.846, 2.193);
         for (let i = -1; i <= 1; i++)
-          face.box(i * d * 0.221, 1.558, w * 0.5 + 0.076, 0.127, 2.811, 0.106, iron, M.metal);
+          pane(face,i*d*.221,.152,w*.5+.124,.127,2.811,iron,M.metal);
         lip.box(side * w * 0.397, 1.537, 0.329, 0.653, 3.118, 0.731, s.stone, M.rock);
       }
       const lanes = j ? 4 : 6;
       for (let i = 0; i < lanes; i++) {
         const k = (i + 0.5) / lanes - 0.5;
         windowGlass(lip, s, q, k * w * 0.751, 0.152, 0.096, (w * 0.744) / lanes, 2.879);
-        lip.box(
-          k * w * 0.751,
-          2.78,
-          0.169,
-          (w * 0.666) / lanes,
-          0.123,
-          0.082,
-          s.night ? s.accent : warm,
-          M.light,
-        );
-        lip.box((i / lanes - 0.5) * w * 0.751, 1.556, 0.145, 0.116, 3.244, 0.226, iron, M.metal);
+        pane(lip,k*w*.751,2.72,.211,w*.666/lanes,.123,s.night ? s.accent : warm,M.light);
+        pane(lip,(i/lanes-.5)*w*.751,-.066,.259,.116,3.244,iron,M.metal);
       }
       if (j) {
+        for (let k=-3;k<=3;k++)
+          pane(lip,k*w*.153,0,1.889,.076,1.095,chrome,M.metal);
         lip.box(0, 0.49, 1.812, w + 0.619, 0.978, 0.101, 0x679ea9, M.glass);
         lip.box(0, 1.052, 1.833, w + 0.763, 0.093, 0.119, white, M.paint);
         if (terraced || s.north) roof(room.at(0, 3.49, 0), s, w + 0.76, d + 1.226, q);
@@ -1015,6 +1031,29 @@
     world.circle(dock, 1.093);
   }
 
+  // At a bend the street can face the camera only after it has left the
+  // near field. Measure the length of the usable view along the spline,
+  // independent of the direction selected for this race.
+  function frontage(world, target, span = 45) {
+    let near = 0, visible = 0, nearBack = 0, visibleBack = 0;
+    const reach = 114 + (world.track.runoff || 0);
+    for (const p of world.samples) {
+      const x = target.x - p.x, z = target.z - p.z, r2 = x*x + z*z;
+      if (r2 >= reach*reach) continue;
+      const range = Math.sqrt(r2);
+      const ahead = x*p.s + z*p.c;
+      if (Math.abs(ahead) <= .712*range || x*target.s + z*target.c >= -.325*range) continue;
+      if (ahead > 0) {
+        visible += 1.5;
+        if (range < 114) near += 1.5;
+      } else {
+        visibleBack += 1.5;
+        if (range < 114) nearBack += 1.5;
+      }
+    }
+    return Math.min(1, near / 13, nearBack / 13, visible / span, visibleBack / span);
+  }
+
   function neighborhood(world, t, side, radius, margin, build) {
     // At a hairpin an island in the middle of the bend often stays entirely
     // behind the rider. Score both approaches from the chase camera and
@@ -1045,11 +1084,31 @@
         };
         const a = approach(1),
           b = approach(-1);
-        const score = 0.62 * a + 0.38 * b + 0.58 * Math.min(a, b) - Math.abs(shift) * 2.12;
+        const score = 0.62 * a + 0.38 * b + 0.58 * Math.min(a, b) - Math.abs(shift) * 2.12
+          + 6 * frontage(world, m);
         if (score > best) {
           best = score;
           reach = d;
           bank = sign;
+        }
+      }
+    }
+    // If the local reach hides a facade in reverse, widen the search.
+    // The full disk still has to clear the navigable water and other sites.
+    if (best < 5.6) {
+      let bestView = -Infinity;
+      const inset = 6.05;
+      for (let i=0; i<world.samples.length; i+=3) {
+        const d = 1.5*i, delta = Math.abs(t-d/length);
+        const separation = Math.min(delta, 1-delta);
+        for (const sign of [side,-side]) {
+          const m=world.samples[i].at(sign*(width+radius+inset),0,0,-sign*HALF);
+          const score = frontage(world,m)-separation*.08;
+          if (score <= bestView || !world.available(m,radius)) continue;
+          bestView=score;
+          reach=d;
+          bank=sign;
+          margin=inset;
         }
       }
     }
@@ -1067,6 +1126,13 @@
     const berth = port.at(0, 0, 29, -HALF);
     world.berths = [berth];
     const s = region(world.track.biome);
+    const place = game.places?.sites[world.track.id];
+    if (place) {
+      s.roof = place.roof;
+      s.accent = place.accent;
+      s.ground = mix(s.ground, place.ground, .65);
+      s.shade = mix(s.shade, place.accent, .28);
+    }
     pier(world, port, berth);
     portTown(world, port, s, q);
     neighborhood(world, 0.521, -world.outside, 34, 8.4, (m, v) => hillTown(world, m, s, v));

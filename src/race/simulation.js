@@ -10,34 +10,10 @@
 
   const hydro = globalThis.SeaRace.hydro;
   const { turnRate } = hydro;
-  const hulls = [
-    { top: 30, thrust: 13.8, grip: 5.2, power: 138, mass: 408, length: 3.515, beam: 1.33, extra: 9.5 },
-    {
-      top: 28.5,
-      thrust: 16.4,
-      grip: 6.4,
-      power: 142,
-      mass: 377,
-      length: 3.333,
-      beam: 1.386,
-      extra: 9.5,
-    },
-    {
-      top: 32.5,
-      thrust: 12.2,
-      grip: 4.25,
-      power: 146,
-      mass: 444,
-      length: 3.67,
-      beam: 1.262,
-      extra: 9.5,
-    },
-  ];
-  const levels = {
-    rookie: { pace: 0.69, corner: 0.19, passing: 0.5 },
-    sport: { pace: 0.87, corner: 0.15, passing: 0.8 },
-    pro: { pace: 0.986, corner: 0.1, passing: 1 },
-  };
+  const inertia = SeaRace.inertia;
+  const { arcade } = SeaRace.mass;
+  const { collide, drift } = SeaRace.contacts;
+  const idle = Object.freeze({});
   const names = ["ВЫ", "Maverick", "Coral", "Storm", "Reef", "Tide"];
   const grid = [
     [-12, 0],
@@ -48,7 +24,7 @@
     [-6.6, -2.9],
   ];
 
-  function spawn(track, id, vehicle) {
+  function spawn(track, id, vehicle, tuning) {
     const [progress, lane] = grid[id];
     const { x, z, yaw } = track.path(progress, lane);
     return {
@@ -61,6 +37,7 @@
       vz: 0,
       yaw,
       speed: 0,
+      heave: 0, pitchRate: 0, bankRate: 0, deckVelocity: 0,
       progress,
       lane,
       lean: 0,
@@ -78,7 +55,9 @@
       boost: 1,
       turbo: 0,
       finishTime: null,
-      hull: hulls[vehicle % 3],
+      hull: SeaRace.fleet.spec(vehicle, tuning),
+      point: {},
+      target: {},
       lap: 1,
       boosting: false,
       outside: false,
@@ -86,7 +65,6 @@
       cut: 0,
       nextJump: 0,
       nextRecover: 0,
-      nextContact: 0,
       nextDecision: 0,
       assistUntil: 0,
       input: {},
@@ -100,15 +78,30 @@
   // boost rules as the player. A passing move costs them real steering time.
   function navigate(r, race, track, level) {
     const v = r.speed;
-    const target = track.path(r.progress + 2 + 0.48 * v);
-    const bend = track.path(r.progress + 8 + 0.92 * v).curvature;
+    const target = track.path(r.progress + 2 + 0.48 * v, 0, r.target);
+    const bend = track.path(r.progress + 8 + 0.92 * v, 0, r.point).curvature;
     const corner = unit(Math.max(Math.abs(target.curvature), Math.abs(bend)) * 35);
     const rhythm = Math.sin(r.progress * 0.032 + r.phase + race.time * 0.24);
     const pace = level.pace + 0.046 * r.form + 0.022 * rhythm - level.corner * corner ** 2;
-    const desiredSpeed = r.hull.top * pace;
+    const sea=r.sea, c=r.corner, cfg=r.cornerConfig;
+    const flow=sea.currentX*target.fx+sea.currentZ*target.fz;
+    const cross=sea.currentX*target.rx+sea.currentZ*target.rz;
+    // Predict sustainable speed from the same wet-rail pressure envelope.
+    const m=r.body;
+    const free=m.gravity*(cfg.pressure_rest+cfg.pressure_gain*r.hull.grip)*
+      m.inertia_config.reference_mass*m.inverse;
+    const available=c.available>0?Math.min(free,c.available*m.inverse):free;
+    const margin=(.77+.2*level.passing+.03*r.form)*(.8+.2*m.stability)*
+      (1-.15*r.skid)*(.9+.1*r.immersion)*(1-.24*c.capsizeRisk-.08*unit(c.oversteer))*
+      (1-.08*unit(Math.abs(c.lateralG)/cfg.lean_load_g));
+    const curvature=Math.max(Math.abs(target.curvature),Math.abs(bend));
+    const safe=Math.sqrt(available*margin/Math.max(.001,curvature));
+    let desiredSpeed=Math.max(4,Math.min(r.hull.top*pace,safe+flow));
+    c.entryTarget=desiredSpeed;
+    const error=(1-level.passing)*rhythm;
     const home = grid[r.id][1];
     const pack = unit((race.time - 2.4) * 0.8);
-    let lane = home + pack * (rhythm * 1.5 + clamp(125 * bend, -3, 3) - 0.25 * home);
+    let lane = home + pack * (rhythm * 1.5 + clamp(150*target.curvature-66*bend,-3,3) - cross*.42 + error - 0.25 * home);
 
     for (const other of race.racers) {
       if (other === r || other.finishTime !== null || other.jump > 1.5) continue;
@@ -121,44 +114,64 @@
       lane += direction * 4.4 * urgency * level.passing;
     }
 
+    if (r.wavePlan) {
+      const plan = SeaRace.waveRace.navigate(r, track, lane, level.passing);
+      lane += plan.offset;
+      desiredSpeed *= 1 - plan.risk * level.passing * .28;
+      c.entryTarget = desiredSpeed;
+    }
     lane = clamp(lane, -track.width * 0.76, track.width * 0.76);
-    const desiredYaw = target.yaw - Math.atan2(lane - r.lane, 7 + 0.45 * v);
-    const steer = clamp((angle(r.yaw - desiredYaw) * 3.9) / turnRate(v), -1, 1);
+    // A missed arch is revisited under power. Do not warp an opponent
+    // through the flotilla via the player's manual rescue command.
+    const returning=r.returnAt!=null;
+    const gate=returning?track.path(r.returnAt-6,0,r.point):target;
+    const desiredYaw=returning?Math.atan2(gate.x-r.x,gate.z-r.z):
+      target.yaw-Math.atan2(lane-r.lane,7+.45*v)+error*.034;
+    const heading=angle(r.yaw-desiredYaw);
+    const catchSlide=clamp(c.angle,-.7,.7)*r.drift*(1+level.passing*unit(c.oversteer));
+    const rate=turnRate(r.flowSpeed,cfg);
+    const response=clamp((heading*3.9+.32*r.yawRate+catchSlide)/rate,-1,1);
+    // Invert the fine-control region without bypassing the actual servo.
+    const steer=Math.sign(response)*Math.abs(response)**(1/cfg.modelExponent);
     const sprint = race.knockout?.sprint(race, r);
     const boost =
       (sprint || level.pace > 0.8) &&
-      corner < 0.46 &&
+      !returning && !(r.wavePlan?.risk>.32) && v<desiredSpeed+4 && corner < 0.46 &&
       v > 18 &&
       Math.abs(steer) < 0.44 &&
       (r.boosting || r.boost > (sprint ? 0.22 : level.pace > 0.9 ? 0.38 : 0.7)) &&
       (sprint || r.form > -0.75);
-    r.input = {
-      steer,
-      boost,
-      throttle: boost ? 1 : unit(pace ** 2 + (desiredSpeed - v) * 0.23),
-      brake: boost ? 0 : unit((v - desiredSpeed - 3.5) * 0.15),
-      recover: r.returnAt != null || (r.outside && v < 3),
-    };
+    r.input.steer = steer;
+    r.input.boost = boost;
+    const throttle=returning?.46:boost?1:unit(pace**2+(desiredSpeed-v)*.23);
+    r.input.throttle=approach(r.input.throttle || 0,throttle,throttle>r.input.throttle?8:16,.05);
+    r.input.brake = boost ? 0 : unit((v - desiredSpeed - 3.5) * 0.15);
+    r.input.recover = false;
     r.nextDecision = race.time + 0.05;
   }
 
   // Recovery cancels momentum, never awards distance, and faces along the
-  // current tangent. Manual steering can also turn a stopped ski in place.
+  // current tangent. Fallen rivals use the same search for open water.
   function recover(r, race, track) {
     // Prefer the center. If the pack is crossing that point, choose a clear
     // berth on this same normal instead of materializing inside another hull.
-    if (r.returnAt != null) r.progress = Math.min(r.progress, r.returnAt);
-    let p, lane;
-    for (const candidate of [0, -3.4, 3.4, -6.8, 6.8, -10.2, 10.2]) {
-      p = track.path(r.progress, candidate);
-      lane = candidate;
-      const occupied = race.racers.some(
-        (other) =>
-          other !== r && other.finishTime === null && Math.hypot(other.x - p.x, other.z - p.z) < 3.3,
-      );
-      if (!occupied) break;
+    const limit = Math.min(r.progress, r.returnAt ?? Infinity);
+    let p, lane, berth;
+    // If a launch deck and the pack block the whole section, search upstream.
+    search: for (let back = 0; back <= 40; back += 4) {
+      for (const candidate of [0, -3.4, 3.4, -6.8, 6.8, -10.2, 10.2]) {
+        if (Math.abs(candidate) + r.hull.length*.5 >= track.width) continue;
+        p = track.path(limit-back, candidate);
+        lane = candidate;
+        if (SeaRace.impacts.clear(r, race, p)) {
+          berth = limit - back;
+          break search;
+        }
+      }
     }
+    if (berth == null) return false;
     Object.assign(r, {
+      progress: berth,
       x: p.x,
       z: p.z,
       yaw: r.yaw + angle(p.yaw - r.yaw),
@@ -186,129 +199,116 @@
       assistUntil: 0,
       nextRecover: race.time + 1,
     });
+    SeaRace.mass.mount(r, true);
+    r.body.hitTime = 0;
     hydro.reset(r);
     if (!r.id) race.events.push({ type: "recover" });
+    return true;
   }
 
   function integrate(r, input, race, track, sea, dt, assisted) {
-    if (input.recover && race.time >= r.nextRecover) {
-      recover(r, race, track);
-      globalThis.SeaRace.motion?.reset(r, race.time + 3, sea.wave);
+    r.startYaw = r.yaw;
+    r.startX = r.x;
+    r.startZ = r.z;
+    r.startY = r.hullY;
+    const rescue = (!r.id && input.recover && race.time >= r.nextRecover) ||
+      // The sum of fixed ticks can land a few ulps below the deadline.
+      (r.fallen && race.time + 1e-8 >= r.remountAt);
+    if (rescue && recover(r, race, track)) {
+      r.inertia.reset = true;
+      r.waveFlight = false;
+      r.inertia.collisionAge = r.inertia.landingAge = Infinity;
+      SeaRace.motion.reset(r, race.time + 3, sea.wave);
+      r.startX = r.x;
+      r.startZ = r.z;
+      r.startY = r.hullY;
+      r.startYaw = r.yaw;
       return;
     }
-    const brake = unit(input.brake || 0);
-    const throttle = unit(input.throttle || 0) * (1 - brake);
+    if (r.fallen) {
+      if (r.body.separated.mass>0) drift(r, race, sea.wave, dt);
+      input = idle;
+      assisted = false;
+    }
+    const brake = Number.isFinite(input.brake) ? unit(input.brake) : 0;
+    const throttle = Number.isFinite(input.throttle) ? unit(input.throttle) : 0;
     const speed = r.speed;
     const plane = unit(speed / 12);
-    let steer = clamp(input.steer || 0, -1, 1);
+    let steer = Number.isFinite(input.steer) ? clamp(input.steer,-1,1) : 0;
 
     // Rookie assistance can soften an overcorrection during or immediately
     // after a turn, but holding the throttle alone cannot pilot the boat.
-    if (assisted && Math.abs(steer) > 0.05) r.assistUntil = race.time + 0.55;
+    if (assisted && Math.abs(steer) > 0.05) r.assistUntil = race.time + arcade.assistTime;
     if (assisted && race.time < r.assistUntil) {
-      const ahead = track.path(r.progress + 0.34 * speed);
+      const ahead = track.path(r.progress + 0.34 * speed, 0, r.point);
       const error = angle(r.yaw - ahead.yaw) - (r.lane / track.width) * 0.6;
       const help = plane * unit((r.assistUntil - race.time) * 4);
-      steer = clamp(steer + help * clamp(error * 0.68, -0.25, 0.25), -1, 1);
+      steer = clamp(steer + help * clamp(error * arcade.assistGain, -arcade.assistLimit, arcade.assistLimit), -1, 1);
     }
-    hydro.controls(r, throttle, brake, steer, dt);
+    r.body.trick = input.trick;
+    const canBoost = hydro.controls(r, throttle, brake, steer, dt, sea);
     r.impact *= Math.exp(-7 * dt);
-    if (input.jump && r.onRamp) r.kickUntil = race.time + 0.32;
-    if (input.jump && !r.onRamp && !r.jump && speed > 5 && race.time >= r.nextJump) {
-      r.jumpVelocity = Math.min(7.5, 3.85 + speed * 0.081 + clamp((r.heave || 0) * 0.32, -0.7, 1.25));
+    const p = r.body.inertia_config;
+    if (r.skip) {
+      r.skip = 0;
+      if (!r.fallen && !r.onRamp && r.heave > 0) {
+        r.jumpVelocity = r.heave;
+        r.jump = 0.001;
+        SeaRace.motion.launch(r, r.hullY);
+      }
+    }
+    // A crest may release the entire keel. The existing ballistic solver
+    // inherits the vertical velocity, with no button impulse or score bonus.
+    const clearance = r.hullY - r.body.surface - r.body.keel;
+    if (!r.jump && !r.onRamp && !r.fallen && r.body.wetPoints === 0 &&
+        r.body.minimumGap > 0 && r.inertia.landingAge > p.landing_time &&
+        (r.heave > p.wave_launch_speed || clearance > p.wave_launch_gap)) {
+      r.jumpVelocity = r.heave;
+      r.jump = Math.max(.001, clearance);
+      r.skipCount = 0;
+      r.waveFlight = true;
+      // A fast rising face can catch the hull within this same tick.
+      r.waveJump.x = r.x;
+      r.waveJump.z = r.z;
+      r.waveJump.height = r.jump;
+      r.waveJump.distance = 0;
+      if (!r.id) race.events.push({type:"waveLeave", impact:unit(r.heave / arcade.jumpLimit)});
+      SeaRace.motion.launch(r, r.hullY);
+    }
+    if (input.jump && r.onRamp) r.kickUntil = race.time + arcade.kickWindow;
+    if (input.jump && !r.onRamp && !r.jump && speed > arcade.launchThreshold && race.time >= r.nextJump) {
+      r.skipCount = 0;
+      // Only a requested hop supplies extra work. At a given approach
+      // speed each load gets the same energy budget relative to the wave.
+      const work = 0.5 * p.reference_mass * (arcade.jumpSpeed + speed * arcade.jumpGain) ** 2;
+      const assist = Math.sqrt(2 * work * r.body.inverse);
+      const wave = clamp(r.heave*p.launch_heave_gain, p.launch_heave_min, p.launch_heave_max);
+      const impulse = r.body.total_mass_kg * Math.max(0, Math.min(arcade.jumpLimit, assist + wave) - r.heave);
+      r.jumpVelocity = r.heave + impulse * r.body.inverse;
       r.jump = 0.001;
-      globalThis.SeaRace.motion?.launch(r, r.hullY);
-      r.nextJump = race.time + 1.65;
+      SeaRace.motion.launch(r, r.hullY);
+      r.nextJump = race.time + arcade.jumpDelay;
       if (!r.id) race.events.push({ type: "jump" });
     }
 
     const airborne = r.jump > 0;
-    const boost =
-      !!input.boost && !airborne && !r.onRamp && throttle > 0.35 && r.boost > (r.boosting ? 0 : 0.22);
-    if (boost && !r.boosting && !r.id) race.events.push({ type: "boost" });
-    r.boosting = boost;
-    r.turbo = approach(r.turbo, boost ? 1 : 0, boost ? 10 : 6, dt);
-    r.boost = unit(r.boost + dt * (boost ? -(r.hull.burn ?? 0.37) : 0.027 + 0.24 * r.drift));
-
+    const wasBoosting = r.boosting;
+    r.engine.boostRequest = canBoost && !!input.boost && !airborne && !r.onRamp && throttle > .35;
     hydro.propel(r, sea, assisted, dt);
+    if (r.boosting && !wasBoosting && !r.id) race.events.push({ type: "boost" });
+    SeaRace.speed.guard(r, race.time, "propulsion");
     r.x += r.vx * dt;
     r.z += r.vz * dt;
-    if (airborne) {
-      const dynamics = globalThis.SeaRace.motion;
-      let landed;
-      if (dynamics) {
-        landed = dynamics.fly(r, race.time + 3, sea.wave, dt);
-      } else {
-        // Standalone flat-water physics for consumers without a wave field.
-        r.jump += dt * (r.jumpVelocity - 0.5 * hydro.g * dt);
-        r.jumpVelocity -= hydro.g * dt;
-        landed = r.jump <= 0;
-      }
-      if (landed) {
-        const contact = hydro.touchdown(r);
-        r.jump = r.jumpVelocity = 0;
-        const ramp = globalThis.SeaRace.ramps?.land(r, race);
-        if (!r.id) race.events.push({ type: "land", impact: r.impact, contact, ...ramp });
-      }
-    }
-  }
-
-  // Three overlapping circles per craft approximate the long hull. Resolve only
-  // the deepest contact for each pair, including lapped boats at the seam.
-  function collide(a, b, race) {
-    if (
-      Math.abs(a.x - b.x) > 3.6 ||
-      Math.abs(a.z - b.z) > 3.6 ||
-      Math.abs(a.jump + a.deck - b.jump - b.deck) > 1.35
-    )
-      return;
-    const ax = Math.sin(a.yaw) * 0.88,
-      az = Math.cos(a.yaw) * 0.88;
-    const bx = Math.sin(b.yaw) * 0.88,
-      bz = Math.cos(b.yaw) * 0.88;
-    let armA = 0,
-      armB = 0;
-    let depth = 0,
-      nx = 0,
-      nz = 0;
-    for (let i = -1; i <= 1; ++i) {
-      for (let j = -1; j <= 1; ++j) {
-        const dx = a.x - b.x + i * ax - j * bx;
-        const dz = a.z - b.z + i * az - j * bz;
-        const distance = Math.hypot(dx, dz);
-        if (1.51 - distance <= depth) continue;
-        depth = 1.51 - distance;
-        nx = distance > 0 ? dx / distance : 1;
-        nz = distance > 0 ? dz / distance : 0;
-        armA = i * (az * nx - ax * nz);
-        armB = j * (bz * nx - bx * nz);
-      }
-    }
-    if (!depth) return;
-    // Equal and opposite impulses, including angular leverage at an
-    // off-centre strike. Positional correction is mass weighted too.
-    const ma = 1 / a.hull.mass,
-      mb = 1 / b.hull.mass;
-    const ia = (12 * ma) / (a.hull.length ** 2 + a.hull.beam ** 2);
-    const ib = (12 * mb) / (b.hull.length ** 2 + b.hull.beam ** 2);
-    const closing = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz + b.yawRate * armB - a.yawRate * armA;
-    const impulse = Math.max(0, (1.18 * closing) / (ma + mb + ia * armA ** 2 + ib * armB ** 2));
-    const offset = depth / (ma + mb);
-    a.x += nx * offset * ma;
-    a.z += nz * offset * ma;
-    b.x -= nx * offset * mb;
-    b.z -= nz * offset * mb;
-    a.vx += nx * impulse * ma;
-    a.vz += nz * impulse * ma;
-    b.vx -= nx * impulse * mb;
-    b.vz -= nz * impulse * mb;
-    a.yawRate = clamp(a.yawRate + impulse * armA * ia, -2.8, 2.8);
-    b.yawRate = clamp(b.yawRate - impulse * armB * ib, -2.8, 2.8);
-    a.kickRoll = clamp(a.kickRoll - impulse * ma * nx * 0.035, -0.25, 0.25);
-    b.kickRoll = clamp(b.kickRoll + impulse * mb * nx * 0.035, -0.25, 0.25);
-    if (!a.id) {
-      if (race.time >= b.nextContact) race.events.push({ type: "collision", other: b.id });
-      b.nextContact = race.time + 0.65;
+    if (airborne && SeaRace.motion.fly(r, race.time + 3, sea.wave, dt)) {
+      SeaRace.tricks.contact(r);
+      const contact = hydro.touchdown(r);
+      inertia.landing(r, contact);
+      SeaRace.waveRace.land(r, race, contact);
+      SeaRace.propulsion.landing(r, contact);
+      r.jump = r.jumpVelocity = 0;
+      const ramp = SeaRace.ramps.land(r, race);
+      if (!r.id && !r.waveFlight) race.events.push({ type: "land", impact: r.impact, contact, ...ramp });
+      r.waveFlight = false;
     }
   }
 
@@ -319,7 +319,7 @@
     let best = Infinity,
       at = origin;
     for (let j = -72; j <= 72; j += 3) {
-      const p = track.path(origin + j);
+      const p = track.path(origin + j, 0, r.point);
       const dist = (p.x - r.x) ** 2 + (p.z - r.z) ** 2;
       if (dist < best) {
         best = dist;
@@ -330,14 +330,14 @@
       high = at + 3;
     for (let i = 0; i < 13; i++) {
       const mid = (low + high) * 0.5;
-      const p = track.path(mid);
+      const p = track.path(mid, 0, r.point);
       if ((r.x - p.x) * p.fx + (r.z - p.z) * p.fz > 0) low = mid;
       else high = mid;
     }
     return (low + high) * 0.5;
   }
 
-  // The buoy line is a timing line only. At the far edge absorb just
+  // The buoy line remains open between markers. At the far edge absorb just
   // the outgoing component over the remaining stopping distance. A boat
   // driving along the edge or already turning in keeps its momentum.
   function outsideWater(r, race, track, dt, p, excess) {
@@ -386,7 +386,7 @@
   function project(r, race, track, dt) {
     const prev = r.progress;
     let d = prev;
-    let p = track.path(d);
+    let p = track.path(d, 0, r.point);
     for (let i = 0; i < 2; ++i) {
       const dx = r.x - p.x,
         dz = r.z - p.z;
@@ -394,14 +394,20 @@
       const scale = Math.max(0.4, 1 - p.curvature * lane);
       d += (dx * p.fx + dz * p.fz) / scale;
       d = clamp(d, prev - 3, prev + 3);
-      p = track.path(d);
+      p = track.path(d, 0, r.point);
     }
+    // Inside a hairpin two different normals can reach the same patch
+    // of water. Resolve the nearer one before the braking zone, so the
+    // stop follows the visible outer envelope of the navigable channel.
+    const lateral = (r.x - p.x) * p.rx + (r.z - p.z) * p.rz;
+    const bend = p.curvature * lateral;
     if (
       Math.abs((r.x - p.x) * p.fx + (r.z - p.z) * p.fz) > 0.008 ||
-      p.curvature * ((r.x - p.x) * p.rx + (r.z - p.z) * p.rz) >= 0.92
+      bend >= 0.92 ||
+      (bend > 0.3 && Math.abs(lateral) > track.waterWidth - 10)
     ) {
       d = nearestBend(track, r, prev);
-      p = track.path(d);
+      p = track.path(d, 0, r.point);
     }
     r.progress = d;
     r.lane = (r.x - p.x) * p.rx + (r.z - p.z) * p.rz;
@@ -409,14 +415,15 @@
     if (excess > 0) outsideWater(r, race, track, dt, p, excess);
     else if (excess < -0.25) r.outside = false;
 
-    r.speed = Math.hypot(r.vx, r.vz);
-    r.slip = -r.vx * Math.cos(r.yaw) + r.vz * Math.sin(r.yaw);
-    const slide = unit((Math.abs(r.slip) - 1.65) / 7) * unit((r.speed - 7) / 10);
-    r.drift = approach(r.drift, r.jump ? 0 : slide, 8, dt);
-
+    // A riderless hull still drifts and collides but can't earn a gate,
+    // a knockout advantage or a finish while the pilot is in the water.
+    if (r.fallen) {
+      r.progress = Math.min(prev, d);
+      return;
+    }
     if (!judge(r, race, track, prev, p, dt, excess)) return;
-    if (!race.knockout && r.progress >= race.laps * track.length) {
-      const finish = race.laps * track.length;
+    if (r.progress >= race.finishDistance) {
+      const finish = race.finishDistance;
       const fraction = unit((finish - prev) / (r.progress - prev));
       r.finishTime = race.time - dt * (1 - fraction);
       r.progress = finish;
@@ -442,76 +449,138 @@
   // player's crossing, including any rivals that crossed within the same tick.
   function createRace(
     track,
-    { laps = 3, difficulty = "sport", mode = "single", vehicle = 0, tuning, season = 1, period } = {},
+    { laps = 3, difficulty = track.difficulty, mode = "single", vehicle = 0, tuning, season = 1, period, gear, helmetFit, physics, riderMass, water } = {},
   ) {
     // Knockout races run for as long as 225 s. Give the field a tighter
     // cruising pace from the start, independent of the player's position.
-    const level =
-      mode === "knockout" && difficulty !== "pro"
-        ? { ...levels[difficulty], pace: difficulty === "rookie" ? 0.785 : 0.938 }
-        : levels[difficulty];
-    const racers = [spawn(track, 0, vehicle)];
+    const rules = SeaRace.difficulty.get(difficulty);
+    const level = mode === "knockout" ? { ...rules, pace: rules.knockoutPace } : rules;
+    const fleet = SeaRace.fleet;
+    const racers = [spawn(track, 0, vehicle, tuning)];
     racers[0].pump = tuning?.pump || 0;
-    const fleet = globalThis.SeaRace.fleet;
-    if (fleet) racers[0].hull = fleet.spec(vehicle, tuning);
     if (mode !== "trial") {
       for (let id = 1; id <= 5; ++id) {
-        const model = fleet?.opponent(id, track.index, mode, season, difficulty, vehicle) ?? 0;
-        const rival = spawn(track, id, model);
-        if (fleet) rival.hull = fleet.spec(model);
-        racers.push(rival);
+        const model = fleet.opponent(id, track.index, mode, season, level.id, vehicle);
+        racers.push(spawn(track, id, model));
       }
     }
-    for (const r of racers) hydro.reset(r);
+    const options = { gear, helmetFit, ...physics };
+    SeaRace.stability.configure(options);
+    if (Number.isFinite(water?.water_gravity) && water.water_gravity>0)
+      options.gravity = Math.min(100,water.water_gravity);
+    if (Number.isFinite(water?.water_density) && water.water_density>0)
+      options.water_density = Math.min(3000,water.water_density);
+    if (riderMass != null) options.rider_mass_kg = riderMass;
+    // The local wave field is common to the entire grid. Only environmental
+    // overrides propagate to opponents, never the player's build or payload.
+    const environment = {};
+    if (options.gravity != null) environment.gravity = options.gravity;
+    if (options.water_density != null) environment.water_density = options.water_density;
+    for (const r of racers) {
+      // One garage ID, one set of overrides across all solvers. Resolve
+      // once per entrant so a player's setup never leaks to the grid.
+      const setup = { ...SeaRace.mass.models[r.vehicle], ...(r.id ? environment : options) };
+      SeaRace.mass.setup(r, track, setup);
+      inertia.setup(r, setup);
+      SeaRace.propulsion.setup(r, setup);
+      SeaRace.speed.setup(r, setup);
+      SeaRace.braking.setup(r, setup);
+      SeaRace.cornering.setup(r, setup);
+      SeaRace.immersion.setup(r, setup);
+      hydro.reset(r);
+      hydro.finalize(r);
+    }
+    const sea = {};
     const knockout = mode === "knockout" ? new SeaRace.Knockout(period) : null;
     const race = {
       knockout,
+      track,
+      sea,
       racers,
+      buoys: SeaRace.buoys.create(track, racers[0].body.inertia_config),
       laps,
+      finishDistance: knockout ? Infinity : track.length * laps,
       time: 0,
       finished: false,
       events: [],
       order: () => (knockout ? knockout.order(racers) : racers.slice().sort(compare)),
-      step(dt, input = {}, weather = {}) {
+      step(dt, input = idle, weather = idle) {
         race.events.length = 0;
-        if (race.finished || dt <= 0) return;
+        if (race.finished || !Number.isFinite(dt) || dt <= 0) return;
         race.time += dt;
-        const sea = {
-          wave: weather.wave ?? 0.75,
-          windX: weather.windX || 0,
-          windZ: weather.windZ || 0,
-        };
+        SeaRace.waveRace.update(race,track,race.time+3,dt,weather);
         for (const r of racers) {
-          if (r.id && r.finishTime === null && race.time >= r.nextDecision)
+          if (r.finishTime !== null) continue;
+          // A malformed velocity must never enter the first pressure sample.
+          SeaRace.speed.guard(r, race.time, "input");
+          if (r.hullY == null) SeaRace.motion.reset(r, race.time + 3 - dt, sea.wave);
+          if (r.id) {
+            // Choose before the AI decision. Separate thresholds prevent
+            // chattering when two craft cruise at a nearly constant gap.
+            const m = r.body;
+            const range = race.water.config.wave_physics_lod_distance * (m.lod ? .85 : 1);
+            const distance2 = (r.x - racers[0].x)**2 + (r.z - racers[0].z)**2;
+            m.lod = distance2 > range*range && !SeaRace.motion.needsDetail(r);
+          }
+        }
+        for (const r of racers) {
+          if (r.id && !r.fallen && r.finishTime === null && race.time >= r.nextDecision) {
             navigate(r, race, track, level);
+            SeaRace.braking.navigate(r, race, track, level.id);
+          }
         }
         for (const r of racers) {
           if (r.finishTime === null) {
-            if (r.hullY == null) globalThis.SeaRace.motion?.reset(r, race.time + 3 - dt, sea.wave);
+            const m = r.body;
+            m.hitTime = Math.max(0, m.hitTime - dt);
+            inertia.begin(r, dt);
             integrate(
               r,
               r.id ? r.input : input,
               race,
               track,
-              sea,
+              r.sea,
               dt,
-              !r.id && difficulty === "rookie",
+              !r.id && level.assist,
             );
           }
+        }
+        SeaRace.impacts.update(race, dt);
+        SeaRace.buoys.update(race, dt);
+        for (const r of racers) {
+          if (r.finishTime === null) SeaRace.buoys.check(r, race, dt);
         }
         for (let i = 0; i < racers.length - 1; ++i) {
           if (racers[i].finishTime !== null) continue;
           for (let j = i + 1; j < racers.length; ++j) {
-            if (racers[j].finishTime === null) collide(racers[i], racers[j], race);
+            if (racers[j].finishTime === null) collide(racers[i], racers[j], race, dt);
           }
         }
         for (const r of racers) {
           if (r.finishTime === null) {
-            project(r, race, track, dt);
+            SeaRace.impacts.check(r, race, dt);
             if (track.ramps) globalThis.SeaRace.ramps.contact(r, race, track, sea.wave, dt);
-            globalThis.SeaRace.motion?.step(r, race.time + 3, sea.wave, dt);
+            SeaRace.motion.step(r, race.time + 3, sea.wave, dt);
+            const m = r.body;
+            const capsized = SeaRace.stability.evaluate(r,dt);
+            const thrown = r.inertia.landingAge === 0 && r.inertia.lastLanding.unsafe;
+            if (!r.fallen && !r.jump && !r.onRamp && (capsized || thrown))
+              SeaRace.contacts.fall(r, race);
+            if (r.stunt && (!r.jump || r.fallen)) SeaRace.tricks.finish(r, race);
+            // Rotating about the current CG shifts the deck origin. Judge
+            // the gate and clamp the finish once the entire pose is final.
+            project(r, race, track, dt);
+            SeaRace.speed.guard(r, race.time, "contact");
+            const local = r.sea;
+            hydro.measure(r, dt, local);
+            inertia.read(r, dt, local);
+            SeaRace.immersion.state(r);
+            SeaRace.speed.read(r, dt, local, race.time);
+            SeaRace.braking.read(r, dt, local, race.time);
+            SeaRace.cornering.read(r, dt, local, race.time);
           }
         }
+        SeaRace.waveRace.emit(race);
         if (knockout) return knockout.step(race);
         if (racers[0].finishTime !== null) {
           race.finished = true;
@@ -524,6 +593,8 @@
         }
       },
     };
+    SeaRace.waveRace.setup(race, track, water);
+    SeaRace.impacts.setup(race);
     return race;
   }
 

@@ -132,7 +132,7 @@
       this.duplicate = edge;
     }
 
-    update(v, skin, body, leg) {
+    update(v, skin, body, leg, seated = true) {
       const { chain, control, rest, width, rows, start, weights, hem } = this;
       const { ring, side } = chain;
       // The leg edge and the waist are pinned. Intermediate rings blend
@@ -180,7 +180,7 @@
               control[p + ids[2] * 3] * w[2] +
               control[p + ids[3] * 3] * w[3];
           }
-          if (j > 0) {
+          if (seated && j > 0) {
             // The underside compresses on the shaped pad at low speed.
             const x = Math.abs(v[k]),
               z = v[k + 2];

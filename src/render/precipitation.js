@@ -28,15 +28,15 @@ SeaRace.Precipitation = (() => {
       const { side, up, forward } = view(camera.eye, camera.aim, camera.roll);
       const b = frame.racers[frame.follow ?? 0],
         fac = frame.mode === "preview" ? 0 : 1;
-      const path = w.front && SeaRace.forecast.drift(w, t);
+      const path = SeaRace.forecast.transport(w, t);
       const wx = w.front?.meanX ?? w.wind * Math.sin(w.angle),
         wz = w.front?.meanZ ?? w.wind * Math.cos(w.angle);
       const drift = rain ? 0.73 : 0.45;
       // Use the mean wind for long displacement, with a bounded oscillation.
       // Multiplying a changing wind vector by the entire race time would
       // make rain accelerate at the end of a lap.
-      const ox = drift * ((path?.[0] ?? t * wx) + 0.4 * wz * Math.sin(t * 0.62)) - camera.eye[0];
-      const oz = drift * ((path?.[1] ?? t * wz) - 0.4 * wx * Math.sin(t * 0.62)) - camera.eye[2];
+      const ox = drift * (path[0] + 0.4 * wz * Math.sin(t * 0.62)) - camera.eye[0];
+      const oz = drift * (path[1] - 0.4 * wx * Math.sin(t * 0.62)) - camera.eye[2];
       const speedX = w.windX * drift - (b.vx || 0) * fac;
       const speedZ = w.windZ * drift - (b.vz || 0) * fac;
       const vertical = b.jump > 0 ? 0.62 * (b.jumpVelocity || 0) : 0;
@@ -102,28 +102,112 @@ SeaRace.Precipitation = (() => {
       ctx.restore();
     }
 
-    // A few stationary droplets collect and run down the edge of the lens.
-    // Avoid the rider, course indicators and the middle of the horizon.
+    // Rain and spray share one translucent lens bead. Cache its meniscus,
+    // reflected sky and lower caustic instead of building gradients per drop.
+    bead(ctx, x, y, radius, stretch) {
+      if (!this.beadImage) {
+        const image = document.createElement("canvas");
+        image.width = image.height = 64;
+        const g = image.getContext("2d");
+        g.beginPath();
+        g.moveTo(29, 3);
+        g.bezierCurveTo(47, 1, 60, 16, 61, 35);
+        g.bezierCurveTo(62, 51, 49, 61, 31, 61);
+        g.bezierCurveTo(14, 61, 1, 51, 3, 34);
+        g.bezierCurveTo(5, 18, 12, 5, 29, 3);
+        const tint = g.createLinearGradient(36, 3, 29, 61);
+        tint.addColorStop(0, "#eaffffae");
+        tint.addColorStop(.12, "#001a35ab");
+        tint.addColorStop(.34, "#05284365");
+        tint.addColorStop(.57, "#4eb4d623");
+        tint.addColorStop(.83, "#b9fbff85");
+        tint.addColorStop(1, "#002c5278");
+        g.fillStyle = tint;
+        g.fill();
+        g.clip();
+        const edge = g.createRadialGradient(29, 29, 15, 32, 32, 30);
+        edge.addColorStop(0, "#04203800");
+        edge.addColorStop(.75, "#04203846");
+        edge.addColorStop(.91, "#02182b9c");
+        edge.addColorStop(1, "#eaffffbc");
+        g.fillStyle = edge;
+        g.fillRect(0, 0, 64, 64);
+        const light = g.createRadialGradient(38, 51, 1, 37, 51, 17);
+        light.addColorStop(0, "#fffffff2");
+        light.addColorStop(.5, "#d4ffff99");
+        light.addColorStop(1, "#bcfaff00");
+        g.fillStyle = light;
+        g.fillRect(0, 0, 64, 64);
+        g.fillStyle = "#ffffffed";
+        g.beginPath();
+        g.ellipse(21, 14, 8, 3.6, -.57, 0, TAU);
+        g.fill();
+        g.beginPath();
+        g.ellipse(12, 23, 1.8, 2.4, .42, 0, TAU);
+        g.fill();
+        g.strokeStyle = "#edffffc9";
+        g.lineWidth = 2.6;
+        g.lineCap = "round";
+        g.beginPath();
+        g.arc(32, 32, 24, .46, 1.66);
+        g.stroke();
+        this.beadImage = image;
+      }
+      const h = radius * stretch;
+      this.refraction?.drop(ctx, x, y, radius, h);
+      ctx.drawImage(this.beadImage, x - radius, y - h, radius * 2, h * 2);
+    }
+
+    // Narrow film left behind a sliding drop. Fade the older, upper end.
+    trail(ctx, x, y, radius, length, bend) {
+      if (length <= 0) return;
+      if (!this.trailImage) {
+        const image = document.createElement("canvas");
+        image.width = 32;
+        image.height = 128;
+        const g = image.getContext("2d");
+        const film = g.createLinearGradient(0, 0, 0, 128);
+        film.addColorStop(0, "#cffaff00");
+        film.addColorStop(.55, "#bceaff39");
+        film.addColorStop(1, "#c7f5ff80");
+        g.fillStyle = film;
+        g.beginPath();
+        g.moveTo(10, 0);
+        g.bezierCurveTo(3, 36, 19, 57, 10, 94);
+        g.quadraticCurveTo(8, 110, 0, 128);
+        g.lineTo(32, 128);
+        g.bezierCurveTo(12, 85, 32, 67, 10, 0);
+        g.fill();
+        g.clip();
+        const shade = g.createLinearGradient(0, 0, 0, 128);
+        shade.addColorStop(0, "#04254000");
+        shade.addColorStop(1, "#042540ac");
+        g.strokeStyle = shade;
+        g.lineWidth = 5;
+        g.stroke();
+        this.trailImage = image;
+      }
+      ctx.save();
+      ctx.globalAlpha *= clamp(length / radius);
+      ctx.translate(x, y);
+      ctx.scale(bend < 0 ? -1 : 1, 1);
+      ctx.drawImage(this.trailImage, -.52 * radius, -length, 1.04 * radius, length);
+      ctx.restore();
+    }
+
+    // Keep the rain pattern deterministic as the race clock advances.
     lens(ctx, time, size, density) {
       const { width, height } = ctx.canvas;
       for (let n = 0; n < 26 * density; n++) {
         const i = n * 4;
         const z = points[i + 2];
-        const phase = (time * (0.37 + 0.65 * z) + points[i + 3]) % 1;
-        const run = clamp((phase - 0.48) * 2);
-        const x = width * (n % 2 ? 1 - 0.275 * points[i] : 0.275 * points[i]);
+        const phase = (time * (.18 + .16 * z) + points[i + 3]) % 1;
+        const run = clamp((phase - .25) / .75);
+        const x = width * (.02 + .96 * points[i]);
         const y = height * (points[i + 1] * 0.83 + run * run * 0.206);
         const r = size * (1.9 + 5 * z * z) * (0.72 + 0.5 * phase);
         ctx.globalAlpha = 0.55 * clamp(26 * density - n) * clamp(phase * 9) * clamp((1 - phase) * 4);
-        const water = ctx.createRadialGradient(x - 0.32 * r, y - 0.27 * r, 0.1 * r, x, y, r);
-        water.addColorStop(0, "#ffffffb6");
-        water.addColorStop(0.21, "#bbe9ff1a");
-        water.addColorStop(0.73, "#00213c53");
-        water.addColorStop(1, "#e1faff98");
-        ctx.fillStyle = water;
-        ctx.beginPath();
-        ctx.ellipse(x, y, r, r * (1.08 + run * 0.85), 0, 0, TAU);
-        ctx.fill();
+        this.bead(ctx, x, y, r, 1.08 + run * .85);
       }
     }
   }

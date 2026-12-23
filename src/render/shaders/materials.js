@@ -1,11 +1,32 @@
 "use strict";
 
+// Orthographic colour and height of the actual course. Bake once when
+// the track changes, independent of the camera and today's weather.
+SeaRace.shaders.shoreVertex = `
+  layout(location=0) in vec3 position;
+  layout(location=1) in vec3 normal;
+  layout(location=2) in vec3 color;
+  out vec4 terrain;
+  void main() {
+    float h = position.y / 160.;
+    gl_Position=vec4(position.xz/384.,1.-2.*h,1.);
+    terrain=vec4(color*(.72+.21*normal.y),h);
+  }
+`;
+SeaRace.shaders.shoreFragment = `
+  in vec4 terrain;
+  out vec4 result;
+  void main(){result=terrain;}
+`;
+
 SeaRace.shaders.solidVertex = `
   layout(location=0) in vec3 position;
   layout(location=1) in vec3 normal;
   layout(location=2) in vec3 color;
   layout(location=3) in float kind;
   uniform mat4 VP,model;
+  uniform bool mirror;
+  uniform vec2 mirrorPlane;
   uniform vec3 paint;
   uniform float t;
   uniform vec2 wind;
@@ -39,7 +60,7 @@ SeaRace.shaders.solidVertex = `
     float motion=sin(t*2.7+dot(p.xz,vec2(.6,.32))+p.y*1.13);
     if(material==6) p.xz+=wind*.0038*motion*smoothstep(0.,4.,p.y);
     if(material==14) p.xz+=vec2(.13,.065)*motion;
-    gl_Position=VP*vec4(p,1.);
+    gl_Position=VP*vec4(p.x,p.y+(mirror ? mirrorPlane.x : 0.),p.z,1.);
   }
 `;
 
@@ -50,11 +71,13 @@ SeaRace.shaders.solidFragment =
   in vec3 p,n,albedo,local;
   flat in int material;
   uniform bool mirror,ghost,studio,graphics;
+  uniform vec2 mirrorPlane;
   uniform int region,finish;
   uniform sampler2D designs,floorMap,faceMap,diagnostics,clothMap,riderMap;
   uniform vec3 suitColor;
   uniform mat4 reflectionVP,portVP;
-  uniform sampler2D portMap;
+  uniform sampler2D portMap, shoreMap;
+  uniform float seaLevel, detailTier;
   uniform bool portPass,portLight;
   uniform vec3 neon;
   vec3 decal(vec3 rgb) {
@@ -82,13 +105,55 @@ SeaRace.shaders.solidFragment =
     env+=vec3(.43,.62,.75)*smoothstep(.82,.93,abs(R.z))*(1.-smoothstep(.07,.09,abs(R.x)));
     return env;
   }
+  // Sample a reflected ray at increasing distances in the height field.
+  // Narrow silhouettes soften with distance. The planar water pass still
+  // includes moving geometry and is never read back into its own target.
+  vec3 coastalLight(vec3 R, vec3 N, float rough) {
+    vec3 sky=skyGradient(R);
+    vec2 ray=p.xz+R.xz*clamp((p.y-seaLevel)/max(.07,-R.y),0.,78.);
+    vec2 drift=vec2(.015,-.009)*t-.002*transport;
+    vec4 waves=textureLod(noiseMap,ray*.044+drift,rough*3.);
+    vec3 water=mix(deep,shallow,.17+.56*waves.r);
+    water+=sunColor*(.052+.25*pow(sat(dot(R,sun*vec3(1,-1,1))),12.))*
+           smoothstep(.49,.81,waves.b)*(1.-NIGHT);
+    float horizonWidth=.041+.16*rough;
+    vec3 environment=mix(water,sky,smoothstep(-horizonWidth,horizonWidth,R.y));
+    if (R.y > -.42 && R.y < .8) {
+      float d=9.;
+      float total=0.;
+      vec3 land=vec3(0.);
+      for(int i=0;i<6;i++) {
+        vec3 probe=p+N*1.35+R*d;
+        vec2 uv=probe.xz/768.+.5;
+        vec4 sampleLand=textureLod(shoreMap,uv,rough*1.6+d*.006);
+        float edge=max(abs(uv.x-.5),abs(uv.y-.5));
+        float height=sampleLand.a*160.;
+        float hit=smoothstep(.15,1.8,height)*smoothstep(-2.,3.,height-probe.y);
+        hit*=smoothstep(-.4,.15,probe.y-seaLevel)*(1.-smoothstep(.48,.5,edge));
+        float weight=hit*(1.-total)*exp(-FOG*d);
+        land+=sampleLand.rgb*weight;
+        total+=weight;
+        d*=1.83;
+      }
+      vec3 light=mix(vec3(.79,.88,.97),sunColor,.31)*(1.-.6*NIGHT);
+      environment=environment*(1.-total)+land*light;
+    }
+    return environment;
+  }
+
   out vec4 result;
 
   void main() {
-    if(mirror && (p.y<-.12 || material==15)) discard;
+    if(mirror && (p.y<mirrorPlane.y || material==15)) discard;
     vec3 N=normalize(n), V=normalize(eye-p), c=albedo;
     float gloss=.105, exponent=32., ambient=1., emission=0.;
-    float waveLine=smoothstep(.0,1.12,p.y);
+    bool scenery=!studio && region==0;
+    float height=p.y-seaLevel;
+    float waveLine=smoothstep(.0,1.12,height);
+    if(scenery && height<1.6) {
+      float surge=noise2d(p.xz*.08+vec2(.018,-.012)*t);
+      waveLine=smoothstep(-.18,1.06,height-(surge-.5)*(.37+.62*WAVE));
+    }
     
     if(material>=23 && material<=25) {
       // The glass is stationary in world space. Project the ceiling tubes
@@ -326,6 +391,37 @@ SeaRace.shaders.solidFragment =
       emission=.52+.7*noise2d(p.xz*.17+p.y*.055+t*.09);
     }
 
+    if(scenery && (material==0 || material==2 || material==4 || material==8 || material==10)){
+      // Anchor grain to the model. Only the wet line and reflected light
+      // use world coordinates, so moving ships carry their own finish.
+      vec2 uv=vec2(local.x+.73*local.z,local.y+.23*local.z);
+      vec4 speck=texture(noiseMap,uv*.23);
+      float wet=max(RAIN,1.-waveLine);
+      if(material==0) {
+        c*=.93+.105*speck.r+.056*speck.g;
+        gloss=.055+.32*wet;
+      } else if(material==4) {
+        float brush=noise2d(uv*vec2(.059,1.16));
+        c*=.84+.26*brush;
+        gloss=.74+.21*wet;
+        exponent=86.+99.*wet;
+      } else if(material==8) {
+        N=normalize(N+.019*vec3(speck.b-.5,speck.a-.5,speck.r-.5));
+        gloss=.9;
+      } else if(material==10) {
+        float fibre=noise2d(uv*vec2(.041,.81)+.013*speck.ba);
+        c*=.81+.35*fibre;
+        gloss=.08+.43*wet;
+      } else {
+        gloss=.52+.28*wet;
+        c*=.97+.052*speck.g;
+      }
+      c*=1.-.17*(1.-waveLine);
+    }
+    if(scenery && material==9) {
+      float ripples=dot(p.xz,vec2(4.7,7.3))+4.*noise2d(p.xz*.037);
+      c*=1.+.069*cos(ripples)*(1.-smoothstep(.4,2.,fwidth(ripples)));
+    }
     bool enamel=(region==1||region==5)&&material==2;
     float facing=sat(dot(N,V));
     if(enamel){
@@ -357,6 +453,23 @@ SeaRace.shaders.solidFragment =
     diffuse+=vec3(.014,.092,.116)*max(-N.y,0.)+FLASH*.64;
     vec3 R=reflect(-V,N);
     vec3 reflected=mix(shallow*.54,skyGradient(R),smoothstep(-.18,.08,R.y));
+    if(scenery) {
+      float wet=1.-waveLine;
+      if(!mirror && (material==8 || material==4 || material==7 ||
+          (gloss>.28 && detailTier>.25 && distance(eye,p)<88.))) {
+        float rough=material==8 ? .12 : material==4 ? .35 : .64;
+        reflected=coastalLight(R,N,rough);
+        if(material==4) reflected*=.69+.38*c;
+      }
+      if(height<5. && material!=5 && material!=13) {
+        vec2 uv=vec2(p.x*.64+p.z*.47,height*1.47);
+        float light=noise2d(uv*.12+vec2(.009,-.032)*t);
+        float arc=1.-smoothstep(.012,.11,abs(light-.53));
+        diffuse+=shallow*(.14+.32*arc)*exp(-max(0.,height)*.63)
+          *(1.-.7*NIGHT)*(.48+.52*visible)*(1.-max(0.,N.y));
+        gloss=max(gloss,.39*wet);
+      }
+    }
     if(studio){
       reflected=studioLight(R);
       float onStand=1.-smoothstep(2.2,5.1,length(p.xz));
@@ -393,6 +506,11 @@ SeaRace.shaders.solidFragment =
     }
     float fresnel=pow(1.-facing,3.8);
     float baseReflect=material==4?.61:(material==8?.42:.038);
+    if(scenery) {
+      if(material==8) baseReflect=.58;
+      else if(material==7) baseReflect=.21;
+      else if(material!=4) baseReflect+=.103*(1.-waveLine)+.049*RAIN;
+    }
     if(enamel){
       if(finish==2)baseReflect=.24;
       if(finish==5){baseReflect=.77;reflected*=.69+.45*c;}

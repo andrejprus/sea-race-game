@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Build a self-contained APK using the Android SDK, JDK 17 and the local release key."""
 import argparse
-import io
 import json
 import os
 from pathlib import Path
@@ -58,17 +57,44 @@ def web_files():
     yield "index.html", (ROOT / "index.html").read_bytes()
     for folder in ("assets", "src", "styles"):
         for path in sorted((ROOT / folder).rglob("*")):
-            if path.is_file() and not path.is_symlink() and not path.name.startswith("."):
+            if path.is_file() and not path.is_symlink() and not path.name.startswith(".") and path.suffix != ".md":
                 yield path.relative_to(ROOT).as_posix(), path.read_bytes()
 
 
+def game_version():
+    # Validate that the menu, feed and Markdown agree before signing a release.
+    run("node", ROOT / "tools/changelog.mjs", "--check", cwd=ROOT)
+    history = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    current = re.search(r"^\*\*Текущая версия ([0-9]{2}\.[0-9]{2})\*\*$", history, re.M)
+    if not current:
+        raise SystemExit("Expected an XX.XX game version")
+    return current[1]
+
+
+def packaged_version(files):
+    # Read the first section of the actual payload. The worktree can change
+    # while the Java compiler and the signer are running.
+    feed = files["src/game/updates.js"].decode("utf-8")
+    current = re.search(r'^\s*versions:\s*\[\s*"([0-9]{2}\.[0-9]{2})"', feed, re.M)
+    if not current:
+        raise SystemExit("Missing XX.XX version in the bundled game history")
+    return current[1]
+
+
 def build(code, name, files):
-    if not 1 <= code <= 2100000000 or not re.fullmatch(r"\d+\.\d+\.\d+", name):
-        raise SystemExit("Expected a positive versionCode and a versionName like 1.0.0")
+    files = dict(files)
+    current = packaged_version(files)
+    if not 1 <= code <= 2100000000 or name != current:
+        raise SystemExit(f"Expected a positive versionCode and game version {current}")
+    html = files["index.html"].decode("utf-8")
+    resources = re.findall(r"""(?:src|href)=["']((?:src|styles|assets)/[^"'?#]+)""", html)
+    missing = sorted(set(resources) - files.keys())
+    if missing:
+        raise SystemExit("Missing APK resources: " + ", ".join(missing))
     if not KEY.is_file():
         raise SystemExit("Release key missing. Never replace an existing release key.")
     OUTPUT.mkdir(exist_ok=True)
-    output = OUTPUT / f"{ALIAS}-{code}.apk"
+    output = OUTPUT / f"{ALIAS}-{name}.apk"
     with tempfile.TemporaryDirectory(dir=OUTPUT) as tmp:
         tmp = Path(tmp)
         classes = tmp / "classes"
@@ -88,7 +114,7 @@ def build(code, name, files):
                 for entry in base.infolist():
                     apk.writestr(entry, base.read(entry))
             apk.write(tmp / "classes.dex", "classes.dex")
-            for path, data in files:
+            for path, data in files.items():
                 apk.writestr("assets/" + path, data)
         run(TOOLS / "zipalign", "4", tmp / "unsigned.apk", tmp / "aligned.apk")
         run(TOOLS / "apksigner", "sign", "--ks", KEY, "--ks-key-alias", ALIAS,
@@ -104,9 +130,16 @@ if __name__ == "__main__":
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--init-key", action="store_true", help="First release only, never on updates")
+    parser.add_argument("--publish", action="store_true", help="Replace the public APK after signing")
     parser.add_argument("code", type=int)
-    parser.add_argument("version")
+    parser.add_argument("version", nargs="?", help="Optional check against the current XX.XX game version")
     args = parser.parse_args()
     if args.init_key:
         init_key()
-    build(args.code, args.version, web_files())
+    current = game_version()
+    if args.version is not None and args.version != current:
+        parser.error(f"Expected game version {current}")
+    apk = build(args.code, current, web_files())
+    if args.publish:
+        from android_publish import publish
+        publish(apk)

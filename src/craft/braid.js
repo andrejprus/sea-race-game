@@ -230,7 +230,8 @@
       head = poses[3];
     // Socket in hull space, then hull orientation in world space.
     for (let k = 0; k < 3; k++) out[k] = head[12 + k] + head[4 + k] * 0.029 - head[8 + k] * 0.132;
-    const yaw = finite(racer.yaw),
+    const detached = racer.fallen && racer.jointPose;
+    const yaw = finite(detached ? racer.fallYaw : racer.yaw),
       c = cos(yaw),
       s = sin(yaw);
     const speed = clamp(finite(racer.speed), 0, 65);
@@ -239,11 +240,20 @@
     out[3] = yaw;
     out[4] = clamp(finite(racer.bank), -1.3, 1.3);
     out[5] = clamp(finite(racer.trim), -0.95, 0.95);
+    if (detached) {
+      out[4] = racer.fallAngle;
+      out[5] = racer.fallTrim;
+    }
     // World-space vehicle speed and wind. Use measured velocity when
     // available so a sideways skid does not act like a change of heading.
     out[6] = Number.isFinite(racer.vx) ? clamp(racer.vx, -70, 70) : s * forward - c * slip;
     out[7] = clamp(finite(racer.heave ?? racer.jumpVelocity), -16, 16);
     out[8] = Number.isFinite(racer.vz) ? clamp(racer.vz, -70, 70) : c * forward + s * slip;
+    if (detached) {
+      out[6] = finite(racer.fallVX);
+      out[7] = finite(racer.fallVY);
+      out[8] = finite(racer.fallVZ);
+    }
     out[9] = clamp(finite(weather?.windX), -32, 32);
     out[10] = clamp(finite(weather?.windZ), -32, 32);
     // Lateral and elevation components of the backward normals.

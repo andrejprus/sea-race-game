@@ -18,9 +18,22 @@ SeaRace.pacing = (() => {
     "jump",
     "jumpVelocity",
     "impact",
+    "acceleration",
+    "cornerSpray",
+    "yawRate",
+    "bankRate",
+    "pitchRate",
     "nozzle",
     "jet",
+    "jetOutput",
+    "motorLoad",
+    "motorShake",
+    "planing",
+    "flowSpeed",
     "bucket",
+    "brakeSpray",
+    "brakeBow",
+    "brakeLoad",
     "turbo",
     "drift",
     "lane",
@@ -29,8 +42,29 @@ SeaRace.pacing = (() => {
     ...(SeaRace.motion?.live || []),
   ];
   const riderFields = SeaRace.riding?.fields ?? [];
-  const copy = (r) => (r.braidState ? { ...r, braidState: r.braidState.slice() } : { ...r });
-  const tick = 1 / 120;
+  const copy = r => ({...r, braidState:r.braidState?.slice(), jointPose:r.jointPose?.slice()});
+  function joints(out, from, to, w) {
+    if (!to) {
+      out.jointPose = null;
+      return;
+    }
+    const pose = out.jointPose ??= new Float32Array(to.length);
+    if (!from || w === 1) pose.set(to);
+    else for (let k=0;k<pose.length;k++) pose[k]=mix(from[k],to[k],w);
+  }
+  const tick = 1 / (SeaRace.inertia?.defaults.physics_tick_rate ?? 120);
+  // Choose equivalent Y-Z-X angles at a change of Euler branch. Without
+  // this, a half-frame can show an extra flip that did not occur in R.
+  function orientation(out, yaw, bank, trim, nextYaw, nextBank, nextTrim, w) {
+    if (Math.cos(nextYaw - yaw) < 0 && Math.cos(nextTrim - trim) < 0) {
+      yaw += Math.PI;
+      trim += Math.PI;
+      bank = Math.PI - bank;
+    }
+    out.yaw = yaw + deltaAngle(yaw, nextYaw) * w;
+    out.bank = bank + deltaAngle(bank, nextBank) * w;
+    out.trim = trim + deltaAngle(trim, nextTrim) * w;
+  }
   class Poses {
     constructor(racers) {
       this.racers = racers;
@@ -42,10 +76,9 @@ SeaRace.pacing = (() => {
         const a = this.before[i],
           b = this.racers[i];
         a.yaw = b.yaw;
-        if (b.braidState) {
-          a.braidState.set(b.braidState);
-          for (const field of riderFields) a[field] = b[field];
-        }
+        joints(a,null,b.jointPose,1);
+        if (b.rise != null) for (const field of riderFields) a[field] = b[field];
+        if (b.braidState) a.braidState.set(b.braidState);
         for (const field of fields) a[field] = b[field];
       }
     }
@@ -55,14 +88,19 @@ SeaRace.pacing = (() => {
         const a = this.before[i],
           b = this.racers[i],
           c = this.screen[i];
-        const w = Math.abs(a.x - b.x) + Math.abs(a.z - b.z) > 1.3 ? 1 : blend;
+        const cut = b.inertia?.reset || a.fallen !== b.fallen ||
+          Math.abs(a.x - b.x) + Math.abs(a.z - b.z) > 1.3;
+        const w = cut ? 1 : blend;
+        joints(c,a.jointPose,b.jointPose,w);
         for (const field of fields) c[field] = mix(a[field] ?? 0, b[field] ?? 0, w);
-        if (b.braidState) {
+        if (b.rise != null) {
           for (const field of riderFields) c[field] = mix(a[field], b[field], w);
+        }
+        if (b.braidState) {
           for (let k = 0; k < c.braidState.length; k++)
             c.braidState[k] = mix(a.braidState[k], b.braidState[k], w);
         }
-        c.yaw = a.yaw + deltaAngle(a.yaw, b.yaw) * w;
+        orientation(c, a.yaw, a.bank ?? 0, a.trim ?? 0, b.yaw, b.bank ?? 0, b.trim ?? 0, w);
         c.finishTime = b.finishTime;
         c.boost = b.boost;
         c.lap = b.lap;
@@ -154,5 +192,5 @@ SeaRace.pacing = (() => {
       this.slow = 0;
     }
   }
-  return { Poses, Governor, tick };
+  return { Poses, Governor, tick, orientation };
 })();

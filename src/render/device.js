@@ -231,26 +231,5 @@ SeaRace.device = (() => {
     return texture(gl, 2, size, size, rgba);
   }
 
-  function seaGrid(gl, n) {
-    const vertices = [],
-      indices = [];
-    // Concentrate grid resolution at the hull. Far rings end beyond the fog.
-    for (let j = 0; j <= n; j++) {
-      for (let i = 0; i <= n; i++) {
-        const x = (i / n) * 2 - 1,
-          z = (j / n) * 2 - 1;
-        const edge = Math.max(Math.abs(x), Math.abs(z));
-        const radius = 13 + 57 * edge ** 2 + 395 * edge ** 11;
-        vertices.push(x * radius, z * radius);
-        const a = j * (n + 1) + i;
-        if (i && j) indices.push(a - n - 2, a - n - 1, a, a - n - 2, a, a - 1);
-      }
-    }
-    return new Mesh(
-      gl,
-      { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) },
-      [2],
-    );
-  }
-  return { Program, Mesh, Target, texture, noise, coast, seaGrid };
+  return { Program, Mesh, Target, texture, noise, coast };
 })();

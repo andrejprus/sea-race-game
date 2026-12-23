@@ -9,7 +9,9 @@ SeaRace.knockoutCup = (() => {
   const validRoute = (i) => Number.isInteger(i) && i >= 0 && i < SeaRace.tracks.length;
   const validPlace = (n) => Number.isInteger(n) && n >= 1 && n <= 6;
   const total = (cup, place) => cup.best.filter((n) => n === place).length;
-  const champion = (cup) => total(cup, 1) === SeaRace.tracks.length;
+  // Keep the 16-gold shield earned in the original championship.
+  const championTarget = 16;
+  const champion = (cup) => total(cup, 1) >= championTarget;
   function clean(raw) {
     const options = raw?.options;
     const index = validRoute(options?.index) ? options.index : 0;
@@ -68,5 +70,5 @@ SeaRace.knockoutCup = (() => {
     result.knockout = payment;
     result.reward = payment.total;
   }
-  return { clean, valid, prize, award, value, medals, total, champion };
+  return { clean, valid, prize, award, value, medals, total, champion, championTarget };
 })();

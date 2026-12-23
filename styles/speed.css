@@ -1,0 +1,59 @@
+#speedPanel {
+  position: absolute;
+  z-index: 4;
+  top: calc(var(--top) + 83px);
+  left: var(--edge);
+  width: min(352px, 33vw);
+  max-height: calc(100% - var(--top) - 114px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  touch-action: pan-y;
+  color: #e7f6ff;
+  background: #041a2ced;
+  border: 1px solid #6abbd262;
+  border-radius: 14px;
+  font: 500 12px/1.35 system-ui,sans-serif;
+  font-variant-numeric: tabular-nums;
+  scrollbar-width: thin;
+}
+#speedPanel header, #speedPanel section, #speedPanel dl div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+}
+#speedPanel header { position: sticky; top: 0; background: #0c2e45; z-index: 1; }
+#speedPanel header b { flex: 1; font-size: 14px; }
+#speedPanel button {
+  min-height: 32px;
+  padding: 0 8px;
+  color: #9af9f0;
+  background: #1b465b;
+  border-radius: 7px;
+  font: inherit;
+  font-weight: 700;
+}
+#speedPanel button:focus-visible, #speedPanel button:hover { background: #286178; }
+#speedPanel .hide-log { font-size: 20px; min-width: 32px; }
+#speedPanel strong { font: 32px var(--display); color: #57f2d4; }
+#speedPanel section span { margin-left: auto; color: #ffd17a; }
+#speedPanel dl, #speedPanel figure { margin: 0; }
+#speedPanel dl div { justify-content: space-between; padding-block: 3px; }
+#speedPanel dl div:nth-child(odd) { background: #9bdfff0d; }
+#speedPanel dd { color: #94f5ed; margin: 0; font-weight: 700; }
+#speedPanel .plots:not([hidden]) { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; padding: 7px; }
+#speedPanel figure { background: #09283e; padding: 4px; border-radius: 6px; min-width: 0; }
+#speedPanel canvas { width: 100%; height: auto; display: block; }
+#speedPanel figcaption { font-size: 11px; }
+#speedPanel footer { color: #a4c4db; padding: 8px 10px; }
+#hud:has(#speedPanel:not([hidden])) :is(#order,#objective,#record) { visibility: hidden; }
+#speedReverse { color: #ffcd73; font-weight: 900; }
+@media (max-width: 850px), (max-height: 600px) {
+  #speedPanel {
+    width: min(290px, 79vw);
+    left: max(6px, env(safe-area-inset-left));
+    top: calc(var(--top) + 64px);
+    max-height: min(43vh, calc(100% - var(--top) - 206px));
+  }
+}

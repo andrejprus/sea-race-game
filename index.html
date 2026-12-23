@@ -1,347 +1,401 @@
 <!doctype html>
 <html lang="ru">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#051832" />
-    <title>Sea Stack Sprint — гонки на гидроциклах</title>
-    <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
-    <link rel="preload" href="assets/art/rider.webp" as="image" />
-    <link rel="stylesheet" href="styles/base.css" />
-    <link rel="stylesheet" href="styles/menu.css" />
-    <link rel="stylesheet" href="styles/hud.css" />
-    <link rel="stylesheet" href="styles/panels.css" />
-    <link rel="stylesheet" href="styles/apk.css" />
-    <link rel="stylesheet" href="styles/garage.css" />
-    <link rel="stylesheet" href="styles/tuning.css" />
-    <link rel="stylesheet" href="styles/headgear.css" />
-    <link rel="stylesheet" href="styles/builds.css" />
-    <link rel="stylesheet" href="styles/drive-review.css" />
-    <link rel="stylesheet" href="styles/pickers.css" />
-    <link rel="stylesheet" href="styles/reel.css" />
-    <link rel="stylesheet" href="styles/controls.css" />
-    <link rel="stylesheet" href="styles/knockout.css" />
-    <link rel="stylesheet" href="styles/forecast.css" />
-    <link rel="stylesheet" href="styles/decal-placement.css" />
-    <link rel="stylesheet" href="styles/languages.css" />
-    <link rel="stylesheet" href="styles/localization.css" />
-    <script defer src="src/core/math.js"></script>
-    <script defer src="src/core/i18n.js"></script>
-    <script defer src="src/locales/interface.js"></script>
-    <script defer src="src/locales/history.js"></script>
-    <script defer src="assets/materials/rider-face.js"></script>
-    <script defer src="src/race/tracks.js"></script>
-    <script defer src="src/race/ramps.js"></script>
-    <script defer src="src/race/hydrodynamics.js"></script>
-    <script defer src="src/race/motion.js"></script>
-    <script defer src="src/race/knockout.js"></script>
-    <script defer src="src/race/simulation.js"></script>
-    <script defer src="src/craft/geometry.js"></script>
-    <script defer src="src/workshop/fixtures.js"></script>
-    <script defer src="src/workshop/architecture.js"></script>
-    <script defer src="src/workshop/equipment.js"></script>
-    <script defer src="src/workshop/rack.js"></script>
-    <script defer src="src/workshop/window.js"></script>
-    <script defer src="src/workshop/equipment-display.js"></script>
-    <script defer src="src/workshop/exosuit.js"></script>
-    <script defer src="src/workshop/workshop.js"></script>
-    <script defer src="src/craft/hull.js"></script>
-    <script defer src="src/craft/rider.js"></script>
-    <script defer src="src/craft/sprint-suit.js"></script>
-    <script defer src="src/craft/garments.js"></script>
-    <script defer src="src/craft/kit.js"></script>
-    <script defer src="src/craft/limbs.js"></script>
-    <script defer src="src/craft/technical.js"></script>
-    <script defer src="src/craft/gloves.js"></script>
-    <script defer src="src/craft/seat.js"></script>
-    <script defer src="src/craft/contour.js"></script>
-    <script defer src="src/craft/shoulder.js"></script>
-    <script defer src="src/craft/swim.js"></script>
-    <script defer src="src/craft/gear-series.js"></script>
-    <script defer src="src/craft/boots.js"></script>
-    <script defer src="src/craft/tailoring.js"></script>
-    <script defer src="src/craft/textiles.js"></script>
-    <script defer src="src/craft/portrait.js"></script>
-    <script defer src="src/craft/eyelids.js"></script>
-    <script defer src="src/craft/helmet-shell.js"></script>
-    <script defer src="src/craft/helmets.js"></script>
-    <script defer src="src/craft/factory-kit.js"></script>
-    <script defer src="src/craft/performance-kit.js"></script>
-    <script defer src="src/craft/custom.js"></script>
-    <script defer src="src/craft/families.js"></script>
-    <script defer src="src/craft/riding.js"></script>
-    <script defer src="src/craft/craft.js"></script>
-    <script defer src="src/craft/braid.js"></script>
-    <script defer src="src/scenery/mesh.js"></script>
-    <script defer src="src/scenery/terrain.js"></script>
-    <script defer src="src/scenery/vessels.js"></script>
-    <script defer src="src/scenery/landmarks.js"></script>
-    <script defer src="src/scenery/settlements.js"></script>
-    <script defer src="src/scenery/traffic.js"></script>
-    <script defer src="src/scenery/world.js"></script>
-    <script defer src="src/game/updates.js"></script>
-    <script defer src="src/game/weather.js"></script>
-    <script defer src="src/game/forecast.js"></script>
-    <script defer src="src/game/fleet.js"></script>
-    <script defer src="src/game/challenges.js"></script>
-    <script defer src="src/game/customize.js"></script>
-    <script defer src="src/game/style-catalog.js"></script>
-    <script defer src="src/game/wardrobe.js"></script>
-    <script defer src="src/render/livery.js"></script>
-    <script defer src="src/render/pacing.js"></script>
-    <script defer src="src/render/device.js"></script>
-    <script defer src="src/render/shaders/atmosphere.js"></script>
-    <script defer src="src/render/shaders/materials.js"></script>
-    <script defer src="src/render/shaders/particles.js"></script>
-    <script defer src="src/render/shaders/water.js"></script>
-    <script defer src="src/render/landing.js"></script>
-    <script defer src="src/render/wake.js"></script>
-    <script defer src="src/render/sheets.js"></script>
-    <script defer src="src/render/ramp.js"></script>
-    <script defer src="src/render/course.js"></script>
-    <script defer src="src/render/camera.js"></script>
-    <script defer src="src/workshop/telemetry.js"></script>
-    <script defer src="src/render/rider-material.js"></script>
-    <script defer src="src/render/models.js"></script>
-    <script defer src="src/render/glow.js"></script>
-    <script defer src="src/render/sunlight.js"></script>
-    <script defer src="src/render/sun-flare.js"></script>
-    <script defer src="src/render/workshop-blend.js"></script>
-    <script defer src="src/render/webgl.js"></script>
-    <script defer src="src/game/builds.js"></script>
-    <script defer src="src/game/knockout-cup.js"></script>
-    <script defer src="src/game/profile.js"></script>
-    <script defer src="src/game/replay.js"></script>
-    <script defer src="src/game/drive-trace.js"></script>
-    <script defer src="src/game/test-drive.js"></script>
-    <script defer src="src/game/duel.js"></script>
-    <script defer src="src/game/highlights.js"></script>
-    <script defer src="src/game/session.js"></script>
-    <script defer src="src/audio/engine.js"></script>
-    <script defer src="src/render/canvas-detail.js"></script>
-    <script defer src="src/render/canvas-spray.js"></script>
-    <script defer src="src/render/software.js"></script>
-    <script defer src="src/render/raster.js"></script>
-    <script defer src="src/render/canvas-sea.js"></script>
-    <script defer src="src/render/canvas-world.js"></script>
-    <script defer src="src/render/canvas.js"></script>
-    <script defer src="src/render/precipitation.js"></script>
-    <script defer src="src/render/effects.js"></script>
-    <script defer src="src/render/display.js"></script>
-    <script defer src="src/ui/icons.js"></script>
-    <script defer src="src/ui/hints.js"></script>
-    <script defer src="src/ui/main-menu.js"></script>
-    <script defer src="src/ui/input.js"></script>
-    <script defer src="src/ui/hud.js"></script>
-    <script defer src="src/ui/choices.js"></script>
-    <script defer src="src/ui/orbit.js"></script>
-    <script defer src="src/ui/pickers.js"></script>
-    <script defer src="src/ui/style-cards.js"></script>
-    <script defer src="src/ui/designs.js"></script>
-    <script defer src="src/ui/helmet-studio.js"></script>
-    <script defer src="src/ui/garage-motion.js"></script>
-    <script defer src="src/ui/workshop-sheet.js"></script>
-    <script defer src="src/ui/decal-drag.js"></script>
-    <script defer src="src/ui/decal-placement.js"></script>
-    <script defer src="src/ui/lap-map.js"></script>
-    <script defer src="src/ui/drive-review.js"></script>
-    <script defer src="src/ui/build-book.js"></script>
-    <script defer src="src/ui/build-viewer.js"></script>
-    <script defer src="src/ui/parts-list.js"></script>
-    <script defer src="src/ui/garage.js"></script>
-    <script defer src="src/ui/reel.js"></script>
-    <script defer src="src/ui/forecast-sheet.js"></script>
-    <script defer src="src/ui/knockout-panels.js"></script>
-    <script defer src="src/ui/update-search.js"></script>
-    <script defer src="src/ui/apk.js"></script>
-    <script defer src="src/ui/panels.js"></script>
-    <script defer src="src/app.js"></script>
-  </head>
-  <body data-screen="home" data-background="art">
-    <canvas id="game" aria-label="Гоночная трасса"></canvas>
-    <div id="cover" aria-hidden="true"></div>
-    <canvas id="atmosphere" aria-hidden="true"></canvas>
-    <div id="vignette" aria-hidden="true"></div>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#051832">
+<title>Sea Stack Sprint — гонки на гидроциклах</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/art/rider.webp" as="image">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/menu.css">
+<link rel="stylesheet" href="styles/hud.css">
+<link rel="stylesheet" href="styles/tricks.css">
+<link rel="stylesheet" href="styles/speed.css">
+<link rel="stylesheet" href="styles/panels.css">
+<link rel="stylesheet" href="styles/apk.css">
+<link rel="stylesheet" href="styles/garage.css">
+<link rel="stylesheet" href="styles/tuning.css">
+<link rel="stylesheet" href="styles/headgear.css">
+<link rel="stylesheet" href="styles/builds.css">
+<link rel="stylesheet" href="styles/drive-review.css">
+<link rel="stylesheet" href="styles/pickers.css">
+<link rel="stylesheet" href="styles/reel.css">
+<link rel="stylesheet" href="styles/controls.css">
+<link rel="stylesheet" href="styles/knockout.css">
+<link rel="stylesheet" href="styles/forecast.css">
+<link rel="stylesheet" href="styles/decal-placement.css">
+<link rel="stylesheet" href="styles/languages.css">
+<link rel="stylesheet" href="styles/localization.css">
+<link rel="stylesheet" href="styles/inertia.css">
+<link rel="stylesheet" href="styles/acceleration.css">
+<link rel="stylesheet" href="styles/corner.css">
+<link rel="stylesheet" href="styles/waves.css">
+<link rel="stylesheet" href="styles/balance.css">
+<link rel="stylesheet" href="styles/settings.css">
+<link rel="stylesheet" href="styles/camera-options.css">
+<link rel="stylesheet" href="styles/pause.css">
+<script defer src="src/core/math.js"></script>
+<script defer src="src/core/i18n.js"></script>
+<script defer src="src/locales/interface.js"></script>
+<script defer src="src/locales/history.js"></script>
+<script defer src="assets/materials/rider-face.js"></script>
+<script defer src="src/race/mass.js"></script>
+<script defer src="src/race/inertia.js"></script>
+<script defer src="src/race/balance.js"></script>
+<script defer src="src/race/rider-load.js"></script>
+<script defer src="src/race/tricks.js"></script>
+<script defer src="src/race/balance-control.js"></script>
+<script defer src="src/race/balance-contact.js"></script>
+<script defer src="src/game/difficulty.js"></script>
+<script defer src="src/race/tracks.js"></script>
+<script defer src="src/race/ramps.js"></script>
+<script defer src="src/race/engine-state.js"></script>
+<script defer src="src/race/propulsion.js"></script>
+<script defer src="src/race/braking.js"></script>
+<script defer src="src/race/braking-log.js"></script>
+<script defer src="src/race/speed.js"></script>
+<script defer src="src/race/speed-log.js"></script>
+<script defer src="src/race/steering.js"></script>
+<script defer src="src/race/stability.js"></script>
+<script defer src="src/race/cornering.js"></script>
+<script defer src="src/race/immersion.js"></script>
+<script defer src="src/race/water-entry.js"></script>
+<script defer src="src/race/hydrodynamics.js"></script>
+<script defer src="src/race/motion.js"></script>
+<script defer src="src/race/knockout.js"></script>
+<script defer src="src/race/inertia-buoys.js"></script>
+<script defer src="src/race/ragdoll.js"></script>
+<script defer src="src/race/contacts.js"></script>
+<script defer src="src/race/impacts.js"></script>
+<script defer src="src/race/simulation.js"></script>
+<script defer src="src/craft/geometry.js"></script>
+<script defer src="src/workshop/fixtures.js"></script>
+<script defer src="src/workshop/architecture.js"></script>
+<script defer src="src/workshop/equipment.js"></script>
+<script defer src="src/workshop/rack.js"></script>
+<script defer src="src/workshop/window.js"></script>
+<script defer src="src/workshop/equipment-display.js"></script>
+<script defer src="src/workshop/exosuit.js"></script>
+<script defer src="src/workshop/workshop.js"></script>
+<script defer src="src/craft/hull.js"></script>
+<script defer src="src/craft/rider.js"></script>
+<script defer src="src/craft/sprint-suit.js"></script>
+<script defer src="src/craft/garments.js"></script>
+<script defer src="src/craft/kit.js"></script>
+<script defer src="src/craft/limbs.js"></script>
+<script defer src="src/craft/technical.js"></script>
+<script defer src="src/craft/gloves.js"></script>
+<script defer src="src/craft/seat.js"></script>
+<script defer src="src/craft/contour.js"></script>
+<script defer src="src/craft/shoulder.js"></script>
+<script defer src="src/craft/swim.js"></script>
+<script defer src="src/craft/gear-series.js"></script>
+<script defer src="src/craft/boots.js"></script>
+<script defer src="src/craft/tailoring.js"></script>
+<script defer src="src/craft/textiles.js"></script>
+<script defer src="src/craft/portrait.js"></script>
+<script defer src="src/craft/eyelids.js"></script>
+<script defer src="src/craft/helmet-shell.js"></script>
+<script defer src="src/craft/helmets.js"></script>
+<script defer src="src/craft/factory-kit.js"></script>
+<script defer src="src/craft/performance-kit.js"></script>
+<script defer src="src/craft/custom.js"></script>
+<script defer src="src/craft/families.js"></script>
+<script defer src="src/craft/riding.js"></script>
+<script defer src="src/craft/craft.js"></script>
+<script defer src="src/craft/braid.js"></script>
+<script defer src="src/scenery/mesh.js"></script>
+<script defer src="src/scenery/hazards.js"></script>
+<script defer src="src/scenery/terrain.js"></script>
+<script defer src="src/scenery/vessels.js"></script>
+<script defer src="src/scenery/landmarks.js"></script>
+<script defer src="src/scenery/settlements.js"></script>
+<script defer src="src/scenery/traffic.js"></script>
+<script defer src="src/scenery/places.js"></script>
+<script defer src="src/scenery/architecture.js"></script>
+<script defer src="src/scenery/reserves.js"></script>
+<script defer src="src/scenery/obstacles.js"></script>
+<script defer src="src/scenery/expedition.js"></script>
+<script defer src="src/scenery/world.js"></script>
+<script defer src="src/game/updates.js"></script>
+<script defer src="src/game/weather.js"></script>
+<script defer src="src/game/wave-height.js"></script>
+<script defer src="src/game/water-config.js"></script>
+<script defer src="src/game/water-local.js"></script>
+<script defer src="src/game/water.js"></script>
+<script defer src="src/race/wave-race.js"></script>
+<script defer src="src/game/wave-lab.js"></script>
+<script defer src="src/game/wave-tape.js"></script>
+<script defer src="src/game/wave-log.js"></script>
+<script defer src="src/game/forecast.js"></script>
+<script defer src="src/game/fleet.js"></script>
+<script defer src="src/game/challenges.js"></script>
+<script defer src="src/game/customize.js"></script>
+<script defer src="src/game/style-catalog.js"></script>
+<script defer src="src/game/wardrobe.js"></script>
+<script defer src="src/render/livery.js"></script>
+<script defer src="src/render/pacing.js"></script>
+<script defer src="src/render/device.js"></script>
+<script defer src="src/render/shaders/atmosphere.js"></script>
+<script defer src="src/render/shaders/materials.js"></script>
+<script defer src="src/render/shaders/water.js"></script>
+<script defer src="src/render/landing.js"></script>
+<script defer src="src/render/subsurface.js"></script>
+<script defer src="src/render/wake.js"></script>
+<script defer src="src/render/shaders/particles.js"></script>
+<script defer src="src/render/sheets.js"></script>
+<script defer src="src/render/ramp.js"></script>
+<script defer src="src/render/course.js"></script>
+<script defer src="src/game/camera-settings.js"></script>
+<script defer src="src/render/chase.js"></script>
+<script defer src="src/render/dive.js"></script>
+<script defer src="src/render/camera.js"></script>
+<script defer src="src/workshop/telemetry.js"></script>
+<script defer src="src/render/rider-material.js"></script>
+<script defer src="src/render/models.js"></script>
+<script defer src="src/render/glow.js"></script>
+<script defer src="src/render/sunlight.js"></script>
+<script defer src="src/render/sun-flare.js"></script>
+<script defer src="src/render/refraction.js"></script>
+<script defer src="src/render/workshop-blend.js"></script>
+<script defer src="src/render/water-grid.js"></script>
+<script defer src="src/render/webgl.js"></script>
+<script defer src="src/game/builds.js"></script>
+<script defer src="src/game/knockout-cup.js"></script>
+<script defer src="src/game/profile.js"></script>
+<script defer src="src/game/replay.js"></script>
+<script defer src="src/game/drive-trace.js"></script>
+<script defer src="src/game/test-drive.js"></script>
+<script defer src="src/game/duel.js"></script>
+<script defer src="src/game/highlights.js"></script>
+<script defer src="src/game/corner-log.js"></script>
+<script defer src="src/game/acceleration-log.js"></script>
+<script defer src="src/game/session.js"></script>
+<script defer src="src/audio/engine.js"></script>
+<script defer src="src/render/canvas-detail.js"></script>
+<script defer src="src/render/canvas-spray.js"></script>
+<script defer src="src/render/software.js"></script>
+<script defer src="src/render/raster.js"></script>
+<script defer src="src/render/canvas-sea.js"></script>
+<script defer src="src/render/canvas-world.js"></script>
+<script defer src="src/render/canvas.js"></script>
+<script defer src="src/render/precipitation.js"></script>
+<script defer src="src/render/effects.js"></script>
+<script defer src="src/render/display.js"></script>
+<script defer src="src/ui/icons.js"></script>
+<script defer src="src/ui/hints.js"></script>
+<script defer src="src/ui/main-menu.js"></script>
+<script defer src="src/ui/helm.js"></script>
+<script defer src="src/ui/input.js"></script>
+<script defer src="src/ui/mass.js"></script>
+<script defer src="src/ui/balance.js"></script>
+<script defer src="src/ui/speed.js"></script>
+<script defer src="src/ui/tricks.js"></script>
+<script defer src="src/ui/hud.js"></script>
+<script defer src="src/ui/choices.js"></script>
+<script defer src="src/ui/orbit.js"></script>
+<script defer src="src/ui/pickers.js"></script>
+<script defer src="src/ui/style-cards.js"></script>
+<script defer src="src/ui/designs.js"></script>
+<script defer src="src/ui/helmet-studio.js"></script>
+<script defer src="src/ui/garage-motion.js"></script>
+<script defer src="src/ui/workshop-sheet.js"></script>
+<script defer src="src/ui/decal-drag.js"></script>
+<script defer src="src/ui/decal-placement.js"></script>
+<script defer src="src/ui/lap-map.js"></script>
+<script defer src="src/ui/drive-review.js"></script>
+<script defer src="src/ui/build-book.js"></script>
+<script defer src="src/ui/build-viewer.js"></script>
+<script defer src="src/ui/parts-list.js"></script>
+<script defer src="src/ui/garage.js"></script>
+<script defer src="src/ui/reel.js"></script>
+<script defer src="src/ui/forecast-sheet.js"></script>
+<script defer src="src/ui/knockout-panels.js"></script>
+<script defer src="src/ui/apk.js"></script>
+<script defer src="src/ui/settings.js"></script>
+<script defer src="src/ui/camera-options.js"></script>
+<script defer src="src/ui/pause.js"></script>
+<script defer src="src/ui/panels.js"></script>
+<script defer src="src/ui/braking.js"></script>
+<script defer src="src/ui/corner.js"></script>
+<script defer src="src/ui/waves.js"></script>
+<script defer src="src/ui/acceleration.js"></script>
+<script defer src="src/ui/inertia.js"></script>
+<script defer src="src/app.js"></script>
+</head>
+	<body data-screen="home" data-background="art">
+<canvas id="game" aria-label="Гоночная трасса"></canvas>
+<div id="cover" aria-hidden="true"></div>
+<canvas id="atmosphere" aria-hidden="true"></canvas>
+<div id="vignette" aria-hidden="true"></div>
 
-    <main id="home">
-      <h1 class="wordmark"><img src="assets/wordmark.svg" alt="Sea Stack Sprint" /></h1>
-      <nav class="modes" aria-label="Главное меню">
-        <button class="action primary" data-action="career" id="start">
-          <span class="mode-surface">
-            <span data-icon="trophy"></span>
-            <span id="careerLabel">Карьера</span>
-            <span data-icon="next" aria-hidden="true"></span>
-          </span>
-        </button>
-        <button class="action" data-action="single">
-          <span class="mode-surface">
-            <span data-icon="flag"></span>
-            <span>Быстрая гонка</span>
-            <span data-icon="next" aria-hidden="true"></span>
-          </span>
-        </button>
-        <button class="action" data-action="knockout">
-          <span class="mode-surface">
-            <span data-icon="knockout"></span>
-            <span>На вылет</span>
-            <span data-icon="next" aria-hidden="true"></span>
-          </span>
-        </button>
-        <button class="action" data-action="trial">
-          <span class="mode-surface">
-            <span data-icon="clock"></span>
-            <span>На время</span>
-            <span data-icon="next" aria-hidden="true"></span>
-          </span>
-        </button>
-        <button class="action" data-action="garage">
-          <span class="mode-surface">
-            <span data-icon="garage"></span>
-            <span>Гараж</span>
-            <span data-icon="next" aria-hidden="true"></span>
-          </span>
-        </button>
-        <button class="action" data-action="stats">
-          <span class="mode-surface">
-            <span data-icon="stats"></span>
-            <span>Статистика</span>
-            <span data-icon="next" aria-hidden="true"></span>
-          </span>
-        </button>
-      </nav>
-      <div class="home-links">
-        <button class="text-button" data-action="help">
-          <span data-icon="keys"></span>
-          Управление
-        </button>
-        <button class="text-button" data-action="apk">
-          <span data-icon="download"></span>
-          <span>Скачать APK</span>
-        </button>
-        <button class="text-button" data-action="updates">
-          <span data-icon="updates"></span>
-          Обновления
-        </button>
-      </div>
-    </main>
+<main id="home">
+	<h1 class="wordmark"><img src="assets/wordmark.svg" alt="Sea Stack Sprint" /></h1>
+	<nav class="modes" aria-label="Главное меню">
+		<button class="action primary" data-action="career" id="start">
+			<span class="mode-surface"><span data-icon="trophy"></span><span id="careerLabel">Карьера</span><span data-icon="next" aria-hidden="true"></span></span>
+		</button>
+		<button class="action" data-action="single">
+			<span class="mode-surface"><span data-icon="flag"></span><span>Быстрая гонка</span><span data-icon="next" aria-hidden="true"></span></span>
+		</button>
+		<button class="action" data-action="knockout">
+			<span class="mode-surface"><span data-icon="knockout"></span><span>На вылет</span><span data-icon="next" aria-hidden="true"></span></span>
+		</button>
+		<button class="action" data-action="trial">
+			<span class="mode-surface"><span data-icon="clock"></span><span>На время</span><span data-icon="next" aria-hidden="true"></span></span>
+		</button>
+		<button class="action" data-action="garage">
+			<span class="mode-surface"><span data-icon="garage"></span><span>Гараж</span><span data-icon="next" aria-hidden="true"></span></span>
+		</button>
+		<button class="action" data-action="stats">
+			<span class="mode-surface"><span data-icon="stats"></span><span>Статистика</span><span data-icon="next" aria-hidden="true"></span></span>
+		</button>
+	</nav>
+	<div class="home-links">
+		<button class="text-button" data-action="help">
+			<span data-icon="keys"></span>
+			Управление
+		</button>
+		<button class="text-button" data-action="apk">
+			<span data-icon="download"></span>
+			<span>Скачать APK</span>
+		</button>
+		<button class="game-version" type="button" data-action="updates" dir="ltr" data-hint="Обновления" aria-label="Обновления" aria-describedby="gameVersion">
+			<span data-icon="stacks"></span>
+			<span id="gameVersion"></span>
+		</button>
+	</div>
+</main>
 
-    <nav class="toolbar" aria-label="Быстрые действия">
-      <button
-        class="tool race-only"
-        data-hint="Рестарт (R)"
-        aria-label="Рестарт"
-        data-action="restart"
-        data-icon="replay"
-      ></button>
-      <button
-        class="tool"
-        data-hint="Звук (M)"
-        aria-label="Звук"
-        data-action="sound"
-        id="sound"
-        data-icon="audio"
-      ></button>
-      <button
-        class="tool home-only"
-        data-hint="Настройки"
-        aria-label="Настройки"
-        data-action="settings"
-        data-icon="settings"
-      ></button>
-      <button
-        class="tool home-only"
-        data-hint="Полный экран (F)"
-        aria-label="Полный экран"
-        data-action="full"
-        id="full"
-        data-icon="full"
-      ></button>
-      <button
-        class="tool race-only"
-        data-hint="Пауза (Esc)"
-        aria-label="Пауза"
-        data-action="pause"
-        id="pause"
-        data-icon="pause"
-      ></button>
-    </nav>
+<nav class="toolbar" aria-label="Быстрые действия">
+	<button class="tool race-only" data-hint="Рестарт (R)" aria-label="Рестарт" data-action="restart" data-icon="replay"></button>
+	<button class="tool" data-hint="Звук (M)" aria-label="Звук" data-action="sound" id="sound" data-icon="audio"></button>
+	<button class="tool home-only" data-hint="Настройки" aria-label="Настройки" data-action="settings" data-icon="settings"></button>
+	<button class="tool home-only" data-hint="Полный экран (F)" aria-label="Полный экран" data-action="full" id="full" data-icon="full"></button>
+	<button class="tool race-only" data-hint="Пауза (Esc)" aria-label="Пауза" data-action="pause" id="pause" data-icon="pause"></button>
+</nav>
 
-    <section id="hud" aria-label="Гонка">
-      <div class="race-info">
-        <div class="rank data" id="positionBox">
-          <span>Позиция</span>
-          <strong id="position"></strong>
-        </div>
-        <div class="data">
-          <span id="lapLabel">Круг</span>
-          <strong id="lap"></strong>
-        </div>
-        <div class="data">
-          <span id="timerLabel">Время</span>
-          <strong id="timer"></strong>
-        </div>
-      </div>
-      <div id="order"></div>
-      <div id="objective" hidden></div>
-      <div class="timer-record" id="record"></div>
-      <div id="guidance">
-        <span data-icon="turn"></span>
-        <b id="distance"></b>
-      </div>
-      <div id="mapBox">
-        <canvas id="map" width="424" height="304" aria-label="Мини-карта"></canvas>
-        <b id="trackName"></b>
-        <span id="windMeter" hidden>
-          <svg id="windVane" role="img" width="20" height="20" viewBox="0 0 24 24">
-            <path
-              d="M12 21V3m-6 6 6-6 6 6M7 14v4m10-4v4"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.4"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-          <span id="windSpeed"></span> м/с
-        </span>
-      </div>
-      <div id="gauge">
-        <svg viewBox="0 0 220 166" aria-hidden="true">
-          <path class="arc" pathLength="100" d="M22 146 A96 96 0 1 1 198 146" />
-          <path class="arc progress" id="speedArc" pathLength="100" d="M22 146 A96 96 0 1 1 198 146" />
-          <path class="ticks" pathLength="100" d="M33 140 A84 84 0 1 1 187 140" />
-        </svg>
-        <div class="speed">
-          <strong id="speed">0</strong>
-          <span>км/ч</span>
-        </div>
-        <div class="boost">
-          <span data-icon="bolt"></span>
-          <div><i id="boostBar"></i></div>
-        </div>
-        <div class="drift" id="drift"></div>
-      </div>
-      <div id="touch">
-        <div>
-          <button data-control="left" data-icon="left" aria-label="Руль влево"></button>
-          <button data-control="right" data-icon="right" aria-label="Руль вправо"></button>
-        </div>
-        <div>
-          <button data-control="jump" data-icon="jump" aria-label="Прыжок"></button>
-          <button data-control="boost" data-icon="bolt" aria-label="Ускорение"></button>
-          <button data-control="brake" data-icon="down" aria-label="Тормоз"></button>
-          <button data-control="gas" data-icon="up" aria-label="Газ"></button>
-        </div>
-      </div>
-      <button id="recover" data-control="recover" hidden>На трассу</button>
-      <div id="countdown"></div>
-      <div id="toast" role="status"></div>
-    </section>
+<section id="hud" aria-label="Гонка">
+	<canvas id="balanceScene" aria-hidden="true" hidden></canvas>
+	<canvas id="waveScene" aria-hidden="true" hidden></canvas>
+	<aside id="wavePanel" dir="ltr" translate="no" aria-label="Телеметрия волн" hidden></aside>
+	<canvas id="inertiaScene" aria-hidden="true" hidden></canvas>
+	<button id="inertiaPanel" dir="ltr" hidden aria-label="Инерция. Следующая страница показаний">
+		<canvas width="660" height="1160"></canvas>
+	</button>
+	<div class="race-info">
+		<div class="rank data" id="positionBox">
+			<span>Позиция</span>
+			<strong id="position"></strong>
+		</div>
+		<div class="data">
+			<span id="lapLabel">Круг</span>
+			<strong id="lap"></strong>
+		</div>
+		<div class="data">
+			<span id="timerLabel">Время</span>
+			<strong id="timer"></strong>
+		</div>
+	</div>
+	<div id="order"></div>
+	<aside id="brakingPanel" dir="ltr" translate="no" aria-label="Телеметрия торможения" hidden></aside>
+	<aside id="cornerPanel" dir="ltr" translate="no" aria-label="Руль и повороты" hidden></aside>
+	<aside id="accelerationPanel" dir="ltr" translate="no" aria-label="Телеметрия разгона" hidden></aside>
+	<aside id="speedPanel" aria-label="Телеметрия скорости" dir="ltr" translate="no" hidden></aside>
+	<aside id="massPanel" dir="ltr" translate="no" hidden></aside>
+	<div id="objective" hidden></div>
+	<div class="timer-record" id="record"></div>
+	<div id="guidance">
+		<span data-icon="turn"></span>
+		<b id="distance"></b>
+	</div>
+	<div id="airTrick" dir="ltr" hidden>
+		<strong id="trickName"></strong>
+		<b id="trickValue"></b>
+		<div id="trickKeys"></div>
+		<span id="trickDetail"></span>
+		<i></i>
+	</div>
+	<div id="mapBox">
+		<canvas id="map" width="424" height="304" aria-label="Мини-карта"></canvas>
+		<b id="trackName"></b>
+		<span id="windMeter" hidden dir="ltr">
+			<span class="wind-reading">
+				<span class="wind-caption">
+					<span id="gustMark" data-icon="wind" role="img" aria-label="Порыв" hidden></span>
+					<span id="windHeading" dir="auto"></span>
+				</span>
+				<span class="flow-reading">
+					<svg id="windVane" role="img" width="20" height="20" viewBox="0 0 24 24">
+						<path d="M12 21V3m-6 6 6-6 6 6M7 14v4m10-4v4"/>
+					</svg>
+					<span id="windSpeed"></span> м/с
+				</span>
+			</span>
+			<span id="currentMeter" hidden>
+				<span class="current-caption" dir="auto">Течение</span>
+				<span class="flow-reading">
+					<span data-icon="wave" role="img" aria-label="Течение"></span>
+					<svg id="currentVane" role="img" width="16" height="16" viewBox="0 0 24 24">
+						<path d="M12 21V3m-7 7 7-7 7 7"/>
+					</svg>
+					<span id="currentSpeed"></span> м/с
+				</span>
+			</span>
+		</span>
+	</div>
+	<div id="gauge">
+		<svg viewBox="0 0 220 166" aria-hidden="true">
+			<path class="arc" pathLength="100" d="M22 146 A96 96 0 1 1 198 146" />
+			<path class="arc progress" id="speedArc" pathLength="100" d="M22 146 A96 96 0 1 1 198 146" />
+			<path class="ticks" pathLength="100" d="M33 140 A84 84 0 1 1 187 140" />
+		</svg>
+		<div class="speed">
+			<strong id="speed">0</strong>
+			<span id="speedReverse" hidden>R </span><span id="speedUnit">км/ч</span>
+		</div>
+		<div class="boost">
+			<span data-icon="bolt"></span>
+			<div><i id="boostBar"></i></div>
+		</div>
+		<div id="engineReadout" dir="ltr" translate="no">
+			<span role="img"><i data-icon="engineTemp"></i><b id="engineTemp"></b></span>
+			<span role="img"><i data-icon="engineFuel"></i><b id="engineFuel"></b></span>
+			<span class="wear" hidden><i data-icon="hullDamage"></i><b id="hullDamage"></b></span>
+			<span class="wear" hidden><i data-icon="engineDamage"></i><b id="engineDamage"></b></span>
+		</div>
+		<div class="drift" id="drift"></div>
+	</div>
+	<div id="touch" dir="ltr">
+		<div class="steering">
+			<button data-control="left" data-icon="steer" aria-label="Руль влево"></button>
+			<button data-control="right" data-icon="steer" aria-label="Руль вправо"></button>
+		</div>
+		<div id="airPoses" hidden>
+			<button data-control="superman" aria-label="Superman">7<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="8" r="2"/><path d="M2 14l7-1 6-2 6 5M9 13l-6-2"/></svg></button>
+			<button data-control="noHands" aria-label="No Hands">8<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M3 5l5 4h8l5-4M12 9v6l-5 5M12 15l5 5"/></svg></button>
+			<button data-control="oneHand" aria-label="One Hand">9<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M3 5l5 4h8l4 4M12 9v6l-5 5M12 15l5 5"/></svg></button>
+		</div>
+		<div class="pedals">
+			<button data-control="jump" data-icon="launch" aria-label="Прыжок"></button>
+			<button data-control="boost" aria-label="Ускорение">
+				<span data-icon="bolt"></span>
+				<span class="charge" aria-hidden="true"><i id="touchBoost"></i></span>
+			</button>
+			<button data-control="brake" data-icon="brake" aria-label="Тормоз"></button>
+			<button data-control="gas" data-icon="gas" aria-label="Газ"></button>
+		</div>
+	</div>
+	<button id="recover" data-control="recover" hidden>На трассу</button>
+	<div id="countdown"></div>
+	<div id="toast" role="status"></div>
+</section>
 
-    <section id="panel" aria-labelledby="heading" hidden></section>
-    <div id="loading" hidden><span>Подготовка трассы</span></div>
-    <div id="fps" hidden></div>
-    <div id="notice" role="status" hidden></div>
-    <noscript>Для запуска игры включите JavaScript в браузере.</noscript>
-  </body>
+<section id="panel" aria-labelledby="heading" hidden></section>
+<div id="loading" hidden><span>Подготовка трассы</span></div>
+<div id="fps" hidden></div>
+<div id="notice" role="status" hidden></div>
+<noscript>Для запуска игры включите JavaScript в браузере.</noscript>
+</body>
 </html>

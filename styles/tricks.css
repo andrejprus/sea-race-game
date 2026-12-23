@@ -1,0 +1,147 @@
+#airTrick {
+  --signal: var(--spray);
+  position: absolute;
+  left: 50%;
+  top: calc(var(--top) + 66px);
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 14px;
+  width: max-content;
+  min-width: 260px;
+  max-width: 94vw;
+  padding: 9px 15px 11px;
+  color: #f3fcff;
+  background: linear-gradient(110deg, #04192ef5, #0b304be8);
+  box-shadow: 0 4px 14px #0324393d;
+  border-radius: 6px;
+  overflow: hidden;
+  font: 600 14px/1.15 var(--body);
+}
+#airTrick strong {
+  font-size: 16px;
+  white-space: nowrap;
+}
+#trickValue {
+  white-space: nowrap;
+  color: var(--signal);
+  font: 400 18px/1.1 var(--display);
+  text-align: right;
+}
+#trickKeys {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: 3px;
+  color: #95aebf;
+  font-weight: 700;
+}
+#trickKeys span {
+  width: 18px;
+  text-align: center;
+  border-radius: 3px;
+  background: #051729;
+}
+#trickKeys .ready {
+  background: var(--spray);
+  color: var(--ink);
+}
+#trickDetail {
+  grid-column: 1 / -1;
+  white-space: pre;
+  color: var(--signal);
+}
+#trickDetail:empty {
+  display: none;
+}
+#airTrick i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  transform-origin: left;
+  background: var(--signal);
+}
+#airTrick[data-phase="late"],
+#airTrick[data-phase="rough"] {
+  --signal: #ffce75;
+}
+#airTrick[data-phase="incomplete"] {
+  --signal: #ff9380;
+}
+#airTrick[data-phase="clean"] {
+  --signal: #80ffbf;
+}
+#touch #airPoses {
+  position: absolute;
+  bottom: calc(var(--pedal) * 1.15 + var(--aux) * .28 + 7px);
+  left: 0;
+  grid-template-columns: repeat(3, 1fr);
+  height: clamp(44px, var(--aux), 56px);
+}
+#touch #airPoses button {
+  --tilt: 0deg;
+  --radius: 8px;
+  --rim: #73f5e1b5;
+  font: 400 12px var(--display);
+  color: var(--spray);
+  padding: 5px;
+}
+#touch #airPoses button.dim {
+  opacity: .48;
+}
+#touch #airPoses button.pressed {
+  --face: var(--spray);
+  color: var(--ink);
+}
+#airPoses svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+@media (max-width: 860px), (max-height: 640px), (any-pointer: coarse) {
+  #airTrick {
+    top: calc(var(--top) + 48px);
+    min-width: 210px;
+    gap: 3px 8px;
+    padding: 6px 10px 8px;
+    font-size: 12px;
+  }
+  #airTrick strong, #trickValue { font-size: 14px; }
+  #trickKeys span { width: 16px; }
+  #hud:has(#airTrick:not([hidden])) #toast { top: max(25%, calc(var(--top) + 104px)); }
+}
+@media (max-width: 580px) {
+  #airTrick { top: calc(var(--top) + 134px); }
+  #hud:has(#airTrick:not([hidden])) #toast { top: calc(var(--top) + 192px); }
+}
+@media (max-width: 580px) and (max-height: 550px) {
+  #airTrick { top: calc(var(--top) + 85px); }
+  #hud:has(#airTrick:not([hidden])) #guidance { visibility: hidden; }
+  #hud:has(#airTrick:not([hidden])) #toast { top: calc(var(--top) + 145px); }
+}
+@media (any-pointer: coarse), (max-width: 760px), (max-height: 510px) {
+  #hud:has(#airPoses:not([hidden])) #mapBox {
+    bottom: calc(var(--base) + var(--pedal) * 1.15 + var(--aux) * .28 + 20px + clamp(44px, var(--aux), 56px));
+  }
+}
+@media (max-height: 470px) {
+  #hud:has(#airPoses:not([hidden])) #map {
+    max-height: max(0px, calc(100vh - 337px));
+    object-fit: contain;
+  }
+}
+@media (min-width: 581px) {
+  #hud:has(#airTrick:not([hidden])) #recover {
+    top: calc(var(--top) + 145px);
+  }
+  #hud:has(#airTrick:not([hidden])) #toast {
+    top: max(25%, calc(var(--top) + 110px));
+  }
+  #hud:has(#airTrick:not([hidden])):has(#recover:not([hidden])) #toast {
+    top: calc(var(--top) + 188px);
+  }
+}

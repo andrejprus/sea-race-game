@@ -110,12 +110,24 @@ SeaRace.fleet = (() => {
   // Show five adjoining entries per class without renumbering existing purchases.
   const idFor = (series, type) => (type < 3 ? series * 3 + type : 24 + series * 2 + type - 3);
   const order = classes.flatMap((_, series) => types.map((_, type) => idFor(series, type)));
+  // Indexed by permanent garage ID. Pump trim and installed upgrades
+  // distinguish models that share a family of power curves.
+  const accelerationProfiles = [
+    "Sport", "Freestyle", "Heavy", "Recreational", "Freestyle", "Heavy",
+    "Racing", "Sport", "Heavy", "Sport", "Freestyle", "Heavy",
+    "Racing", "Sport", "Heavy", "Racing", "Freestyle", "Supercharged",
+    "Supercharged", "Racing", "Heavy", "Supercharged", "Racing", "Supercharged",
+    "Beginner", "Freestyle", "Recreational", "Sport", "Recreational", "Sport",
+    "Racing", "Freestyle", "Racing", "Racing", "Racing", "Supercharged",
+    "Racing", "Supercharged", "Supercharged", "Supercharged",
+  ];
   const vehicles = names.map((name, id) => {
     const type = id < 24 ? id % 3 : 3 + ((id - 24) % 2),
       series = id < 24 ? Math.floor(id / 3) : Math.floor((id - 24) / 2);
     return {
       id,
       name,
+      accelerationProfile: accelerationProfiles[id],
       number: order.indexOf(id) + 1,
       series,
       type,
@@ -354,7 +366,7 @@ SeaRace.fleet = (() => {
     const boost = rating(tuning.boost ?? 0);
     const exhaust = rating(tuning.exhaust ?? 0);
     const top =
-      [30, 28.5, 32.5, 30.65, 29.4][type] +
+      (id === 24 ? 18.06 : [27.8, 28.5, 32.5, 30.65, 29.4][type]) +
       0.86 * series +
       0.22 * engine +
       0.68 * pump +
@@ -370,8 +382,10 @@ SeaRace.fleet = (() => {
     const burn =
       0.37 - (boost <= 5 ? boost * 0.035 : 0.175 + (boost - 5) * 0.015) - (type === 3 ? 0.029 : 0);
     return {
-      // Loaded dimensions include the rider and a typical racing fuel load.
-      mass: [408, 377, 444, 391, 404][type] + series * 5 + engine * 2 + pump - exhaust,
+      // Typhoon has a smaller impeller and broad drift rails.
+      pumpMatch: id === 30 ? .73 : 1,
+      dragScale: (id === 30 ? 1.108 : 1) * (1 + .014 * series + .009 * type) / (1 + .028 * pump),
+      hardware: 1.6 * engine + 0.84 * pump + 0.38 * handling + 0.72 * boost + 0.24 * exhaust,
       length: [3.515, 3.333, 3.67][id % 3],
       beam: [1.33, 1.386, 1.262][id % 3],
       top,
@@ -379,7 +393,7 @@ SeaRace.fleet = (() => {
       grip,
       extra,
       burn,
-      power: Math.round(138 + series * 28 + engine * 24 + pump * 6 + type * 4 + exhaust * 5),
+      power: Math.round((id === 24 ? 74 : 138) + series * 28 + engine * 24 + pump * 6 + type * 4 + exhaust * 5),
     };
   }
 
@@ -402,13 +416,12 @@ SeaRace.fleet = (() => {
   // Rival engines follow a fixed entry list. No mid-race teleporting or
   // hidden speed correction for a player in the lead.
   function opponent(id, index, mode, season, difficulty, vehicle) {
-    const cup = Math.floor(index / 4);
     const rotation = (id + index) % 5;
-    const debut = difficulty === "rookie" ? 0 : difficulty === "pro" ? 2 : 1;
-    const campaign = [0, 1, 3, 5][cup] + Math.min(2, season - 1);
-    const base = mode === "career" ? campaign : vehicles[vehicle].series;
-    const offset =
-      (rotation === 0 ? 1 : rotation === 1 ? -1 : 0) + (debut === 2 ? 2 : debut === 0 ? -2 : 0);
+    const { seriesOffset } = SeaRace.difficulty.get(difficulty);
+    const base = mode === "career"
+      ? SeaRace.calendar[SeaRace.tracks[index].cup].series + Math.min(2, season - 1)
+      : vehicles[vehicle].series;
+    const offset = (rotation === 0 ? 1 : rotation === 1 ? -1 : 0) + seriesOffset;
     const series = Math.min(7, Math.max(0, base + offset));
     const type = [1, 0, 2, 3, 4][rotation];
     return idFor(series, type);

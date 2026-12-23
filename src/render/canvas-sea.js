@@ -1,7 +1,7 @@
 "use strict";
 
 SeaRace.CanvasSea = (() => {
-  const { clamp, random } = SeaRace.math;
+  const { clamp, mix, random } = SeaRace.math;
   const { pack } = SeaRace.Raster;
 
   // Periodic height field, shared by the sky and water. Sampling two moving
@@ -47,11 +47,78 @@ SeaRace.CanvasSea = (() => {
     );
   }
 
+  // Sample the same bank coordinates as the ocean shader. Interpolate the
+  // circular phase before unwrapping it to keep the chevron tips intact.
+  function limitColor(limit, x, z, pixel) {
+    const { data, size, focus, strength, pulse, cos, sin } = limit;
+    const r2 = (x - focus.x) ** 2 + (z - focus.z) ** 2;
+    if (r2 > 52 ** 2) return pixel;
+    const u = x + size / 2 - 0.5;
+    const v = z + size / 2 - 0.5;
+    if (u < 0 || v < 0 || u >= size - 1 || v >= size - 1) return pixel;
+    const k = ((u | 0) + (v | 0) * size) * 4;
+    const a = u - (u | 0), b = v - (v | 0);
+    const read = (i) =>
+      (data[i] * (1 - a) + data[i + 4] * a) * (1 - b) +
+      (data[i + size * 4] * (1 - a) + data[i + size * 4 + 4] * a) * b;
+    const gap = read(k) * 12 / 255 - 6;
+    if (gap < -1.6 || gap > 3.5) return pixel;
+    const dx = read(k + 1) / 127.5 - 1, dz = read(k + 2) / 127.5 - 1;
+    const along = Math.abs(Math.atan2(dz, dx)) * 0.732;
+    const wave = 0.5 + 0.5 * (dx * cos + dz * sin);
+    const rail = clamp((0.26 - Math.abs(gap)) * 7);
+    const core = clamp((0.105 - Math.abs(gap)) * 12);
+    const band = clamp((gap + 0.47) * 5) * clamp((2.52 - gap) * 4);
+    const tip = gap + 0.74 * along - 1.74 - 0.38 * pulse;
+    const arrow = clamp((0.25 - Math.abs(tip)) * 7) * clamp((1.56 - along) * 7);
+    const ticks = clamp((0.15 - Math.abs(gap - 2.28)) * 9) * clamp((along - 0.66) * 7);
+    const fade = strength * clamp((52 - Math.sqrt(r2)) / 25);
+    const glow = (0.21 + 0.18 * wave) * Math.exp(-2.3 * Math.abs(gap));
+    const color = (base, dark, amber, white, ice, cyan) => {
+      let c = mix(base, dark, band * 0.67) + amber * glow;
+      c = mix(mix(c, amber, rail), white, core);
+      c = mix(c, mix(amber, ice, 0.24 + 0.76 * pulse), arrow);
+      return mix(base, mix(c, cyan, ticks * (0.48 + 0.52 * wave)), fade);
+    };
+    return pack(
+      color(pixel & 255, 5, 255, 255, 194, 20),
+      color((pixel >> 8) & 255, 16, 87 + 54 * wave, 237, 255, 230),
+      color((pixel >> 16) & 255, 29, 9, 163, 255, 255),
+    );
+  }
+
   class CanvasSea {
     constructor() {
       this.field = spectrum();
       this.fog = new Float32Array(512);
       this.heat = new Float32Array(256 * 256);
+    }
+    // Same local coordinates, winding and falloff as the GPU foam pass.
+    // Limit each stamp to the visible texels of the 102 m atlas.
+    patch(a, t, swirl) {
+      const x = this.originX + 2.5 * a.x, z = this.originZ + 2.5 * a.z;
+      const radius = 2.5 * a.radius, inv = 1 / radius, phase = a.speed * t;
+      const xmin = Math.max(1, Math.ceil(x - radius)), xmax = Math.min(254, Math.floor(x + radius));
+      const zmin = Math.max(1, Math.ceil(z - radius)), zmax = Math.min(254, Math.floor(z + radius));
+      const sign = Math.sign(a.speed);
+      for (let j = zmin; j <= zmax; j++) {
+        const v = (j - z) * inv;
+        for (let i = xmin; i <= xmax; i++) {
+          const u = (i - x) * inv, r2 = u * u + v * v;
+          if (r2 >= 1) continue;
+          const r = Math.sqrt(r2);
+          let density;
+          if (swirl) {
+            const spiral = .5 + .5 * Math.cos(3 * (Math.atan2(v, u + .00001) - phase) + 14 * sign * r);
+            density = (.08 + .72 * spiral * spiral * spiral) * clamp(r * 8);
+          } else {
+            const rings = Math.cos(17 * r - phase + Math.sin(7 * u + 5 * v));
+            density = (.39 + .29 * rings) * (1 - .55 * r);
+          }
+          const k = i + (j << 8);
+          this.heat[k] = Math.max(this.heat[k], a.strength * clamp((1 - r) * 3) * density);
+        }
+      }
     }
     // Both renderers use the same timed recordings of each hull. Accumulate
     // three breaking crests in a 102 m square, including the churn at the stern.
@@ -62,21 +129,23 @@ SeaRace.CanvasSea = (() => {
       this.originX = 128 - Math.round(boat.x * 2.5);
       this.originZ = 128 - Math.round(boat.z * 2.5);
       wake.impacts.paintCPU(frame.t, this);
+      for (let i = 0; i < wake.eddyCount; i++) this.patch(wake.eddies[i], frame.t, true);
+      for (let i = 0; i < wake.bubbleCount; i++) this.patch(wake.bubbles[i], frame.t, false);
       for (const trail of wake.trails) {
         for (const a of trail.samples) {
           const age = frame.t - a.t;
-          if (age < 0 || age > 3.1) continue;
-          const power = Math.min(1.3, a.power) * (1 - age / 3.1);
-          const width = 0.43 + age * (2.5 + 0.68 * a.power);
-          const slide = age * a.slide * 1.35;
+          if (age < 0 || age > wake.foamLife) continue;
+          const power = Math.min(1.6, a.froth) * (1 - age / wake.foamLife);
+          const width = SeaRace.spray.width(a, age);
           for (let side = -1; side <= 1; side++) {
-            const lateral = width * side + slide;
-            const length = side ? 0 : 2.45;
-            const x = this.originX + 2.5 * (a.x - a.fx * length - a.fz * lateral);
-            const z = this.originZ + 2.5 * (a.z - a.fz * length + a.fx * lateral);
-            const r = 1.6 + age * 1.22 + power * 0.65,
+            const bias = side * a.slide;
+            const lateral = side * (width + age * 1.44 * bias);
+            const length = side ? 0.52 : 1.46;
+            const x = this.originX + 2.5 * (a.x + a.currentX * age - a.fx * length - a.tz * lateral);
+            const z = this.originZ + 2.5 * (a.z + a.currentZ * age - a.fz * length + a.tx * lateral);
+            const r = (side ? 1.46 : 2.12) + age * (side ? 0.96 : 2.46) + power * 0.46,
               inv = 1 / (r * r);
-            const alpha = power * (side ? 0.83 + side * a.slide * 0.22 : 0.77);
+            const alpha = power * (side ? 0.85 + bias * 0.38 : 0.49 + 0.34 * a.drive);
             const xmin = Math.max(1, Math.ceil(x - r)),
               xmax = Math.min(254, Math.floor(x + r));
             const zmin = Math.max(1, Math.ceil(z - r)),
@@ -94,13 +163,126 @@ SeaRace.CanvasSea = (() => {
       }
     }
 
+    // Rasterize the same indexed surface used by WebGL. Perspective-correct
+    // interpolation supplies depth and normals once per visible pixel. The
+    // skyline reflection below then costs no per-pixel spectrum evaluations.
+    surface(target, frame) {
+      const { width: W, height: H } = target.image;
+      if (!this.grid || this.grid.quality !== frame.quality) {
+        this.grid = new SeaRace.WaterGrid(frame.quality);
+        this.projected = new Float32Array(this.grid.count * 3);
+      }
+      const m = target.vp;
+      const { vertices: v, indices: f } = this.grid.update(frame, m);
+      if (this.samples?.length !== 5 * W * H) this.samples = new Float32Array(5 * W * H);
+      const q = this.projected, out = this.samples;
+      out.fill(0);
+      let first = H;
+      for (let i = 0, j = 0; i < v.length; i += 8, j += 3) {
+        const x = v[i], y = v[i + 1], z = v[i + 2];
+        const d = m[3] * x + m[7] * y + m[11] * z + m[15];
+        const inv = d > .065 ? 1 / d : 0;
+        q[j] = (1 + (m[0] * x + m[4] * y + m[8] * z + m[12]) * inv) * W * .5 - .5;
+        q[j + 1] = (1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) * inv) * H * .5 - .5;
+        q[j + 2] = inv;
+      }
+      for (let i = 0; i < f.length; i += 3) {
+        const a = 3 * f[i], b = 3 * f[i + 1], c = 3 * f[i + 2];
+        const za = q[a + 2], zb = q[b + 2], zc = q[c + 2];
+        if (!za || !zb || !zc) continue;
+        const ax = q[a], ay = q[a + 1], bx = q[b], by = q[b + 1], cx = q[c], cy = q[c + 1];
+        const xmin = Math.max(0, Math.ceil(Math.min(ax, bx, cx)));
+        const xmax = Math.min(W - 1, Math.floor(Math.max(ax, bx, cx)));
+        if (xmin > xmax) continue;
+        const ymin = Math.max(0, Math.ceil(Math.min(ay, by, cy)));
+        const ymax = Math.min(H - 1, Math.floor(Math.max(ay, by, cy)));
+        if (ymin > ymax) continue;
+        const area = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+        if (Math.abs(area) < .001) continue;
+        first = Math.min(first, ymin);
+        const ux = (by - cy) / area, uy = (cx - bx) / area;
+        const vx = (cy - ay) / area, vy = (ax - cx) / area;
+        const A = f[i] * 8 + 3, B = f[i + 1] * 8 + 3, C = f[i + 2] * 8 + 3;
+        for (let y = ymin; y <= ymax; y++) {
+          let u = (xmin - cx) * ux + (y - cy) * uy;
+          let w = (xmin - cx) * vx + (y - cy) * vy;
+          for (let x = xmin, j = y * W + x; x <= xmax; x++, j++, u += ux, w += vx) {
+            if (u < -1e-6 || w < -1e-6 || u + w > 1.000001) continue;
+            const inv = zc + u * (za - zc) + w * (zb - zc);
+            const k = 5 * j;
+            if (inv <= target.depth[j] || inv <= out[k]) continue;
+            out[k] = inv;
+            const p = za * u / inv, r = zb * w / inv;
+            for (let l = 0; l < 4; l++) {
+              out[k + l + 1] = v[A + l] * p + v[B + l] * r + v[C + l] * (1 - p - r);
+            }
+          }
+        }
+      }
+      return first;
+    }
+
+    // The usual horizon reflection assumes a dry eye. Below the waves use
+    // the same depth-tested grid, lighting its underside and fading the coast.
+    submerged(target, frame, camera, basis, projection) {
+      this.surface(target, frame);
+      const { pixels, depth, image: { width: W, height: H } } = target;
+      const { side, up, forward } = basis;
+      const { t, weather: w } = frame;
+      const ambient = (1 - .73 * (w.night || 0)) * (1 - .32 * w.clouds);
+      const sun = (1 - .81 * (w.night || 0)) * (1 - .65 * w.clouds);
+      const dx = 2 / (W * projection[0]);
+      const x0 = (1 / W - 1 + projection[8]) / projection[0];
+      for (let row = 0; row < H; row++) {
+        const y = (1 - (2 * row + 1) / H + projection[9]) / projection[5];
+        const rx = forward[0] + y * up[0], ry = forward[1] + y * up[1], rz = forward[2] + y * up[2];
+        for (let col = 0, j = row * W; col < W; col++, j++) {
+          const x = x0 + dx * col;
+          const altitude = (ry + side[1] * x) / Math.sqrt(1 + x * x + y * y);
+          const h = clamp((altitude + .58) / 1.1);
+          const light = h * h * (3 - 2 * h);
+          let r = ambient * (2 + 8 * light), g = ambient * (22 + 126 * light), b = ambient * (46 + 120 * light);
+          if (depth[j]) {
+            const clear = Math.exp(-.099 * Math.max(0, 1 / depth[j] - 1.9));
+            const c = pixels[j];
+            r = mix(r, .65 * (c & 255), clear);
+            g = mix(g, .94 * ((c >> 8) & 255), clear);
+            b = mix(b, (c >> 16) & 255, clear);
+          }
+          const k = j * 5, inv = this.samples[k];
+          if (inv) {
+            const wx = camera.eye[0] + (rx + x * side[0]) / inv;
+            const wz = camera.eye[2] + (rz + x * side[2]) / inv;
+            const ripple = sample(this.field, wx * 13 + t * 5, wz * 14 - t * 3);
+            const tilt = this.samples[k + 1] * w.sun[0] + this.samples[k + 2] * w.sun[2] + .27 * ripple;
+            const facet = clamp((altitude + .75 * tilt - .04) / .73);
+            const glint = 50 * clamp(1 - 6 * Math.abs(ripple + tilt - .4));
+            const a = sun * (.49 + .18 * facet);
+            r = r * .88 + (115 * facet + glint) * a;
+            g = g * .88 + (219 * facet + glint) * a;
+            b = b * .88 + (227 * facet + glint) * a;
+          }
+          pixels[j] = pack(r, g, b);
+        }
+      }
+    }
+
     // Mirror the projected skyline about the horizon, then perturb the lookup
     // using wind and ripples. Shore depth still occludes the sea surface.
-    paint(target, frame, camera, basis, projection) {
+    paint(target, frame, camera, basis, projection, mirror) {
+      if (camera.underwater) return this.submerged(target, frame, camera, basis, projection);
       const { field, fog } = this;
       const { image, pixels, depth } = target,
         { width: W, height: H } = image;
+      const mw = mirror?.image.width, mh = mirror?.image.height;
       const { t, weather: w } = frame;
+      const focus = frame.racers[frame.follow ?? 0];
+      const strength = SeaRace.course.limitStrength(frame.track, focus);
+      let limit;
+      if (strength > 0) {
+        const [pulse, cos, sin] = SeaRace.course.limitLight(frame);
+        limit = { ...this.limit, focus, strength, pulse, cos, sin };
+      }
       const { side, up, forward } = basis;
       const [x0, h0, z0] = camera.eye;
       const eye = Math.max(0.31, h0);
@@ -112,8 +294,8 @@ SeaRace.CanvasSea = (() => {
       const firstY = (1 - 1 / H + projection[9]) / projection[5];
       const flash = frame.reduceMotion ? 0 : 137 * w.lightning;
       for (let i = 0; i < 512; i++) fog[i] = 1 - Math.exp(-w.fog * Math.max(0, i - 12) * 0.83);
-      const path = w.front && SeaRace.forecast.drift(w, t);
-      const drift = t * 1.9 + (path?.[2] ?? t * w.wind) * 0.19;
+      const path = SeaRace.forecast.transport(w, t);
+      const drift = t * 1.9 + path[2] * 0.19;
       const day = 1 - 0.87 * (w.night || 0);
       const obscured = Math.max((w.rain || 0) / 0.85, w.snow || 0, (w.fog - 0.007) / 0.005);
       const transmission = 1 - 0.91 * clamp(obscured);
@@ -207,21 +389,23 @@ SeaRace.CanvasSea = (() => {
           );
         }
       }
-      const ux = (path?.[0] ?? t * w.windX) * 0.37,
-        uz = (path?.[1] ?? t * w.windZ) * 0.37;
+      const ux = path[0] * 0.37, uz = path[1] * 0.37;
       const hInv = 1 / Math.max(0.001, up[1] * dy);
-      for (let row = firstWater; row < H; row++) {
+      const top = this.surface(target, frame);
+      const gain = frame.water?.config.wave_foam_intensity ?? 1;
+      const buf = this.samples;
+      for (let row = Math.min(top, firstWater); row < H; row++) {
         const y = firstY - row * dy;
         const vx = forward[0] + up[0] * y,
           vy = forward[1] + up[1] * y,
           vz = forward[2] + up[2] * y;
-        if (vy >= tilt) continue;
         for (let col = 0, j = row * W; col < W; col++, j++) {
           const x = firstX + col * dx;
           const ny = vy + side[1] * x;
-          if (ny >= 0) continue;
-          const near = -ny / eye;
-          if (depth[j] > near) continue;
+          const k = j * 5;
+          // Fallback sky line beyond the last ring or clipped near edge.
+          const near = buf[k] || -ny / eye;
+          if (near <= 0 || (!buf[k] && depth[j])) continue;
           const d = Math.min(500, 1 / near);
           const rx = vx + x * side[0],
             rz = vz + x * side[2];
@@ -230,8 +414,9 @@ SeaRace.CanvasSea = (() => {
           const scale = w.wave / (1 + 0.012 * d);
           const ridge = sample(field, wx * 3.9 - ux, wz * 4.05 - uz + t * 4);
           const ripple = sample(field, wx * 14 + wz * 7 + t * 11, wz * 15 - wx * 5 - drift * 2);
-          const n = (ridge * 0.68 + ripple * 0.31) * scale;
-          const b = (ridge - ripple) * scale;
+          const slopeX = buf[k + 1], slopeZ = buf[k + 2];
+          const n = (ridge * 0.68 + ripple * 0.31) * scale + 2 * (slopeX * rx + slopeZ * rz);
+          const b = (ridge - ripple) * scale + 2 * (slopeX * rz - slopeZ * rx);
           const horizonY = row + ny * hInv;
           const shiftX = clamp((col + b * W * 0.018) | 0, 0, W - 1);
           const shiftY = clamp(
@@ -239,11 +424,23 @@ SeaRace.CanvasSea = (() => {
             0,
             Math.max(0, (horizonY - 1) | 0),
           );
-          const ref = horizonY > 0 ? pixels[shiftX + shiftY * W] : 0xffc69065;
-          const grazing = 1 - Math.min(1, -ny);
-          const reflection = clamp(0.17 + 0.49 * grazing * grazing + 0.12 * n, 0.055, 0.92);
+          let ref = horizonY > 0 ? pixels[shiftX + shiftY * W] : 0xffc69065;
+          const grazing = 1 - clamp(-ny + slopeX * rx + slopeZ * rz);
+          let reflection = clamp(0.046 + 0.84 * grazing ** 4 + 0.1 * n, 0.032, 0.94);
+          if (mirror && d < 65 && buf[k]) {
+            const u = Math.floor(((col + .5) / W + b * .009) * mw);
+            const v = Math.floor(((row + .5) / H + n * .032) * mh);
+            const at = v * mw + u;
+            if (u >= 0 && u < mw && v >= 0 && v < mh &&
+                mirror.depth[at] > 0 && mirror.depth[at] < near * 1.025) {
+              const strength = clamp((65 - d) / 25);
+              ref = mirror.pixels[at];
+              reflection += .22 * strength * (1 - reflection);
+            }
+          }
           const visibility = 1 - fog[Math.min(511, d | 0)] * 0.72;
-          const water = clamp(0.54 + n * 0.28 + 0.058 * b + 0.25 * grazing, 0.14, 0.97);
+          const shoal = buf[k] ? clamp(1 - buf[k + 3] * .125) : 0;
+          const water = clamp(0.54 + n * 0.28 + 0.058 * b + 0.25 * grazing + .29 * shoal, 0.14, 0.97);
           const inv = 1 / Math.sqrt(1 + x * x + y * y);
           const incidence = (rx * sx + rz * sz - ny * sy) * inv;
           const spec = Math.max(0, (incidence - 0.955) * 20 + n * 0.25 + b * 0.14);
@@ -253,8 +450,15 @@ SeaRace.CanvasSea = (() => {
             foamX >= 0 && foamX < 255 && foamZ >= 0 && foamZ < 255
               ? sample(this.heat, foamX, foamZ)
               : 0;
-          const foam = clamp(wake * (0.71 + 0.52 * ripple + 0.33 * n + 0.51 * Math.abs(b)));
+          const whitecap = buf[k + 4];
+          // Break up the bright centre of a braking wake without extra
+          // wave samples. The pores stay in world space as the camera moves.
+          const pores = clamp(1.38 * Math.abs(ripple - .47 * ridge));
+          const foam = clamp((gain * wake + whitecap) * (0.72 + 0.57 * ripple + 0.33 * n + 0.39 * Math.abs(b)))
+            * (.72 + .28 * pores);
           const sparkle = clamp((b + 0.41 * n - 1.42) * 2) * day * 0.42;
+          const caustic = clamp(1 - 9 * Math.abs(ridge - ripple)) * shoal *
+            clamp(2 - d / 12) * day * (1 - foam);
           const bright =
             (spec * spec * spec * spec + 0.23 * spec + sparkle) *
             (0.27 + 0.77 * day) *
@@ -270,24 +474,54 @@ SeaRace.CanvasSea = (() => {
               shallow[0] * f +
               (ref & 255) * c +
               foam * (83 + 139 * day) +
-              sun[0] * bright +
+              sun[0] * bright + 19 * caustic +
               horizon[0] * haze +
               flash,
             deep[1] * a +
               shallow[1] * f +
               ((ref >> 8) & 255) * c +
               foam * (131 + 120 * day) +
-              sun[1] * bright +
+              sun[1] * bright + 41 * caustic +
               horizon[1] * haze +
               flash,
             deep[2] * a +
               shallow[2] * f +
               ((ref >> 16) & 255) * c +
               foam * (171 + 84 * day) +
-              sun[2] * bright +
+              sun[2] * bright + 34 * caustic +
               horizon[2] * haze +
               flash,
           );
+          if (limit) pixels[j] = limitColor(limit, wx, wz, pixels[j]);
+        }
+      }
+    }
+    // Test against both the actual surface and the nearby solid geometry.
+    // Fade below the interface and leave the detailed rider pass in front.
+    bubbles(target, frame, projection, air) {
+      const count = air.prepare(frame), p = air.vertices;
+      const { pixels, depth, vp: m, image: { width: w, height: h } } = target;
+      const light = 1 - .44 * (frame.weather.night || 0);
+      for (let k = 0; k < count * 5; k += 5) {
+        const x = p[k], y = p[k + 1], z = p[k + 2];
+        const d = m[3] * x + m[7] * y + m[11] * z + m[15];
+        if (d < .32) continue;
+        const cx = (1 + (m[0]*x + m[4]*y + m[8]*z + m[12]) / d) * w * .5;
+        const cy = (1 - (m[1]*x + m[5]*y + m[9]*z + m[13]) / d) * h * .5;
+        const r = clamp(p[k + 3] * h * projection[5] * .5 / d, 1.1, 16);
+        for (let j = Math.max(0, Math.floor(cy-r)); j < Math.min(h, cy+r); j++) {
+          for (let i = Math.max(0, Math.floor(cx-r)); i < Math.min(w, cx+r); i++) {
+            const at = i + w * j;
+            if (depth[at] * d > 1 || (!frame.underwater && this.samples[at * 5] * d < .99)) continue;
+            const u = (i + .5 - cx) / r, v = (j + .5 - cy) / r;
+            const rr = u*u + v*v;
+            if (rr >= 1) continue;
+            const glow = light * clamp(.29 + rr + .53 * clamp(1 - 5*((u+.3)**2 + (v+.3)**2)) - v*.22);
+            const a = (frame.underwater ? 1 : .45) * p[k + 4] * clamp((1 - rr) * 3);
+            const col = pixels[at];
+            pixels[at] = pack(mix(col & 255, 202 * glow, a),
+              mix((col >> 8) & 255, 51 + 204 * glow, a), mix((col >> 16) & 255, 78 + 177 * glow, a));
+          }
         }
       }
     }

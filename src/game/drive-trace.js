@@ -59,7 +59,9 @@ SeaRace.DriveTrace = class DriveTrace {
           ramp: ev.ramp,
           start: from.point,
           land: point,
-          distance: ev.distance,
+          // Use the two recorded hull origins. Contact can still change
+          // the hull pose around its centre of mass during the landing tick.
+          distance: Math.hypot(point.x - from.point.x, point.z - from.point.z),
           air: ev.air,
         });
       }

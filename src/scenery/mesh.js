@@ -221,6 +221,21 @@
       this.quad([a, u, i], [b, u, i], [b, u, j], [a, u, j], color, mat);
     }
 
+    // Local +Z faces the channel. The last rung sits just below the coping.
+    ladder(x, z, bottom, top, color = 0xffaf2d) {
+      for (const sign of [-1, 1]) {
+        const rail = x + sign * .29;
+        this.box(rail, (bottom+top)/2 + .19, z, .074, top-bottom+.38, .08, color, M.paint);
+        this.box(rail, top+.38, z-.12, .074, .08, .31, color, M.paint);
+      }
+      const n = Math.ceil((top-bottom)/.34);
+      for (let i=0; i<n; i++) {
+        const y = top - (i+.5)*(top-bottom)/n;
+        this.quad([x-.29,y-.036,z],[x+.29,y-.036,z],
+          [x+.29,y+.036,z],[x-.29,y+.036,z],0xc7d7d4,M.metal);
+      }
+    }
+
     rod(a, b, r, end, color, mat, sides = 6, close = false) {
       const axis = unit(diff(b, a));
       const u = unit(cross(axis, Math.abs(axis[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]));

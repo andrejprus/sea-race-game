@@ -48,12 +48,14 @@ SeaRace.CanvasRenderer = (() => {
         this.layer.getContext("2d", { alpha: false }).drawImage(c, 0, 0);
       }
       const cam = this.camera.update(frame, dt);
+      if (cam.underwater) frame = { ...frame, underwater: true };
       const projection = perspective(cam.fov, this.w / this.h, 0.08, 555);
       this.focal = projection[5] * this.h * 0.5;
       if (frame.shift) {
         projection[8] = -frame.shift[0];
         projection[9] = -frame.shift[1];
       }
+      if (cam.lensRise) projection[9] += cam.lensRise * projection[5];
       const basis = view(cam.eye, cam.aim, cam.roll);
       this.matrix = multiply(projection, basis.matrix);
       if (frame.mode === "garage") this.garage(frame);
@@ -88,7 +90,7 @@ SeaRace.CanvasRenderer = (() => {
         this.c.drawImage(this.layer, 0, 0);
         this.c.restore();
       }
-      if (frame.mode !== "garage") {
+      if (frame.mode !== "garage" && !cam.underwater) {
         this.droplets(frame);
         const lens = SeaRace.sunlight.project(frame, cam, projection, basis);
         SeaRace.sunlight.paint(this.c, lens, this.raceWorld.target, this.boat);

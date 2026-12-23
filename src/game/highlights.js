@@ -5,28 +5,32 @@ SeaRace.highlights = (() => {
   // the visible twenty seconds so the first frame already has foam and spray.
   const { tick } = SeaRace.pacing;
   const { mix, deltaAngle, clamp } = SeaRace.math;
+  // Keep the high-precision channels in metres and radians. A seated rider
+  // needs a displacement, a detached one a world pose, never both at once.
   const fields = [
-    "x",
-    "z",
-    "vx",
-    "vz",
-    "speed",
-    "lean",
-    "steer",
-    "slip",
-    "deck",
-    ...(SeaRace.motion?.fields || ["deckPitch"]),
-    "jump",
-    "jumpVelocity",
-    "impact",
-    "turbo",
-    "drift",
-    "lane",
-    "progress",
-    "boost",
+    "x", "z", "vx", "vz", "speed", "lean", "slip", "deck",
+    ...(SeaRace.motion ? ["hullY", "bank", "trim", "fallen"] : ["deckPitch"]),
+    "jump", "jumpVelocity", "lane", "progress",
   ];
+  const mounted = ["massSide", "massForward", "massRise", "massTuck", "yawRate"];
+  const detached = ["fallX", "fallY", "fallZ", "fallYaw", "fallAngle"];
   const riderFields = [...(SeaRace.riding?.fields ?? []), "followY", "restY", "heave"];
-  const stride = fields.length + 2;
+  // The hips follow massRise, already in the mounted sample. Six signed
+  // channels retain the other riders' spring displacements without hair.
+  const rivalFields = (SeaRace.riding?.fields ?? []).filter(k => k !== "rise");
+  const rivalScale = 16384;
+  // Only fallen ticks store joints. Local offsets need no world coordinates
+  // and fit in signed shorts at sub-millimetre resolution.
+  const jointScale = 8192;
+  const fallIndex = fields.indexOf("fallen");
+  const bankIndex = fields.indexOf("bank"), trimIndex = fields.indexOf("trim");
+  const stride = fields.length + mounted.length + 2;
+  // Normalized visual channels share the existing per-racer byte buffer.
+  const fractions = ["impact", "turbo", "drift", "boost", "freeFeet", "freeLeft", "freeRight"];
+  const jetStride = 11 + fractions.length;
+  // Four signed water heights in metres. Swell alone cannot reproduce
+  // waves from passing racers during a backward seek.
+  const waterStride = 4, heightScale = 8192;
   const duration = 20,
     preroll = 3.25;
   const capacity = Math.ceil((duration + preroll) / tick) + 2;
@@ -36,6 +40,19 @@ SeaRace.highlights = (() => {
     }
     get start() {
       return Math.max(0, this.end - this.duration);
+    }
+    cargoAt(seconds, output) {
+      if (!this.cargoTrack) return;
+      const t = clamp(seconds/tick - this.origin, Math.max(0,this.last-this.origin-this.size+1), this.last-this.origin);
+      const n = Math.floor(t);
+      let i = (n%this.size)*this.cargoWidth;
+      let j = (Math.min(n+1,this.last-this.origin)%this.size)*this.cargoWidth;
+      const data = this.cargoTrack;
+      for (const q of output) {
+        q.x = mix(data[i++], data[j++], t-n);
+        q.z = mix(data[i++], data[j++], t-n);
+      }
+      return output;
     }
     sample(seconds, output) {
       // The running ring uses global ticks. Short clips keep absolute race
@@ -50,15 +67,54 @@ SeaRace.highlights = (() => {
       for (const racer of output) {
         // A recovery is a cut. Never fly across the channel between frames.
         const weight =
+          (fallIndex >= 0 && data[a + fallIndex] !== data[b + fallIndex]) ||
           Math.abs(data[a] - data[b]) + Math.abs(data[a + 1] - data[b + 1]) > 1.3 ? 0 : t - n;
         for (let i = 0; i < fields.length; i++) {
           racer[fields[i]] = mix(data[a + i], data[b + i], weight);
         }
-        let ga = 3 * (a / stride),
-          gb = 3 * (b / stride);
+        // Fall and remount have zero blend weight. Do not mix a local
+        // seated offset with an absolute world position across a cut.
+        const pose = racer.fallen ? detached : mounted;
+        const unused = racer.fallen ? mounted : detached;
+        for (let i = 0; i < pose.length; i++) {
+          const index = fields.length + i;
+          racer[pose[i]] = mix(data[a + index], data[b + index], weight);
+          racer[unused[i]] = 0;
+        }
+        if (racer.fallen && this.pitch) {
+          const u = this.pitch[a / stride] * Math.PI / 32767;
+          const v = this.pitch[b / stride] * Math.PI / 32767;
+          racer.fallTrim = u + weight * deltaAngle(u,v);
+        } else racer.fallTrim = 0;
+        const frame = this.joints?.[a/stride];
+        if (frame) {
+          const next = this.joints[b/stride] ?? frame;
+          const pose = racer.jointPose ??= new Float32Array(frame.pose.length);
+          for (let k=0;k<pose.length;k++)
+            pose[k] = mix(frame.pose[k],next.pose[k],weight)/jointScale;
+          racer.riderSplash = frame.splash;
+        } else racer.jointPose = racer.riderSplash = null;
+        const ga = jetStride * (a / stride),
+          gb = jetStride * (b / stride);
         racer.nozzle = (mix(this.jets[ga], this.jets[gb], weight) - 128) / 254;
-        racer.jet = mix(this.jets[ga + 1], this.jets[gb + 1], weight) / 255;
+        racer.jetOutput = racer.jet = mix(this.jets[ga + 1], this.jets[gb + 1], weight) / 255;
         racer.bucket = mix(this.jets[ga + 2], this.jets[gb + 2], weight) / 255;
+        racer.flowSpeed = mix(this.jets[ga + 3], this.jets[gb + 3], weight) / 4;
+        racer.planing = mix(this.jets[ga + 4], this.jets[gb + 4], weight) / 255;
+        racer.sprayRise = mix(this.jets[ga + 5], this.jets[gb + 5], weight) / 255;
+        racer.brakeSpray = mix(this.jets[ga + 6], this.jets[gb + 6], weight) / 255;
+        racer.brakeBow = mix(this.jets[ga + 7], this.jets[gb + 7], weight) / 255;
+        racer.cornerSpray = mix(this.jets[ga + 9], this.jets[gb + 9], weight) / 255;
+        racer.motorShake = (mix(this.jets[ga + 8], this.jets[gb + 8], weight) - 128) / 127;
+        racer.steer = (mix(this.jets[ga + 10], this.jets[gb + 10], weight) - 128) / 127;
+        for (let i = 0; i < fractions.length; i++)
+          racer[fractions[i]] = mix(this.jets[ga + 11 + i], this.jets[gb + 11 + i], weight) / 255;
+        if (this.water) {
+          const levels = racer.waterLevels ??= new Float32Array(waterStride);
+          const ia = waterStride * (a / stride), ib = waterStride * (b / stride);
+          for (let k = 0; k < waterStride; k++)
+            levels[k] = mix(this.water[ia + k], this.water[ib + k], weight) / heightScale;
+        }
         if (!racer.id && this.motion) {
           const m = this.motion;
           let i = (n % capacity) * this.channels,
@@ -66,9 +122,19 @@ SeaRace.highlights = (() => {
           for (const field of riderFields) racer[field] = mix(m[i++], m[j++], weight);
           const hair = (racer.braidState ??= new Float32Array(this.hairSize));
           for (let k = 0; k < hair.length; k++) hair[k] = mix(m[i++], m[j++], weight);
+        } else if (racer.id && this.rivalMotion) {
+          const m = this.rivalMotion;
+          const offset = (racer.id - 1) * rivalFields.length;
+          let i = (n % capacity) * this.rivalWidth + offset;
+          let j = (Math.min(last, n + 1) % capacity) * this.rivalWidth + offset;
+          racer.rise = racer.massRise;
+          for (const field of rivalFields) racer[field] = mix(m[i++], m[j++], weight) / rivalScale;
         }
         const u = data[a + stride - 2];
-        racer.yaw = u + weight * deltaAngle(u, data[b + stride - 2]);
+        if (bankIndex >= 0 && trimIndex >= 0) {
+          SeaRace.pacing.orientation(racer, u, data[a + bankIndex], data[a + trimIndex],
+            data[b + stride - 2], data[b + bankIndex], data[b + trimIndex], weight);
+        } else racer.yaw = u + weight * deltaAngle(u, data[b + stride - 2]);
         const finish = data[a + stride - 1];
         racer.finishTime = finish < 0 ? null : finish;
         a += stride;
@@ -85,15 +151,25 @@ SeaRace.highlights = (() => {
       this.origin = 0;
       this.duration = duration;
       this.width = stride * racers.length;
+      this.cargoWidth = 2*(racers[0].water?.cargo?.length || 0);
+      if (this.cargoWidth) this.cargoTrack = new Float32Array(this.cargoWidth*capacity);
       this.samples = new Float32Array(this.width * capacity);
-      // The three waterjet channels fit in a byte each. Include every rider,
-      // so bursts from rivals follow their actual nozzle angle on replay.
-      this.jets = new Uint8Array(capacity * racers.length * 3);
-      this.source = racers.map(({ id, name, vehicle, pump }) => ({ id, name, vehicle, pump }));
-      // Only the player needs the full head, hair and suspension channels.
+      // Keep nozzle and spray channels for every rider, including rivals.
+      this.jets = new Uint8Array(capacity * racers.length * jetStride);
+      if (racers.every(b => b.body?.levels))
+        this.water = new Int16Array(capacity * racers.length * waterStride);
+      this.source = racers.map(({ id, name, vehicle, pump, body, speedConfig, drive }) => ({
+        id, name, vehicle, pump, speedConfig, drive, seat: body?.seat,
+        patch: body && { arm: body.arm, rail: body.rail, keel: body.keel },
+      }));
+      // Only the player needs full precision for the braid attachment.
       this.hairSize = racers[0].braidState?.length || 0;
       this.channels = riderFields.length + this.hairSize;
       if (this.hairSize) this.motion = new Float32Array(this.channels * capacity);
+      if (racers[1]?.rise != null && rivalFields.length) {
+        this.rivalWidth = (racers.length - 1) * rivalFields.length;
+        this.rivalMotion = new Int16Array(this.rivalWidth * capacity);
+      }
       if (knockout) this.duels = new SeaRace.DuelRecorder(racers.length);
       this.restart(racers);
     }
@@ -104,6 +180,13 @@ SeaRace.highlights = (() => {
     push(racers) {
       let slot = (++this.last % capacity) * this.width;
       this.duels?.push(this.last, racers);
+      if (this.cargoTrack) {
+        let i = (this.last%capacity)*this.cargoWidth;
+        for (const q of racers[0].water.cargo) {
+          this.cargoTrack[i++] = q.x;
+          this.cargoTrack[i++] = q.z;
+        }
+      }
       if (this.motion) {
         const rider = racers[0];
         let head = (this.last % capacity) * this.channels;
@@ -111,12 +194,45 @@ SeaRace.highlights = (() => {
         this.motion.set(rider.braidState, head);
       }
       const data = this.samples;
-      let jet = (this.last % capacity) * racers.length * 3;
+      let rival = (this.last % capacity) * (this.rivalWidth || 0);
+      let jet = (this.last % capacity) * racers.length * jetStride;
+      let water = (this.last % capacity) * racers.length * waterStride;
       for (const b of racers) {
-        this.jets[jet++] = Math.round(128 + 254 * (b.nozzle ?? 0));
-        this.jets[jet++] = Math.round(255 * (b.jet ?? 1));
+        if (b.id && this.rivalMotion) {
+          for (const field of rivalFields)
+            this.rivalMotion[rival++] = Math.round(clamp(b[field] * rivalScale, -32768, 32767));
+        }
+        if (this.water) {
+          for (let k = 0; k < waterStride; k++)
+            this.water[water++] = Math.round(clamp(heightScale * b.body.levels[k], -32768, 32767));
+        }
+        this.jets[jet++] = Math.round(clamp(128 + 254 * (b.nozzle ?? 0), 0, 255));
+        this.jets[jet++] = Math.round(255 * (b.jetOutput ?? b.jet ?? 1));
         this.jets[jet++] = Math.round(255 * (b.bucket ?? 0));
+        this.jets[jet++] = Math.round(clamp(4 * (b.flowSpeed ?? b.speed), 0, 255));
+        this.jets[jet++] = Math.round(255 * clamp(b.planing || 0));
+        this.jets[jet++] = Math.round(255 * SeaRace.weather.sprayRise(b));
+        this.jets[jet++] = Math.round(255 * clamp(b.brakeSpray || 0));
+        this.jets[jet++] = Math.round(255 * clamp(b.brakeBow || 0));
+        this.jets[jet++] = Math.round(128 + 127 * (b.motorShake || 0));
+        this.jets[jet++] = Math.round(255 * clamp(b.cornerSpray || 0));
+        this.jets[jet++] = Math.round(128 + 127 * clamp(b.steer || 0, -1, 1));
+        for (let i = 0; i < fractions.length; i++)
+          this.jets[jet++] = Math.round(255 * clamp(b[fractions[i]] || 0));
+        if (b.fallen && b.jointPose) {
+          this.joints ??= new Array(this.size * racers.length);
+          const pose = new Int16Array(b.jointPose.length);
+          for (let k=0;k<pose.length;k++) pose[k]=Math.round(b.jointPose[k]*jointScale);
+          // Immutable entries may be shared by clips after the ring wraps.
+          this.joints[slot/stride]={pose,splash:b.riderSplash && {...b.riderSplash}};
+        } else if (this.joints) this.joints[slot/stride]=null;
+        if (b.fallen) {
+          this.pitch ??= new Int16Array(this.size * racers.length);
+          this.pitch[slot/stride] = Math.round(deltaAngle(0,b.fallTrim ?? 0)*32767/Math.PI);
+        }
         for (let i = 0; i < fields.length; i++) data[slot++] = b[fields[i]] ?? 0;
+        const pose = b.fallen ? detached : mounted;
+        for (let i = 0; i < pose.length; i++) data[slot++] = b[pose[i]] ?? 0;
         data[slot++] = b.yaw;
         data[slot++] = b.finishTime ?? -1;
       }
@@ -143,9 +259,25 @@ SeaRace.highlights = (() => {
           output.set(data.subarray(0, (clip.size - untilWrap) * width), untilWrap * width);
         return output;
       };
-      clip.jets = extract(this.jets, this.source.length * 3);
+      clip.jets = extract(this.jets, this.source.length * jetStride);
+      if (this.pitch) clip.pitch = extract(this.pitch,this.source.length);
+      if (this.joints) {
+        const count=this.source.length;
+        clip.joints=Array.from({length:clip.size*count},
+          (_,i)=>this.joints[(first*count+i)%this.joints.length]);
+      }
+      if (this.water) clip.water = extract(this.water, this.source.length * waterStride);
       clip.samples = extract(this.samples, this.width);
+      if (this.cargoTrack) {
+        clip.cargoWidth = this.cargoWidth;
+        clip.cargoTrack = extract(this.cargoTrack,this.cargoWidth);
+      }
       if (this.motion) clip.motion = extract(this.motion, this.channels);
+      if (this.rivalMotion) {
+        clip.rivalWidth = this.rivalWidth;
+        clip.rivalMotion = extract(this.rivalMotion, this.rivalWidth);
+      }
+      if (this.waves) clip.waves = this.waves.clip(clip,extract);
       return clip;
     }
   }
@@ -153,6 +285,8 @@ SeaRace.highlights = (() => {
   class Playback {
     constructor(session, history = session.history) {
       this.history = history;
+      this.cargo = Array.from({length:history.cargoWidth/2}, () => ({}));
+      if (history.waves) this.water = new SeaRace.WaveTape.Reader(session,history);
       this.climate = session.climate ?? session.config.weather;
       this.racers = this.history.source.map((b) => ({ ...b }));
       this.wake = new SeaRace.WakeSystem();
@@ -191,7 +325,8 @@ SeaRace.highlights = (() => {
         step - this.cursor > 30 ||
         this.wake.focus !== focus
       ) {
-        this.wake.clear(focus);
+        this.wake.clear(focus, true);
+        this.water?.seek();
         this.braid.reset();
         this.cursor = Math.max(0, step - Math.round(preroll / tick));
       }
@@ -200,6 +335,7 @@ SeaRace.highlights = (() => {
       while (this.cursor < step) {
         const at = ++this.cursor * tick;
         this.history.sample(at, this.racers);
+        this.water?.read(at,this.racers);
         this.wake.update(this.racers, at + 3, tick, SeaRace.forecast.at(this.climate, at));
       }
       if (this.previous !== undefined && time !== this.previous && old !== this.previous)
@@ -208,8 +344,10 @@ SeaRace.highlights = (() => {
       return {
         t: time + 3,
         mode: "reel",
+        cargo: this.history.cargoAt(time,this.cargo),
         weather: SeaRace.forecast.at(this.climate, time),
         racers: this.history.sample(time, this.racers),
+        water: this.water?.read(time,this.racers),
         motionDt: Math.max(0, time - old),
         replayWake: this.wake,
         braid: this.braid,

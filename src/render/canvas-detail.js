@@ -70,7 +70,7 @@ SeaRace.softwareDetail = (() => {
             b.x + i * 0.327,
             b.z + j * 0.327,
             frame.t,
-            frame.weather.wave,
+            frame.water ?? frame.weather.wave,
           );
     }
     clearance(x, y, z) {

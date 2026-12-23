@@ -62,7 +62,7 @@ html[dir="rtl"] .setting-choice .chevron {
 html[dir="rtl"] .switch:checked::after {
   transform: translateX(-18px);
 }
-html[dir="rtl"] :is(.sheet .action.primary .icon:last-child, .loudness output, .board li span) {
+html[dir="rtl"] :is(.sheet .action.primary .icon:last-child, .range-setting output, .board li span) {
   margin-left: 0;
   margin-inline-start: auto;
 }

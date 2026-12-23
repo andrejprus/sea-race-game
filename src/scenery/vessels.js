@@ -31,6 +31,14 @@
     for (const dir of [-1, 1]) {
       const wall = m.at(0, 0, 0, dir < 0 ? Math.PI : 0);
       const rib = tint(color, 0.72);
+      const door=length*.5+.064;
+      for(const x of [-.84,.84]) {
+        wall.quad([x-.056,.12,door],[x+.056,.12,door],[x+.056,h-.13,door],
+          [x-.056,h-.13,door],rail,M.metal);
+        wall.quad([x-.176,.53,door+.01],[x+.176,.53,door+.01],[x+.176,.68,door+.01],
+          [x-.176,.68,door+.01],navy,M.metal);
+      }
+      wall.quad([.24,h-.75,door],[.62,h-.75,door],[.62,h-.29,door],[.24,h-.29,door],white,M.paint);
       wall.box(0, h / 2, length * 0.5 + 0.02, 0.08, h, 0.06, rib, M.metal);
       for (let i = 0; i < 10; i++) {
         const z = length * (0.45 - i / 10);
@@ -79,6 +87,17 @@
       ]),
     );
     m.skin(sections, M.paint);
+    for (const sign of [-1,1]) {
+      const railings = m.at(0,0,0,sign*Math.PI*.5);
+      const scale = Math.min(1,h*.56);
+      for (let i=-2; i<=2; i++) {
+        const win = railings.at(i*l*.088,.61*h,w*.478);
+        win.rod([0,0,-.17],[0,0,.03],.196*scale,.188*scale,rail,M.metal,10,true);
+        win.rod([0,0,.031],[0,0,.041],.132*scale,.132*scale,navy,M.glass,10,true);
+      }
+      m.box(sign*w*.417,h*1.08,-l*.4,.26,.23,.49,navy,M.metal);
+      m.box(sign*w*.417,h*1.18,-l*.4,.31,.095,.57,sign>0 ? 0xf13919 : 0x43f8b6,M.light);
+    }
     const deck = sections.at(-1);
     m.cap(deck, [0, h, 0, 0xb49269], M.wood);
     for (let i = 0; i < deck.length; i++) {
@@ -134,14 +153,8 @@
   function vessel(world, site, kind, q) {
     const beat = q(0, TAU);
     const drift = q(0.6, 1.1);
-    const m = world.move(site, (t) => [
-      0.15 * Math.sin(t * 0.58),
-      0.18 * Math.sin(t * 1.74 + beat),
-      0.23 * Math.sin(t * drift),
-      0.04 * Math.sin(t * 0.38 + beat),
-      0.027 * Math.sin(t * 1.21),
-      0.056 * Math.cos(t * 1.65 + beat),
-    ]);
+    const m = world.move(site, t => [0.15*Math.sin(t*.58),0,.23*Math.sin(t*drift),
+      .04*Math.sin(t*.38+beat)],{length:15,beam:4.4,draft:kind==="junk"?1.5:1.05});
     if (kind === "junk" || kind === "sail") {
       const junk = kind === "junk";
       const hue = junk ? 0xb52718 : q() < 0.5 ? 0x128cc4 : 0xff601f;
@@ -243,6 +256,10 @@
       }),
     );
     m.skin(body, M.paint);
+    for (const side of [-1,1]) {
+      m.rod([side*1.19,-.12,3.98],[side*1.46,-.12,3.98],.137,.103,0x0d1a24,M.glass,8,true);
+      m.rod([side*1.4,-.23,4],[side*1.04,-.43,5.65],.044,.023,0x152634,M.matte,5);
+    }
     for (const s of [-1, 1]) {
       m.quad(
         [0, -0.64, -8.6],
@@ -298,7 +315,13 @@
     body.rod([0, 0.12, 0.44], [0, 0.09, 0.63], 0.06, 0.014, 0xfda128, M.matte, 4);
     body.tri([-0.22, 0.08, -0.64], [0, 0, -0.24], [0.22, 0.08, -0.64], cream, M.fabric);
     for (const dir of [-1, 1]) {
+      body.box(dir*.109,.136,.364,.038,.046,.054,0x122334,M.glass);
       const wing = world.move(site, flight(phase, dir));
+      for (let j=0; j<5; j++) {
+        const x=dir*(.7+j*.091);
+        wing.tri([x,.29-j*.03,-.084],[x+dir*.12,.25-j*.03,-.05],
+          [x+dir*.14,.16-j*.027,-.224-j*.023],j<3?cream:dark,M.fabric);
+      }
       wing.quad(
         [0, 0, -0.26],
         [0, 0.09, 0.19],
@@ -351,6 +374,7 @@
       const body = tropical ? 0xff5033 : 0xfff5e1;
       const tip = tropical ? 0x116bb1 : 0x213340;
       b.rod([0, 0, -0.44], [0, 0.06, 0.42], 0.03, 0.099, body, M.fabric, 6, true);
+      b.tri([-.064,.045,.41],[.064,.045,.41],[0,.044,.618],0xff932d,M.paint);
       b.tri([-0.12, 0.06, -0.57], [0, 0.05, 0.22], [0.12, 0.06, -0.57], body, M.fabric);
       for (const dir of [-1, 1]) {
         const rise = q(0.04, 0.44);
@@ -403,6 +427,8 @@
       for (const z of [-0.7, 0.7])
         m.rod([x, -2, z], [x * 1.3, 0.24, z * 1.3], 0.042, 0.042, navy, M.metal, 4);
     }
+    for (const y of [-3.08,-2.36,-1.98])
+      m.box(0,y,0,1.77,.091,1.73,navy,M.fabric);
     m.box(0, -2.54, 0, 1.68, 1.21, 1.65, 0x865330, M.wood);
     m.box(0, -0.28, 0, 0.48, 0.67, 0.54, 0xffac20, M.light);
   }
@@ -437,6 +463,12 @@
     m.box(0, 0.85, 0.61, 1.21, 0.74, 2.13, 0x24465f, M.glass);
     for (const s of [-1, 1]) {
       const y = jet ? 0.2 : 1.28;
+      m.rod([s*.47,1.23,-.33],[s*.61,.51,1.32],.061,.055,white,M.paint);
+      m.box(s*.62,.84,.59,.056,.78,.086,navy,M.metal);
+      if (jet) {
+        m.rod([s*2.7,.04,-1.99],[s*2.7,0,.31],.32,.42,navy,M.metal,10,true);
+        m.rod([s*2.7,0,.28],[s*2.7,0,.4],.44,.39,rail,M.metal,10);
+      }
       m.quad(
         [0, y, 1.86],
         [s * 6.81, y + 0.32, jet ? -2.54 : 1.1],
@@ -495,6 +527,8 @@
       M.glass,
     );
     for (const dir of [-1, 1]) {
+      for (let j=-1;j<=1;j++)
+        m.rod([dir*1.43,.14,j*1.06],[dir*.78,.99,j*1.06-.22],.047,.042,rail,M.metal,5);
       m.box(dir * 1.42, -0.07, 0, 0.27, 0.15, 4.84, color, M.light);
       m.box(dir * 0.85, -0.03, 2.46, 0.65, 0.23, 0.62, 0x74edff, M.light);
       m.rod([dir * 1.21, 0.06, -1.25], [dir * 1.21, 0.06, -3.35], 0.38, 0.29, 0x4d5575, M.metal);

@@ -77,6 +77,14 @@ SeaRace.buildRamp = (Builder) => {
   }
   for (const s of [-1, 1]) {
     const x = s * (half - 0.22);
+    for (let j=4;j<8;j++) {
+      const u=j/8, v=(j+1)/8;
+      const edge=half*s;
+      const bottom=z(j%2 ? u : v), top=j%2 ? v : u;
+      mesh.quad([edge-.045,.07,bottom],[edge+.045,.07,bottom],
+        [edge+.045,height(top)-.17,z(top)],[edge-.045,height(top)-.17,z(top)],steel,4);
+      mesh.box(edge,height(u)-.095,z(u),.164,.146,.114,white,4);
+    }
     // Twin floating pontoons, steel frames and luminous end markers.
     mesh.box(x, -0.097, 0.05, 0.79, 0.69, length + 0.14, orange);
     mesh.box(x, 0.059, 0.05, 0.806, 0.115, length + 0.18, white);

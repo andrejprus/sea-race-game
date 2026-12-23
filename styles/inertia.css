@@ -1,0 +1,62 @@
+#inertiaScene {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#inertiaPanel {
+  position: absolute;
+  top: max(102px, var(--safe-top, 0px));
+  left: max(12px, env(safe-area-inset-left));
+  padding: 0;
+  background: rgba(3, 21, 33, 0.91);
+  border: 1px solid #6094a7;
+  border-radius: 12px;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 4;
+}
+#inertiaPanel canvas {
+  display: block;
+  width: min(330px, 94vw);
+}
+#hud:has(#inertiaPanel:not([hidden])) :is(#order, #massPanel, #objective, #record) {
+  display: none;
+}
+@media (min-width: 1000px) and (min-height: 720px) and (max-height: 855px) {
+  #hud:has(#inertiaPanel:not([hidden])) #mapBox {
+    display: none;
+  }
+}
+@media (max-width: 999px), (max-height: 719px) {
+  #inertiaPanel {
+    pointer-events: auto;
+    top: max(70px, env(safe-area-inset-top));
+  }
+}
+@media (max-height: 515px) {
+  #inertiaPanel {
+    top: max(5px, env(safe-area-inset-top));
+  }
+  #inertiaPanel canvas {
+    width: min(310px, 55vw, 89vh);
+  }
+  #hud:has(#inertiaPanel:not([hidden])) :is(.race-info, #mapBox) {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  #hud:has(#inertiaPanel:not([hidden])) :is(#mapBox, #guidance) {
+    display: none;
+  }
+}
+#touch button[data-stunt] .icon {
+  visibility: hidden;
+}
+#touch button[data-stunt]::after {
+  content: attr(data-stunt);
+  position: absolute;
+  color: var(--ink);
+  font-size: clamp(13px, 2.2vw, 18px);
+  font-weight: 800;
+  pointer-events: none;
+}

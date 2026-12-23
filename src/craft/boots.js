@@ -20,12 +20,13 @@
   const tread = collections.paint("#0e141e");
   // Four constructions, each with a separate sole, toe reinforcement and
   // fasteners. The arch and heel share one foot-shaped, tapered last.
-  function shoe(mesh, id, detail) {
+  function shoe(mesh, id, detail, selectedSide) {
     const [main, base, accent, stitch] = inks(id);
     const family = id % 4,
       tier = Math.floor(id / 4);
     const n = detail ? 36 : 20;
     for (const side of [-1, 1]) {
+      if (selectedSide && selectedSide !== side) continue;
       const [x, y, z] = rig.ankle(side);
       const at = (u, v, w) => [x + side * u, y + v, z + w];
       const sole = 0.019 + 0.002 * (tier % 3);

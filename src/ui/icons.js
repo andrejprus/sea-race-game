@@ -3,6 +3,10 @@
 SeaRace.icon = (() => {
   // Each symbol uses the same 24 px grid, including the keyboard and touch HUD.
   const shapes = {
+    engineTemp: '<path d="M8 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0Zm3-5v9M17 5h4m-4 4h3m-3 4h4"/>',
+    engineFuel: '<path d="M2 21h14M4 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17M4 10h10m0 3h2a2 2 0 0 1 2 2v2a1.5 1.5 0 0 0 3 0V8l-4-4m4 6h-2V6"/>',
+    hullDamage: '<path d="M2 9h20l-5 7H6L2 9Zm5 0 2-5h5l3 5M2 20q2-2 5 0t5 0 5 0 5 0"/>',
+    engineDamage: '<path d="M6 8h3l2-2h5l2 4h3v7h-3l-2 2H9l-3-4ZM2 9v8m0-4h4m4-10h6m-3 0v3"/>',
     download: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
     knockout:
       '<path d="M3 5h18l-3 5H6Zm5 10 4 6 4-6M3 15h2m14 0h2"/><path d="M10 10v4l2 3 2-3v-4" fill="currentColor"/>',
@@ -35,6 +39,10 @@ SeaRace.icon = (() => {
     up: '<path d="M12 21V3m-7 7 7-7 7 7"/>',
     down: '<path d="M12 3v18m-7-7 7 7 7-7"/>',
     jump: '<path d="m4 10 8-7 8 7M12 4v12M4 21h16"/>',
+    steer: '<g fill="currentColor" stroke="none"><path d="M3 3h6l8 9-8 9H3l8-9z" opacity=".42"/><path d="M11 3h5l8 9-8 9h-5l8-9z"/></g>',
+    gas: '<path fill="currentColor" stroke="none" d="m2 10 10-8 10 8v6L12 8 2 16zm0 8 10-8 10 8v5l-10-8-10 8z"/>',
+    brake: '<path fill="currentColor" stroke="none" d="M2 3v6l10 8 10-8V3l-10 8zM3 19h18v3H3z"/>',
+    launch: '<path stroke-width="2.6" d="M12 15V3m-7 7 7-7 7 7M2 20q2.5 2 5 0t5 0 5 0 5 0"/>',
     turn: '<path d="M6 22v-8a7 7 0 0 1 7-7h8m-6-5 6 5-6 5"/>',
     bolt: '<path d="M14 2 4 14h7l-1 8 10-13h-7Z"/>',
     audio: '<path d="M3 9h4l5-4v14l-5-4H3Zm13 0c2 2 2 4 0 6m3-9c4 3 4 9 0 12"/>',

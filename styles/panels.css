@@ -257,6 +257,10 @@ input[type="checkbox"].switch:checked {
   gap: 4px;
   margin: 0 0 15px;
 }
+.cup-tabs {
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+}
 .cup-tabs span,
 .pager button {
   display: flex;
@@ -274,6 +278,21 @@ input[type="checkbox"].switch:checked {
 }
 .cup-tabs span {
   flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  font-size: 12px;
+}
+.cup-picker {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.cup-picker button {
+  min-width: 0;
+  min-height: 38px;
+  padding-inline: 3px;
+}
+.cup-picker button:first-child {
+  grid-column: 1 / -1;
 }
 .cup-tabs b {
   display: none;
@@ -328,6 +347,77 @@ input[type="checkbox"].switch:checked {
 .location p.small {
   margin: 0;
   font-size: 14px;
+}
+.race-prizes {
+  container-type: inline-size;
+  padding-block: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.race-prizes h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+  color: var(--soft);
+}
+.race-prizes h3 .icon,
+.race-prizes h3 bdi {
+  color: #ffcb67;
+}
+.race-prizes h3 bdi {
+  margin-inline-start: auto;
+  font: 400 14px/1 var(--display);
+}
+.race-prizes ol {
+  --space: clamp(4px, 10cqi - 19px, 14px);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  row-gap: 7px;
+  list-style: none;
+  margin: 9px calc(-1 * var(--space)) 0;
+  padding: 0;
+}
+.race-prizes li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: var(--space);
+  gap: 4px;
+  font: 400 var(--digits)/1.4 var(--display);
+  white-space: nowrap;
+}
+.race-prizes li:not(:nth-child(3n)) {
+  border-inline-end: 1px solid var(--line);
+}
+.race-prizes li span {
+  text-align: center;
+  width: 21px;
+  line-height: 21px;
+  border-radius: 50%;
+  font-size: 14px;
+  background: #d3ecff1c;
+  color: var(--soft);
+}
+.race-prizes li:nth-child(-n+3) span {
+  color: var(--ink);
+  background: #ffcb67;
+}
+.race-prizes li:nth-child(2) span {
+  background: #d3e2f0;
+}
+.race-prizes li:nth-child(3) span {
+  background: #f39969;
+}
+@container (max-width: 260px) {
+  .race-prizes li span {
+    width: 18px;
+    line-height: 18px;
+  }
+}
+@container (max-width: 214px) {
+  .race-prizes li {
+    flex-direction: column;
+  }
 }
 .stages,
 .board,
@@ -504,6 +594,9 @@ kbd {
   .showcase .sheet {
     width: min(49%, 400px);
   }
+  .showcase .sheet:has(.race-prizes) {
+    min-width: min(260px, 100%);
+  }
   .sheet header,
   .sheet footer {
     padding: 8px var(--inset);
@@ -545,112 +638,50 @@ kbd {
 .centered .sheet.paged h2 {
   line-height: 1.28;
 }
-.sheet.updates header {
-  flex-wrap: wrap;
-  padding-bottom: 0;
-  row-gap: 12px;
-  border-bottom: none;
+#panel.fullscreen-panel {
+  --gutter: clamp(14px, 4vw, 88px);
+  --space: clamp(12px, 1.65vw, 30px);
+  padding: 0;
+  backdrop-filter: none;
 }
-.sheet.updates {
-  width: min(94vw, 700px);
-  height: min(100%, 1120px);
+.fullscreen-panel > .sheet {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  animation: none;
+  background: linear-gradient(125deg, #0b3150, #061c33 48%, #041426);
 }
-.sheet.updates .sheet-main {
+.fullscreen-panel > .sheet > * {
+  padding-left: max(var(--gutter), env(safe-area-inset-left));
+  padding-right: max(var(--gutter), env(safe-area-inset-right));
+}
+.fullscreen-panel .sheet header {
+  padding-top: max(1.9vh, env(safe-area-inset-top), 12px);
+  padding-bottom: max(1.9vh, 12px);
+}
+.fullscreen-panel .sheet-main {
   flex: 1;
   min-height: 0;
+  padding-top: var(--space);
 }
-/* The history search stays in place while the timeline scrolls. */
-.update-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  flex-basis: 100%;
-  order: 1;
+@media (max-width: 940px) {
+  #panel.fullscreen-panel {
+    --gutter: 14px;
+  }
+}
+@media (max-height: 520px) {
+  .fullscreen-panel .sheet header {
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-bottom: 6px;
+  }
+}
+.updates header > div {
   min-width: 0;
-  background: #061b30;
-  border: 1px solid #6dafc94f;
-  border-radius: 9px;
-  padding-inline: 12px;
-  color: var(--soft);
-  font: 500 var(--copy)/1.4 var(--body);
+  overflow-wrap: anywhere;
 }
-.update-search:focus-within {
-  border-color: var(--spray);
-  box-shadow: 0 0 0 3px #4ef4ef1f;
-}
-.update-search label {
-  display: flex;
-  gap: 9px;
-  min-width: 0;
-  flex: 1;
-  align-items: center;
-  color: var(--spray);
-}
-.update-search input[type="text"],
-.update-search input[type="text"]:focus {
-  background: transparent;
-  box-shadow: none;
-  height: 44px;
-  width: 100%;
-  color: var(--paper);
-  font: 500 16px/1.4 var(--body);
-  outline: none;
-  padding: 0;
-  border: 0;
-}
-.update-search input::placeholder {
-  color: #b5cddd;
-  opacity: 1;
-}
-.update-search output {
-  color: var(--spray);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.update-search button,
-.update-empty button {
-  display: grid;
-  place-items: center;
-  color: var(--spray);
-  background: #103952;
-  border: 1px solid #4ef4ef38;
-  border-radius: 7px;
-  min-height: 36px;
-  min-width: 36px;
-}
-.update-search button:hover,
-.update-empty button:hover {
-  background: #1b566c;
-}
-.update-empty {
-  display: grid;
-  min-height: 100%;
-  align-content: center;
-  justify-items: center;
-  text-align: center;
-  gap: 10px;
-  padding-block: 14px;
-}
-.update-empty strong {
-  font: 400 18px/1.35 var(--display);
-}
-.update-empty button {
-  min-height: 42px;
-  padding: 6px 16px;
-  font: 600 var(--copy)/1.4 var(--body);
-}
-.update-empty > p {
-  margin: 0;
-}
-.changes mark {
-  color: #fff1b2;
-  background: #714717;
-  border-radius: 3px;
-  box-shadow: 0 0 0 1px #ffbd5429;
-}
-.changes:has(+ .update-empty:not([hidden])) {
-  display: none;
+.updates .sheet-main {
+  padding-bottom: max(var(--space), env(safe-area-inset-bottom));
 }
 @media (max-width: 410px) {
   .centered .sheet.paged header {
@@ -659,54 +690,18 @@ kbd {
   .centered .sheet.paged h2 {
     font-size: clamp(20px, 5.6vw, 23px);
   }
-  .update-search {
-    padding-inline: 8px;
-    gap: 6px;
-  }
-  .sheet.updates header {
-    row-gap: 8px;
-  }
-  .update-search label {
-    gap: 6px;
-  }
-  .update-search:has(button:not([hidden])) label .icon {
-    display: none;
-  }
 }
 @media (max-height: 520px) and (min-width: 460px) {
-  .sheet.updates header {
-    flex-wrap: nowrap;
-    gap: 8px;
-    padding-inline: 10px;
-    padding-bottom: 7px;
-    border-bottom: 1px solid var(--line);
-  }
   .sheet.updates .eyebrow {
-    display: none;
-  }
-  .update-search {
-    flex: 1;
-    order: 0;
-    padding-inline: 7px;
-    gap: 6px;
-  }
-}
-@media (max-height: 520px) and (max-width: 585px) {
-  .update-search label .icon {
-    display: none;
-  }
-}
-@media (max-height: 520px) {
-  .update-search input[type="text"] {
-    height: 38px;
-  }
-  .update-empty {
-    gap: 6px;
-    padding: 0;
+    font-size: 12px;
+    margin-bottom: 0;
   }
 }
 .changes {
+  max-width: 1560px;
+  margin-inline: auto;
   padding: 3px 1px 5px 13px;
+  overflow-wrap: anywhere;
 }
 .changes article {
   border-left: 1px solid #4586a76e;
@@ -758,16 +753,40 @@ kbd {
 }
 .changes ul {
   margin: 0;
-  padding-left: 17px;
+  padding: 0;
+  list-style: none;
   line-height: 1.45;
   font-size: clamp(14px, 1.08vw, 16px);
   color: #c9deeb;
 }
 .changes li {
-  padding: 2px 0 3px 2px;
+  display: flex;
+  gap: 0.75em;
+  padding-block: 4px;
 }
-.changes li::marker {
-  color: #57bbc9;
+.changes li bdi {
+  flex: none;
+  font-weight: 600;
+  color: #83d6e5;
+  font-variant-numeric: tabular-nums;
+}
+.changes article:first-child section:first-of-type li:first-child bdi {
+  color: var(--spray);
+}
+@media (min-width: 960px) {
+  .changes section {
+    display: grid;
+    grid-template-columns: 26% minmax(0, 1fr);
+    gap: var(--space);
+    padding-top: 10px;
+  }
+  .changes h3 {
+    margin-block: 4px;
+    font-size: clamp(19px, 1.55vw, 24px);
+  }
+  .changes ul {
+    font-size: clamp(15px, 1.15vw, 18px);
+  }
 }
 @media (max-width: 540px) {
   .changes {
@@ -776,7 +795,7 @@ kbd {
   .changes article {
     padding-left: 16px;
   }
-  .changes ul {
-    padding-left: 12px;
+  .changes li {
+    gap: 0.55em;
   }
 }

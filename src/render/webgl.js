@@ -1,15 +1,15 @@
 "use strict";
 
 SeaRace.WebGLRenderer = (() => {
-  const { Program, Mesh, Target, noise, coast, seaGrid } = SeaRace.device;
+  const { Program, Mesh, Target, noise, coast } = SeaRace.device;
   const { scale, add, identity, multiply, view, perspective, clamp } = SeaRace.math;
   const { course, shaders } = SeaRace;
   const WAKE_EXTENT = 100;
   const qualityOptions = {
-    low: { maxPixels: 880000, ratio: 1, grid: 162, reflect: 384, shadow: 768, wake: 512 },
-    medium: { maxPixels: 1680000, ratio: 1.35, grid: 222, reflect: 640, shadow: 1280, wake: 768 },
-    ultra: { maxPixels: 8294400, ratio: 2, grid: 352, reflect: 1440, shadow: 3072, wake: 1536 },
-    high: { maxPixels: 3000000, ratio: 1.72, grid: 286, reflect: 960, shadow: 2048, wake: 1024 },
+    low: { maxPixels: 880000, ratio: 1, detail: .25, reflect: 384, shadow: 768, wake: 512 },
+    medium: { maxPixels: 1680000, ratio: 1.35, detail: .5, reflect: 640, shadow: 1280, wake: 768 },
+    ultra: { maxPixels: 8294400, ratio: 2, detail: 1, reflect: 1440, shadow: 3072, wake: 1536 },
+    high: { maxPixels: 3000000, ratio: 1.72, detail: .75, reflect: 960, shadow: 2048, wake: 1024 },
   };
 
   class WebGLRenderer {
@@ -21,24 +21,31 @@ SeaRace.WebGLRenderer = (() => {
       this.name = "WebGL 2";
       this.programs = {
         sky: new Program(gl, "sky", shaders.fullScreen, shaders.skyFragment),
+        shore: new Program(gl, "shore height", shaders.shoreVertex, shaders.shoreFragment),
         solid: new Program(gl, "surface", shaders.solidVertex, shaders.solidFragment),
         depth: new Program(gl, "shadows", shaders.depthVertex, shaders.depthFragment),
         ribbon: new Program(gl, "wake", shaders.ribbonVertex, shaders.ribbonFragment),
         sea: new Program(gl, "ocean", shaders.oceanVertex, shaders.oceanFragment),
         veil: new Program(gl, "water sheets", shaders.sheetsVertex, shaders.sheetsFragment),
         spray: new Program(gl, "spray", shaders.sprayVertex, shaders.sprayFragment),
+        bubbles: new Program(gl, "bubbles", shaders.bubbleVertex, shaders.bubbleFragment),
       };
       this.noise = noise(gl);
       // An explicit triangle keeps attribute 0 active on desktop GL drivers.
       this.screen = new Mesh(gl, { vertices: new Float32Array([-1, -1, 3, -1, -1, 3]) }, [2]);
       this.glow = new SeaRace.Glow(gl, this.screen);
       this.sunFlare = new SeaRace.SunFlare(gl, this.screen);
+      this.refraction = new SeaRace.Refraction(gl, this.glow);
       this.swap = new SeaRace.WorkshopBlend(gl, this.screen);
       this.sheets = new SeaRace.SpraySheets();
       this.veil = new Mesh(gl, this.sheets, [3, 2, 3], true);
       this.drops = new Mesh(gl, { vertices: wake.particles }, [4, 4, 4], true);
       this.ribbons = new Mesh(gl, { vertices: wake.ribbon }, [4, 4], true);
+      this.rimData = new Float32Array(64 * 6 * 8);
+      this.rims = new Mesh(gl, { vertices: this.rimData }, [4, 4], true);
       this.buoy = new Mesh(gl, course.buoy());
+      this.pier = new Mesh(gl, course.pier());
+      this.cargo = new Mesh(gl, course.cargo());
       this.sign = new Mesh(gl, course.sign());
       this.ramp = new Mesh(gl, course.ramp());
       this.lamp = new Mesh(gl, course.lamp());
@@ -54,7 +61,8 @@ SeaRace.WebGLRenderer = (() => {
       if (q === this.q) return;
       this.q = q;
       for (const mesh of [this.sheet, this.reflection, this.shadow, this.field]) mesh?.dispose();
-      this.sheet = seaGrid(this.gl, q.grid);
+      this.waterGrid = new SeaRace.WaterGrid(key);
+      this.sheet = new Mesh(this.gl, this.waterGrid, [3, 2, 3], true);
       this.reflection = new Target(this.gl, 1, q.reflect, Math.round(q.reflect * 0.6));
       this.shadow = new Target(this.gl, 3, q.shadow, q.shadow);
       this.field = new Target(this.gl, 4, q.wake, q.wake, false);
@@ -80,23 +88,49 @@ SeaRace.WebGLRenderer = (() => {
     }
 
     loadTrack(track) {
-      if (track.index === this.scene?.index && track.reverse === this.scene?.reverse) return;
+      const route = course.routeKey(track);
+      if (route === this.scene?.route) return;
       const { gl } = this;
       if (this.scene) {
         this.scene.batches.forEach((b) => b.mesh.dispose());
         this.scene.arch.dispose();
         gl.deleteTexture(this.scene.coast);
+        gl.deleteTexture(this.scene.limit);
+      }
+      for (const kind of ["rock", "shore", "barrier"]) {
+        this[kind]?.dispose();
+        this[kind] = new Mesh(gl, course[kind](track));
       }
       const world = SeaRace.createScenery(track);
+      for (const {x,z,radius} of track.hazards?.fixed ?? [])
+        world.shores.push({x, z, r:radius*.94});
+      const { size, data } = course.limitMap(track);
       this.scene = {
-        index: track.index,
-        reverse: track.reverse,
+        route,
+        limitSize: size,
         batches: world.batches.map((batch) => ({ mesh: new Mesh(gl, batch), matrix: batch.matrix })),
         coast: coast(gl, world.shores),
+        limit: SeaRace.device.texture(gl, 13, size, size, data),
         markers: course.markers(track),
         arch: new Mesh(gl, course.gantry(track.width)),
         start: track.path(0),
       };
+      // Unit two is shared with the sea pass. The terrain projection costs
+      // one extra draw per track, with no camera-dependent texture rebuilds.
+      this.shoreAtlas ??= new Target(gl, 2, 512, 512);
+      this.shoreAtlas.bind();
+      gl.clearColor(0,0,0,0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      this.programs.shore.use();
+      for (const batch of this.scene.batches) if (!batch.matrix) batch.mesh.draw();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, this.shoreAtlas.color);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     }
 
     reset() {
@@ -126,21 +160,32 @@ SeaRace.WebGLRenderer = (() => {
     objects(frame, camera) {
       const { t, racers, vehicle, colors } = frame;
       const { batches } = this.scene;
-      const list = batches.map((b) => ({ mesh: b.mesh, model: b.matrix ? b.matrix(t) : identity }));
+      const list = batches.map((b) => ({ mesh: b.mesh, model: b.matrix ? b.matrix(t, frame.water) : identity }));
       const near = (p, r) => (p.x - camera.eye[0]) ** 2 + (p.z - camera.eye[2]) ** 2 < r * r;
       course.place(frame, camera, this.scene, this, list);
       for (const b of racers) {
         if (!near(b, 152) || (b.id && b.finishTime !== null)) continue;
-        list.push(...this.models.parts(b, b.id ? b.vehicle : vehicle, colors[b.id], frame));
+        const parts = this.models.parts(b, b.id ? b.vehicle : vehicle, colors[b.id], frame);
+        const level = SeaRace.weather.height(b.x, b.z, t, frame.water ?? frame.weather.wave);
+        for (const part of parts) part.waterline = level;
+        list.push(...parts);
       }
       return list;
     }
 
-    drawBatch(program, objects, shadow = false) {
+    drawBatch(program, objects, shadow = false, mirrorLevel = null) {
       let paint = null,
+        plane,
         region = -1;
       for (const item of objects) {
         if (item.transparent && shadow) continue;
+        if (mirrorLevel !== null && plane !== (item.waterline ?? null)) {
+          plane = item.waterline ?? null;
+          // Shift only the mirrored projection. Lighting and clipping
+          // still use the unmodified model at its physical position.
+          if (plane === null) program.vec2("mirrorPlane", 0, mirrorLevel - .12);
+          else program.vec2("mirrorPlane", 2 * (mirrorLevel - plane), plane - .025);
+        }
         if (!shadow && region !== (item.region || 0)) {
           region = item.region || 0;
           program.int("region", region);
@@ -162,17 +207,55 @@ SeaRace.WebGLRenderer = (() => {
       }
     }
 
-    drawWake(center, time) {
+    // Stamp a narrow ring into the existing foam map at the actual position
+    // of each float. No extra texture lookups in the ocean shader.
+    floatRims(center, time, objects) {
+      let i = 0;
+      const data = this.rimData;
+      const add = (x, z, radius) => {
+        if (Math.abs(x-center[0]) > 52 || Math.abs(z-center[1]) > 52 || i >= data.length) return;
+        const phase = time*2.9 + x*.43 + z*.21;
+        for (const corner of [0,1,2,2,1,3]) {
+          const u = (corner&1)*2-1, v = (corner&2)-1;
+          data[i++] = x+u*radius*1.9;
+          data[i++] = z+v*radius*1.9;
+          data[i++] = u;
+          data[i++] = v;
+          data[i++] = .79;
+          data[i++] = radius;
+          data[i++] = phase;
+          data[i++] = -4;
+        }
+      };
+      for (const {mesh,model:m} of objects) {
+        if (mesh === this.buoy) add(m[12],m[14],.73);
+        else if (mesh === this.cargo) add(m[12],m[14],.57);
+        else if (mesh === this.chargePylon) add(m[12],m[14],.38);
+        else if (mesh === this.sign) {
+          add(m[12]-.72*m[0],m[14]-.72*m[2],.36);
+          add(m[12]+.72*m[0],m[14]+.72*m[2],.36);
+        }
+      }
+      return i/8;
+    }
+
+    drawWake(center, time, objects) {
       const { gl, programs, field, wake } = this;
       field.bind();
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      if (!wake.count) return;
+      const rims = this.floatRims(center, time, objects);
+      if (!rims && !wake.impacts.hits.length && !wake.eddyCount && !wake.bubbleCount && !wake.trails.some(trail => trail.samples.length)) return;
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
       gl.blendEquation(gl.MAX);
       const p = programs.ribbon.use();
       p.vec3("wakeArea", center);
+      p.float("foamLife", wake.foamLife);
+      if (rims) {
+        this.rims.update(this.rimData, rims);
+        this.rims.draw(gl.TRIANGLES, 0, rims);
+      }
       const ranges = [];
       const count = wake.ribbons(time, (first, n) => ranges.push([first, n]));
       this.ribbons.update(wake.ribbon, count);
@@ -225,6 +308,7 @@ SeaRace.WebGLRenderer = (() => {
       const { weather: w, t } = frame;
       const [horizon, zenith, cloud, light, deep, shallow] = w.palette;
       p.vec3("eye", eye);
+      p.int("submerged", frame.underwater ? 1 : 0);
       p.vec3("sun", w.sun);
       p.vec3("horizon", horizon);
       p.vec3("zenith", zenith);
@@ -235,8 +319,8 @@ SeaRace.WebGLRenderer = (() => {
       p.vec4("climate", w.clouds, Number(w.night || 0), w.fog, frame.reduceMotion ? 0 : w.lightning);
       p.vec4("elements", w.rain || 0, w.snow || 0, Number(w.aurora || 0), w.wave);
       p.vec2("wind", w.windX, w.windZ);
-      const path = w.front && SeaRace.forecast.drift(w, t);
-      p.vec2("transport", path?.[0] ?? t * w.windX, path?.[1] ?? t * w.windZ);
+      const path = SeaRace.forecast.transport(w, t);
+      p.vec2("transport", path[0], path[1]);
       p.float("t", t);
       p.int("noiseMap", 0);
       p.int("shadowMap", 3);
@@ -255,8 +339,9 @@ SeaRace.WebGLRenderer = (() => {
         aim[1] = 0.34 - aim[1];
       }
       if (mirror) {
-        eye[1] *= -1;
-        aim[1] *= -1;
+        const level = frame.water?.config.base_water_height ?? 0;
+        eye[1] = 2 * level - eye[1];
+        aim[1] = 2 * level - aim[1];
       }
       const basis = view(eye, aim, mirror ? -camera.roll : camera.roll);
       const vp = multiply(projection, basis.matrix);
@@ -276,6 +361,14 @@ SeaRace.WebGLRenderer = (() => {
       gl.enable(gl.DEPTH_TEST);
       const solid = this.environment(programs.solid, frame, eye);
       solid.matrix("VP", vp);
+      const landscape = frame.mode !== "garage" && !mirror;
+      solid.float("seaLevel", frame.water?.config.base_water_height ?? 0);
+      solid.float("detailTier", this.q.detail);
+      solid.int("shoreMap", landscape ? 2 : 0);
+      if (landscape) {
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, this.shoreAtlas.color);
+      }
       solid.int("mirror", mirror ? 1 : 0);
       solid.int("ghost", 0);
       this.models.uniforms(solid, frame);
@@ -289,7 +382,7 @@ SeaRace.WebGLRenderer = (() => {
       solid.int("portLight", usePort ? 1 : 0);
       if (usePort) solid.matrix("portVP", this.harbourVP);
       if (!mirror && !harbour && frame.mode === "garage") solid.matrix("reflectionVP", this.mirrorVP);
-      this.drawBatch(solid, objects);
+      this.drawBatch(solid, objects, false, mirror ? frame.water?.config.base_water_height ?? 0 : null);
       return vp;
     }
 
@@ -333,11 +426,13 @@ SeaRace.WebGLRenderer = (() => {
       frame.motionDt = dt;
       const { width: w, height: h } = canvas;
       const camera = this.camera.update(frame, dt);
+      if (camera.underwater) frame = { ...frame, underwater: true };
       const projection = perspective(camera.fov, w / h, 0.085, 555);
       if (frame.shift) {
         projection[8] = -frame.shift[0];
         projection[9] = -frame.shift[1];
       }
+      if (camera.lensRise) projection[9] += camera.lensRise * projection[5];
       if (garage) {
         if (frame.swap) {
           this.drawGarage({ ...frame, ...frame.swap.from, motionDt: 0 }, frame, camera, projection);
@@ -355,22 +450,55 @@ SeaRace.WebGLRenderer = (() => {
       const player = frame.racers[0];
       const focus = frame.racers[frame.follow ?? 0];
       const center = [Math.round(focus.x * 10) / 10, Math.round(focus.z * 10) / 10, 1 / WAKE_EXTENT];
-      this.drawWake(center, frame.t);
+      this.drawWake(center, frame.t, objects);
       this.drawShadow(objects, frame, focus);
-      this.reflection.bind();
-      const reflected = this.drawScene(frame, objects, camera, projection, true);
+      let reflected = identity;
+      if (!camera.underwater) {
+        this.reflection.bind();
+        reflected = this.drawScene(frame, objects, camera, projection, true);
+      }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, w, h);
       const vp = this.drawScene(frame, objects, camera, projection);
+      const mesh = this.waterGrid.update(frame, vp);
+      this.sheet.update(mesh.vertices, mesh.count);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      const air = wake.air;
+      const count = air?.count && air.prepare(frame);
+      if (count) {
+        this.bubbles ??= new Mesh(gl, air, [4, 1], true);
+        const p = programs.bubbles.use();
+        p.matrix("VP", vp);
+        p.float("scale", projection[5] * h);
+        p.float("night", Number(frame.weather.night || 0));
+        this.bubbles.update(air.vertices, count);
+        gl.depthMask(false);
+        this.bubbles.draw(gl.POINTS, 0, count);
+        gl.depthMask(true);
+      }
       const sea = this.environment(programs.sea, frame, camera.eye);
+      sea.float("crossing", Math.abs(camera.waterGap) < .3 ? (camera.underwater ? -1 : 1) : 0);
       sea.matrix("VP", vp);
       sea.matrix("reflected", reflected);
       sea.int("mirrored", 1);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, this.scene.coast);
       sea.int("coast", 2);
+      const strength = course.limitStrength(frame.track, focus);
+      // Unit 13 belongs to the transition layer in the workshop only.
+      if (strength > 0) {
+        gl.activeTexture(gl.TEXTURE0 + 13);
+        gl.bindTexture(gl.TEXTURE_2D, this.scene.limit);
+        sea.vec3("limitLight", course.limitLight(frame));
+      }
+      sea.int("limitMap", strength > 0 ? 13 : 0);
+      sea.vec4("limitInfo", strength, 1 / this.scene.limitSize, focus.x, focus.z);
       sea.int("wakeMap", 4);
       sea.vec3("wakeArea", center);
-      sea.float("wakeStep", 1 / this.field.width);
-      sea.vec2("center", Math.round(focus.x * 5) / 5, Math.round(focus.z * 5) / 5);
+      sea.float("seaLevel", frame.water?.config.base_water_height ?? 0);
+      sea.float("foamGain", frame.water?.config.wave_foam_intensity ?? 1);
+      sea.float("detailTier", this.q.detail);
       const shadows = frame.racers.filter((b) => b.jump < 0.55 && (!b.id || b.finishTime === null));
       sea.vec3("neon", player.jump < 0.55 ? this.models.glow : [0, 0, 0]);
       sea.int("hullCount", shadows.length);
@@ -378,9 +506,6 @@ SeaRace.WebGLRenderer = (() => {
         sea.vec4("hulls[" + shadows.indexOf(b) + "]", b.x, b.z, Math.sin(b.yaw), Math.cos(b.yaw));
       }
       this.sheet.draw();
-
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);
       if (frame.ghost) {
         const ship = frame.ghost;
@@ -391,8 +516,8 @@ SeaRace.WebGLRenderer = (() => {
         this.drawBatch(solid, ghost);
         gl.disable(gl.CULL_FACE);
       }
-      if (wake.count) {
-        const n = this.sheets.update(wake, frame.t, frame.weather);
+      if (wake.count && !camera.underwater) {
+        const n = this.sheets.update(wake, frame.t, frame.weather, frame.water);
         if (n) {
           const material = programs.veil.use();
           material.matrix("VP", vp);
@@ -409,6 +534,7 @@ SeaRace.WebGLRenderer = (() => {
         p.float("t", frame.t);
         p.float("scale", projection[5] * h);
         p.float("night", Number(frame.weather.night || 0));
+        p.vec3("skyLight", frame.weather.palette[3]);
         p.vec2("wind", frame.weather.windX, frame.weather.windZ);
         p.int("noiseMap", 0);
         wake.upload(this.drops);
@@ -417,7 +543,7 @@ SeaRace.WebGLRenderer = (() => {
       gl.depthMask(true);
       gl.disable(gl.BLEND);
       this.glow.run(frame);
-      this.sunFlare.paint(frame, camera, projection, this.glow.frame);
+      if (!camera.underwater) this.sunFlare.paint(frame, camera, projection, this.glow.frame);
       return camera;
     }
   }

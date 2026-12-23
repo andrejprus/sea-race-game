@@ -1,40 +1,104 @@
 /* A stable width for one- and two-digit gusts, even at 320px. */
-.ko #mapBox {
+#mapBox {
   min-width: 96px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   row-gap: 2px;
 }
 #windMeter {
+  --air: var(--spray);
   display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 4px;
-  min-width: min(100%, 98px);
-  padding: 2px 6px;
-  background: #05172be0;
-  border-radius: 6px;
-  font: 600 14px/1.4 var(--body);
+  min-width: 96px;
+  max-width: 100%;
+  padding-block: 4px;
+  background: #04182ee8;
+  border-radius: 7px;
+  font: 600 14px/1.25 var(--body);
   white-space: nowrap;
 }
+#windMeter.gust {
+  --air: #ffca67;
+}
+.wind-reading, #currentMeter {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 5px;
+}
+.flow-reading, .wind-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.wind-caption, .current-caption {
+  display: flex;
+  justify-content: center;
+  height: 16px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.wind-caption, #windVane {
+  color: var(--air);
+}
+#windVane path, #currentVane path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#windVane path {
+  stroke-width: 2.4;
+}
+#currentVane path {
+  stroke-width: 2.8;
+}
+#gustMark .icon, #currentMeter .icon {
+  display: block;
+  width: 15px;
+  height: 15px;
+}
+#currentMeter {
+  color: #a4d6ff;
+  border-left: 1px solid #c5edfa47;
+}
+#currentMeter [data-icon] {
+  display: none;
+}
+#currentMeter .flow-reading {
+  min-height: 20px;
+}
 #windSpeed {
-  min-width: 4ch;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 #windVane {
-  color: var(--spray);
   flex: none;
 }
-@media (max-width: 479px) and (max-height: 350px) {
-  .ko #mapBox {
-    width: 96px;
+@media (max-width: 1150px), (max-height: 510px), (any-pointer: coarse) {
+  #windMeter {
+    flex-direction: column;
+    padding-block: 2px;
+    min-width: min(100%, 108px);
+  }
+  .wind-reading, #currentMeter {
+    padding-inline: 2px;
+  }
+  #currentMeter {
+    border-left: 0;
+    border-top: 1px solid #c5edfa47;
+    font-size: 12px;
+  }
+  #currentMeter [data-icon] {
+    display: block;
+  }
+  .current-caption {
+    display: none;
   }
 }
-@media (max-width: 510px), (max-height: 500px) {
-  #windMeter {
-    padding-inline: 3px;
-    gap: 3px;
+@media (max-height: 380px) {
+  #map {
+    width: 80px;
   }
 }
 

@@ -2,6 +2,7 @@
   "use strict";
   const game = globalThis.SeaRace;
   const {
+    destinations: expeditions,
     TAU,
     M,
     stream,
@@ -53,18 +54,126 @@
     stadium:    ["coast",    [13,23],[2,5],  "coast",  "coast",  [24,39]]
   };
 
-  function move(origin, sample) {
+  // The regional style sets the outer shore and architecture. Design the
+  // infield, skyline and sight lines separately. Distances are percentages
+  // of the forward lap, negative on the inside bank.
+  // prettier-ignore
+  const destinations = {
+    ...expeditions,
+    pearl:     ["karst", "coral", [["hut",5],["sail",-12],["lighthouse",34],["hut",-56],["junk",79]]],
+    spinnaker: ["coral","harbor", [["sail",5],["sail",-8],["yacht",19],["villas",-38],["sail",53],["sail",58],["lighthouse",84]]],
+    delta:     ["karst","pine", [["hut",-6],["trawler",11],["wharf",28],["junk",-43],["hut",76]]],
+    fan:       ["mangrove","karst", [["karst",8],["karst",56],["junk",-18],["junk",32],["hut",81]]],
+    cedar:     ["pine","pine", [["lodge",5],["plane",9],["wharf",-23],["sail",-41],["lodge",78]]],
+    copper:    ["dunes","canyon", [["dunes",9],["mill",-18],["balloon",39],["mill",63],["wharf",-87]]],
+    backwater: ["mangrove","pine", [["wharf",7],["lodge",-16],["trawler",32],["lodge",67],["hut",-89]]],
+    gust:      ["pine","canyon", [["mill",4],["mill",-8],["mill",16],["balloon",29],["balloon",-48],["mill",74]]],
+    terraces:  ["coral","dunes", [["villas",5],["villas",-11],["yacht",25],["lighthouse",50],["villas",-77]]],
+    salt:      ["coral","canyon", [["sail",-5],["mill",10],["wharf",36],["hut",-59],["lighthouse",87]]],
+    beacons:   ["karst","fjord", [["lighthouse",6],["lighthouse",-12],["sail",31],["lighthouse",58],["villas",-74]]],
+    amber:     ["canyon","dunes", [["dunes",7],["dunes",40],["dunes",76],["junk",-21],["mill",54],["villas",89]]],
+    glacier:   ["pine","ice", [["ice",7],["lodge",28],["observatory",-49],["lodge",82]]],
+    bear:      ["ice","fjord", [["whale",7],["wharf",-10],["trawler",24],["whale",-55],["lighthouse",73]]],
+    breaker:   ["ice","ice", [["icebreaker",6],["terminal",-12],["icebreaker",-31],["cargo",55],["wharf",83]]],
+    polaris:   ["ice","aurora", [["observatory",4],["ice",17],["observatory",-42],["icebreaker",64],["whale",-86]]],
+    bridges:   ["harbor","stadium", [["stadium",6],["stadium",55],["villas",-23],["sail",37],["ferris",80]]],
+    docklands: ["industrial","neon", [["cargo",5],["terminal",-8],["terminal",32],["cargo",39],["trawler",-62],["terminal",87]]],
+    carnival:  ["stadium","marina", [["ferris",6],["balloon",16],["ferris",-37],["yacht",55],["balloon",-69],["bleachers",81]]],
+    laser:     ["neon","neon", [["halo",5],["neon",-8],["taxi",14],["halo",-33],["taxi",-45],["neon",58],["halo",73],["taxi",87]]],
+    obsidian:  ["coral","volcano", [["volcano",13],["hut",-6],["sail",30],["hut",-48],["yacht",63],["hut",85]]],
+    ash:       ["volcano","volcano", [["terminal",5],["cargo",-10],["volcano",24],["trawler",-44],["terminal",73]]],
+    caldera:   ["volcano","volcano", [["volcano",8],["volcano",53],["jet",16],["lighthouse",-27],["wharf",78]]],
+    thunder:   ["volcano","fjord", [["lighthouse",6],["trawler",-11],["volcano",36],["whale",66],["lodge",-88]]],
+    orchid:    ["mangrove","karst", [["hut",6],["junk",-8],["karst",29],["hut",-55],["sail",73],["hut",85]]],
+    roots:     ["pine","mangrove", [["wharf",5],["hut",-13],["trawler",25],["lodge",46],["junk",-73],["wharf",92]]],
+    gulls:     ["whaling","fjord", [["lighthouse",4],["plane",11],["whale",-19],["wharf",44],["trawler",-72]]],
+    mills:     ["dunes","harbor", [["mill",6],["mill",-11],["villas",29],["mill",-44],["mill",56],["sail",79]]],
+    moon:      ["coral","karst", [["karst",8],["halo",-18],["junk",32],["lighthouse",-56],["halo",77]]],
+    regatta:   ["harbor","coral", [["yacht",4],["sail",-9],["sail",15],["bleachers",30],["yacht",-51],["sail",74],["yacht",91]]],
+    fiesta:    ["dunes","canyon", [["dunes",8],["balloon",6],["balloon",-12],["balloon",20],["balloon",-40],["balloon",57],["balloon",-81],["mill",72]]],
+    watch:     ["aurora","ice", [["ice",9],["observatory",17],["icebreaker",-23],["halo",45],["whale",57],["observatory",-77]]],
+    express:   ["industrial","neon", [["stadium",8],["taxi",-6],["taxi",16],["halo",25],["neon",-42],["taxi",53],["neon",71],["taxi",-86]]],
+    crown:     ["neon","stadium", [["stadium",7],["bleachers",18],["halo",-25],["ferris",37],["jet",48],["bleachers",-57],["halo",72],["bleachers",89]]],
+  };
+  const landmarkRadii = {
+    hut: 16, lodge: 18, wharf: 17, villas: 19, lighthouse: 15, mill: 14, observatory: 17,
+    yacht: 12, junk: 10, sail: 11, trawler: 12, icebreaker: 13, cargo: 24, whale: 18,
+    terminal: 20, ferris: 21, bleachers: 19, neon: 19, halo: 14, volcano: 53,
+  };
+
+  // A pair of lit hoops on a stepped caisson. The inner spokes turn
+  // independently of the fixed rim so their lights can be followed at night.
+  function halo(world, m) {
+    world.quay(m, 14);
+    m.turn([[-3, 12, 0x183553], [2, 12, 0x374963], [3, 10, 0x15293c]], 24, M.metal);
+    for (const x of [-7, 7]) m.box(x, 6, 0, 1.8, 8, 3.2, 0x284278, M.metal);
+    for (let j=0; j<16; j++) {
+      const base = m.at(0,0,0,j*TAU/16);
+      base.box(0,1,11.94,.39,2.54,.23,0x273b4d,M.metal);
+      base.box(0,1.48,12.08,.22,1.16,.14,j%2 ? 0x26ddff : 0xfb3b89,M.light);
+    }
+    const center = m.at(0, 17, 0);
+    const wheel = world.move(center, (t) => [0, 0, 0, 0, 0, t * 0.32]);
+    for (const [part, radius, color] of [[center, 11, 0x28f5ff], [wheel, 8.7, 0xff478f]]) {
+      const point = (i) => [radius * Math.cos(i * TAU / 32), radius * Math.sin(i * TAU / 32), 0];
+      for (let i = 0; i < 32; ++i) {
+        part.rod(point(i), point(i + 1), 0.42, 0.42, color, M.light, 6);
+        if (part === wheel && i % 4 === 0)
+          part.rod([0, 0, 0], point(i), 0.38, 0.13, 0xffc356, M.light, 5);
+      }
+    }
+  }
+
+  // Distant craft are kinematic in plan. Use a damped heave response
+  // integrated over the waterplane. Sampling a short history analytically
+  // lets a replay seek backwards without advancing the live simulation.
+  function vesselPose(water, x, y, z, yaw, t, spec, pitch = 0, roll = 0) {
+    const {length,beam,draft} = spec;
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const density = water.config.water_density, gravity = water.config.water_gravity;
+    const area = length*beam*.64;
+    const mass = density*area*draft, stiffness = density*area*gravity;
+    const delay = Math.sqrt(mass/stiffness);
+    const arm = .31*length, rail = .34*beam;
+    let rise=0, mx=0, mz=0;
+    for (let i=0;i<4;i++) {
+      const along=i<2?arm:-arm, across=i&1?rail:-rail;
+      const X=x+s*along+c*across, Z=z+c*along-s*across;
+      const h=water.height(X,Z,t-delay*.5)*.62+water.height(X,Z,t-delay*2)*.38;
+      const load=stiffness*h*.25;
+      rise+=load;
+      mx-=along*load;
+      mz+=across*load;
+    }
+    const omega2 = gravity/length;
+    const inertiaX = mass*(length*length+draft*draft)/12;
+    const inertiaZ = mass*(beam*beam+draft*draft)/12;
+    return pose(x,y+rise/stiffness,z,yaw,pitch+Math.atan(mx/(stiffness*arm*arm+omega2*inertiaX)),
+      roll+Math.atan(mz/(stiffness*rail*rail+omega2*inertiaZ)));
+  }
+
+  function move(origin, sample, spec) {
     // Capture only the local transform. Retaining a construction model here
     // would also keep its expandable CPU-side geometry buffers alive.
     const { x, y, z, c, s, yaw } = origin;
-    const batch = new Batch((t) => {
+    const batch = new Batch((t, water) => {
       const [u, v, w, a = 0, pitch, roll] = sample(t);
-      return pose(x + c * u + s * w, y + v, z - s * u + c * w, yaw + a, pitch, roll);
+      const X=x+c*u+s*w, Z=z-s*u+c*w;
+      // Geometry-only consumers can load the scenery without a water
+      // module. In that case preserve the supplied pose and datum.
+      if (spec && (water || game.water)) {
+        // Standalone scenery previews have no race clock or live provider.
+        water ??= previewWater ??= game.water.create({}, { profile:"light" }).update(0,0);
+        if (spec.foam) return pose(X,y+water.height(X,Z,t),Z,yaw+a);
+        return vesselPose(water,X,y+v,Z,yaw+a,t,spec,pitch,roll);
+      }
+      return pose(X, y + v, Z, yaw + a, pitch, roll);
     });
     this.parts.push(batch);
     return new Model(batch);
   }
 
+  let previewWater;
   function volcano(world, island, radius, height, q) {
     const vent = terrain(island, "volcano", radius, height, q, 1);
     // Lob a handful of red-hot fragments above the rim. Each parabola
@@ -98,6 +207,7 @@
   class World {
     constructor(track) {
       this.track = track;
+      this.destination = destinations[track.id];
       this.waterWidth = track.waterWidth ?? track.width;
       this.seed = Math.imul(track.index + 17, 3193291);
       this.q = stream(this.seed);
@@ -200,21 +310,34 @@
       return false;
     }
 
-    crossing(target, kind) {
+    crossing(target, kind, locateOnly = false) {
       const stadium = kind === "stadium";
-      for (const r of stadium ? [11, 8] : [18, 15, 12]) {
+      // Short laps can bring a second bend alongside a bridge approach.
+      // Keep the crossing, shortening only its viaduct and end islands.
+      for (const r of stadium ? [11, 8, 7] : [18, 15, 12]) {
         const span = this.waterWidth + r + 7.5;
         for (let i = 0; i < 35; i++) {
-          const m = this.frame(target + (i % 2 ? -1 : 1) * i * 2);
+          const station = target + (i % 2 ? -1 : 1) * i * 2;
+          const m = this.frame(station);
           const ends = [m.at(-span, 0, 0), m.at(span, 0, 0, Math.PI)];
           if (!ends.every((e) => this.available(e, r, 0.88))) continue;
           if (stadium) {
+            const compact = r === 7;
+            const deck = compact ? span + 17 : span * 1.63;
+            const radius = compact ? 12 : 24;
             const approaches = [-1, 1].map((side) =>
-              m.at(side * (span * 1.63 + 4), 0, 0, (-side * Math.PI) / 2),
+              m.at(side * (deck + 4), 0, 0, (-side * Math.PI) / 2),
             );
-            if (!approaches.every((e) => this.available(e, 24, 0.89))) continue;
-            bridge(m, span);
-            for (const e of approaches) bridgeEnd(e, this.occupy(e, 24, 0.89));
+            if (!approaches.every((e) => this.available(e, radius, 0.89))) continue;
+            if (locateOnly) {
+              for (const e of approaches) this.occupy(e,radius,.89);
+              for (const e of ends) this.occupy(e,r,.88);
+              return station;
+            }
+            const design = this.track.id === "express" ? "fan"
+              : this.track.id === "crown" || target > this.track.length / 2 ? "arch" : "suspension";
+            bridge(m, span, design, deck);
+            for (const e of approaches) bridgeEnd(e, this.occupy(e, radius, 0.89), radius);
           } else arch(m, span, stream(this.seed + 37 + target), kind);
           for (const e of ends) {
             const q = this.occupy(e, r, 0.88);
@@ -238,6 +361,12 @@
         radius,
         (m, q) => {
           switch (type) {
+            case "volcano":
+              volcano(this, m, radius, 66, q);
+              break;
+            case "halo":
+              halo(this, m);
+              break;
             case "lighthouse":
               lighthouse(this, m, q, radius);
               break;
@@ -287,6 +416,20 @@
       const outer = this.outside,
         inner = -outer;
       const place = (...args) => this.landmark(...args);
+      if (this.destination) {
+        for (const [kind, percent] of this.destination[2]) {
+          const d = Math.abs(percent) * length / 100;
+          const side = percent > 0 ? outer : inner;
+          if (kind === "jet" || kind === "plane") plane(this, this.frame(d), kind === "jet");
+          else if (kind === "taxi") airTaxi(this, d, side * 8, side > 0 ? 0x36caff : 0xec2779);
+          else if (kind === "balloon") {
+            const colors = [0xed471c, 0x119391, 0xffaf21, 0xc92261];
+            balloon(this, this.frame(d).at(side * 14, 0, 0), colors[Math.abs(percent) % 4], d / 100);
+          } else if (Object.hasOwn(landmarkRadii, kind)) place(d, side, landmarkRadii[kind], kind);
+          else this.crossing(d, kind);
+        }
+        return;
+      }
       switch (biome) {
         case "karst":
           this.crossing(74, "karst");
@@ -406,15 +549,21 @@
       }
     }
 
-    banks() {
-      const { length, biome } = this.track;
+    bankStyle(biome) {
       const [type, radii, heights, middle] = biomes[biome];
       const urban = ["marina", "neon", "industrial", "stadium"].includes(biome);
       const bay = biome === "karst";
-      const q = stream(this.seed + 4);
       const step = urban ? 32 : biome === "mangrove" ? 22 : bay ? 39 : 29;
-      const count = Math.ceil(length / step);
+      return { biome, type, radii, heights, middle, urban, bay, count: Math.ceil(this.track.length / step) };
+    }
+
+    banks() {
+      const { length } = this.track;
+      const q = stream(this.seed + 4);
+      const coast = this.bankStyle(this.track.biome);
+      const island = this.destination ? this.bankStyle(this.destination[0]) : coast;
       for (const side of [this.outside, -this.outside]) {
+        const { biome, type, radii, heights, urban, bay, count } = side === this.outside ? coast : island;
         for (let i = 0; i < count; i++) {
           const d = ((i + q(-0.19, 0.19)) * length) / count;
           const radius = q(...radii);
@@ -444,6 +593,7 @@
         }
       }
       // A second pass fills coves without placing a regular fence of islands.
+      const { biome, type, heights, middle, urban, bay, count } = coast;
       for (let i = 0; i < count * (bay ? 1 : 2); i++) {
         const d = q(0, length),
           r = q(4, 10);
@@ -482,7 +632,7 @@
     }
 
     horizon() {
-      const { biome } = this.track;
+      const biome = this.destination?.[1] ?? this.track.biome;
       const [, , , , shape, heights] = biomes[biome];
       const q = stream(this.seed + 97);
       const open = ["karst", "marina", "coral", "dunes", "aurora", "ice", "stadium"].includes(biome);
@@ -508,6 +658,7 @@
       this.landmarks();
       game.settlements?.(this);
       game.traffic?.(this);
+      game.places?.build(this);
       this.banks();
       this.horizon();
       const { biome, length } = this.track;
@@ -528,5 +679,16 @@
 
   // Input is the public track record. Both directions share identical static
   // geography. Only matrix(time in seconds) needs evaluation during a frame.
+  // Bridge sites are reserved before the smaller landmarks. Run the same
+  // clearance search in order, without allocating terrain or rendering it.
+  game.bridgeStations = (track) => {
+    const plan = destinations[track.id];
+    const targets = plan ? plan[2].filter(([kind]) => kind === "stadium")
+      .map(([,percent]) => Math.abs(percent)*track.length/100)
+      : track.biome === "stadium" ? [79] : [];
+    if (!targets.length) return [];
+    const world = new World(track);
+    return targets.map(d => world.crossing(d,"stadium",true)).filter(Number.isFinite);
+  };
   game.createScenery = (track) => new World(track).build();
 })();

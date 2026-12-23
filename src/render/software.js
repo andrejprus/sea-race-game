@@ -34,6 +34,7 @@ SeaRace.SoftwareModel = (() => {
     }
     prepare(frame) {
       const { vehicle, gear, tuning, look } = frame;
+      const detached = SeaRace.createCraft.separateParts(frame.racers?.[0]);
       const riding = frame.mode !== "garage" || frame.rider;
       const board = look.decals.some((d) => d.area === "back");
       const fit =
@@ -44,6 +45,7 @@ SeaRace.SoftwareModel = (() => {
         gear,
         tuning,
         riding,
+        detached,
         board,
         look.jersey,
         SeaRace.headgear.key(fit),
@@ -55,6 +57,7 @@ SeaRace.SoftwareModel = (() => {
           look.jersey,
           fit ? gear : null,
           false,
+          detached,
         );
         this.skin = skin;
         this.head = null;
@@ -132,10 +135,12 @@ SeaRace.SoftwareModel = (() => {
       this.light = studio ? studioLight : SeaRace.Raster.daylight(frame);
       const { y, roll, pitch } = studio
         ? { y: 0.65, roll: 0, pitch: 0 }
-        : SeaRace.weather.pose(b, frame.t, frame.weather.wave);
+        : SeaRace.weather.pose(b, frame.t, frame.water ?? frame.weather.wave);
       const model = studio ? transform(0, 0.65, 0) : transform(b.x, y, b.z, b.yaw, roll, pitch);
-      this.wet = !studio && b.jump < 1 && !(b.deck > 1);
+      this.wet = !studio && !frame.underwater && b.jump < 1 && !(b.deck > 1);
       if (this.wet) this.waterline.update(frame, b);
+      this.swimmer(frame, b);
+      const riderBase = SeaRace.createCraft.riderFrame(b, model);
       const poses = this.pose(b, frame.t);
       const racing = frame.mode === "race" && !frame.view && this.parts.length > 3;
       if (racing && !this.racingParts) {
@@ -145,11 +150,11 @@ SeaRace.SoftwareModel = (() => {
       }
       const parts = racing ? this.racingParts : this.parts;
       for (let i = 0; i < poses.length; i++) {
-        this.raster(parts[i], multiply(model, poses[i]), vp, i);
+        this.raster(parts[i], multiply(i < 2 ? model : riderBase, poses[i]), vp, i);
       }
-      if (this.skin) this.raster(this.skin.update(poses), model, vp, 2);
+      if (this.skin) this.raster(this.skin.update(poses), riderBase, vp, 2);
       if (this.head) {
-        const head = multiply(model, poses[3]);
+        const head = multiply(riderBase, poses[3]);
         const closed = frame.reduceMotion ? 0 : SeaRace.headgear.Eyelids.amount(frame.t);
         if (closed > 0) this.raster(this.eyelids.update(closed), head, vp, 3);
         const pose = SeaRace.headgear.matrices(head, this.fit);
@@ -163,7 +168,7 @@ SeaRace.SoftwareModel = (() => {
         const data = b.braidState
           ? braid.sample(poses, frame.t, b.braidState)
           : braid.update(b, poses, dt, frame.t, frame.weather);
-        this.raster(data, model, vp, 12);
+        this.raster(data, riderBase, vp, 12);
       }
       if (frame.follow) this.drawRival(frame, vp, frame.racers[frame.follow]);
       else if (frame.mode !== "reel") this.rival = null;
@@ -172,7 +177,10 @@ SeaRace.SoftwareModel = (() => {
         height = bottom - top;
       if (width > 0 && height > 0) {
         this.ctx.putImageData(this.image, 0, 0, left, top, width, height);
+        // Let light from the underside of the wave veil the rider.
+        if (frame.underwater) ctx.globalAlpha = .72;
         ctx.drawImage(this.output, left, top, width, height, left, top, width, height);
+        if (frame.underwater) ctx.globalAlpha = 1;
       }
     }
 
@@ -181,21 +189,31 @@ SeaRace.SoftwareModel = (() => {
     drawRival(frame, vp, b) {
       const id = b.vehicle || 0;
       const jersey = SeaRace.fleet.jerseyNumber(b.id, frame);
-      if (this.rival?.id !== id || this.rival.jersey !== jersey) {
-        const { parts, pose } = SeaRace.createCraft(id % 3, true, jersey);
+      const detached = SeaRace.createCraft.separateParts(b);
+      if (this.rival?.id !== id || this.rival.jersey !== jersey || this.rival.detached !== detached) {
+        const { parts, pose } = SeaRace.createCraft(id % 3, true, jersey, null, true, detached);
         if (id > 2) SeaRace.familyShape(id, parts[0]);
-        this.rival = { id, jersey, parts, pose, kit: id > 2 ? SeaRace.familyKit(id) : null };
+        this.rival = { id, jersey, detached, parts, pose, kit: id > 2 ? SeaRace.familyKit(id) : null };
       }
-      const { y, roll, pitch } = SeaRace.weather.pose(b, frame.t, frame.weather.wave);
+      const { y, roll, pitch } = SeaRace.weather.pose(b, frame.t, frame.water ?? frame.weather.wave);
       const base = transform(b.x, y, b.z, b.yaw, roll, pitch);
-      this.wet = b.jump < 1 && !(b.deck > 1);
+      this.wet = !frame.underwater && b.jump < 1 && !(b.deck > 1);
       if (this.wet) this.waterline.update(frame, b);
       const { parts, pose, kit } = this.rival;
       const poses = pose(b, frame.t);
+      this.swimmer(frame, b);
+      const riderBase = SeaRace.createCraft.riderFrame(b, base);
       const paint = pixels(frame.colors[b.id]);
       for (let i = 0; i < parts.length; i++)
-        this.raster(parts[i], multiply(base, poses[i]), vp, i, paint);
+        this.raster(parts[i], multiply(i < 2 ? base : riderBase, poses[i]), vp, i, paint);
       if (kit) this.raster(kit, base, vp, 0, paint);
+    }
+
+    swimmer(frame, b) {
+      this.clipRider = !!(b.jointPose && b.fallen && !frame.underwater);
+      if (!this.clipRider) return;
+      this.swimmerLine ??= new SeaRace.softwareDetail.Waterline();
+      this.swimmerLine.update(frame, {x:b.fallX, z:b.fallZ});
     }
 
     raster(mesh, m, vp, part, paint = null) {
@@ -215,8 +233,8 @@ SeaRace.SoftwareModel = (() => {
         ly = axis(4),
         lz = axis(8);
       const finish = paint ? 0 : this.finish;
-      const wet = this.wet && part === 0;
-      const sea = this.waterline;
+      const wet = part >= 2 ? this.clipRider : this.wet && part === 0;
+      const sea = this.clipRider && part >= 2 ? this.swimmerLine : this.waterline;
       if (wet && sea.gaps.length < v.length / 10) {
         sea.gaps = new Float32Array(v.length / 10);
         sea.sides = new Uint8Array(v.length / 10);
@@ -238,7 +256,7 @@ SeaRace.SoftwareModel = (() => {
           const Z = m[2] * x + m[6] * y + m[10] * z + m[14];
           const gap = sea.clearance(X, Y, Z);
           gaps[i / 10] = gap * inv;
-          sides[i / 10] = gap < -0.017 ? 0 : gap > 1 / 22 ? 2 : 1;
+          sides[i / 10] = gap < -.22 ? 0 : gap > 1 / 22 ? 2 : 1;
         }
         const ny = m[1] * v[i + 3] + m[5] * v[i + 4] + m[9] * v[i + 5];
         const direct = lx * v[i + 3] + ly * v[i + 4] + lz * v[i + 5];
@@ -347,11 +365,12 @@ SeaRace.SoftwareModel = (() => {
             const z = q[a + 2] * u + q[b + 2] * r + q[c + 2] * l;
             const off = x + W * y;
             if (depth[off] >= z) continue;
-            let wetEdge = 0;
+            let wetEdge = 0, submerged = 0;
             if (side !== 6) {
               const gap = (gaps[f[i]] * u + gaps[f[i + 1]] * r + gaps[f[i + 2]] * l) / z;
-              if (gap < -0.017) continue;
+              if (gap < -.22) continue;
               wetEdge = clamp(1 - gap * 22);
+              submerged = clamp(-gap / .22);
             }
             depth[off] = z;
             if (hair) {
@@ -431,7 +450,13 @@ SeaRace.SoftwareModel = (() => {
                   ? (light * (1 - alpha) + this.ink[stamp + k] * alpha) * exposure[k]
                   : light * exposure[k];
             }
-            image[off * 4 + 3] = wetEdge ? 255 - 151 * wetEdge : 255;
+            // A thin layer of the submerged hull shows through the sea.
+            // Red light is absorbed first, then the silhouette fades out.
+            if (submerged) {
+              image[off * 4] *= 1 - .86 * submerged;
+              image[off * 4 + 1] *= 1 - .31 * submerged;
+            }
+            image[off * 4 + 3] = wetEdge ? (255 - 151 * wetEdge) * (1 - submerged) : 255;
           }
         }
       }
