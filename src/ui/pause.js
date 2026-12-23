@@ -127,6 +127,7 @@ SeaRace.pauseView = (() => {
         <div class="pause-location">
           <div class="pause-mode">
             <span>${icon(glyph, 18)}${knockout?.label ?? mode}</span>${reverse}
+            ${SeaRace.Choices.difficultyLabel(s)}
             <span>${SeaRace.Choices.weatherIcon(sky, 18)}${SeaRace.weather.presets[sky].name}</span>
           </div>
           <h3 id="pause-location">${s.track.name}</h3>

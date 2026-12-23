@@ -11,7 +11,6 @@ SeaRace.shaders = (() => {
   `;
   const atmosphere = `
     uniform sampler2D noiseMap;
-    uniform bool submerged;
     uniform vec3 eye, sun, horizon, zenith, cloudColor, sunColor, deep, shallow;
     uniform float t;
     uniform vec2 transport;
@@ -29,17 +28,7 @@ SeaRace.shaders = (() => {
     float sat(float x){return clamp(x,0.,1.);}
     float square(float x){return x*x;}
 
-    vec3 underwaterLight(vec3 ray) {
-      float light=smoothstep(-.58,.52,ray.y);
-      return mix(vec3(.008,.088,.18),vec3(.039,.58,.65),light)
-        *(1.-.73*NIGHT)*(1.-.32*CLOUDS);
-    }
-
     vec3 haze(vec3 color, vec3 p) {
-      if(submerged){
-        float water=exp(-.099*max(0.,length(p-eye)-1.9));
-        return mix(underwaterLight(normalize(p-eye)),color*vec3(.65,.94,1.),water);
-      }
       float d=max(length(eye-p)-6.,0.);
       float falloff=mix(1.,.55,smoothstep(5.,68.,p.y));
       float a=1.-exp(-FOG*falloff*d*(.93+.28*smoothstep(50.,180.,d)));
@@ -134,7 +123,7 @@ SeaRace.shaders = (() => {
     out vec4 result;
     void main(){
       vec3 ray=normalize(forward+uv.x*side+uv.y*up);
-      result=vec4(submerged?underwaterLight(ray):sky(ray),1.);
+      result=vec4(sky(ray),1.);
     }
   `;
 

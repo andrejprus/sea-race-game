@@ -242,12 +242,17 @@ SeaRace.course = (() => {
     return m.finish();
   }
 
+  const signFoot = .72;
+  // Two successive 60/40 averages over half-steps keep the same response
+  // delay while suppressing the double kick from a short passing wake.
+  const signWeights = [.36, .48, .16];
+
   function sign() {
     const m = new Builder();
     // Twin floating feet and a through-bolted, double-sided sign. The
     // arrows remain high contrast in fog even with the lamps turned down.
     for (const s of [-1, 1]) {
-      const x = s * .72;
+      const x = s * signFoot;
       m.ring(-.49, .03, .23, .365, rubber, 3, x, 12);
       m.ring(.03, .24, .365, .35, amber, 2, x, 12);
       m.ring(.24, .315, .35, .317, white, 2, x, 12);
@@ -362,6 +367,33 @@ SeaRace.course = (() => {
     }
     return m.finish();
   }
+  function placeSign(frame, p, mesh, sample) {
+    const { side, yaw, rx, rz } = p;
+    const angle = side === 1 ? yaw : yaw + Math.PI;
+    const x = p.x + side * rx * 1.9, z = p.z + side * rz * 1.9;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const wave = frame.water ?? frame.weather.wave;
+    let rise = 0, bank = 0, trim = 0;
+    // Sample both feet together, oldest first. This reuses the wave field's
+    // cached phase and leaves it at display time for the next course object.
+    for (let i = frame.reduceMotion ? 0 : signWeights.length - 1; i >= 0; i--) {
+      const t = frame.t - i * .09;
+      for (let dir = -1; dir <= 1; dir += 2) {
+        const u = x + dir * signFoot * c, v = z - dir * signFoot * s;
+        SeaRace.water.defaultSample(u, v, t, wave, sample);
+        if (i === 0) rise += sample.height * .5;
+        if (frame.reduceMotion) continue;
+        bank += dir * signWeights[i] * sample.height / (2 * signFoot);
+        trim -= .5 * signWeights[i] * (sample.dx * s + sample.dz * c);
+      }
+    }
+    // Amplify small differences between the two floats, but keep the
+    // arrows legible even when a steep wake crosses just one foot.
+    const roll = .32 * Math.tanh(5 * bank);
+    const pitch = .25 * Math.tanh(5 * trim);
+    return { mesh, waterline: rise, model: SeaRace.math.transform(x, rise, z, angle, roll, pitch) };
+  }
+
   // Both renderers must display each gate at the same instant, on exactly the
   // same side of the channel. The meshes can live on a GPU or in CPU memory.
   function place(frame, camera, scene, props, list) {
@@ -404,7 +436,6 @@ SeaRace.course = (() => {
     for (let i = 0; i < markers.length; ++i) {
       const p = markers[i];
       if (!near(p, 135)) continue;
-      const { side, yaw, rx, rz } = p;
       const buoy = frame.buoys?.[i];
       const { x, z } = buoy ?? p;
       const floating = buoy?.floating && Number.isFinite(buoy.hullY);
@@ -424,27 +455,7 @@ SeaRace.course = (() => {
           floating ? buoy.trim : -Math.atan(sample.dz),
         ),
       });
-      if (p.sign) {
-        const angle = side === 1 ? yaw : yaw + Math.PI;
-        // Filter short chop over the two feet. Project world slopes onto
-        // the sign's own axes, including signs facing the opposite way.
-        const sx = p.x + side * rx * 1.9, sz = p.z + side * rz * 1.9;
-        const c = Math.cos(angle), s = Math.sin(angle);
-        let rise = 0, bank = 0, trim = 0;
-        for (const foot of [-.72, .72]) {
-          const u = sx + foot*c, v = sz - foot*s;
-          if (frame.water) frame.water.sample(u, v, t, sample);
-          else SeaRace.water.defaultSample(u, v, t, w, sample);
-          rise += sample.height * .5;
-          bank += (sample.dx*c - sample.dz*s) * .5;
-          trim -= (sample.dx*s + sample.dz*c) * .5;
-        }
-        const response = frame.reduceMotion ? 0 : 1;
-        const roll = .25 * Math.tanh(4 * bank) * response;
-        const pitch = .19 * Math.tanh(4 * trim) * response;
-        list.push({ mesh: props.sign, waterline: rise,
-          model: transform(sx, rise, sz, angle, roll, pitch) });
-      }
+      if (p.sign) list.push(placeSign(frame, p, props.sign, sample));
     }
     const hazards = frame.track.hazards;
     if (hazards && hazards.path === frame.track.path) {

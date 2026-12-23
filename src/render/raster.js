@@ -174,7 +174,8 @@ SeaRace.Raster = (() => {
   }
 
   class Raster {
-    constructor() {
+    constructor(far = 520) {
+      this.far = far;
       this.canvas = document.createElement("canvas");
       this.ctx = this.canvas.getContext("2d", { alpha: false });
       this.projected = new Float32Array(groupSize * 3);
@@ -212,7 +213,7 @@ SeaRace.Raster = (() => {
       for (const group of groups) {
         const { x, y, z, r, start, end, first, last } = group;
         const d = M[3] * x + M[7] * y + M[11] * z + M[15];
-        if (d + r < 0.08 || d - r > 520) continue;
+        if (d + r < 0.08 || d - r > this.far) continue;
         if (Math.abs(M[0] * x + M[4] * y + M[8] * z + M[12]) > d + rx * r) continue;
         if (Math.abs(M[1] * x + M[5] * y + M[9] * z + M[13]) > d + ry * r) continue;
         for (let i = first, j = 0; i < last; i += 3, j += 3) {

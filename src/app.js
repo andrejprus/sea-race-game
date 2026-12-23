@@ -52,6 +52,7 @@
       this.dirty = true;
       this.bind();
       this.show("home");
+      this.menu.reveal();
       requestAnimationFrame((t) => this.tick(t));
     }
 
@@ -76,6 +77,11 @@
           return;
         }
         const key = el.dataset.option;
+        if (this.cameraPreview && Object.hasOwn(SeaRace.cameraSettings.ranges, key)) {
+          // Show every drag position. Only the normal change event saves it.
+          this.cameraPreview[key] = el.valueAsNumber;
+          this.dirty = true;
+        }
         if (!key || (!final && key !== "volume")) return;
         const value = el.type === "checkbox" ? el.checked : el.value;
         this.option(key, value);
@@ -88,6 +94,10 @@
       const blur = () => {
         this.input.reset();
         if (this.screen === "race") this.pause();
+        if (this.cameraDemo) {
+          this.cameraDemo.playing = false;
+          this.dirty = true;
+        }
         if (this.reel) this.reel.clip.playing = false;
         this.audio.suspend();
         this.last = null;
@@ -203,8 +213,7 @@
       this.show("garage", position);
     }
 
-    previewRace() {
-      const config = this.config();
+    previewRace(config = this.config()) {
       if (!config) {
         this.preview = null;
         return;
@@ -212,8 +221,34 @@
       const { track, race } = SeaRace.Session.prepare(config, true);
       this.preview = { track, race, config, racers: race.racers, t: 0 };
     }
+    toggleCameraPreview(moving = false) {
+      const open = !this.cameraPreview;
+      const motion = open ? moving : !!this.cameraDemo;
+      if (open) {
+        if (motion)
+          this.cameraDemo = new SeaRace.CameraDemo(this.session?.config ?? this.profile.configure({}));
+        else if (!this.session)
+          this.previewRace(this.profile.configure({ ...this.options, mode: "trial", laps: 1 }));
+        this.initializeRenderer();
+        this.cameraPreview = { ...this.profile.settings };
+        this.effects.clear();
+      } else {
+        this.cameraDemo = null;
+        this.cameraPreview = null;
+        this.preview = null;
+      }
+      document.body.dataset.background = open || this.session ? "game" : "art";
+      this.panel.classList.toggle("camera-preview", open);
+      this.panel.classList.toggle("camera-motion-preview", open && motion);
+      this.panel.querySelector("#settings-camera").scrollTop = 0;
+      this.panel.querySelector(motion ? '[data-action="cameraMotion"]' : '[data-action="cameraPreview"]')
+        .focus({ preventScroll: true });
+      this.last = null;
+      this.dirty = true;
+    }
     align() {
       this.shift = null;
+      if (this.cameraPreview) return;
       if (!this.preview && this.screen !== "result") return;
       const sheet = this.panel.querySelector(".sheet");
       const rect = sheet && {
@@ -235,6 +270,9 @@
       this.dirty = true;
       this.input.reset();
       this.preview = null;
+      this.cameraPreview = null;
+      this.cameraDemo = null;
+      this.panel.classList.remove("camera-preview", "camera-motion-preview");
       this.shift = null;
       this.effects.clear();
       if (["home", ...choose].includes(screen)) {
@@ -305,6 +343,7 @@
       this.last = null;
     }
     back() {
+      if (this.cameraPreview) return this.toggleCameraPreview();
       if (this.screen === "race") {
         this.pause();
         return;
@@ -348,6 +387,7 @@
     }
 
     action(action, value) {
+      if (this.menu.loading) return;
       if (this.sheet) {
         if (action === "back") this.sheet.back();
         if (action === "confirm") this.sheet.accept();
@@ -403,6 +443,20 @@
           this.profile.set("helmTilt",true);
           this.panel.querySelector('[data-option="helmTilt"]').checked=true;
           this.input.helm.configure(true);
+          break;
+        case "cameraPreview":
+          this.toggleCameraPreview();
+          break;
+        case "cameraMotion":
+          this.toggleCameraPreview(true);
+          break;
+        case "cameraPlay":
+        case "cameraRestart":
+          if (!this.cameraDemo) break;
+          if (action === "cameraRestart" || this.cameraDemo.ended) this.cameraDemo.restart();
+          else this.cameraDemo.playing = !this.cameraDemo.playing;
+          this.last = null;
+          this.dirty = true;
           break;
         case "cameraReset":
           Object.assign(this.profile.settings, SeaRace.cameraSettings.defaults, { camera: 0 });
@@ -667,10 +721,14 @@
     compose(dt) {
       if (this.reel) return this.reel.frame(dt);
       if (this.screen === "garage") return this.garage.frame(dt);
-      const s = this.session || this.preview;
+      const s = this.cameraDemo || this.session || this.preview;
       const c = s.config;
       let t, mode, weather;
-      if (this.preview) {
+      if (this.cameraDemo) {
+        mode = "race";
+        t = s.renderTime;
+        weather = s.weather;
+      } else if (this.preview) {
         mode = "preview";
         t = this.preview.t += dt;
         const sky = SeaRace.forecast.variable(c) ? "clear" : this.sheet?.previewWeather ?? c.forecast?.[0] ?? c.weather;
@@ -699,7 +757,7 @@
         shift: this.shift,
         gates: s.circuit?.gates,
         passTarget: mode === "race" ? s.marker : null,
-        replayWake: c.mode === "demo" ? this.drives.wake : null,
+        replayWake: this.cameraDemo?.wake ?? (c.mode === "demo" ? this.drives.wake : null),
         colors: [rgb(c.look.colors.body), ...colors],
         countdown: s.prestart || 0,
         ghost: s.ghost,
@@ -708,10 +766,10 @@
     draw(dt, capture = false) {
       const render = this.graphics && !this.renderer.loss;
       const settings = this.profile.settings;
-      const paused = this.session?.paused && !this.reel && this.screen !== "garage";
+      const paused = !!this.cameraPreview || (this.session?.paused && !this.reel && this.screen !== "garage");
       const fps = byId("fps");
-      fps.hidden = !settings.fps || !render;
-      if (!render || (!capture && !this.dirty && (paused || this.reel?.settled))) {
+      fps.hidden = !settings.fps || !render || !!this.cameraPreview;
+      if (!render || (!capture && !this.dirty && !this.cameraDemo?.playing && (paused || this.reel?.settled))) {
         if (!capture && !this.renderer?.loss) this.governor.noteCadence(dt, true);
         return;
       }
@@ -719,6 +777,7 @@
       this.dirty = capture;
       if (capture) this.last = null;
       else if (!paused) this.governor.sample(dt, settings.quality === "auto");
+      const demoDt = this.cameraDemo?.advance(dt) ?? 0;
       const frame = this.compose(paused ? 0 : dt);
       Object.assign(frame, this.governor.read(settings.quality), {
         capture,
@@ -730,6 +789,18 @@
         aspect: innerWidth / innerHeight,
       });
       if (capture) frame.resolution = 1;
+      if (this.cameraPreview) {
+        // The stationary view needs the exact lens position for each drag.
+        // Only the moving view carries the same springs between frames.
+        frame.mode = "race";
+        frame.countdown = 0;
+        frame.cameraSettings = this.cameraPreview;
+        frame.previewCamera = this.cameraDemo?.camera ?? new SeaRace.Camera();
+        frame.motionBlur = 0;
+        if (this.cameraDemo) SeaRace.Settings.updateMotion(this.panel, this.cameraDemo);
+        this.renderer.render(frame, demoDt);
+        return;
+      }
       if (frame.mode === "race")
         this.wake.density = frame.quality === "low" ? .48 : frame.quality === "medium" ? .74 : frame.quality === "ultra" ? 1 : .9;
       const diagnostics=this.screen==="race" && !capture ? this.session?.waveLog : null;

@@ -94,6 +94,7 @@
   function spin(world, m, speed) {
     return world.move(m, (t) => [0, 0, 0, 0, 0, t * speed]);
   }
+  kit.buildings = { hall, drum, flag, frame, clock, spin };
   kit.architecture = {
     karst(m, { roof, accent }) {
       for (let j = 0; j < 4; j++) {

@@ -6,10 +6,17 @@ SeaRace.engineState = (() => {
   const { clamp } = SeaRace.math;
   const { arcade } = SeaRace.mass;
   const warm = 70, trip = 105, resume = 96;
+  // Fractions of the combined heat capacity. The gauge reads the block
+  // at the cooling jacket, while combustion heats the smaller core first.
+  const coreShare = .2, blockShare = 1 - coreShare;
+  const exchangeTime = .52, drainTime = .16, refillTime = .42;
+  // Effective water fraction in the pump, after priming and ventilation.
+  const cutFeed = .15, restartFeed = .30, fullFeed = .90;
 
   function create(m) {
     return {
-      temperature: warm, overheated: false, protection: 0,
+      temperature: warm, coreTemperature: warm, coolingFlow: 0,
+      overheated: false, protection: 0,
       powerLimit: m.fuel_mass_kg ? 1 : 0, fuelKg: m.fuel_mass_kg, fuelRate: 0,
     };
   }
@@ -19,13 +26,35 @@ SeaRace.engineState = (() => {
     e.protection += (Number(e.overheated) - e.protection) * -Math.expm1(-dt / .35);
     // Impacts owns the permanent loss. Thermal protection can recover.
     e.powerLimit = e.fuelKg ? (1 - .45 * b.damage.engine) * (1 - .35 * e.protection) : 0;
-    const available = !e.overheated && e.fuelKg > 0 && e.rpm >= b.drive.idle_rpm && e.wet > 0 &&
-      !b.onRamp && !b.fallen && !b.braking && b.speedConfig.boost_force > 0;
-    const boost = available && e.boostRequest && b.boost > (b.boosting ? 0 : .22);
-    b.boosting = boost;
-    b.turbo = available ? b.turbo + (Number(boost) - b.turbo) * -Math.expm1(-dt * (boost ? 10 : 6)) : 0;
-    const rate = boost ? -1 / b.speedConfig.boost_duration : arcade.boostRefill + arcade.driftRefill * b.drift;
-    b.boost = clamp(b.boost + rate * dt);
+    nitro(b, dt);
+  }
+
+  function nitro(b, dt) {
+    const e = b.engine, config = b.speedConfig;
+    const enabled = !e.overheated && e.fuelKg > 0 && e.rpm >= b.drive.idle_rpm &&
+      !b.fallen && !b.braking && config.boost_force > 0;
+    const feed = enabled && !b.onRamp && !b.jump ? b.immersion : 0;
+    // Keep an existing press across a wave. A new press needs the full
+    // starting reserve, and the valve reopens only after the pump refills.
+    const held = enabled && e.boostRequest && b.boost > 0;
+    const ready = feed > (b.boosting ? cutFeed : restartFeed);
+    b.boosting = held && ready && (e.boostArmed || b.boost > .22);
+    e.boostArmed = held && (e.boostArmed || b.boosting);
+
+    const x = clamp((feed - cutFeed) / (fullFeed - cutFeed));
+    const limit = x * x * (3 - 2 * x);
+    let dose = 0;
+    if (b.boosting) {
+      const cost = dt / config.boost_duration;
+      dose = Math.min(limit, b.boost / cost);
+      b.boost = Math.max(0, b.boost - limit * cost);
+    } else {
+      b.boost = clamp(b.boost + (arcade.boostRefill + arcade.driftRefill * b.drift) * dt);
+    }
+    // Retain the spool-up and decay of the motor, but immediately cap
+    // residual boost when the pump loses its water supply.
+    const response = -Math.expm1(-dt * (b.boosting ? 10 : 6));
+    b.turbo = Math.min(limit, b.turbo + (dose - b.turbo) * response);
   }
 
   function deliver(b, kw, dt) {
@@ -36,17 +65,38 @@ SeaRace.engineState = (() => {
     const demand = b.fallen ? 0 : rate * dt;
     const used = Math.min(e.fuelKg, demand);
     // At the end of the tank only the fuelled part of the tick produces power.
-    e.power = demand > 0 ? kw * (used / demand) : 0;
+    const firing = demand > 0 ? used / demand : 0;
+    e.power = kw * firing;
     m.work += e.power * 1000 * dt;
     e.fuelRate = used / dt;
     e.fuelKg -= used;
 
-    // Lumped thermal capacity. The cooling jacket is fed by the pump.
-    // Free revs still produce heat while the intake is clear of the water.
+    thermal(b, firing, dt);
+  }
+
+  function thermal(b, firing, dt) {
+    const e = b.engine, m = b.body;
+    // Cooling water comes from the pump. The jacket can still circulate
+    // some water at idle. A dry inlet drains it faster than it refills.
+    const flow = e.massFlow > 0 ? e.massFlow / m.ratedFlow : 0;
+    // The small cooling branch saturates well before the jet reaches full flow.
+    const target = flow ? Math.min(b.immersion, flow / (.08 + .92 * flow)) *
+      (1 - .45 * e.cavitation ** 2) : 0;
+    const delay = target < e.coolingFlow ? drainTime : refillTime;
+    e.coolingFlow += (target - e.coolingFlow) * -Math.expm1(-dt / delay);
+
     const load = e.power / m.engine_power_kw;
-    const heating = 2.12 * load + .78 * e.command * b.rpm ** 2 + 1.65 * Math.max(0, load - 1);
-    const cooling = .009 + b.immersion * (.063 + .012 * clamp(b.flowSpeed / 20));
-    e.temperature += (heating / cooling + warm - e.temperature) * -Math.expm1(-cooling * dt);
+    const heating = 2.12 * load + .78 * firing * e.command * b.rpm ** 2 + 1.65 * Math.max(0, load - 1);
+    const cooling = .009 + e.coolingFlow * (.063 + .012 * clamp(b.flowSpeed / 20));
+    // Half a step of heat input and cooling on either side of the exact
+    // internal exchange. The transfer preserves the capacity-weighted sum.
+    const input = heating * dt / (2 * coreShare);
+    const retention = Math.exp(-cooling * dt / (2 * blockShare));
+    const block = warm + (e.temperature - warm) * retention;
+    const core = e.coreTemperature + input;
+    const transfer = (core - block) * -Math.expm1(-dt / exchangeTime);
+    e.coreTemperature = core + input - blockShare * transfer;
+    e.temperature = warm + (block + coreShare * transfer - warm) * retention;
     if (e.temperature >= trip) e.overheated = true;
     else if (e.temperature <= resume) e.overheated = false;
   }

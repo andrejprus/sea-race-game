@@ -343,7 +343,17 @@
             const q = this.occupy(e, r, 0.88);
             if (stadium) {
               this.circle(e, 5.6);
-              terrain(e.at(0, 0, -r * 0.74), "coast", r, 5.9, q, 0);
+              // At a hairpin the rock shelf behind the footing can approach
+              // the next bend. Keep its full footprint clear of both legs.
+              let shelf = e;
+              for (const shift of [0.74, 0.5, 0.25]) {
+                const site = e.at(0, 0, -r * shift);
+                if (this.clearance(site.x, site.z) >= r + 5.9) {
+                  shelf = site;
+                  break;
+                }
+              }
+              terrain(shelf, "coast", r, 5.9, q, 0);
             } else {
               const type = kind === "dunes" ? "canyon" : kind;
               terrain(e, type, r, q(29, 38), q, 2);

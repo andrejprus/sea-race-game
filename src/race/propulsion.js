@@ -136,7 +136,7 @@ SeaRace.propulsion = (() => {
     Object.assign(b.engine, {
       input: 0, request: 0, command: 0, requestedPower: 0, power: 0, torque: 0,
       rpm: b.engine.fuelKg ? Math.min(b.engine.rpm ?? idle, idle) : 0, load: 0, thrust: 0, assist: 0,
-      boostRequest: false, fuelRate: 0, spinPower: 0, pumpPower: 0,
+      boostRequest: false, boostArmed: false, fuelRate: 0, spinPower: 0, pumpPower: 0,
       massFlow: 0, jetDelta: 0, depth: 0, wet: 1, prime: 1, flooded: true,
       ventilation: 0, cavitation: 0, efficiency: 0, landing: 0, shaftLoad: 1,
       airDrag: 0, waterDrag: 0, waveForce: 0, emergency: b.velocity?.alarms ?? 0,
@@ -257,12 +257,16 @@ SeaRace.propulsion = (() => {
     SeaRace.engineState.regulate(b, dt);
     const running = e.fuelKg > 0 && !b.fallen;
     if (!running || e.rpm < p.idle_rpm) e.command = 0;
-    const command = e.command;
+    // Part-load pumping losses reduce usable torque at small openings.
+    // Keep the measured actuator command intact. Match both value and
+    // slope at idle (including brake modulation) and half throttle.
+    const partial = 2 * e.command * Math.max(0, 1 - 2 * e.command);
+    const effective = e.command * (1 - partial * partial);
     const speed = b.flowSpeed;
     // Rotating parts unload over several ticks even on a sharp crest.
     // Water delivery still stops on the first fully dry tick.
     e.shaftLoad = follow(e.shaftLoad, b.immersion, p.loaded_response, dt);
-    e.load = command * e.shaftLoad * e.powerLimit;
+    e.load = effective * e.shaftLoad * e.powerLimit;
     // Cavitation from local suction pressure, distinct from entrained air.
     const suction = p.suction_pressure * b.rpm ** 2 * e.load;
     const head = density * (m.gravity * Math.max(0,depth) + .5 * speed ** 2 * p.ram_recovery);
@@ -275,7 +279,7 @@ SeaRace.propulsion = (() => {
     const power = m.engine_power_kw * curve(p.engine_power_curve, b.rpm);
     const torque = p.engine_torque_nm * curve(p.engine_torque_curve, b.rpm);
     const availability = Math.min(power, torque * omega * e.rpm / 1000);
-    const output = availability * command * boost * p.engine_efficiency * e.powerLimit;
+    const output = availability * effective * boost * p.engine_efficiency * e.powerLimit;
     const flow = e.rpm < p.idle_rpm ? 0 :
       m.ratedFlow * (density / m.water_density) * b.rpm * curve(p.jet_thrust_curve, speed / m.pumpSpeed);
     e.massFlow = flow * b.immersion;

@@ -3,6 +3,14 @@
 SeaRace.Camera = (() => {
   const { mix, clamp, smooth, deltaAngle } = SeaRace.math;
   const { height } = SeaRace.weather;
+  const minPitch = 8 * Math.PI / 180;
+  const minClearance = 1.25;
+  const maxYawLag = .9;
+
+  function waterLevel(frame, x, z) {
+    return frame.water?.height?.(x, z, frame.t) ?? height(x, z, frame.t, frame.water ?? frame.weather.wave);
+  }
+
   class Camera {
     constructor() {
       this.reset();
@@ -10,7 +18,6 @@ SeaRace.Camera = (() => {
 
     reset() {
       this.chase = null;
-      this.dive = new SeaRace.Dive();
       this.bob = 0;
       this.speed = 0;
       this.boom = 0;
@@ -25,33 +32,35 @@ SeaRace.Camera = (() => {
 
     // A one-tick slam can change the instantaneous load very rapidly.
     // Move the eye and the aim together so filtering never tilts the horizon.
-    followHeight(target, dt, config) {
+    followHeight(target, dt, config, floor) {
       if (this.chaseY === undefined) {
         this.chaseRate = 0;
         this.chaseY = this.lastHeight = target;
       }
-      if (!(dt > 0)) return this.chaseY;
+      if (!(dt > 0)) return Math.max(this.chaseY, floor);
       const k = config.camera_vertical_response;
       const max = config.camera_vertical_acceleration;
       const steps = Math.ceil(dt * Math.max(config.physics_tick_rate, 4 * k));
       const h = dt / steps;
       for (let i = 1; i <= steps; i++) {
         const error = mix(this.lastHeight, target, i / steps) - this.chaseY;
-        // A dive changes the target by several metres. Start braking
-        // within the stopping distance instead of overshooting the keel.
-        const rate = this.dive.progress
-          ? Math.sign(error) * Math.min(.5 * k * Math.abs(error), Math.sqrt(1.6 * max * Math.abs(error)))
-          : .5 * k * error;
+        const rate = .5 * k * error;
         const a = clamp(2 * k * (rate - this.chaseRate), -max, max);
         this.chaseY += (this.chaseRate + .5 * a * h) * h;
         this.chaseRate += a * h;
+      }
+      // A crest can rise faster than the damped rig. Lift immediately,
+      // then let the spring settle from the new height as the wave passes.
+      if (this.chaseY < floor) {
+        this.chaseY = floor;
+        this.chaseRate = Math.max(0, this.chaseRate);
       }
       this.lastHeight = target;
       return this.chaseY;
     }
 
     update(frame, dt) {
-      const { racers, t, weather, aspect, mode, view, countdown, reduceMotion } = frame;
+      const { racers, t, weather, aspect, mode, view, reduceMotion } = frame;
       const b = racers[frame.follow ?? 0];
       // Keep the ejected rider in view even as an empty craft recoils and
       // spins away. Blend the focus by separation so the cut is seekable.
@@ -59,7 +68,6 @@ SeaRace.Camera = (() => {
       const focus = falling ? clamp(Math.hypot(b.x-b.fallX,b.z-b.fallZ)/4) : 0;
       const x = falling ? mix(b.x,b.fallX,focus) : b.x;
       const z = falling ? mix(b.z,b.fallZ,focus) : b.z;
-      if (mode !== "race") this.dive.reset();
       if (mode === "reel") {
         const o = frame.orbit;
         const direction = b.yaw + o.angle;
@@ -68,7 +76,7 @@ SeaRace.Camera = (() => {
         const aim = [x + Math.sin(b.yaw) * o.z, target, z + Math.cos(b.yaw) * o.z];
         const ex = aim[0] + Math.sin(direction) * o.distance;
         const ez = aim[2] + Math.cos(direction) * o.distance;
-        const ey = Math.max(height(ex, ez, t, frame.water ?? weather.wave) + 0.42, target - o.target + o.height);
+        const ey = Math.max(waterLevel(frame, ex, ez) + 0.42, target - o.target + o.height);
         return { eye: [ex, ey, ez], aim, roll: 0, fov: o.fov };
       }
       if (mode === "garage") {
@@ -91,7 +99,7 @@ SeaRace.Camera = (() => {
       dt = Number.isFinite(dt) ? clamp(dt, 0, .25) : 0;
       const narrow = clamp(1 - aspect, 0, 0.6);
       if (mode === "preview" || mode === "finish" || b.restY == null) {
-        const h = height(b.x, b.z, t, frame.water ?? weather.wave);
+        const h = waterLevel(frame, b.x, b.z);
         this.bob = mix(this.bob, h, smooth(4.5, dt));
       }
       if (mode === "preview" || mode === "finish") {
@@ -104,8 +112,9 @@ SeaRace.Camera = (() => {
         const y = mode === "finish" ? 2.02 : 1.75;
         const fwd = [Math.sin(b.yaw + angle), 0, Math.cos(b.yaw + angle)];
         const aim = [b.x, 0.83 + this.bob * 0.57, b.z];
+        const ex = aim[0] + fwd[0] * dist, ez = aim[2] + fwd[2] * dist;
         return {
-          eye: [aim[0] + fwd[0] * dist, y + this.bob * 0.4, aim[2] + fwd[2] * dist],
+          eye: [ex, Math.max(y + this.bob * 0.4, waterLevel(frame, ex, ez) + minClearance), ez],
           aim,
           roll: 0,
           fov: 0.83 + narrow * 0.98,
@@ -134,10 +143,12 @@ SeaRace.Camera = (() => {
       const pivotZ = z + (chase.pivotZ-b.z)*(1-focus);
       this.speed = mix(this.speed, clamp(b.speed / 41, 0, 1.5), smooth(5, dt));
 
-      // Move from a low trackside start to an unobstructed chase view before GO.
-      const sweep = clamp(((countdown || 0) - 1) / 2);
-      const intro = motion * sweep * sweep * (3 - 2 * sweep);
-      const yaw = chase.yaw + intro * 1.39;
+      // Stay behind the rider even when the yaw spring lags a tight turn.
+      // In flight the craft can spin independently of the flight path.
+      const heading = falling ? chase.yaw : b.jump ? velYaw : b.yaw;
+      const lagAngle = deltaAngle(heading, chase.yaw);
+      if (Math.abs(lagAngle) > maxYawLag) chase.yaw = heading + Math.sign(lagAngle) * maxYawLag;
+      const yaw = chase.yaw;
       const forward = [Math.sin(yaw), 0, Math.cos(yaw)];
       const lag = smooth(config.camera_position_smoothing, dt);
       const drive = b.drive ?? SeaRace.propulsion.defaults;
@@ -169,17 +180,15 @@ SeaRace.Camera = (() => {
       const sideLag = clamp((b.slip || 0) / 16 + (b.yawRate || 0) * 0.12, -1, 1);
       this.cross = mix(this.cross, (.44 * sideLag * response + .078 * railLoad) * motion, lag);
       const trailing = chase.distance + SeaRace.speed.response(b, "camera_speed_distance_curve", this.speed * 41)
-        + 2.6 * narrow + intro * 1.3 + this.boom + chase.air + chase.recoil - pressure * brakes.camera_braking_distance;
-      this.dive.update(frame, b, dt);
-      const dryDistance = mix(trailing, Math.min(trailing,5.1+1.6*narrow), reduceMotion ? 0 : focus*.72);
-      const distance = mix(dryDistance, Math.min(dryDistance, 4.65 + 1.6 * narrow), this.dive.weight);
+        + 2.6 * narrow + this.boom + chase.air + chase.recoil - pressure * brakes.camera_braking_distance;
+      const distance = mix(trailing, Math.min(trailing,5.1+1.6*narrow), reduceMotion ? 0 : focus*.72);
       // Follow a single continuous height through the water, ramp and
       // flight. Keep a level horizon instead of shaking the whole image.
       const surface = b.restY ?? this.bob;
       const rise = (b.followY ?? surface + (b.jump || 0) + (b.deck || 0)) - surface;
       const bob = surface * (0.28 + 0.29 * motion);
       const clearance = (.096 * dive + .064 * plane) * motion;
-      const y = chase.height + this.speed * 0.49 + rise * 0.64 + bob - intro * 0.87 + clearance;
+      const y = chase.height + this.speed * 0.49 + rise * 0.64 + bob + clearance;
       const lateral = this.cross + chase.side;
       const chatter = .009 * response * surge**3 * Math.sin(t*46);
       const eye = [
@@ -195,16 +204,32 @@ SeaRace.Camera = (() => {
       const correction = clamp(side, -limit, limit) - side;
       eye[0] += correction * rail.rx;
       eye[2] += correction * rail.rz;
+      // Bank clipping, collision recoil and pivot lag also affect the final
+      // eye position. Keep a rear offset after all three have been applied.
+      const fx = Math.sin(heading), fz = Math.cos(heading);
+      const behind = (x - eye[0]) * fx + (z - eye[2]) * fz;
+      const retreat = Math.max(0, Math.min(2.5, distance * .5) - behind);
+      eye[0] -= retreat * fx;
+      eye[2] -= retreat * fz;
+
       const rawHeight = eye[1];
-      const level = frame.water?.height(eye[0],eye[2],t);
-      const target = this.dive.hold ? clamp(this.dive.hull - 1.05, level - 2.8, level - .72) : rawHeight;
-      eye[1] = this.followHeight(target, dt, config);
-      if (frame.water && !this.dive.progress) eye[1] = Math.max(eye[1], level + .55);
-      const ahead = mix(4.8 + this.speed * response, 1, intro)*(1-focus);
+      const level = waterLevel(frame, eye[0], eye[2]);
+      // Short crests can pass between the eye and the middle of the boom.
+      // Check the actual sight line after the bank and recoil corrections.
+      let crest = level;
+      for (let i = 1; i <= 3; i++) {
+        crest = Math.max(crest, waterLevel(frame, mix(eye[0], x, i / 4), mix(eye[2], z, i / 4)));
+      }
+      const floor = crest + minClearance;
+      eye[1] = this.followHeight(Math.max(rawHeight, floor), dt, config, floor);
+      // Extend the corrected boom through the pivot. Using the original
+      // heading here can put the rider outside a portrait screen at a bank.
+      // Keep the intentional lateral kick separate from the bank correction.
+      const ahead = (4.8 + this.speed * response) * (1 - focus) / distance;
       const aim = [
-        pivotX + forward[0] * ahead,
-        0.49 + rise * (0.64 - 0.105 * motion) + bob * 0.89 + intro * 0.36 + eye[1] - rawHeight + clearance + chase.heave,
-        pivotZ + forward[2] * ahead,
+        pivotX + (pivotX - eye[0] + lateral * forward[2]) * ahead,
+        0.49 + rise * (0.64 - 0.105 * motion) + bob * 0.89 + eye[1] - rawHeight + clearance + chase.heave,
+        pivotZ + (pivotZ - eye[2] - lateral * forward[0]) * ahead,
       ];
       if (falling) aim[1] = mix(aim[1],b.fallY+.17,focus);
       // Vertical acceleration is filtered above, but an abrupt loss of
@@ -214,21 +239,30 @@ SeaRace.Camera = (() => {
       const baseFov = (settings.cameraFov ?? SeaRace.cameraSettings.defaults.cameraFov) * Math.PI / 180 + narrow * .43;
       // At short distances a high camera with a narrow lens can crop the
       // stern. Keep its resting waterline just inside the lower frame.
-      const stern = Math.atan2(chase.height, dryDistance - 1.6) - .45 * baseFov;
+      const range = Math.hypot(x - eye[0], z - eye[2]);
+      const stern = Math.atan2(chase.height, range - 1.6) - .45 * baseFov;
       const pitch = Math.atan2(eye[1]-aim[1],span);
-      const angle = intro || falling ? pitch : Math.max(pitch, stern);
-      if (this.chasePitch == null || intro) this.chasePitch = angle;
+      const angle = Math.max(minPitch, pitch, falling ? 0 : stern);
+      if (this.chasePitch == null) this.chasePitch = angle;
       else {
         const step = (water?.wave_camera_pitch_rate ?? SeaRace.water.defaults.wave_camera_pitch_rate) * dt;
         this.chasePitch += clamp(angle - this.chasePitch, -step, step);
       }
-      aim[1] = eye[1] - span * Math.tan(this.chasePitch);
       const fov = baseFov + SeaRace.speed.response(b, "camera_speed_fov_curve", this.speed * 41) * motion
         + .092 * (b.turbo || 0) * motion + drive.camera_fov_response * this.pull
         - motion * SeaRace.propulsion.curve(brakes.camera_braking_fov_curve, this.braking);
-      const camera = { eye, aim, roll: chase.roll, fov: chase.fieldOfView(fov, dt) };
-      this.dive.frame(camera, b, level, this.chasePitch);
-      return camera;
+      const lens = chase.fieldOfView(fov, dt);
+      // When the bank shortens the boom, the water can also lift either
+      // end independently. Keep the seat and helmet inside the actual lens.
+      if (!falling && !b.jump && b.hullY != null) {
+        const above = eye[1] - b.hullY;
+        const low = Math.atan2(above - .45, range) - .4 * lens;
+        const high = Math.atan2(above - 1.8, range) + .4 * lens;
+        this.chasePitch = Math.max(minPitch, clamp(this.chasePitch, low, high));
+      }
+      aim[1] = eye[1] - span * Math.tan(this.chasePitch);
+      return { eye, aim, roll: chase.roll, fov: lens,
+        waterGap: eye[1] - level, underwater: false, surfaced: false };
     }
   }
   return Camera;

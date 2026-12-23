@@ -81,6 +81,10 @@ SeaRace.Choices = (() => {
     return `<span><span class="difficulty-title">${level.name}<b>Круг · ${distance}</b></span>
       <small class="difficulty-note">${note}${prize}</small></span>`;
   }
+  function lapRow(count, track) {
+    const unit = count === 1 ? "круг" : count < 5 ? "круга" : "кругов";
+    return `<span class="lap-choice">${count} ${unit}<b>${SeaRace.ui.number(track.length * count)} м</b></span>`;
+  }
   // Keep the numeric course IDs stable for comparisons. The selector and
   // D-pad both use the same presentation order.
   function optionIds(key, mode) {
@@ -188,6 +192,11 @@ SeaRace.Choices = (() => {
     static silhouette = silhouette;
     static trigger = trigger;
     static weatherIcon = weatherIcon;
+    static difficultyLabel(session) {
+      if (session.track.hydro) return "";
+      const { id, name } = SeaRace.difficulty.get(session.config.difficulty);
+      return `<span class="race-difficulty">${glyph("difficulty", id)}${name}</span>`;
+    }
     static range(el) {
       const ratio = clamp((Number(el.value) - Number(el.min)) / (Number(el.max) - Number(el.min) || 1));
       el.style.setProperty("--fill", 100 * ratio + "%");
@@ -209,6 +218,7 @@ SeaRace.Choices = (() => {
     }
     constructor(app) {
       this.app = app;
+      this.prizePlace = 1;
       this.place = () => {
         if (!this.dialog) return;
         place(this.dialog, this.anchor);
@@ -248,6 +258,43 @@ SeaRace.Choices = (() => {
       if (key === "language")
         this.app.panel.querySelector("#language-value")?.focus({ preventScroll: true });
     }
+    // Comparing places is local to the picker. Only choosing a row changes the race.
+    comparePrizes(key, buttons) {
+      const { config } = this.app.preview;
+      const { profile } = this.app;
+      const trial = config.mode === "trial";
+      const quotes = buttons.map(button => {
+        const id = button.dataset.choice;
+        const candidate = { ...config, [key]: key === "laps" ? Number(id) : id };
+        const amount = document.createElement("strong");
+        amount.className = "choice-prize";
+        amount.dir = "ltr";
+        button.lastElementChild.before(amount);
+        return { candidate, amount };
+      });
+      const update = () => {
+        for (const { candidate, amount } of quotes) {
+          const value = candidate.mode === "knockout"
+            ? profile.knockoutPrize(candidate, this.prizePlace).total
+            : profile.racePrize(candidate, trial ? 1 : this.prizePlace).reward;
+          amount.textContent = SeaRace.ui.number(value) + " CR";
+        }
+      };
+      update();
+      const d = this.dialog;
+      d.classList.add("prize-picker");
+      if (trial) return;
+      const places = SeaRace.profile.racers.map((_, i) =>
+        `<label><input type="radio" name="prizePlace" value="${i+1}" aria-label="${i+1} место"
+          ${i+1 === this.prizePlace ? "checked" : ""}><span>${i+1}</span></label>`
+      );
+      d.querySelector("header").insertAdjacentHTML("beforeend",
+        `<div class="prize-places" role="radiogroup" aria-label="Призовые за место">Место ${places.join("")}</div>`);
+      d.querySelector(".prize-places").onchange = e => {
+        this.prizePlace = Number(e.target.value);
+        update();
+      };
+    }
     open(key) {
       if (this.dialog || !Object.hasOwn(names, key)) return;
       const anchor = this.app.panel.querySelector(`[data-option="${key}"]`);
@@ -266,7 +313,8 @@ SeaRace.Choices = (() => {
       const rows = entries.map(([value, name]) => {
         const note = info(key, value, startYaw);
         const symbol = languages ? "" : key === "index" ? silhouette(+value) : `<i>${glyph(key, value)}</i>`;
-        const body = key === "difficulty" ? symbol + difficultyRow(value, this.app.preview) : languages
+        const body = key === "difficulty" ? symbol + difficultyRow(value, this.app.preview)
+          : key === "laps" ? symbol + lapRow(Number(value), this.app.preview.track) : languages
           ? languageName(value)
           : `${symbol}<span>${name}${note ? `<small>${note}</small>` : ""}</span>`;
         return `<button type="button" role="option" data-choice="${value}" aria-selected="${value === anchor.value}">${body}${icon("check", 18)}</button>`;
@@ -278,6 +326,9 @@ SeaRace.Choices = (() => {
         <button type="button" aria-label="Закрыть" class="dismiss">${icon("close", 17)}</button></header>
         <div class="choice-list" role="listbox" aria-label="${labels[key]}">${rows.join("")}</div>`;
       const buttons = [...d.querySelectorAll("[data-choice]")];
+      if ((key === "difficulty" || key === "laps") &&
+          ["single", "career", "trial", "knockout"].includes(this.app.screen))
+        this.comparePrizes(key, buttons);
       if (key === "index" || key === "waveCourse") {
         const {circuit,firstHeight}=SeaRace.waveLab;
         const courses = key === "index";
@@ -363,7 +414,7 @@ SeaRace.Choices = (() => {
           this.close();
           return;
         }
-        if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+        if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.target.name === "prizePlace") return;
         const i = buttons.indexOf(document.activeElement);
         const next = {
           ArrowDown: i + 1,

@@ -103,14 +103,28 @@
     const pack = unit((race.time - 2.4) * 0.8);
     let lane = home + pack * (rhythm * 1.5 + clamp(150*target.curvature-66*bend,-3,3) - cross*.42 + error - 0.25 * home);
 
+    // Project the gap on the circuit, including across the lap line. Keep
+    // the close-range avoidance response even at equal speeds.
+    let blocked = false, passing = false;
     for (const other of race.racers) {
       if (other === r || other.finishTime !== null || other.jump > 1.5) continue;
       const delta = other.progress - r.progress;
       const gap = delta - Math.round(delta / track.length) * track.length;
       const side = r.lane - other.lane;
-      if (gap < -1 || gap > 17 || Math.abs(side) > 4) continue;
+      const offset = Math.abs(side);
+      if (gap < -1 || offset > 6) continue;
+      const closing = clamp(v - other.speed, 0, 16);
+      const predicted = gap - level.passLead * closing;
+      if (predicted > 17) continue;
+      // Check every boat before committing the boost. A second craft may
+      // occupy the opening beside the one being overtaken.
+      const clearance = (r.hull.beam + other.hull.beam) * 0.5 + 1.2;
+      if (offset < clearance) {
+        if (gap >= 0 && predicted < 12) blocked = true;
+      } else if (gap <= 12 && closing > 0 && !other.fallen) passing = true;
+      if (offset >= 4) continue;
       const direction = Math.sign(side) || (r.id < other.id ? -1 : 1);
-      const urgency = unit((17 - gap) / 10) * unit((4 - Math.abs(side)) * 0.5);
+      const urgency = unit((17 - predicted) / 10) * unit((4 - offset) * 0.5);
       lane += direction * 4.4 * urgency * level.passing;
     }
 
@@ -134,13 +148,15 @@
     // Invert the fine-control region without bypassing the actual servo.
     const steer=Math.sign(response)*Math.abs(response)**(1/cfg.modelExponent);
     const sprint = race.knockout?.sprint(race, r);
+    const attack = passing && level.passReserve !== null;
+    const reserve = sprint ? 0.22 : attack ? level.passReserve : level.pace > 0.9 ? 0.38 : 0.7;
     const boost =
-      (sprint || level.pace > 0.8) &&
+      !blocked && (sprint || level.pace > 0.8) &&
       !returning && !(r.wavePlan?.risk>.32) && v<desiredSpeed+4 && corner < 0.46 &&
       v > 18 &&
       Math.abs(steer) < 0.44 &&
-      (r.boosting || r.boost > (sprint ? 0.22 : level.pace > 0.9 ? 0.38 : 0.7)) &&
-      (sprint || r.form > -0.75);
+      (r.engine.boostArmed || r.boost > reserve) &&
+      (sprint || attack || r.form > -0.75);
     r.input.steer = steer;
     r.input.boost = boost;
     const throttle=returning?.46:boost?1:unit(pace**2+(desiredSpeed-v)*.23);
@@ -226,7 +242,6 @@
       return;
     }
     if (r.fallen) {
-      if (r.body.separated.mass>0) drift(r, race, sea.wave, dt);
       input = idle;
       assisted = false;
     }
@@ -292,10 +307,10 @@
     }
 
     const airborne = r.jump > 0;
-    const wasBoosting = r.boosting;
-    r.engine.boostRequest = canBoost && !!input.boost && !airborne && !r.onRamp && throttle > .35;
+    const wasArmed = r.engine.boostArmed;
+    r.engine.boostRequest = canBoost && !!input.boost && throttle > .35;
     hydro.propel(r, sea, assisted, dt);
-    if (r.boosting && !wasBoosting && !r.id) race.events.push({ type: "boost" });
+    if (r.boosting && !wasArmed && !r.id) race.events.push({ type: "boost" });
     SeaRace.speed.guard(r, race.time, "propulsion");
     r.x += r.vx * dt;
     r.z += r.vz * dt;
@@ -547,6 +562,12 @@
         }
         SeaRace.impacts.update(race, dt);
         SeaRace.buoys.update(race, dt);
+        // All hulls and floats now have endpoints for this tick. A rider
+        // must see the same path whether an opponent is processed first or last.
+        for (const r of racers) {
+          if (r.finishTime === null && r.fallen && r.body.separated.mass > 0)
+            drift(r, race, r.sea.wave, dt, true);
+        }
         for (const r of racers) {
           if (r.finishTime === null) SeaRace.buoys.check(r, race, dt);
         }

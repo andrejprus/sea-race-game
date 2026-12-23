@@ -308,7 +308,6 @@ SeaRace.WebGLRenderer = (() => {
       const { weather: w, t } = frame;
       const [horizon, zenith, cloud, light, deep, shallow] = w.palette;
       p.vec3("eye", eye);
-      p.int("submerged", frame.underwater ? 1 : 0);
       p.vec3("sun", w.sun);
       p.vec3("horizon", horizon);
       p.vec3("zenith", zenith);
@@ -425,14 +424,12 @@ SeaRace.WebGLRenderer = (() => {
       if (!garage) this.loadTrack(frame.track);
       frame.motionDt = dt;
       const { width: w, height: h } = canvas;
-      const camera = this.camera.update(frame, dt);
-      if (camera.underwater) frame = { ...frame, underwater: true };
+      const camera = (frame.previewCamera ?? this.camera).update(frame, dt);
       const projection = perspective(camera.fov, w / h, 0.085, 555);
       if (frame.shift) {
         projection[8] = -frame.shift[0];
         projection[9] = -frame.shift[1];
       }
-      if (camera.lensRise) projection[9] += camera.lensRise * projection[5];
       if (garage) {
         if (frame.swap) {
           this.drawGarage({ ...frame, ...frame.swap.from, motionDt: 0 }, frame, camera, projection);
@@ -452,11 +449,8 @@ SeaRace.WebGLRenderer = (() => {
       const center = [Math.round(focus.x * 10) / 10, Math.round(focus.z * 10) / 10, 1 / WAKE_EXTENT];
       this.drawWake(center, frame.t, objects);
       this.drawShadow(objects, frame, focus);
-      let reflected = identity;
-      if (!camera.underwater) {
-        this.reflection.bind();
-        reflected = this.drawScene(frame, objects, camera, projection, true);
-      }
+      this.reflection.bind();
+      const reflected = this.drawScene(frame, objects, camera, projection, true);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, w, h);
       const vp = this.drawScene(frame, objects, camera, projection);
@@ -478,7 +472,6 @@ SeaRace.WebGLRenderer = (() => {
         gl.depthMask(true);
       }
       const sea = this.environment(programs.sea, frame, camera.eye);
-      sea.float("crossing", Math.abs(camera.waterGap) < .3 ? (camera.underwater ? -1 : 1) : 0);
       sea.matrix("VP", vp);
       sea.matrix("reflected", reflected);
       sea.int("mirrored", 1);
@@ -516,7 +509,7 @@ SeaRace.WebGLRenderer = (() => {
         this.drawBatch(solid, ghost);
         gl.disable(gl.CULL_FACE);
       }
-      if (wake.count && !camera.underwater) {
+      if (wake.count) {
         const n = this.sheets.update(wake, frame.t, frame.weather, frame.water);
         if (n) {
           const material = programs.veil.use();
@@ -543,7 +536,7 @@ SeaRace.WebGLRenderer = (() => {
       gl.depthMask(true);
       gl.disable(gl.BLEND);
       this.glow.run(frame);
-      if (!camera.underwater) this.sunFlare.paint(frame, camera, projection, this.glow.frame);
+      this.sunFlare.paint(frame, camera, projection, this.glow.frame);
       return camera;
     }
   }

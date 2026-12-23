@@ -222,55 +222,9 @@ SeaRace.CanvasSea = (() => {
       return first;
     }
 
-    // The usual horizon reflection assumes a dry eye. Below the waves use
-    // the same depth-tested grid, lighting its underside and fading the coast.
-    submerged(target, frame, camera, basis, projection) {
-      this.surface(target, frame);
-      const { pixels, depth, image: { width: W, height: H } } = target;
-      const { side, up, forward } = basis;
-      const { t, weather: w } = frame;
-      const ambient = (1 - .73 * (w.night || 0)) * (1 - .32 * w.clouds);
-      const sun = (1 - .81 * (w.night || 0)) * (1 - .65 * w.clouds);
-      const dx = 2 / (W * projection[0]);
-      const x0 = (1 / W - 1 + projection[8]) / projection[0];
-      for (let row = 0; row < H; row++) {
-        const y = (1 - (2 * row + 1) / H + projection[9]) / projection[5];
-        const rx = forward[0] + y * up[0], ry = forward[1] + y * up[1], rz = forward[2] + y * up[2];
-        for (let col = 0, j = row * W; col < W; col++, j++) {
-          const x = x0 + dx * col;
-          const altitude = (ry + side[1] * x) / Math.sqrt(1 + x * x + y * y);
-          const h = clamp((altitude + .58) / 1.1);
-          const light = h * h * (3 - 2 * h);
-          let r = ambient * (2 + 8 * light), g = ambient * (22 + 126 * light), b = ambient * (46 + 120 * light);
-          if (depth[j]) {
-            const clear = Math.exp(-.099 * Math.max(0, 1 / depth[j] - 1.9));
-            const c = pixels[j];
-            r = mix(r, .65 * (c & 255), clear);
-            g = mix(g, .94 * ((c >> 8) & 255), clear);
-            b = mix(b, (c >> 16) & 255, clear);
-          }
-          const k = j * 5, inv = this.samples[k];
-          if (inv) {
-            const wx = camera.eye[0] + (rx + x * side[0]) / inv;
-            const wz = camera.eye[2] + (rz + x * side[2]) / inv;
-            const ripple = sample(this.field, wx * 13 + t * 5, wz * 14 - t * 3);
-            const tilt = this.samples[k + 1] * w.sun[0] + this.samples[k + 2] * w.sun[2] + .27 * ripple;
-            const facet = clamp((altitude + .75 * tilt - .04) / .73);
-            const glint = 50 * clamp(1 - 6 * Math.abs(ripple + tilt - .4));
-            const a = sun * (.49 + .18 * facet);
-            r = r * .88 + (115 * facet + glint) * a;
-            g = g * .88 + (219 * facet + glint) * a;
-            b = b * .88 + (227 * facet + glint) * a;
-          }
-          pixels[j] = pack(r, g, b);
-        }
-      }
-    }
-
     // Mirror the projected skyline about the horizon, then perturb the lookup
     // using wind and ripples. Shore depth still occludes the sea surface.
     paint(target, frame, camera, basis, projection, mirror) {
-      if (camera.underwater) return this.submerged(target, frame, camera, basis, projection);
       const { field, fog } = this;
       const { image, pixels, depth } = target,
         { width: W, height: H } = image;
@@ -512,12 +466,12 @@ SeaRace.CanvasSea = (() => {
         for (let j = Math.max(0, Math.floor(cy-r)); j < Math.min(h, cy+r); j++) {
           for (let i = Math.max(0, Math.floor(cx-r)); i < Math.min(w, cx+r); i++) {
             const at = i + w * j;
-            if (depth[at] * d > 1 || (!frame.underwater && this.samples[at * 5] * d < .99)) continue;
+            if (depth[at] * d > 1 || this.samples[at * 5] * d < .99) continue;
             const u = (i + .5 - cx) / r, v = (j + .5 - cy) / r;
             const rr = u*u + v*v;
             if (rr >= 1) continue;
             const glow = light * clamp(.29 + rr + .53 * clamp(1 - 5*((u+.3)**2 + (v+.3)**2)) - v*.22);
-            const a = (frame.underwater ? 1 : .45) * p[k + 4] * clamp((1 - rr) * 3);
+            const a = .45 * p[k + 4] * clamp((1 - rr) * 3);
             const col = pixels[at];
             pixels[at] = pack(mix(col & 255, 202 * glow, a),
               mix((col >> 8) & 255, 51 + 204 * glow, a), mix((col >> 16) & 255, 78 + 177 * glow, a));

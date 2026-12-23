@@ -19,8 +19,13 @@ SeaRace.Settings = ((base) => {
     root.querySelector("#settings-general").insertAdjacentHTML("afterend",
       `<div class="sheet-main" role="tabpanel" id="settings-camera" aria-labelledby="tab-camera" hidden>
         <div class="settings-grid">
-          <section class="settings-block">
-            <h3>${icon("camera", 21)}Ракурс</h3>
+          <section class="settings-block camera-framing">
+            <h3>${icon("camera", 21)}Ракурс
+              <button type="button" class="camera-preview-button" data-action="cameraPreview">
+                <span>${icon("full", 16)}Предпросмотр</span>
+                <span>${icon("check", 16)}Готово</span>
+              </button>
+            </h3>
             ${slider("cameraDistance", "Расстояние")}
             ${slider("cameraHeight", "Высота")}
             ${slider("cameraFov", "Угол обзора")}

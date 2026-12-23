@@ -5,9 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#051832">
 <title>Sea Stack Sprint — гонки на гидроциклах</title>
-<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-<link rel="preload" href="assets/art/rider.webp" as="image">
+<link rel="icon" href="assets/icon.svg">
 <link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/loading.css">
+<link id="coverArt" rel="preload" href="assets/art/rider.webp" as="image" fetchpriority="high">
+</head>
+<body data-screen="home" data-background="art">
+<div id="loading"><div class="load-status">Загрузка… 0%</div></div>
 <link rel="stylesheet" href="styles/menu.css">
 <link rel="stylesheet" href="styles/hud.css">
 <link rel="stylesheet" href="styles/tricks.css">
@@ -36,8 +40,13 @@
 <link rel="stylesheet" href="styles/camera-options.css">
 <link rel="stylesheet" href="styles/pause.css">
 <script defer src="src/core/math.js"></script>
+<script defer src="src/ui/loading.js"></script>
+<script defer src="src/ui/main-menu.js"></script>
+<script defer src="src/game/updates.js"></script>
+<script defer src="src/ui/loading-water.js"></script>
 <script defer src="src/core/i18n.js"></script>
 <script defer src="src/locales/interface.js"></script>
+<script defer src="src/locales/expedition.js"></script>
 <script defer src="src/locales/history.js"></script>
 <script defer src="assets/materials/rider-face.js"></script>
 <script defer src="src/race/mass.js"></script>
@@ -114,11 +123,13 @@
 <script defer src="src/scenery/traffic.js"></script>
 <script defer src="src/scenery/places.js"></script>
 <script defer src="src/scenery/architecture.js"></script>
+<script defer src="src/scenery/harbors.js"></script>
 <script defer src="src/scenery/reserves.js"></script>
+<script defer src="src/scenery/wilds.js"></script>
 <script defer src="src/scenery/obstacles.js"></script>
+<script defer src="src/scenery/signals.js"></script>
 <script defer src="src/scenery/expedition.js"></script>
 <script defer src="src/scenery/world.js"></script>
-<script defer src="src/game/updates.js"></script>
 <script defer src="src/game/weather.js"></script>
 <script defer src="src/game/wave-height.js"></script>
 <script defer src="src/game/water-config.js"></script>
@@ -172,6 +183,7 @@
 <script defer src="src/game/corner-log.js"></script>
 <script defer src="src/game/acceleration-log.js"></script>
 <script defer src="src/game/session.js"></script>
+<script defer src="src/game/camera-demo.js"></script>
 <script defer src="src/audio/engine.js"></script>
 <script defer src="src/render/canvas-detail.js"></script>
 <script defer src="src/render/canvas-spray.js"></script>
@@ -185,7 +197,6 @@
 <script defer src="src/render/display.js"></script>
 <script defer src="src/ui/icons.js"></script>
 <script defer src="src/ui/hints.js"></script>
-<script defer src="src/ui/main-menu.js"></script>
 <script defer src="src/ui/helm.js"></script>
 <script defer src="src/ui/input.js"></script>
 <script defer src="src/ui/mass.js"></script>
@@ -223,33 +234,31 @@
 <script defer src="src/ui/acceleration.js"></script>
 <script defer src="src/ui/inertia.js"></script>
 <script defer src="src/app.js"></script>
-</head>
-	<body data-screen="home" data-background="art">
 <canvas id="game" aria-label="Гоночная трасса"></canvas>
 <div id="cover" aria-hidden="true"></div>
 <canvas id="atmosphere" aria-hidden="true"></canvas>
 <div id="vignette" aria-hidden="true"></div>
 
-<main id="home">
-	<h1 class="wordmark"><img src="assets/wordmark.svg" alt="Sea Stack Sprint" /></h1>
+<main id="home" inert>
+	<h1 class="wordmark"><img src="assets/wordmark.svg" fetchpriority="high" alt="Sea Stack Sprint"></h1>
 	<nav class="modes" aria-label="Главное меню">
 		<button class="action primary" data-action="career" id="start">
-			<span class="mode-surface"><span data-icon="trophy"></span><span id="careerLabel">Карьера</span><span data-icon="next" aria-hidden="true"></span></span>
+			<span class="mode-surface"><span data-icon="trophy"></span><span id="careerLabel">Карьера</span></span>
 		</button>
 		<button class="action" data-action="single">
-			<span class="mode-surface"><span data-icon="flag"></span><span>Быстрая гонка</span><span data-icon="next" aria-hidden="true"></span></span>
+			<span class="mode-surface"><span data-icon="flag"></span><span>Быстрая гонка</span></span>
 		</button>
 		<button class="action" data-action="knockout">
-			<span class="mode-surface"><span data-icon="knockout"></span><span>На вылет</span><span data-icon="next" aria-hidden="true"></span></span>
+			<span class="mode-surface"><span data-icon="knockout"></span><span>На вылет</span></span>
 		</button>
 		<button class="action" data-action="trial">
-			<span class="mode-surface"><span data-icon="clock"></span><span>На время</span><span data-icon="next" aria-hidden="true"></span></span>
+			<span class="mode-surface"><span data-icon="clock"></span><span>На время</span></span>
 		</button>
 		<button class="action" data-action="garage">
-			<span class="mode-surface"><span data-icon="garage"></span><span>Гараж</span><span data-icon="next" aria-hidden="true"></span></span>
+			<span class="mode-surface"><span data-icon="garage"></span><span>Гараж</span></span>
 		</button>
 		<button class="action" data-action="stats">
-			<span class="mode-surface"><span data-icon="stats"></span><span>Статистика</span><span data-icon="next" aria-hidden="true"></span></span>
+			<span class="mode-surface"><span data-icon="stats"></span><span>Статистика</span></span>
 		</button>
 	</nav>
 	<div class="home-links">
@@ -268,7 +277,7 @@
 	</div>
 </main>
 
-<nav class="toolbar" aria-label="Быстрые действия">
+<nav class="toolbar" aria-label="Быстрые действия" inert>
 	<button class="tool race-only" data-hint="Рестарт (R)" aria-label="Рестарт" data-action="restart" data-icon="replay"></button>
 	<button class="tool" data-hint="Звук (M)" aria-label="Звук" data-action="sound" id="sound" data-icon="audio"></button>
 	<button class="tool home-only" data-hint="Настройки" aria-label="Настройки" data-action="settings" data-icon="settings"></button>
@@ -393,7 +402,6 @@
 </section>
 
 <section id="panel" aria-labelledby="heading" hidden></section>
-<div id="loading" hidden><span>Подготовка трассы</span></div>
 <div id="fps" hidden></div>
 <div id="notice" role="status" hidden></div>
 <noscript>Для запуска игры включите JavaScript в браузере.</noscript>

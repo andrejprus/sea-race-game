@@ -99,6 +99,17 @@
 
   // Keep the 3.6 m entrance datum across quays, tidal pools and hilltops.
   const decks = new Set([
+    "bergen",
+    "lofoten",
+    "antigua",
+    "fiji",
+    "borabora",
+    "samoa",
+    "chiloe",
+    "maldives",
+    "mauritius",
+    "yokohama",
+    "vanuatu",
     "mangrove",
     "pine",
     "whaling",
@@ -110,6 +121,16 @@
     "regatta",
   ]);
   const docks = new Set([
+    "stavanger",
+    "lugano",
+    "suez",
+    "kobe",
+    "tokyo",
+    "reunion",
+    "lisbon",
+    "stockholm",
+    "singapore",
+    "arenas",
     "industrial",
     "delta",
     "copper",
@@ -122,6 +143,18 @@
     "express",
   ]);
   const gardens = new Set([
+    "santorini",
+    "mykonos",
+    "barbados",
+    "jamaica",
+    "curacao",
+    "como",
+    "tahiti",
+    "dahab",
+    "hurghada",
+    "okinawa",
+    "zanzibar",
+    "seychelles",
     "karst",
     "coral",
     "dunes",
@@ -134,6 +167,20 @@
     "carnival",
   ]);
   const ridges = new Set([
+    "naxos",
+    "rhodes",
+    "crete",
+    "geiranger",
+    "tromso",
+    "lucia",
+    "bled",
+    "garda",
+    "hakone",
+    "aqaba",
+    "bariloche",
+    "valdes",
+    "ushuaia",
+    "reykjavik",
     "canyon",
     "fjord",
     "ice",
@@ -147,7 +194,7 @@
     "watch",
   ]);
   function landing(world, m, q, style) {
-    const id = style.architecture ?? world.track.id;
+    const id = world.track.id;
     const { ground, roof, accent } = style;
     const stone = mix(ground, 0x403843, 0.52);
     if (decks.has(id) || docks.has(id)) {
@@ -311,7 +358,7 @@
     const stone = mix(ground, 0x403843, 0.52);
     reserve(world, Math.min(length * 0.16, 156), world.outside, 22, (m, q) => {
       landing(world, m, q, style);
-      kit.architecture[style.architecture ?? id](m.at(0, 3.6, 0), style, world, q);
+      kit.architecture[id](m.at(0, 3.6, 0), style, world, q);
     });
     const patches = [0.075, 0.27, 0.46, 0.68, 0.88];
     patches.forEach((f, i) => {
@@ -319,7 +366,7 @@
       const offset = ((Math.abs(stations[i % 3]) % 7) - 3) * 0.008;
       reserve(world, (f + offset) * length, side, 16, (m, q) => {
         const h = islet(world, m, q, ground, stone);
-        kit.reserves[style.reserve ?? id](m.at(0, h, 0, q(-0.48, 0.48)), style, q, i);
+        kit.reserves[id](m.at(0, h, 0, q(-0.48, 0.48)), style, q, i);
       });
     });
   }

@@ -43,6 +43,7 @@ SeaRace.Orbit = (() => {
     pilot: [-0.96, 3.52, 1.84, 1.18, 0.18, 0.52],
   };
   const { mix, deltaAngle, clamp, smooth } = SeaRace.math;
+  const fadeDuration = 0.28;
   class Orbit {
     static stations = {
       telemetry: "Серверная стойка",
@@ -75,7 +76,7 @@ SeaRace.Orbit = (() => {
       // The renderer dissolves from the old angle to the new one.
       if (Object.hasOwn(Orbit.stations, key) || this.station) {
         if (this.now && this.key !== key && this.crop) {
-          if (!this.from || this.elapsed > 0.14) this.from = this.view();
+          if (!this.from || this.elapsed > fadeDuration / 2) this.from = this.view();
           this.elapsed = 0;
         }
         this.now = { ...this.goal };
@@ -85,8 +86,10 @@ SeaRace.Orbit = (() => {
     }
     dissolve(dt, reduced) {
       if (!this.from) return null;
-      this.elapsed += Math.max(0, dt);
-      const u = this.elapsed / 0.28;
+      // A slow frame after loading the next bay must not skip the blend.
+      // Limit only the dissolve, leaving spin and input on the real clock.
+      this.elapsed += Math.min(Math.max(0, dt), fadeDuration / 4);
+      const u = this.elapsed / fadeDuration;
       if (u >= 1 || reduced) {
         this.from = null;
         return null;

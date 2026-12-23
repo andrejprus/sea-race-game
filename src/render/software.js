@@ -137,7 +137,7 @@ SeaRace.SoftwareModel = (() => {
         ? { y: 0.65, roll: 0, pitch: 0 }
         : SeaRace.weather.pose(b, frame.t, frame.water ?? frame.weather.wave);
       const model = studio ? transform(0, 0.65, 0) : transform(b.x, y, b.z, b.yaw, roll, pitch);
-      this.wet = !studio && !frame.underwater && b.jump < 1 && !(b.deck > 1);
+      this.wet = !studio && b.jump < 1 && !(b.deck > 1);
       if (this.wet) this.waterline.update(frame, b);
       this.swimmer(frame, b);
       const riderBase = SeaRace.createCraft.riderFrame(b, model);
@@ -177,10 +177,7 @@ SeaRace.SoftwareModel = (() => {
         height = bottom - top;
       if (width > 0 && height > 0) {
         this.ctx.putImageData(this.image, 0, 0, left, top, width, height);
-        // Let light from the underside of the wave veil the rider.
-        if (frame.underwater) ctx.globalAlpha = .72;
         ctx.drawImage(this.output, left, top, width, height, left, top, width, height);
-        if (frame.underwater) ctx.globalAlpha = 1;
       }
     }
 
@@ -197,7 +194,7 @@ SeaRace.SoftwareModel = (() => {
       }
       const { y, roll, pitch } = SeaRace.weather.pose(b, frame.t, frame.water ?? frame.weather.wave);
       const base = transform(b.x, y, b.z, b.yaw, roll, pitch);
-      this.wet = !frame.underwater && b.jump < 1 && !(b.deck > 1);
+      this.wet = b.jump < 1 && !(b.deck > 1);
       if (this.wet) this.waterline.update(frame, b);
       const { parts, pose, kit } = this.rival;
       const poses = pose(b, frame.t);
@@ -210,7 +207,7 @@ SeaRace.SoftwareModel = (() => {
     }
 
     swimmer(frame, b) {
-      this.clipRider = !!(b.jointPose && b.fallen && !frame.underwater);
+      this.clipRider = !!(b.jointPose && b.fallen);
       if (!this.clipRider) return;
       this.swimmerLine ??= new SeaRace.softwareDetail.Waterline();
       this.swimmerLine.update(frame, {x:b.fallX, z:b.fallZ});

@@ -97,20 +97,11 @@
     layout(location=1) in vec2 gradient;
     layout(location=2) in vec3 medium;
     uniform mat4 VP;
-    uniform vec3 eye;
-    uniform float crossing;
     out vec3 p;
     out vec2 slope;
     out vec3 seaState;
     void main() {
       p=position;
-      // The near plane can slice the water open for a frame when the
-      // lens crosses it. Keep only the closest facets outside the lens.
-      if(crossing!=0.){
-        float local=1.-smoothstep(.85,1.8,distance(eye.xz,p.xz));
-        float gap=(eye.y-p.y)*crossing;
-        p.y-=crossing*local*max(0.,.14-gap);
-      }
       slope=gradient;
       seaState=medium;
       gl_Position=VP*vec4(p,1.);
@@ -210,17 +201,6 @@
       float seaEnergy=smoothstep(.0,.14,seaState.z+length(slope));
       float rough=.05+(.088+.091*WAVE)*seaEnergy+.26*wake.b+.09*RAIN+.11*seaState.z;
       vec2 fine=(a.ba-.5)+(b.ab-.5)*.71+(d.ba-.5)*.41+(small.ab-.5)*.26;
-      if(submerged){
-        // Looking up through the displaced sheet. Keep the rider visible
-        // through a broken, sunlit ceiling as the hull breaches the water.
-        float tilt=dot(slope+.32*fine,normalize(sun.xz+vec2(.001)));
-        float facet=smoothstep(.04,.77,-V.y+.75*tilt);
-        float glint=1.-smoothstep(.0,.08,abs(b.r+d.r+tilt-1.09));
-        float through=(1.-.81*NIGHT)*(1.-.65*CLOUDS);
-        vec3 light=vec3(.45,.86,.89)*facet+.43*glint+vec3(.32,.44,.49)*wake.g;
-        result=vec4(underwaterLight(-V)*.78+light*through,.49+.18*facet);
-        return;
-      }
       // Stretched capillary waves break up the reflection in the wind
       // direction. The footprint filter suppresses sparkle at the horizon.
       vec2 capillary=texture(noiseMap,x*.34-transport*.012+(a.r-.5)*.11).ba-.5;

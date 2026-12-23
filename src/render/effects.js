@@ -10,6 +10,7 @@ SeaRace.Effects = (() => {
       this.ctx = canvas.getContext("2d");
       this.rnd = random(9325);
       this.precipitation = new SeaRace.Precipitation();
+      this.hullSplash = new SeaRace.HullSplash();
       this.canvasRefraction = new SeaRace.Refraction();
       const r = this.rnd;
       this.bits = Array.from({ length: 350 }, () => ({
@@ -24,6 +25,10 @@ SeaRace.Effects = (() => {
       this.nextSpray = 0;
     }
     clear() {
+      this.hullSplash.reset();
+      this.clearLens();
+    }
+    clearLens() {
       this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
       while (this.drops.length) this.pool.push(this.drops.pop());
       this.nextSpray = 0;
@@ -107,11 +112,17 @@ SeaRace.Effects = (() => {
       const fast = b ? clamp((b.speed - 18) / 24) : 0;
       const boost = b ? fast * (.28 + .72 * b.turbo) : 0;
       const blur = scene && motion ? fast * (frame.motionBlur || 0) : 0;
-      const underwater = motion && b && camera?.underwater;
-      if (underwater) {
-        while (this.drops.length) this.pool.push(this.drops.pop());
-      } else if (motion && b && camera?.surfaced) {
-        this.addDrops(t - .05, .82);
+      const burst = this.hullSplash.sample(b, frame);
+      if (burst > 0) {
+        // A hard landing can fill the lens before the bow rises. Replace
+        // only a few fine beads, keeping the large running drops intact.
+        for (let i = this.drops.length - 1; i >= 0 && this.pool.length < 8; i--) {
+          if (this.drops[i].r >= .01) continue;
+          this.pool.push(this.drops[i]);
+          this.drops[i] = this.drops[this.drops.length - 1];
+          this.drops.pop();
+        }
+        this.addDrops(t - .05, burst, this.hullSplash.side);
         this.nextSpray = t + .65;
       } else if (motion && b && !b.jump && !b.deck && b.body?.depth > .03 && t >= this.nextSpray) {
         const m = b.body;
@@ -127,9 +138,9 @@ SeaRace.Effects = (() => {
       if (
         frame.mode === "garage" ||
         !motion ||
-        (!underwater && !w.rain && !w.snow && boost < 0.17 && !blur && !this.drops.length && !celebrate)
+        (!w.rain && !w.snow && boost < 0.17 && !blur && !this.drops.length && !celebrate)
       ) {
-        if (this.active || this.drops.length) this.clear();
+        if (this.active || this.drops.length) this.clearLens();
         return;
       }
       const c = this.canvas,
@@ -141,10 +152,6 @@ SeaRace.Effects = (() => {
       }
       if (this.active) ctx.clearRect(0, 0, W, H);
       this.active = true;
-      if (underwater) {
-        SeaRace.Dive.paint(ctx, frame, camera, this.bits);
-        return;
-      }
       if (blur > 0) {
         // Short radial exposure of the rendered scene along both edges.
         // Leave the central line, opponents ahead and the HUD untouched.

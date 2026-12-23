@@ -1,8 +1,7 @@
 "use strict";
 
 SeaRace.challenges = (() => {
-  // Each track has three optional objectives shared between single and
-  // championship races. Trial times remain independent of boosts on course.
+  // One shared, one-time objective per track in single and career races.
   const labels = {
     gates: ["Турбоворота", ""],
     jumps: ["Прыжки", ""],
@@ -14,208 +13,135 @@ SeaRace.challenges = (() => {
     podium: ["Финиш в тройке", ""],
     win: ["Победа", ""],
   };
-  const sets = [
-    [
-      ["gates", 2],
-      ["jumps", 1],
-      ["podium", 1],
-    ],
-    [
-      ["boostTime", 3],
-      ["topSpeed", 110],
-      ["clean", 1],
-    ],
-    [
-      ["jumps", 2],
-      ["drift", 2],
-      ["gates", 4],
-    ],
-    [
-      ["air", 2],
-      ["gates", 3],
-      ["win", 1],
-    ],
-    [
-      ["topSpeed", 115],
-      ["boostTime", 5],
-      ["clean", 1],
-    ],
-    [
-      ["jumps", 3],
-      ["gates", 5],
-      ["podium", 1],
-    ],
-    [
-      ["drift", 3],
-      ["air", 2],
-      ["clean", 1],
-    ],
-    [
-      ["gates", 4],
-      ["boostTime", 6],
-      ["win", 1],
-    ],
-    [
-      ["air", 3],
-      ["gates", 6],
-      ["clean", 1],
-    ],
-    [
-      ["jumps", 4],
-      ["topSpeed", 119],
-      ["podium", 1],
-    ],
-    [
-      ["boostTime", 7],
-      ["gates", 7],
-      ["win", 1],
-    ],
-    [
-      ["drift", 4],
-      ["air", 3],
-      ["clean", 1],
-    ],
-    [
-      ["topSpeed", 123],
-      ["boostTime", 8],
-      ["win", 1],
-    ],
-    [
-      ["gates", 6],
-      ["jumps", 5],
-      ["clean", 1],
-    ],
-    [
-      ["drift", 5],
-      ["boostTime", 9],
-      ["podium", 1],
-    ],
-    [
-      ["gates", 8],
-      ["topSpeed", 126],
-      ["win", 1],
-    ],
-    // Пассаты
-    [["jumps", 3], ["topSpeed", 115], ["clean", 1]],
-    [["boostTime", 6], ["gates", 5], ["podium", 1]],
-    [["drift", 4], ["air", 2], ["podium", 1]],
-    [["gates", 6], ["drift", 3], ["win", 1]],
-    // Речные долины
-    [["boostTime", 7], ["topSpeed", 122], ["clean", 1]],
-    [["jumps", 4], ["gates", 5], ["podium", 1]],
-    [["drift", 4], ["gates", 6], ["clean", 1]],
-    [["air", 3], ["boostTime", 6], ["win", 1]],
-    // Тёплые моря
-    [["gates", 5], ["topSpeed", 122], ["clean", 1]],
-    [["drift", 4], ["boostTime", 7], ["podium", 1]],
-    [["jumps", 4], ["air", 3], ["clean", 1]],
-    [["boostTime", 8], ["gates", 7], ["win", 1]],
-    // Край льдов
-    [["jumps", 3], ["boostTime", 7], ["clean", 1]],
-    [["gates", 6], ["drift", 4], ["podium", 1]],
-    [["air", 3], ["gates", 7], ["podium", 1]],
-    [["drift", 4], ["jumps", 4], ["win", 1]],
-    // Мегаполисы
-    [["boostTime", 8], ["topSpeed", 125], ["clean", 1]],
-    [["jumps", 4], ["drift", 5], ["podium", 1]],
-    [["air", 3], ["boostTime", 8], ["clean", 1]],
-    [["drift", 5], ["gates", 7], ["win", 1]],
-    // Вулканы
-    [["jumps", 4], ["topSpeed", 125], ["clean", 1]],
-    [["boostTime", 8], ["gates", 7], ["podium", 1]],
-    [["drift", 5], ["air", 3], ["podium", 1]],
-    [["jumps", 5], ["boostTime", 8], ["win", 1]],
-    // Дальние острова
-    [["gates", 6], ["jumps", 4], ["clean", 1]],
-    [["drift", 5], ["boostTime", 8], ["podium", 1]],
-    [["air", 3], ["drift", 5], ["clean", 1]],
-    [["jumps", 5], ["gates", 7], ["podium", 1]],
-    [["boostTime", 9], ["drift", 5], ["win", 1]],
-    // Мировая серия
-    [["gates", 7], ["topSpeed", 126], ["podium", 1]],
-    [["jumps", 5], ["air", 3], ["clean", 1]],
-    [["drift", 5], ["gates", 8], ["clean", 1]],
-    [["boostTime", 9], ["jumps", 5], ["win", 1]],
-    [["gates", 8], ["drift", 6], ["win", 1]],
-    // Эгейское море
-    [["gates", 6], ["boostTime", 6], ["podium", 1]],
-    [["jumps", 4], ["air", 3], ["clean", 1]],
-    [["drift", 5], ["gates", 7], ["podium", 1]],
-    [["boostTime", 8], ["topSpeed", 119], ["clean", 1]],
-    [["jumps", 5], ["drift", 5], ["win", 1]],
-    // Фьорды
-    [["drift", 4], ["gates", 6], ["clean", 1]],
-    [["air", 3], ["jumps", 5], ["podium", 1]],
-    [["gates", 7], ["boostTime", 9], ["clean", 1]],
-    [["topSpeed", 123], ["drift", 5], ["podium", 1]],
-    [["gates", 8], ["jumps", 5], ["win", 1]],
-    // Карибы
-    [["jumps", 3], ["boostTime", 7], ["podium", 1]],
-    [["topSpeed", 118], ["gates", 7], ["clean", 1]],
-    [["drift", 5], ["air", 3], ["podium", 1]],
-    [["boostTime", 9], ["jumps", 5], ["clean", 1]],
-    [["air", 4], ["gates", 8], ["win", 1]],
-    // Альпийские озёра
-    [["gates", 6], ["topSpeed", 115], ["clean", 1]],
-    [["drift", 4], ["jumps", 4], ["podium", 1]],
-    [["air", 3], ["boostTime", 8], ["clean", 1]],
-    [["gates", 7], ["drift", 6], ["podium", 1]],
-    [["boostTime", 10], ["topSpeed", 124], ["win", 1]],
-    // Океания
-    [["jumps", 4], ["gates", 6], ["podium", 1]],
-    [["air", 3], ["topSpeed", 118], ["clean", 1]],
-    [["boostTime", 8], ["drift", 5], ["podium", 1]],
-    [["jumps", 5], ["gates", 8], ["clean", 1]],
-    [["drift", 6], ["air", 4], ["win", 1]],
-    // Япония
-    [["drift", 4], ["boostTime", 7], ["clean", 1]],
-    [["gates", 7], ["air", 3], ["podium", 1]],
-    [["topSpeed", 120], ["jumps", 5], ["clean", 1]],
-    [["gates", 8], ["boostTime", 9], ["podium", 1]],
-    [["drift", 6], ["topSpeed", 126], ["win", 1]],
-    // Красное море
-    [["topSpeed", 116], ["gates", 6], ["podium", 1]],
-    [["boostTime", 7], ["jumps", 4], ["clean", 1]],
-    [["gates", 7], ["topSpeed", 122], ["clean", 1]],
-    [["air", 4], ["drift", 5], ["podium", 1]],
-    [["jumps", 6], ["boostTime", 9], ["win", 1]],
-    // Патагония
-    [["air", 3], ["gates", 6], ["clean", 1]],
-    [["jumps", 4], ["drift", 5], ["podium", 1]],
-    [["boostTime", 8], ["gates", 7], ["clean", 1]],
-    [["drift", 6], ["jumps", 5], ["podium", 1]],
-    [["gates", 8], ["air", 4], ["win", 1]],
-    // Индийский океан
-    [["gates", 6], ["jumps", 4], ["clean", 1]],
-    [["topSpeed", 119], ["boostTime", 8], ["podium", 1]],
-    [["drift", 5], ["gates", 8], ["clean", 1]],
-    [["jumps", 5], ["air", 4], ["podium", 1]],
-    [["boostTime", 10], ["drift", 6], ["win", 1]],
-    // Кубок столиц
-    [["boostTime", 8], ["air", 3], ["podium", 1]],
-    [["jumps", 5], ["drift", 5], ["clean", 1]],
-    [["gates", 8], ["topSpeed", 124], ["podium", 1]],
-    [["air", 4], ["boostTime", 9], ["clean", 1]],
-    [["gates", 9], ["jumps", 6], ["win", 1]],
+  // Active stat and target, then the two retired stat keys accepted on load.
+  // Indices match the permanent track order used in profile medal IDs.
+  const objectives = [
+    // 1–10
+    ["podium", 1, "gates", "jumps"],
+    ["boostTime", 3, "topSpeed", "clean"],
+    ["jumps", 2, "drift", "gates"],
+    ["gates", 3, "air", "win"],
+    ["topSpeed", 115, "boostTime", "clean"],
+    ["jumps", 3, "gates", "podium"],
+    ["drift", 3, "air", "clean"],
+    ["win", 1, "gates", "boostTime"],
+    ["clean", 1, "air", "gates"],
+    ["topSpeed", 119, "jumps", "podium"],
+    // 11–20
+    ["boostTime", 5, "gates", "win"],
+    ["air", 1, "drift", "clean"],
+    ["win", 1, "topSpeed", "boostTime"],
+    ["gates", 4, "jumps", "clean"],
+    ["podium", 1, "drift", "boostTime"],
+    ["topSpeed", 120, "gates", "win"],
+    ["jumps", 3, "topSpeed", "clean"],
+    ["boostTime", 6, "gates", "podium"],
+    ["air", 2, "drift", "podium"],
+    ["drift", 3, "gates", "win"],
+    // 21–30
+    ["clean", 1, "boostTime", "topSpeed"],
+    ["jumps", 2, "gates", "podium"],
+    ["gates", 3, "drift", "clean"],
+    ["win", 1, "air", "boostTime"],
+    ["topSpeed", 120, "gates", "clean"],
+    ["drift", 4, "boostTime", "podium"],
+    ["air", 2, "jumps", "clean"],
+    ["gates", 3, "boostTime", "win"],
+    ["jumps", 3, "boostTime", "clean"],
+    ["podium", 1, "gates", "drift"],
+    // 31–40
+    ["air", 2, "gates", "podium"],
+    ["drift", 4, "jumps", "win"],
+    ["clean", 1, "boostTime", "topSpeed"],
+    ["jumps", 2, "drift", "podium"],
+    ["boostTime", 5, "air", "clean"],
+    ["win", 1, "drift", "gates"],
+    ["topSpeed", 120, "jumps", "clean"],
+    ["gates", 4, "boostTime", "podium"],
+    ["air", 2, "drift", "podium"],
+    ["jumps", 2, "boostTime", "win"],
+    // 41–50
+    ["clean", 1, "gates", "jumps"],
+    ["drift", 3, "boostTime", "podium"],
+    ["air", 2, "drift", "clean"],
+    ["gates", 4, "jumps", "podium"],
+    ["boostTime", 6, "drift", "win"],
+    ["podium", 1, "gates", "topSpeed"],
+    ["jumps", 2, "air", "clean"],
+    ["clean", 1, "drift", "gates"],
+    ["boostTime", 6, "jumps", "win"],
+    ["win", 1, "gates", "drift"],
+    // 51–60
+    ["gates", 4, "boostTime", "podium"],
+    ["jumps", 2, "air", "clean"],
+    ["drift", 3, "gates", "podium"],
+    ["topSpeed", 119, "boostTime", "clean"],
+    ["win", 1, "jumps", "drift"],
+    ["clean", 1, "drift", "gates"],
+    ["air", 2, "jumps", "podium"],
+    ["boostTime", 5, "gates", "clean"],
+    ["podium", 1, "topSpeed", "drift"],
+    ["gates", 3, "jumps", "win"],
+    // 61–70
+    ["jumps", 3, "boostTime", "podium"],
+    ["topSpeed", 118, "gates", "clean"],
+    ["drift", 4, "air", "podium"],
+    ["boostTime", 5, "jumps", "clean"],
+    ["win", 1, "air", "gates"],
+    ["gates", 3, "topSpeed", "clean"],
+    ["podium", 1, "drift", "jumps"],
+    ["clean", 1, "air", "boostTime"],
+    ["drift", 4, "gates", "podium"],
+    ["topSpeed", 120, "boostTime", "win"],
+    // 71–80
+    ["jumps", 2, "gates", "podium"],
+    ["air", 1, "topSpeed", "clean"],
+    ["boostTime", 6, "drift", "podium"],
+    ["gates", 4, "jumps", "clean"],
+    ["win", 1, "drift", "air"],
+    ["drift", 4, "boostTime", "clean"],
+    ["podium", 1, "gates", "air"],
+    ["jumps", 2, "topSpeed", "clean"],
+    ["gates", 4, "boostTime", "podium"],
+    ["topSpeed", 120, "drift", "win"],
+    // 81–90
+    ["podium", 1, "topSpeed", "gates"],
+    ["boostTime", 5, "jumps", "clean"],
+    ["clean", 1, "gates", "topSpeed"],
+    ["drift", 3, "air", "podium"],
+    ["win", 1, "jumps", "boostTime"],
+    ["air", 2, "gates", "clean"],
+    ["jumps", 3, "drift", "podium"],
+    ["gates", 3, "boostTime", "clean"],
+    ["drift", 3, "jumps", "podium"],
+    ["win", 1, "gates", "air"],
+    // 91–100
+    ["clean", 1, "gates", "jumps"],
+    ["topSpeed", 119, "boostTime", "podium"],
+    ["gates", 4, "drift", "clean"],
+    ["air", 1, "jumps", "podium"],
+    ["boostTime", 5, "drift", "win"],
+    ["podium", 1, "boostTime", "air"],
+    ["drift", 4, "jumps", "clean"],
+    ["topSpeed", 120, "gates", "podium"],
+    ["clean", 1, "air", "boostTime"],
+    ["win", 1, "gates", "jumps"],
   ];
-  const goals = sets.map((list, index) =>
-    list.map(([key, target], slot) => {
-      const [label, unit] = labels[key];
-      return {
-        key,
-        target,
-        label,
-        unit,
-        id: index + "." + key,
-        reward: [420, 650, 930][slot],
-        title: ["win", "podium", "clean"].includes(key) ? label : label + " · " + target + unit,
-      };
-    }),
-  );
-  const all = goals.flat();
+  const aliases = new Map();
+  const all = objectives.map(([key, target, ...retired], index) => {
+    const id = index + "." + key;
+    for (const stat of [key, ...retired]) aliases.set(index + "." + stat, id);
+    const [label, unit] = labels[key];
+    return {
+      key, target, label, unit, id, reward: 2000,
+      title: ["win", "podium", "clean"].includes(key) ? label : label + " · " + target + unit,
+    };
+  });
+  const goals = all.map(goal => [goal]);
   function clean(values) {
-    const ids = new Set(Array.isArray(values) ? values : []);
-    return all.map((g) => g.id).filter((key) => ids.has(key));
+    // Honour any former completion on the track, without crediting it again.
+    const claimed = new Set((Array.isArray(values) ? values : []).map(id => aliases.get(id)));
+    return all.map(g => g.id).filter(id => claimed.has(id));
   }
   function earned(index, stats, place, claimed) {
     const values = { ...stats, podium: Number(place <= 3), win: Number(place === 1) };

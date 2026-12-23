@@ -82,6 +82,7 @@
       f.rod([x, y, 0], [x, y + 1.6, 0], 0.41, 0.2, c, M.leaf, 5, true);
     });
   }
+  kit.botany = { grove, crag, bloom, tree, ledge, cascade, reeds };
   kit.reserves = {
     karst(m, s, q) {
       grove(m, q, 8, (f) => {

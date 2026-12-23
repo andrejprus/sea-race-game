@@ -580,10 +580,11 @@
     },
   };
 
+  SeaRace.sceneryKit.fittings = { pole, arms, crystal, wheel, cage, lantern, barriers };
   SeaRace.hazardMeshes.barrier = (track = {}) => {
     const { sites } = SeaRace.places;
     const style = sites[track.id] ?? sites.karst;
-    const id = style.barrier ?? (barriers[track.id] ? track.id : "karst");
+    const id = barriers[track.id] ? track.id : "karst";
     const { radius, top } = track.id ? style : SeaRace.impacts.shapes.barrier;
     const batch = new Batch(),
       m = new Model(batch);

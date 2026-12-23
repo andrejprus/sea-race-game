@@ -183,12 +183,18 @@
     m.quad([l, y, z], [r, y, z], [r, y + h, z], [l, y + h, z], color, material);
   }
 
-  function windowGlass(m, s, q, x, y, z, w, h) {
+  function windowGlass(m, s, q, x, y, z, w, h, street = true) {
     const lit = q() < (s.night ? 0.58 : s.north ? 0.28 : 0.119);
     const glass = lit ? mix(0xff9543, 0xffedaf, q()) : mix(0x123e54, 0x37758b, q());
-    pane(m, x, y, z, w, h, glass, lit ? M.light : M.glass);
+    // Keep the blind on the street face. On the other three walls, put
+    // its shadow and a strip of sky directly in the glass vertices.
+    const left = x - w / 2, right = x + w / 2;
+    const top = lit ? tint(glass, 0.81) : mix(glass, 0xa2d7ee, street ? 0.29 : 0.18);
+    m.quad([left,y,z,glass], [right,y,z,glass], [right,y+h,z,top], [left,y+h,z,top],
+      null, lit ? M.light : M.glass);
     if (w>1.8) pane(m,x,y+h*.76,z+.017,w,.054,iron,M.metal);
     if (w>1.8) pane(m,x,y-.054,z+.021,w+.13,.083,cream,M.paint);
+    if (!street) return;
     // Short, independently lowered sun blinds. Derive their lengths from
     // the bay location so a lighting change never moves a window.
     const blind = .09 + .078*Math.cos(x*16+y+m.x);
@@ -295,7 +301,7 @@
           const opening = shop && !i && !j;
           const size = opening ? width * 1.56 : width;
           pane(f, x, y - 0.152, z, size + 0.247, 1.711, cream, M.paint);
-          windowGlass(f, s, q, x, y, z + 0.024, size, 1.427);
+          windowGlass(f, s, q, x, y, z + 0.024, size, 1.427, i === 0);
           if (i) continue;
           if (s.north || j) pane(f, x, y, z + 0.05, 0.077, 1.459, cream, M.paint);
           if (!opening)

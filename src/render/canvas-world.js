@@ -10,7 +10,9 @@ SeaRace.CanvasWorld = (() => {
     constructor() {
       this.target = new Raster();
       this.water = new SeaRace.CanvasSea();
-      this.mirror = new Raster();
+      // The near-water reflection fades out at 65 m. Include a strip of
+      // coastline behind it, without rasterizing the entire island twice.
+      this.mirror = new Raster(84);
       this.mirrorVP = new Float32Array(16);
     }
 
@@ -74,10 +76,10 @@ SeaRace.CanvasWorld = (() => {
       for (const site of this.scene.sites) {
         const m=site.matrix?.(frame.t, frame.water) || identity;
         target.draw(site,m);
-        // Keep the existing skyline approximation for the static coast.
-        // Nearby ships, markers and piers use a depth-tested reflected view.
-        if (site.matrix && Math.abs(m[13]-base)<6 &&
-            (m[12]-cam.eye[0])**2+(m[14]-cam.eye[2])**2 < 84**2) mirror.draw(site,m);
+        // The gantry can hide the shore in the direct view, but not in
+        // its reflection. Test the coast and floating objects together.
+        if (!site.matrix || (Math.abs(m[13]-base)<6 &&
+            (m[12]-cam.eye[0])**2+(m[14]-cam.eye[2])**2 < 84**2)) mirror.draw(site,m);
       }
     }
 

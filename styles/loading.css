@@ -1,0 +1,196 @@
+/* The preloaded menu cover is also the first frame of the intro. */
+#loading {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: 100;
+  display: grid;
+  place-content: end center;
+  padding-bottom: 16vh;
+  background: radial-gradient(ellipse at 75% 30%, #16517b, #041b36 65%, #020d20);
+  color: #fff;
+  font: 600 clamp(14px, 1.6vw, 23px)/1.3 var(--body);
+}
+#loading * { pointer-events: none; }
+#loading::before,
+.load-sea {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: max(100vw, 177.69vh);
+  aspect-ratio: 1672 / 941;
+  z-index: -3;
+}
+#loading::before {
+  content: "";
+  background: url("../assets/art/rider.webp") center / cover no-repeat;
+}
+.load-sea {
+  z-index: -2;
+  overflow: hidden;
+}
+.load-sea canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* Two moving crests use the open water and whitewater at the corners
+   of this same photo. Soft masks keep the hull and rider stationary. */
+.load-swell {
+  position: absolute;
+  left: -6%;
+  bottom: -3%;
+  width: 34%;
+  height: 34%;
+  background: url("../assets/art/rider.webp") left bottom / 372% auto no-repeat;
+  mask-image: radial-gradient(ellipse at 44% 63%, #000 12%, transparent 68%);
+  animation: load-roll 3.4s linear -1s infinite;
+}
+.load-break {
+  left: auto;
+  right: -5%;
+  bottom: -1%;
+  width: 49%;
+  height: 31%;
+  background-position: right bottom;
+  background-size: 246% auto;
+  mask-image: radial-gradient(ellipse at 66% 80%, #000 9%, transparent 60%);
+  animation-duration: 2.1s;
+  animation-delay: -.8s;
+}
+@keyframes load-roll {
+  0% { transform: translate(-12%, 9%) rotate(-2deg); opacity: 0; }
+  33% { opacity: 1; }
+  53% { transform: translate(2%, -3%) rotate(1deg); }
+  68% { opacity: 1; }
+  100% { transform: translate(15%, 6%) rotate(3deg); opacity: 0; }
+}
+#loading::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(0deg, #010e21ed, transparent 22%),
+    radial-gradient(ellipse 32% 15% at 33% 68%, #03142b80, transparent),
+    linear-gradient(90deg, #01152ba6, #02122a70 32%, transparent 65%);
+}
+.load-status {
+  position: absolute;
+  left: max(6.6vw, calc(env(safe-area-inset-left) + 12px));
+  top: 46%;
+  transform: translateY(-50%);
+  width: min(36vw, 67vh, 700px);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: clamp(6px, 1.4vh, 16px) .5em;
+  text-shadow: 0 2px 6px #00112f;
+}
+.load-status::before {
+  content: "";
+  grid-column: 1 / -1;
+  width: 113%;
+  margin: 0 0 6% -7%;
+  aspect-ratio: 681 / 329;
+  background: url("../assets/wordmark.svg") center / contain no-repeat;
+  filter: drop-shadow(0 3px 1px #031531bd) drop-shadow(0 10px 19px #00102c99);
+}
+.load-percent {
+  font: 400 clamp(24px, 3.5vw, 58px)/1 var(--display);
+  transform: skewX(-10deg);
+  letter-spacing: -.035em;
+}
+.load-percent small {
+  color: #ffad43;
+  margin-left: .1em;
+  font-size: .68em;
+}
+.load-track {
+  grid-column: 1 / -1;
+  background: #193550;
+  height: clamp(7px, 1.2vh, 13px);
+  transform: skewX(-24deg);
+  box-shadow: inset 0 0 0 1px #92d3ff40, 0 2px 9px #00152e;
+}
+.load-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 2px), #061932 0 5%);
+}
+.load-fill {
+  display: block;
+  overflow: hidden;
+  height: 100%;
+  background: linear-gradient(90deg, #ff5313, #ffa023 80%, #ffdb6c);
+  box-shadow: inset -4px 0 #fff6cf, 0 0 13px #ff8e2844;
+  transition: width 120ms linear;
+}
+.load-fill::before {
+  content: "";
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, transparent 36%, #fff8ccbc, transparent 64%);
+  animation: wake-sweep 1.45s ease-in-out infinite;
+}
+@keyframes wake-sweep {
+  from { transform: translateX(-75%); }
+  to { transform: translateX(75%); }
+}
+#loading[inert] .load-fill { transition: none; }
+.load-version {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(4%, calc(env(safe-area-inset-bottom) + 8px));
+  color: #d3ecff;
+  font-size: clamp(12px, 1.8vmin, 18px);
+  letter-spacing: .12em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 6px #00112f;
+}
+@media (min-aspect-ratio: 19/10) {
+  #loading::before, .load-sea {
+    width: 100%;
+    top: 6%;
+    transform: translateY(-6%);
+  }
+}
+@media (max-aspect-ratio: 6/5) {
+  #loading::before, .load-sea {
+    width: min(230vw, 122vh);
+    mask-image: linear-gradient(black 74%, transparent 100%);
+  }
+  #loading::after {
+    background: linear-gradient(0deg, #020f24 0%, #041a33 31%, #03172aa6 41%, transparent 58%);
+  }
+  .load-status {
+    width: min(79vw, 54vh);
+    top: auto;
+    bottom: max(15%, calc(env(safe-area-inset-bottom) + 9%));
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: clamp(14px, min(2.2vh, 4.2vw), 20px);
+  }
+  .load-status::before {
+    width: min(110%, 48vh);
+    justify-self: center;
+    margin: 0 0 4%;
+  }
+  .load-percent { font-size: clamp(28px, min(4.8vh, 9vw), 46px); }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 6/5) {
+  .load-status {
+    width: min(41vw, 71vh);
+    font-size: clamp(11px, 2.25vw, 15px);
+  }
+  .load-percent { font-size: clamp(20px, 3.8vw, 31px); }
+  .load-version { bottom: max(2%, env(safe-area-inset-bottom)); }
+}
+#loading[data-reduced] *,
+#loading[data-reduced] *::before {
+  animation: none;
+  transition: none;
+}
