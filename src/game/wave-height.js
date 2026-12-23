@@ -145,14 +145,30 @@ SeaRace.waveHeight = (() => {
   function course(track,c,list) {
     const profiles=c.water_zone_height_profile;
     const high=[];
-    function add(id,d,suffix="") {
-      const p=profiles[id], at=track.path(d);
-      if(p.mean>1){
+    // Both sides of a ramp have fixed positions. Reserve their high waves
+    // first so optional swells cannot displace an authored approach or landing.
+    const ramps=[];
+    function reserve(id,d,index) {
+      const at=track.path(d);
+      if(profiles[id].mean>1)high.push(at);
+      ramps.push({id,at,index});
+    }
+    for(const ramp of track.ramps||[])if(ramp){
+      reserve("approach",ramp.distance-13,ramp.index);
+      reserve("landing",ramp.distance+22,ramp.index);
+    }
+    function place(id,at,suffix="") {
+      const p=profiles[id];
+      list.push({...p,kind:id,id:id==="start"?"mooring-0":id+suffix,x:at.x,z:at.z,angle:at.yaw,direction:at.yaw+p.heading,
+        heightZone:true,halfLength:p.radius,halfWidth:Math.min(track.waterWidth,p.radius*.82)});
+    }
+    function add(id,d) {
+      const at=track.path(d);
+      if(profiles[id].mean>1){
         if(high.length>=c.maximum_high_wave_zones||high.some(q=>Math.hypot(at.x-q.x,at.z-q.z)<c.wave_minimum_spacing))return;
         high.push(at);
       }
-      list.push({...p,kind:id,id:id==="start"?"mooring-0":id+suffix,x:at.x,z:at.z,angle:at.yaw,direction:at.yaw+p.heading,
-        heightZone:true,halfLength:p.radius,halfWidth:Math.min(track.waterWidth,p.radius*.82)});
+      place(id,at);
     }
     add("start",-8); add("straight",85);
     const storm=track.weather==="storm"||track.weather==="wind";
@@ -166,10 +182,8 @@ SeaRace.waveHeight = (() => {
     add("open",.36*track.length);add("jump",.52*track.length);
     add("churn",.64*track.length);
     if(storm)add("storm",.85*track.length);
-    for(const p of track.ramps||[])if(p) {
-      add("approach",p.distance-13,"-"+p.index);
-      add("landing",p.distance+22,"-"+p.index);
-    }
+    // Preserve the original zone ordering and hence the per-zone seed.
+    for(const ramp of ramps)place(ramp.id,ramp.at,"-"+ramp.index);
   }
   return {defaults,settings,band,spectrum,course};
 })();

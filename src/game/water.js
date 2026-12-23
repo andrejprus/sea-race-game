@@ -124,7 +124,12 @@
     let h=0,dx=0,dz=0,rate=0,vx=0,vz=0,phase=0,amplitude=0;
     const point=s.solution;
     let main=null;
-    if(s.gerstner) invert(list,x,z,t,point);
+    if(s.gerstner) {
+      invert(list,x,z,t,point);
+      // The forward map already differentiates q A(t) cos(theta) for
+      // every Gerstner component, including the envelope's contribution.
+      vx=point.tx; vz=point.tz;
+    }
     for(let i=0;i<list.length;i++){
       const w=list[i];
       if(!w.sampleA&&!w.sampleRate) continue;
@@ -164,11 +169,12 @@
         gx=derivative*(point.a*w.kx+point.b*w.kz);
         gz=derivative*(point.b*w.kx+point.d*w.kz);
         rate-=gx*point.tx+gz*point.tz;
+      } else {
+        // Linear orbital velocity with finite-depth coth(kd) correction.
+        const speed=a*sin*w.orbital;
+        vx+=w.fx*speed; vz+=w.fz*speed;
       }
       dx+=gx; dz+=gz;
-      // Surface orbital velocity, with finite-depth coth(kd) correction.
-      const speed=a*sin*(w.q?w.q*w.angular_frequency:w.orbital);
-      vx+=w.fx*speed; vz+=w.fz*speed;
     }
     out.kx=main?.kx||0; out.kz=main?.kz||0; out.intrinsicOmega=main?.angular_frequency||0;
     out.omega=out.intrinsicOmega+cx*out.kx+cz*out.kz;

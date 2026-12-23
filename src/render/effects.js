@@ -4,6 +4,7 @@ SeaRace.Effects = (() => {
   const { random, clamp, TAU } = SeaRace.math;
   const mix = (a, b, t) => a + (b - a) * t;
   const smooth = (x) => x * x * (3 - 2 * x);
+  const maxDrops = 46, sprayLimit = 18;
   class Effects {
     constructor(canvas) {
       this.canvas = canvas;
@@ -21,8 +22,13 @@ SeaRace.Effects = (() => {
         radius: r(),
       }));
       this.drops = [];
-      this.pool = Array.from({ length: 46 }, () => ({}));
-      this.nextSpray = 0;
+      this.pool = Array.from({ length: maxDrops }, () => ({}));
+      this.resetSpray();
+    }
+    resetSpray() {
+      this.nextSpray = this.nextFan = 0;
+      this.turnSide = 0;
+      this.braking = false;
     }
     clear() {
       this.hullSplash.reset();
@@ -31,7 +37,7 @@ SeaRace.Effects = (() => {
     clearLens() {
       this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
       while (this.drops.length) this.pool.push(this.drops.pop());
-      this.nextSpray = 0;
+      this.resetSpray();
       this.active = false;
     }
     spray(s, impact) {
@@ -40,19 +46,38 @@ SeaRace.Effects = (() => {
       const gain = s.race?.water?.config.wave_spray_intensity ?? 1;
       this.addDrops(s.clock, Math.sqrt(impact) * gain, (m?.starboardWet || 0) - (m?.portWet || 0));
     }
-    addDrops(time, impact, side = 0, mist = false) {
+    releaseDrop(i) {
+      this.pool.push(this.drops[i]);
+      this.drops[i] = this.drops[this.drops.length - 1];
+      this.drops.pop();
+    }
+    addDrops(time, impact, side = 0, source = "impact") {
+      if (!(impact > 0)) return;
       const r = this.rnd;
-      // Keep space for a landing even during a long powerslide.
-      const count = Math.min(Math.ceil(46 * impact), mist ? 18 - this.drops.length : this.pool.length);
+      const mist = source === "mist", turn = source === "turn", brake = source === "brake";
+      const wanted = Math.ceil(maxDrops * impact);
+      // Continuous spray leaves room for a landing. A new fan or impact
+      // can displace fine beads, without wiping out running drops.
+      const limit = source === "impact" ? maxDrops : Math.max(sprayLimit, this.drops.length);
+      const reserve = mist ? 0 : Math.min(wanted, 8);
+      for (let i = this.drops.length - 1; i >= 0 && limit - this.drops.length < reserve; i--) {
+        const d = this.drops[i];
+        if (d.r < .01 && time - d.t > .08) this.releaseDrop(i);
+      }
+      const count = Math.min(wanted, limit - this.drops.length);
+      if (!count) return;
+      const group = brake ? Math.ceil(count / 2) : 4;
       let x, y, direction;
       for (let i = 0; i < count; i++) {
         // A splash breaks into a heavy bead and a fan of finer droplets.
-        const head = i % 4 === 0;
+        const head = i % group === 0;
         if (head) {
-          if (i === 4 && Math.abs(side) < .3) direction = -direction;
+          if (turn) direction = side;
+          else if (brake) direction = i ? 1 : -1;
+          else if (i === 4 && Math.abs(side) < .3) direction = -direction;
           else direction = r() < .5 - .36 * side ? -1 : 1;
-          // A fan crosses the sightline as well as both sides of the lens.
-          const center = mist ? r() < .4 : i % 12 === 8 || (count < 9 && i === 0);
+          // Keep the new lateral fans clear of the rider and the racing line.
+          const center = mist ? r() < .4 : !turn && !brake && (i % 12 === 8 || (count < 9 && i === 0));
           x = .5 + direction * (center ? r() * .145 : .15 + r() * .28);
           y = center ? .31 + r() * .23 : .16 + r() * .5;
         }
@@ -70,6 +95,45 @@ SeaRace.Effects = (() => {
         this.drops.push(d);
       }
     }
+    contactSpray(b, frame) {
+      const m = b?.body, t = frame.t;
+      if (!m || frame.reduceMotion || frame.previewCamera || frame.countdown > 0 ||
+          b.fallen || b.jump || b.onRamp || b.deck || !(m.depth > .03)) {
+        this.turnSide = 0;
+        this.braking = false;
+        return;
+      }
+      const gain = frame.water?.config?.wave_spray_intensity ?? 1;
+      const speed = b.flowSpeed ?? b.speed;
+      const spray = clamp((speed - 6) / 21);
+      // Match the wake's signed slide and yaw contribution, including
+      // countersteering. The brake bucket throws water to both sides.
+      const turn = clamp((b.yawRate || 0) * speed / 32, -1, 1);
+      const slide = clamp((b.slip || 0) / 10, -1, 1) + .32 * turn;
+      const flow = clamp((speed - 4) / 8);
+      const corner = flow * (b.cornerSpray || 0);
+      const brake = flow * clamp((b.brakeSpray || 0) + .2 * (b.brakeBow || 0));
+      // Trigger on entry, then wait for the load to ease or change sides.
+      if (corner < .14 || Math.abs(slide) < .1) this.turnSide = 0;
+      if (brake < .18) this.braking = false;
+      if (t >= this.nextFan && brake > .4 && !this.braking) {
+        this.braking = true;
+        this.addDrops(t, gain * (.12 + .1 * brake), 0, "brake");
+        this.nextFan = this.nextSpray = t + .45;
+      } else if (t >= this.nextFan && !this.braking && corner > .3 && Math.abs(slide) > .25 &&
+                 this.turnSide !== Math.sign(slide)) {
+        this.turnSide = Math.sign(slide);
+        this.addDrops(t, gain * (.09 + .08 * corner), this.turnSide, "turn");
+        this.nextFan = this.nextSpray = t + .35;
+      } else if (t >= this.nextSpray) {
+        const dip = clamp((m.noseWet || 0) - (m.sternWet || 0));
+        if (spray > .12 || dip > .38) {
+          const side = (m.starboardWet || 0) - (m.portWet || 0);
+          this.addDrops(t, gain * (spray * (.07 + .1 * (b.drift || 0)) + .14 * dip), side, "mist");
+          this.nextSpray = t + .78 - .38 * Math.max(spray, dip);
+        }
+      }
+    }
     drawDrops(ctx, t, W, H) {
       const size = clamp(Math.min(H, W), 390, 1100);
       const compact = H < 520 && W > H;
@@ -77,9 +141,7 @@ SeaRace.Effects = (() => {
         const d = this.drops[i],
           age = t - d.t;
         if (age >= d.life || age < -.09) {
-          this.pool.push(d);
-          this.drops[i] = this.drops[this.drops.length - 1];
-          this.drops.pop();
+          this.releaseDrop(i);
           continue;
         }
         // Evaluate from race time so pauses and changes in FPS cannot move the film.
@@ -114,27 +176,10 @@ SeaRace.Effects = (() => {
       const blur = scene && motion ? fast * (frame.motionBlur || 0) : 0;
       const burst = this.hullSplash.sample(b, frame);
       if (burst > 0) {
-        // A hard landing can fill the lens before the bow rises. Replace
-        // only a few fine beads, keeping the large running drops intact.
-        for (let i = this.drops.length - 1; i >= 0 && this.pool.length < 8; i--) {
-          if (this.drops[i].r >= .01) continue;
-          this.pool.push(this.drops[i]);
-          this.drops[i] = this.drops[this.drops.length - 1];
-          this.drops.pop();
-        }
         this.addDrops(t - .05, burst, this.hullSplash.side);
+        this.nextFan = t + .18;
         this.nextSpray = t + .65;
-      } else if (motion && b && !b.jump && !b.deck && b.body?.depth > .03 && t >= this.nextSpray) {
-        const m = b.body;
-        const dip = clamp((m.noseWet || 0) - (m.sternWet || 0));
-        const side = (m.starboardWet || 0) - (m.portWet || 0);
-        const spray = clamp(((b.flowSpeed ?? b.speed) - 6) / 21);
-        if (spray > .12 || dip > .38) {
-          const gain = frame.water?.config.wave_spray_intensity ?? 1;
-          this.addDrops(t, gain * (spray * (.07 + .1 * (b.drift || 0)) + .14 * dip), side, true);
-          this.nextSpray = t + .78 - .38 * Math.max(spray, dip);
-        }
-      }
+      } else this.contactSpray(b, frame);
       if (
         frame.mode === "garage" ||
         !motion ||

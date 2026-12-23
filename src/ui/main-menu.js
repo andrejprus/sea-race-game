@@ -21,10 +21,13 @@ SeaRace.MainMenu = class MainMenu {
 
   constructor(home, panel) {
     this.home = home;
-    for (const surface of home.querySelectorAll(".mode-surface")) {
+    for (const button of home.querySelectorAll(".modes button")) {
+      const surface = document.createElement("span");
+      surface.className = "mode-surface";
       const arrow = document.createElement("span");
       arrow.dataset.icon = "next";
-      surface.append(arrow);
+      surface.append(...button.children, arrow);
+      button.replaceChildren(surface);
     }
     home.querySelector("#gameVersion").textContent = SeaRace.version;
     this.panel = panel;

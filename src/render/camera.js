@@ -11,6 +11,26 @@ SeaRace.Camera = (() => {
     return frame.water?.height?.(x, z, frame.t) ?? height(x, z, frame.t, frame.water ?? frame.weather.wave);
   }
 
+  // Establish the venue while the race clock is stopped. Keep the crest
+  // beside the countdown digits and finish the move before the last second.
+  // The chase springs continue to settle independently behind the shot.
+  function showStart(frame, eye, aim, lens) {
+    const start = frame.track.path(0);
+    const halfWidth = Math.tan(lens / 2) * frame.aspect;
+    const distance = clamp((frame.track.width + 6) / (.68 * halfWidth), 28, 42);
+    const offset = Math.min(10, .29 * halfWidth * distance);
+    const x = start.x + start.rx * offset, z = start.z + start.rz * offset;
+    const u = clamp((frame.countdown - 1) / 1.82);
+    const blend = u * u * u * (10 + u * (6 * u - 15));
+    const height = 6.8 + distance * Math.tan(minPitch);
+    eye[0] = mix(eye[0], x - start.fx * distance, blend);
+    eye[1] = mix(eye[1], height, blend);
+    eye[2] = mix(eye[2], z - start.fz * distance, blend);
+    aim[0] = mix(aim[0], x, blend);
+    aim[1] = mix(aim[1], 6.8, blend);
+    aim[2] = mix(aim[2], z, blend);
+  }
+
   class Camera {
     constructor() {
       this.reset();
@@ -213,7 +233,7 @@ SeaRace.Camera = (() => {
       eye[2] -= retreat * fz;
 
       const rawHeight = eye[1];
-      const level = waterLevel(frame, eye[0], eye[2]);
+      let level = waterLevel(frame, eye[0], eye[2]);
       // Short crests can pass between the eye and the middle of the boom.
       // Check the actual sight line after the bank and recoil corrections.
       let crest = level;
@@ -261,6 +281,11 @@ SeaRace.Camera = (() => {
         this.chasePitch = Math.max(minPitch, clamp(this.chasePitch, low, high));
       }
       aim[1] = eye[1] - span * Math.tan(this.chasePitch);
+      if (mode === "race" && view === 0 && !reduceMotion && frame.countdown > 1 &&
+          !frame.replayWake && SeaRace.coasts?.styles[frame.track.id]) {
+        showStart(frame, eye, aim, lens);
+        level = waterLevel(frame, eye[0], eye[2]);
+      }
       return { eye, aim, roll: chase.roll, fov: lens,
         waterGap: eye[1] - level, underwater: false, surfaced: false };
     }

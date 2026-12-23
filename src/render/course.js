@@ -188,7 +188,7 @@ SeaRace.course = (() => {
     return [0.5 + 0.5 * Math.sin(4.2 * time), Math.cos(3 * time), Math.sin(3 * time)];
   }
 
-  function gantry(width) {
+  function gantry(width, track) {
     const m = new Builder();
     for (const s of [-1, 1]) {
       const x = width * s;
@@ -230,7 +230,8 @@ SeaRace.course = (() => {
       }
     }
     m.box(0, 8.22, 0, width * 0.49, 1.33, 1.68, dark);
-    return m.finish();
+    const base = m.finish();
+    return track && SeaRace.coasts ? SeaRace.coasts.gate(track, base, width) : base;
   }
 
   function lamp() {

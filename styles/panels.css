@@ -500,12 +500,16 @@ input[type="checkbox"].switch:checked {
   font-weight: 600;
   font-size: 14px;
 }
+.fullscreen-panel .help .sheet-main {
+  padding-top: 0;
+}
 .help-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space);
   max-width: 1560px;
   margin-inline: auto;
+  padding-top: var(--space);
   overflow-wrap: anywhere;
 }
 .help-tips h3 {

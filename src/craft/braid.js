@@ -323,6 +323,8 @@
     reset() {
       this.active = false;
       this.remainder = 0;
+      this.water = null;
+      this.settle = 0;
       this.position.fill(0);
       this.velocity.fill(0);
       this.predicted.fill(0);
@@ -341,6 +343,17 @@
       const { from, to, input } = this;
       const clock = finite(time);
       read(to, racer, poses, weather);
+      // Reuse the local wave plane at the neck. The chain is in world
+      // axes relative to its moving pin, not relative to the empty craft.
+      const doll = racer.fallen && racer.jointPose ? racer.body?.separated?.doll : null;
+      const neck = doll?.n[5];
+      this.water = neck?.water;
+      this.settle = this.water ? smooth((finite(doll.swimTime) - 0.12) / 0.35) : 0;
+      if (this.water) {
+        const w = this.water;
+        this.level = w.height - racer.fallY + finite(w.dx) * (racer.fallX - neck.x) +
+          finite(w.dz) * (racer.fallZ - neck.z);
+      }
       if (!this.active) {
         input.set(to);
         this.integrate(clock, true);
@@ -363,6 +376,12 @@
     sample(poses, time, state) {
       this.deform(poses[3], finite(time), state);
       return this.mesh;
+    }
+
+    depthAt(k) {
+      const { water, position: p, pin } = this;
+      return this.level - pin[1] - p[k + 1] +
+        finite(water.dx) * (pin[0] + p[k]) + finite(water.dz) * (pin[2] + p[k + 2]);
     }
 
     // Linearizing all distance constraints yields a symmetric tridiagonal
@@ -456,6 +475,7 @@
       for (let j = 0; j < 3; j++) q[3 + j] = m[j] * sx + m[3 + j] * sy + m[6 + j] * sz;
 
       const tow = 1.07 + 3.1 * turbo;
+      const water = this.water;
       for (let i = 2; i <= links; i++) {
         const k = i * 3,
           t = i / links;
@@ -490,6 +510,21 @@
         q[k] = p[k] + h * (v[k] * dragLoss + h * fx);
         q[k + 1] = p[k + 1] + h * (v[k + 1] * dragLoss + h * fy);
         q[k + 2] = p[k + 2] + h * (v[k + 2] * dragLoss + h * fz);
+        if (water) {
+          const wet = smooth((this.depthAt(k) + 0.035) / 0.07);
+          if (wet) {
+            // Implicit drag at the local water velocity keeps a submerged
+            // lock from whipping out of the water as the helmet rises.
+            const damp = wet * h * (24 + 14 * t);
+            const currentX = finite(water.vx) - drive[0];
+            const currentY = finite(water.rate) - drive[1];
+            const currentZ = finite(water.vz) - drive[2];
+            q[k] += (damp * (p[k] + h * currentX - q[k]) - h * h * wet * drag * ux) / (1 + damp);
+            q[k + 1] += (damp * (p[k + 1] + h * currentY - q[k + 1]) -
+              h * h * wet * (drag * uy + 0.93 * gravity)) / (1 + damp);
+            q[k + 2] += (damp * (p[k + 2] + h * currentZ - q[k + 2]) - h * h * wet * drag * uz) / (1 + damp);
+          }
+        }
         if (i < links) {
           // Bending resistance and local friction reduce high-frequency
           // ripples. The loose hair beyond the tie has lower stiffness.
@@ -515,6 +550,10 @@
       const tuck = b[12],
         aft = b[11],
         rear = sqrt(Math.max(0.01, 1 - aft * aft));
+      // When the torso rolls upright, its rearward axis may still point
+      // skyward. Let the emerging wet length sag toward the waterline.
+      const settle = this.settle * smooth(m[4] / 0.5);
+      const slope = settle ? atan2(m[7], m[4]) - 0.28 : 0;
       for (let i = 1; i <= links; i++) {
         const k = 3 * i;
         // Resolve predicted tangents in the hull frame. Bound local bend
@@ -527,6 +566,10 @@
         const dz = m[6] * x + m[7] * y + m[8] * z;
         let a0 = atan2(dx, sqrt(dy * dy + dz * dz));
         let b0 = atan2(dy, Math.max(0.0001, -dz));
+        if (settle && i > 2 && b0 > slope) {
+          const air = smooth((0.03 - this.depthAt(k)) / 0.14);
+          b0 -= (b0 - slope) * settle * air * smooth((i - 2) / 4) * 0.14;
+        }
         if (!initial && i > 1) {
           const da = a0 - state[2 * i - 2],
             db = b0 - state[2 * i - 1];

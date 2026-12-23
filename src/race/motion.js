@@ -243,7 +243,7 @@ SeaRace.motion = (() => {
     const cfg = b.water?.config || SeaRace.water.defaults;
     const timed = b.water?.debug, start = timed ? performance.now() : 0;
     B.axes(b);
-    const h=m.immersionConfig;
+    const h=m.immersionConfig, tables=H.curves(h);
     m.dynamicPressure=m.planingArea=m.planingLift=m.wettedArea=m.projectedArea=0;
     m.impactMs=m.planingMs=0;
     m.dissipation=m.dragDissipation||0;
@@ -262,7 +262,7 @@ SeaRace.motion = (() => {
       const x=q.x, z=q.z;
       const prior=q.depth;
       m.minimumGap = Math.min(m.minimumGap,q.world.y-w.height);
-      const y=H.section(q,m), depth=q.depth, dv=q.volume;
+      const y=H.section(q,m,tables), depth=q.depth, dv=q.volume;
       if (depth>0) m.wetPoints++;
       const dx=x-c.x, dy=y-c.y, dz=z-c.z;
       const rx=dy*R[7]-dz*R[4], ry=dz*R[1]-dx*R[7], rz=dx*R[4]-dy*R[1];
@@ -271,7 +271,7 @@ SeaRace.motion = (() => {
       m.projectedArea+=q.projectedArea;
       m.buoyancy+=q.buoyancy;
       const liftStart=timed?performance.now():0;
-      H.lift(b,m,q,s,co);
+      H.lift(b,m,q,s,co,tables);
       const impactStart=timed?performance.now():0;
       const slam=H.impact(b,m,q,prior,closing,dt,cfg);
       if(timed){

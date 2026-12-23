@@ -37,7 +37,7 @@ SeaRace.engineState = (() => {
     // Keep an existing press across a wave. A new press needs the full
     // starting reserve, and the valve reopens only after the pump refills.
     const held = enabled && e.boostRequest && b.boost > 0;
-    const ready = feed > (b.boosting ? cutFeed : restartFeed);
+    const ready = b.boosting ? feed > cutFeed : feed >= restartFeed;
     b.boosting = held && ready && (e.boostArmed || b.boost > .22);
     e.boostArmed = held && (e.boostArmed || b.boosting);
 
@@ -46,8 +46,11 @@ SeaRace.engineState = (() => {
     let dose = 0;
     if (b.boosting) {
       const cost = dt / config.boost_duration;
-      dose = Math.min(limit, b.boost / cost);
-      b.boost = Math.max(0, b.boost - limit * cost);
+      const used = Math.min(b.boost, limit * cost);
+      dose = used / cost;
+      b.boost -= used;
+      // Round-off at the end of an exact-duration burst is not another pulse.
+      if (b.boost < 1e-12) b.boost = 0;
     } else {
       b.boost = clamp(b.boost + (arcade.boostRefill + arcade.driftRefill * b.drift) * dt);
     }

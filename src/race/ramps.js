@@ -245,6 +245,10 @@ SeaRace.ramps = (() => {
           b.z=p.z+along*p.fz+cross*p.rz;
           b.hullY=b.startY+hi*(endY-b.startY);
         }
+        // A grazing entry may exit at the side before the first deck step.
+        // Use the swept contact height or the end of the pending heave,
+        // never the launch height left by a previous ramp.
+        b.launchY = leave < 1 ? b.hullY : endY;
         // The water or air solver already supplied this tick's impulse.
         b.onRamp = p;
         b.deckVelocity = b.jump ? b.jumpVelocity : b.heave;

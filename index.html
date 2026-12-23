@@ -11,7 +11,7 @@
 <link id="coverArt" rel="preload" href="assets/art/rider.webp" as="image" fetchpriority="high">
 </head>
 <body data-screen="home" data-background="art">
-<div id="loading"><div class="load-status">Загрузка… 0%</div></div>
+<div id="loading"></div>
 <link rel="stylesheet" href="styles/menu.css">
 <link rel="stylesheet" href="styles/hud.css">
 <link rel="stylesheet" href="styles/tricks.css">
@@ -129,6 +129,8 @@
 <script defer src="src/scenery/obstacles.js"></script>
 <script defer src="src/scenery/signals.js"></script>
 <script defer src="src/scenery/expedition.js"></script>
+<script defer src="src/scenery/emblems.js"></script>
+<script defer src="src/scenery/coasts.js"></script>
 <script defer src="src/scenery/world.js"></script>
 <script defer src="src/game/weather.js"></script>
 <script defer src="src/game/wave-height.js"></script>
@@ -243,22 +245,22 @@
 	<h1 class="wordmark"><img src="assets/wordmark.svg" fetchpriority="high" alt="Sea Stack Sprint"></h1>
 	<nav class="modes" aria-label="Главное меню">
 		<button class="action primary" data-action="career" id="start">
-			<span class="mode-surface"><span data-icon="trophy"></span><span id="careerLabel">Карьера</span></span>
+			<span data-icon="trophy"></span><span id="careerLabel">Карьера</span>
 		</button>
 		<button class="action" data-action="single">
-			<span class="mode-surface"><span data-icon="flag"></span><span>Быстрая гонка</span></span>
+			<span data-icon="flag"></span><span>Быстрая гонка</span>
 		</button>
 		<button class="action" data-action="knockout">
-			<span class="mode-surface"><span data-icon="knockout"></span><span>На вылет</span></span>
+			<span data-icon="knockout"></span><span>На вылет</span>
 		</button>
 		<button class="action" data-action="trial">
-			<span class="mode-surface"><span data-icon="clock"></span><span>На время</span></span>
+			<span data-icon="clock"></span><span>На время</span>
 		</button>
 		<button class="action" data-action="garage">
-			<span class="mode-surface"><span data-icon="garage"></span><span>Гараж</span></span>
+			<span data-icon="garage"></span><span>Гараж</span>
 		</button>
 		<button class="action" data-action="stats">
-			<span class="mode-surface"><span data-icon="stats"></span><span>Статистика</span></span>
+			<span data-icon="stats"></span><span>Статистика</span>
 		</button>
 	</nav>
 	<div class="home-links">
@@ -270,7 +272,7 @@
 			<span data-icon="download"></span>
 			<span>Скачать APK</span>
 		</button>
-		<button class="game-version" type="button" data-action="updates" dir="ltr" data-hint="Обновления" aria-label="Обновления" aria-describedby="gameVersion">
+		<button class="game-version" data-action="updates" dir="ltr" data-hint="Обновления" aria-label="Обновления" aria-describedby="gameVersion">
 			<span data-icon="stacks"></span>
 			<span id="gameVersion"></span>
 		</button>

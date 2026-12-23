@@ -37,7 +37,7 @@ SeaRace.mass = (() => {
     jumpSpeed: 3.85, jumpGain: 0.081, jumpLimit: 7.5, kickSpeed: 1.05,
     launchThreshold: 5, jumpDelay: 1.65, rampDelay: 1.36, kickWindow: 0.32,
     boostGain: 1.28, boostRefill: 0.027, driftRefill: 0.24,
-    assistGain: 0.68, assistLimit: 0.25, assistTime: 0.55, assistGrip: 1.18,
+    assistGain: 0.68, assistLimit: 0.25, assistGrip: 1.18,
     idleHelm: 0.85, slowHelm: 0.96, fastReduction: 0.55, counterGrip: 0.68,
     skidRelease: 0.61, airYaw: 235, airRoll: 68, airPitch: 95,
     fallDeltaV: 13.5, remountTime: 2.8, skipThreshold: 5.5, skipRestitution: 0.24,

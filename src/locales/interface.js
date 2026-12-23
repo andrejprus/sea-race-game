@@ -3,6 +3,353 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "Нажми на газ для полного разгона. Чтобы уменьшить тягу, потяни палец вниз. Верни его вверх, чтобы прибавить газ.",
+    "Press the throttle for full power. Slide your finger down to ease off and back up to accelerate.",
+    "按住油门即可全力加速。手指下滑可减小动力，上滑可加大油门。",
+    "アクセルを押すと全開になります。指を下に滑らせると加速が弱まり、上に戻すと強まります。",
+    "Pulsa el acelerador a fondo. Desliza el dedo hacia abajo para reducir la potencia y hacia arriba para aumentarla.",
+    "Toque no acelerador para dar potência máxima. Deslize o dedo para baixo para reduzir a potência e para cima para acelerar.",
+    "Appuie sur l’accélérateur pour partir à fond. Glisse le doigt vers le bas pour réduire la poussée et remonte-le pour accélérer.",
+    "Drücke die Gastaste für Vollgas. Ziehe den Finger nach unten, um Gas wegzunehmen, und wieder nach oben, um zu beschleunigen.",
+    "Tekan gas untuk tenaga penuh. Geser jari ke bawah untuk mengurangi tenaga dan kembali ke atas untuk menambah gas.",
+    "Nhấn ga để tăng tốc tối đa. Kéo ngón tay xuống để giảm ga, rồi đưa lên để tăng ga.",
+    "Bonyeza kitufe cha kasi ili kupata nguvu kamili. Telezesha kidole chini kupunguza nguvu na juu kuongeza kasi.",
+    "Danna maɓallin ƙara gudu don samun cikakken ƙarfi. Ja yatsa ƙasa don rage ƙarfi, ka mayar da shi sama don ƙara gudu.",
+    "اضغط على دواسة الوقود للتسارع بأقصى قوة. اسحب إصبعك لأسفل لتقليل الدفع، ثم لأعلى لزيادة السرعة.",
+    "دوس على البنزين عشان تسرّع بأقصى قوة. اسحب صباعك لتحت عشان تقلّل الدفع وطلّعه لفوق عشان تزوّد البنزين.",
+    "پوری طاقت کے لیے ایکسیلیریٹر دبائیں۔ زور کم کرنے کے لیے انگلی نیچے کھسکائیں اور رفتار بڑھانے کے لیے واپس اوپر لے جائیں۔",
+    "पूरी ताकत से रफ़्तार बढ़ाने के लिए थ्रॉटल दबाएँ। ज़ोर घटाने के लिए उँगली नीचे खिसकाएँ और बढ़ाने के लिए वापस ऊपर ले जाएँ।",
+    "पूर्ण वेगाने पुढे जाण्यासाठी अ‍ॅक्सिलरेटर दाबा. जोर कमी करण्यासाठी बोट खाली सरकवा आणि वाढवण्यासाठी पुन्हा वर न्या.",
+    "পুরো শক্তিতে গতি বাড়াতে থ্রটল চাপুন। জোর কমাতে আঙুল নিচে টানুন, আবার বাড়াতে উপরে তুলুন।",
+    "పూర్తి శక్తితో వేగం పెంచడానికి థ్రాటిల్ నొక్కండి. జోరు తగ్గించడానికి వేలిని కిందికి, పెంచడానికి తిరిగి పైకి జరపండి.",
+    "Press gas for full power. Slide your finger go down to reduce power and bring am back up to add gas.",
+  ],
+  [
+    "В полёте газ поднимает нос, тормоз опускает его, руль меняет крен и курс. «Стабилизация» в настройках меняет силу помощи. Для ручной проверки развесовки включи «Центр масс» и выбери показания.",
+    "In the air, throttle lifts the nose, braking lowers it, and steering changes roll and heading. Adjust Stabilization in settings to change the assist level. To check " +
+      "weight distribution, enable Center of mass and select the readings.",
+    "空中加油可抬高艇头，制动可压低艇头，转向可调整侧倾和航向。在设置中调整稳定辅助强度。要查看重量分布，请开启“质心”并选择读数。",
+    "空中ではアクセルで機首が上がり、ブレーキで下がります。ハンドルで傾きと進行方向を変えます。設定の「安定化」で補助の強さを調整できます。重量配分を確認するには「重心」をオンにして表示項目を選びます。",
+    "En el aire, acelera para subir la proa, frena para bajarla y gira para cambiar la inclinación y el rumbo. Ajusta la ayuda en Estabilización. Para ver el reparto de peso, activa Centro de masas y elige los datos.",
+    "No ar, acelere para levantar a proa, freie para baixá-la e vire para ajustar a inclinação e o rumo. Ajuste a assistência em Estabilização. Para conferir a " +
+      "distribuição de peso, ative Centro de massa e escolha os indicadores.",
+    "En vol, accélère pour lever le nez, freine pour le baisser et tourne pour modifier le roulis et le cap. Règle l’aide dans Stabilisation. Pour vérifier la répartition " +
+      "du poids, active Centre de masse et choisis les mesures.",
+    "In der Luft hebt Gas den Bug, Bremsen senkt ihn. Lenken ändert Neigung und Kurs. Stelle die Hilfe unter Stabilisierung ein. Aktiviere Schwerpunkt und wähle die Messwerte, um die Gewichtsverteilung zu prüfen.",
+    "Di udara, gas mengangkat haluan dan rem menurunkannya. Kemudi mengubah kemiringan dan arah. Atur bantuan di Stabilisasi. Untuk memeriksa distribusi berat, aktifkan Pusat massa dan pilih data yang ingin dilihat.",
+    "Trên không, ga nâng mũi, phanh hạ mũi, tay lái đổi độ nghiêng và hướng đi. Chỉnh mức hỗ trợ ở mục Ổn định. Để xem phân bố trọng lượng, bật Tâm khối và chọn các chỉ số.",
+    "Ukiwa angani, ongeza kasi kuinua pua, funga breki kuishusha na geuza usukani kurekebisha mwinamo na mwelekeo. Rekebisha msaada kwenye Uthabiti. Kuona mgawanyo wa uzito, washa Kitovu cha uzito na uchague vipimo.",
+    "A sama, ƙara gudu yana ɗaga gaba, birki yana saukar da ita. Sitiya tana canja karkata da alkibla. Daidaita taimako a saitin daidaito. Don duba rabon nauyi, kunna cibiyar nauyi ka zaɓi ma’aunai.",
+    "في الهواء يرفع التسارع المقدمة ويخفضها الكبح، ويغيّر التوجيه الميل والمسار. اضبط مستوى المساعدة من خيار التثبيت. لفحص توزيع الوزن، فعّل مركز الكتلة واختر القراءات.",
+    "في الهوا، البنزين بيرفع المقدمة والفرامل بتنزلها، والدركسيون بيغيّر الميل والاتجاه. ظبّط المساعدة من إعداد التثبيت. عشان تراجع توزيع الوزن، شغّل مركز الكتلة واختار القراءات.",
+    "ہوا میں ایکسیلیریٹر سے اگلا حصہ اٹھتا ہے اور بریک سے نیچے آتا ہے۔ ہینڈل سے جھکاؤ اور سمت بدلیں۔ سیٹنگز میں استحکام کی مدد طے کریں۔ وزن کی تقسیم دیکھنے کے لیے مرکز کمیت آن کر کے پیمائشیں چنیں۔",
+    "हवा में थ्रॉटल से अगला हिस्सा उठता है और ब्रेक से झुकता है। हैंडल से झुकाव और दिशा बदलें। सेटिंग में स्थिरीकरण से मदद तय करें। वज़न का बँटवारा देखने के लिए द्रव्यमान केंद्र चालू करके आँकड़े चुनें।",
+    "हवेत अ‍ॅक्सिलरेटरने पुढचे टोक वर जाते आणि ब्रेकने खाली येते. हँडलने कल आणि दिशा बदला. सेटिंग्जमध्ये स्थिरीकरणाची मदत ठरवा. वजनाचे वाटप तपासण्यासाठी वस्तुमान केंद्र चालू करून मापे निवडा.",
+    "আকাশে থ্রটলে সামনের অংশ ওঠে আর ব্রেকে নামে। হ্যান্ডেলে কাত ও দিক বদলায়। সেটিংসে স্থিতিশীলতার সহায়তা ঠিক করুন। ওজনের বণ্টন দেখতে ভরকেন্দ্র চালু করে পরিমাপ বেছে নিন।",
+    "గాల్లో థ్రాటిల్‌తో ముందు భాగం పైకి లేస్తుంది, బ్రేకుతో కిందికి వాలుతుంది. హ్యాండిల్‌తో వాలు, దిశ మార్చండి. సెట్టింగ్‌లలో స్థిరీకరణ సహాయాన్ని సర్దండి. బరువు పంపిణీ " +
+      "చూడటానికి ద్రవ్యరాశి కేంద్రాన్ని ఆన్ చేసి కొలతలు ఎంచుకోండి.",
+    "For air, gas dey lift di front and brake dey bring am down. Turn di handle to change tilt and direction. Adjust di help for Stabilization. To check how weight spread, turn on Center of mass and pick di readings.",
+  ],
+  [
+    "В полёте удерживай 1 для сальто вперёд, 2 для сальто назад, 3 для бочки. Клавиши 4, 5 и 6 задают поворот на 180°, 360° и 720°. Чем больше оборотов, тем выше нужен прыжок.",
+    "In the air, hold 1 for a front flip, 2 for a backflip or 3 for a barrel roll. Hold 4, 5 or 6 for a 180°, 360° or 720° spin. More turns need a higher jump.",
+    "在空中按住 1 前空翻、2 后空翻、3 侧滚。按住 4、5、6 可分别旋转 180°、360°、720°。圈数越多，跳得就要越高。",
+    "空中で 1 を長押しすると前宙、2 で後宙、3 でバレルロール。4、5、6 でそれぞれ 180°、360°、720° 回転します。回転数が多いほど高さが必要です。",
+    "En el aire, mantén 1 para un salto mortal hacia delante, 2 hacia atrás o 3 para un tonel. Con 4, 5 y 6 giras 180°, 360° y 720°. A más vueltas, mayor altura.",
+    "No ar, segure 1 para um mortal para a frente, 2 para trás ou 3 para um giro lateral. Use 4, 5 e 6 para girar 180°, 360° e 720°. Mais voltas exigem mais altura.",
+    "En vol, maintiens 1 pour un salto avant, 2 pour un salto arrière ou 3 pour un tonneau. Les touches 4, 5 et 6 font tourner de 180°, 360° et 720°. Plus tu fais de tours, plus il faut sauter haut.",
+    "Halte in der Luft 1 für einen Vorwärtssalto, 2 für einen Rückwärtssalto oder 3 für eine Fassrolle. Mit 4, 5 und 6 drehst du dich um 180°, 360° und 720°. Mehr Drehungen brauchen mehr Höhe.",
+    "Di udara, tahan 1 untuk salto depan, 2 untuk salto belakang, atau 3 untuk berguling ke samping. Tombol 4, 5 dan 6 memutar 180°, 360° dan 720°. Makin banyak putaran, makin tinggi lompatan yang diperlukan.",
+    "Trên không, giữ 1 để lộn trước, 2 để lộn sau hoặc 3 để lăn ngang. Phím 4, 5, 6 lần lượt xoay 180°, 360°, 720°. Càng nhiều vòng càng phải nhảy cao.",
+    "Ukiwa angani, shikilia 1 kupinduka mbele, 2 kupinduka nyuma au 3 kujiviringisha ubavuni. Vitufe 4, 5 na 6 huzungusha kwa 180°, 360° na 720°. Mizunguko mingi inahitaji kuruka juu zaidi.",
+    "A sama, riƙe 1 don juya gaba, 2 don juya baya ko 3 don mirgina a gefe. 4, 5 da 6 suna juyawa 180°, 360° da 720°. Yawan juyi yana buƙatar tsalle mafi tsayi.",
+    "في الهواء اضغط مطولًا على 1 للشقلبة الأمامية أو 2 للخلفية أو 3 للدحرجة الجانبية. الأزرار 4 و5 و6 تديرك بزاوية 180° و360° و720° على الترتيب. كلما زاد عدد الدورات احتجت إلى قفزة أعلى.",
+    "في الهوا دوس مطوّل على 1 للشقلبة لقدّام، 2 لورا أو 3 للّفة الجانبية. أزرار 4 و5 و6 بتلفّك 180° و360° و720° بالترتيب. لفّات أكتر محتاجة قفزة أعلى.",
+    "ہوا میں آگے قلابازی کے لیے 1، پیچھے کے لیے 2 یا پہلو کے بل گھومنے کے لیے 3 دبائے رکھیں۔ 4، 5 اور 6 سے بالترتیب 180°، 360° اور 720° گھومیں۔ زیادہ چکروں کے لیے اونچی چھلانگ چاہیے۔",
+    "हवा में आगे की कलाबाज़ी के लिए 1, पीछे के लिए 2 या बैरल रोल के लिए 3 दबाए रखें। 4, 5 और 6 से क्रमशः 180°, 360° और 720° घूमें। ज़्यादा चक्करों के लिए ऊँची छलाँग चाहिए।",
+    "हवेत पुढे कोलांटीसाठी 1, मागे कोलांटीसाठी 2 किंवा बाजूला गिरकीसाठी 3 दाबून ठेवा. 4, 5 आणि 6 ने अनुक्रमे 180°, 360° आणि 720° फिरा. जास्त फेऱ्यांसाठी उंच उडी घ्या.",
+    "আকাশে সামনে ডিগবাজির জন্য 1, পেছনে 2 বা পাশ দিয়ে গড়াতে 3 চেপে রাখুন। 4, 5 ও 6 দিয়ে যথাক্রমে 180°, 360° ও 720° ঘুরুন। বেশি পাকের জন্য উঁচু লাফ দরকার।",
+    "గాల్లో ముందుకు పల్టీకి 1, వెనక్కి పల్టీకి 2, పక్కకు దొర్లడానికి 3 నొక్కి పట్టుకోండి. 4, 5, 6తో వరుసగా 180°, 360°, 720° తిరగండి. ఎక్కువ చుట్లకు మరింత ఎత్తుకు దూకాలి.",
+    "For air, hold 1 for front flip, 2 for backflip or 3 for barrel roll. Use 4, 5 and 6 to turn 180°, 360° and 720°. Di more turns you want, di higher you need jump.",
+  ],
+  [
+    "На телефоне веди палец от прыжка вверх для сальто вперёд, по диагонали вправо вверх для сальто назад или влево вверх для бочки. Потяни влево до отметки 180°, 360° или 720° и удерживай.",
+    "On a phone, drag from Jump straight up for a front flip, up-right for a backflip or up-left for a barrel roll. Drag left to 180°, 360° or 720° and hold to spin.",
+    "在手机上，从跳跃键向上滑动可前空翻，向右上滑可后空翻，向左上滑可侧滚。向左拖到 180°、360° 或 720° 标记并按住即可旋转。",
+    "スマホではジャンプボタンから上に滑らせると前宙、右上で後宙、左上でバレルロール。左にドラッグし、180°、360°、720° の目印で押さえ続けると回転します。",
+    "En el móvil, desliza desde Salto hacia arriba para un mortal adelante, arriba a la derecha para uno atrás o arriba a la izquierda para un tonel. Arrastra a la izquierda hasta 180°, 360° o 720° y mantén.",
+    "No celular, deslize a partir do botão de salto para cima para um mortal à frente, na diagonal superior direita para trás ou superior esquerda para um giro lateral. " +
+      "Arraste à esquerda até 180°, 360° ou 720° e segure.",
+    "Sur téléphone, glisse depuis Saut vers le haut pour un salto avant, en haut à droite pour un salto arrière ou en haut à gauche pour un tonneau. Glisse à gauche jusqu’à 180°, 360° ou 720° et maintiens.",
+    "Ziehe auf dem Handy von der Sprungtaste nach oben für einen Vorwärtssalto, nach rechts oben für einen Rückwärtssalto oder nach links oben für eine Fassrolle. Ziehe " +
+      "nach links bis 180°, 360° oder 720° und halte dort.",
+    "Di ponsel, geser dari tombol lompat ke atas untuk salto depan, kanan atas untuk salto belakang atau kiri atas untuk berguling. Geser ke kiri hingga 180°, 360° atau 720° lalu tahan.",
+    "Trên điện thoại, vuốt từ nút nhảy lên để lộn trước, chếch lên phải để lộn sau hoặc chếch lên trái để lăn ngang. Kéo sang trái đến 180°, 360° hoặc 720° rồi giữ.",
+    "Kwenye simu, telezesha kidole kutoka kitufe cha kuruka kwenda juu kupinduka mbele, juu kulia kupinduka nyuma au juu kushoto kujiviringisha ubavuni. Vuta kushoto hadi 180°, 360° au 720° na ushikilie.",
+    "A waya, ja daga maɓallin tsalle zuwa sama don juya gaba, sama dama don juya baya ko sama hagu don mirgina a gefe. Ja hagu har 180°, 360° ko 720° ka riƙe.",
+    "على الهاتف اسحب من زر القفز لأعلى للشقلبة الأمامية، أو لأعلى اليمين للخلفية، أو لأعلى اليسار للدحرجة الجانبية. اسحب لليسار حتى علامة 180° أو 360° أو 720° واستمر بالضغط.",
+    "على الموبايل اسحب من زر القفز لفوق للشقلبة لقدّام، لفوق يمين للشقلبة لورا أو لفوق شمال للّفة الجانبية. اسحب شمال لحد 180° أو 360° أو 720° واثبت.",
+    "فون پر چھلانگ کے بٹن سے اوپر کھینچیں تو آگے، اوپر دائیں کھینچیں تو پیچھے قلابازی ہوگی۔ اوپر بائیں کھینچیں تو پہلو کے بل گھومیں گے۔ بائیں طرف 180°، 360° یا 720° تک کھینچ کر رکھیں۔",
+    "फ़ोन पर कूदने के बटन से ऊपर खींचने पर आगे की कलाबाज़ी, ऊपर दाएँ पर पीछे की और ऊपर बाएँ पर बैरल रोल होता है। बाएँ 180°, 360° या 720° तक खींचकर रोकें।",
+    "फोनवर उडीच्या बटणापासून वर ओढल्यास पुढे कोलांटी, वर उजवीकडे ओढल्यास मागे कोलांटी आणि वर डावीकडे ओढल्यास बाजूला गिरकी होते. डावीकडे 180°, 360° किंवा 720° पर्यंत ओढून धरा.",
+    "ফোনে লাফের বোতাম থেকে উপরে টানলে সামনে ডিগবাজি, ডানদিকে উপরে টানলে পেছনে ডিগবাজি আর বাঁদিকে উপরে টানলে পাশে গড়াবে। বাঁদিকে 180°, 360° বা 720° পর্যন্ত টেনে ধরে রাখুন।",
+    "ఫోన్‌లో జంప్ బటన్ నుంచి పైకి లాగితే ముందుకు పల్టీ, కుడివైపు పైకి లాగితే వెనక్కి పల్టీ, ఎడమవైపు పైకి లాగితే పక్కకు తిరుగుతారు. ఎడమవైపు 180°, 360° లేదా 720° వరకు లాగి పట్టుకోండి.",
+    "For phone, drag from Jump go up for front flip, up-right for backflip or up-left for barrel roll. Drag go left reach 180°, 360° or 720° and hold am there.",
+  ],
+  [
+    "7 — Superman, 8 — No Hands, 9 — One Hand. Веди палец от прыжка влево вниз или зажми позу над рулём вторым пальцем. Для комбо добавь позу к вращению или удерживай две " +
+      "цифры вращения. Гидроцикл выполнит обороты по очереди.",
+    "7 is Superman, 8 is No Hands and 9 is One Hand. Drag down-left from Jump or hold a pose above the steering controls with another finger. For a combo, add a pose to a " +
+      "spin or hold two spin keys. The spins run in sequence.",
+    "7 是 Superman，8 是 No Hands，9 是 One Hand。从跳跃键向左下拖动，或用另一根手指按住转向键上方的姿势键。要连招，可在旋转时加上姿势，或同时按住两个旋转数字键。摩托艇会依次完成旋转。",
+    "7 は Superman、8 は No Hands、9 は One Hand。ジャンプから左下へドラッグするか、別の指でハンドル上のポーズを長押しします。回転にポーズを加えるか、回転キーを 2 つ押し続けてコンボにします。回転は順番に行われます。",
+    "7 es Superman, 8 No Hands y 9 One Hand. Arrastra desde Salto hacia abajo a la izquierda o mantén una pose sobre el manillar con otro dedo. Combina una pose con un " +
+      "giro o mantén dos teclas de giro para hacerlos en secuencia.",
+    "7 é Superman, 8 é No Hands e 9 é One Hand. Arraste do salto para baixo e à esquerda ou segure uma pose acima da direção com outro dedo. Combine uma pose com um giro " +
+      "ou segure duas teclas de giro para executar os giros em sequência.",
+    "7 pour Superman, 8 pour No Hands et 9 pour One Hand. Glisse depuis Saut en bas à gauche ou maintiens une pose au-dessus du guidon avec un autre doigt. Combine une " +
+      "pose et une rotation ou maintiens deux touches de rotation pour les enchaîner.",
+    "7 ist Superman, 8 No Hands und 9 One Hand. Ziehe von der Sprungtaste nach links unten oder halte mit einem zweiten Finger eine Pose über der Lenkung. Kombiniere eine " +
+      "Pose mit einer Drehung oder halte zwei Drehtasten für aufeinanderfolgende Drehungen.",
+    "7 untuk Superman, 8 No Hands dan 9 One Hand. Geser dari tombol lompat ke kiri bawah atau tahan pose di atas kemudi dengan jari kedua. Untuk kombo, tambahkan pose saat " +
+      "berputar atau tahan dua tombol putaran agar gerakannya dilakukan berurutan.",
+    "7 là Superman, 8 là No Hands, 9 là One Hand. Kéo từ nút nhảy xuống trái hoặc giữ tư thế phía trên tay lái bằng ngón khác. Để tạo combo, thêm tư thế khi xoay hoặc giữ hai phím xoay để thực hiện lần lượt.",
+    "7 ni Superman, 8 ni No Hands na 9 ni One Hand. Vuta kutoka kitufe cha kuruka chini kushoto au shikilia mkao juu ya usukani kwa kidole kingine. Unganisha mkao na " +
+      "mzunguko au shikilia vitufe viwili ili kuzunguka kwa mfululizo.",
+    "7 Superman, 8 No Hands, 9 One Hand. Ja daga maɓallin tsalle zuwa ƙasa hagu ko riƙe salo a saman sitiya da wani yatsa. Haɗa salo da juyi ko riƙe maɓallan juyi biyu don yin su ɗaya bayan ɗaya.",
+    "7 لحركة Superman و8 لحركة No Hands و9 لحركة One Hand. اسحب من القفز لأسفل اليسار أو ثبّت وضعية فوق المقود بإصبع آخر. أضف وضعية إلى دوران أو اضغط مطولًا على زري دوران لتنفيذهما بالتتابع.",
+    "7 لحركة Superman و8 لحركة No Hands و9 لحركة One Hand. اسحب من القفز لتحت شمال أو ثبّت وضعية فوق الدركسيون بصباع تاني. ضيف وضعية للّفة أو دوس مطوّل على زرارين للّف عشان تعملهم ورا بعض.",
+    "7 پر Superman، 8 پر No Hands اور 9 پر One Hand ہے۔ چھلانگ سے نیچے بائیں کھینچیں یا دوسری انگلی سے ہینڈل کے اوپر پوز دبائے رکھیں۔ کومبو کے لیے چکر کے ساتھ پوز ملائیں " +
+      "یا دو چکروں کے بٹن دبائے رکھیں۔ چکر باری باری ہوں گے۔",
+    "7 पर Superman, 8 पर No Hands और 9 पर One Hand है। कूदने के बटन से नीचे बाएँ खींचें या दूसरी उँगली से हैंडल के ऊपर पोज़ दबाए रखें। कॉम्बो के लिए चक्कर में पोज़ जोड़ें " +
+      "या दो चक्करों की कुंजियाँ दबाए रखें। चक्कर बारी-बारी से होंगे।",
+    "7 वर Superman, 8 वर No Hands आणि 9 वर One Hand. उडीच्या बटणापासून खाली डावीकडे ओढा किंवा दुसऱ्या बोटाने हँडलवरील पोझ धरून ठेवा. कॉम्बोसाठी गिरकीला पोझ जोडा किंवा दोन " +
+      "गिरक्यांची बटणे दाबून ठेवा. गिरक्या क्रमाने होतील.",
+    "7 এ Superman, 8 এ No Hands, 9 এ One Hand। লাফ থেকে বাঁদিকে নিচে টানুন বা অন্য আঙুলে হ্যান্ডেলের উপরের ভঙ্গি চেপে রাখুন। কম্বোর জন্য পাকের সঙ্গে ভঙ্গি যোগ করুন অথবা দুটি ঘূর্ণন বোতাম চেপে রাখুন। একে একে পাক হবে।",
+    "7తో Superman, 8తో No Hands, 9తో One Hand. జంప్ నుంచి ఎడమవైపు కిందికి లాగండి లేదా రెండో వేలితో హ్యాండిల్ పైన పోజును నొక్కి పట్టుకోండి. కాంబో కోసం మలుపుకు పోజు " +
+      "జోడించండి లేదా రెండు స్పిన్ బటన్లను పట్టుకోండి. చుట్లు వరుసగా జరుగుతాయి.",
+    "7 na Superman, 8 na No Hands, 9 na One Hand. Drag from Jump go down-left or use another finger hold pose above di steering. For combo, add pose to spin or hold two " +
+      "spin keys. Di jet ski go do dem one after di other.",
+  ],
+  [
+    "Подсвеченные цифры показывают, что ещё успеешь начать. Удерживай команду до галочки. Газ ускоряет вращение, тормоз замедляет. После отпускания корпус крутится по " +
+      "инерции. Пилот сам возвращает руки и ноги перед водой.",
+    "Lit numbers show what you still have time to start. Hold until the check mark appears. Throttle speeds up rotation and braking slows it. You keep spinning after " +
+      "release. The rider brings hands and feet back before landing.",
+    "亮起的数字表示还来得及开始的动作。按住直到出现对勾。加油加快旋转，制动减慢旋转。松开后仍会因惯性旋转，骑手会在落水前收回手脚。",
+    "光る数字はまだ開始できる技です。チェックが出るまで押し続けます。アクセルで回転が速まり、ブレーキで遅くなります。離しても慣性で回転し、着水前にライダーが自動で手足を戻します。",
+    "Los números iluminados indican qué puedes iniciar aún. Mantén hasta ver la marca de verificación. Acelera para girar más rápido o frena para ir más lento. Al soltar, " +
+      "sigues girando por inercia. El piloto recoge manos y pies antes de tocar el agua.",
+    "Os números acesos mostram o que ainda dá tempo de iniciar. Segure até aparecer a marca de confirmação. Acelerar aumenta o giro e frear diminui. Ao soltar, o giro " +
+      "continua por inércia. O piloto recolhe mãos e pés antes de tocar a água.",
+    "Les chiffres allumés indiquent les figures encore possibles. Maintiens jusqu’à la coche. Accélère pour tourner plus vite ou freine pour ralentir. La rotation continue " +
+      "par inertie quand tu relâches. Le pilote ramène ses mains et ses pieds avant de toucher l’eau.",
+    "Leuchtende Zahlen zeigen, was du noch starten kannst. Halte die Taste bis zum Häkchen. Gas beschleunigt die Drehung, Bremsen verlangsamt sie. Nach dem Loslassen " +
+      "drehst du dich weiter. Vor der Landung nimmt der Fahrer Hände und Füße zurück.",
+    "Angka menyala menandai trik yang masih bisa dimulai. Tahan hingga tanda centang muncul. Gas mempercepat putaran dan rem memperlambatnya. Setelah dilepas, putaran " +
+      "masih berlanjut. Pengendara menarik kembali tangan dan kaki sebelum menyentuh air.",
+    "Số sáng cho biết động tác còn kịp bắt đầu. Giữ đến khi có dấu tích. Ga tăng tốc xoay, phanh làm chậm lại. Thả ra vẫn xoay theo quán tính. Tay đua tự thu tay chân trước khi chạm nước.",
+    "Namba zinazowaka zinaonyesha mbinu unazoweza kuanza bado. Shikilia hadi alama ya tiki ionekane. Kuharakisha huongeza mzunguko na breki huupunguza. Ukiachia, bado " +
+      "utazunguka. Dereva hurudisha mikono na miguu kabla ya kugusa maji.",
+    "Lambobin da suka haska suna nuna dabarun da za ka iya farawa. Riƙe har alamar tabbatarwa ta bayyana. Ƙara gudu yana saurin juyi, birki yana rage shi. Bayan ka saki za " +
+      "ka ci gaba da juyawa. Mahayin zai dawo da hannuwa da ƙafafu kafin ya taɓa ruwa.",
+    "تشير الأرقام المضيئة إلى الحركات التي ما زال بإمكانك بدؤها. اضغط حتى تظهر علامة الصح. يزيد التسارع سرعة الدوران ويخففها الكبح. يستمر الدوران بعد الإفلات ويعيد السائق يديه وقدميه قبل ملامسة الماء.",
+    "الأرقام المنوّرة بتبيّن الحركات اللي لسه تلحق تبدأها. خليك دايس لحد علامة الصح. البنزين بيسرّع اللف والفرامل بتهدّيه. لما تسيب الزرار هتفضل تلف شوية. السواق بيرجّع إيديه ورجليه قبل ما يلمس الميّه.",
+    "روشن نمبر وہ کرتب دکھاتے ہیں جو اب بھی شروع ہو سکتے ہیں۔ درست کا نشان آنے تک دبائے رکھیں۔ ایکسیلیریٹر سے چکر تیز اور بریک سے سست ہوتا ہے۔ چھوڑنے پر بھی گردش جاری رہتی " +
+      "ہے۔ سوار پانی چھونے سے پہلے ہاتھ پاؤں واپس لے آتا ہے۔",
+    "चमकते अंक वे करतब दिखाते हैं जिन्हें अभी शुरू कर सकते हैं। सही का निशान आने तक दबाए रखें। थ्रॉटल से चक्कर तेज़ और ब्रेक से धीमा होता है। छोड़ने पर भी घूमते रहेंगे। पानी छूने से पहले सवार हाथ-पैर वापस खींच लेता है।",
+    "उजळलेले अंक अजून सुरू करता येणाऱ्या कसरती दाखवतात. खूण दिसेपर्यंत दाबून ठेवा. वेग वाढवल्यास गिरकी जलद होते, ब्रेकने मंदावते. सोडल्यावरही गिरकी चालू राहते. पाण्याला स्पर्श होण्यापूर्वी स्वार हातपाय मागे घेतो.",
+    "আলোকিত অঙ্ক দেখায় কোন কসরত এখনও শুরু করা যায়। টিক চিহ্ন আসা পর্যন্ত চেপে রাখুন। থ্রটলে ঘূর্ণন বাড়ে, ব্রেকে কমে। ছাড়ার পরও জড়তায় ঘুরবেন। জল ছোঁয়ার আগে চালক নিজেই হাত-পা ফিরিয়ে নেন।",
+    "వెలిగే అంకెలు ఇంకా మొదలుపెట్టగల విన్యాసాలను చూపుతాయి. టిక్ కనిపించేవరకు పట్టుకోండి. థ్రాటిల్‌తో భ్రమణం వేగమవుతుంది, బ్రేకుతో నెమ్మదిస్తుంది. వదిలినా కొంతసేపు " +
+      "తిరుగుతారు. నీటిని తాకేలోపు రైడర్ చేతులు, కాళ్లు వెనక్కి తీసుకుంటారు.",
+    "Di numbers wey light up show wetin you still get time start. Hold till you see tick. Gas dey speed up di turn, brake dey slow am. You go still turn after you release. " +
+      "Di rider go bring hand and leg back before e touch water.",
+  ],
+  [
+    "Выровняй корпус по волне и курсу. После 180° заходи кормой вперёд. Чистая посадка даёт очки и 8% турбо, каждый следующий трюк в комбо добавляет 4% до 24%. За " +
+      "незавершённый трюк теряешь 100 очков и 8% турбо. Поздняя команда без старта не штрафуется.",
+    "Match the wave and line up with your course. Land stern first after a 180°. A clean landing earns points and 8% turbo. Each extra trick adds 4%, up to 24%. An " +
+      "unfinished trick costs 100 points and 8% turbo. No penalty if a late input never starts a trick.",
+    "顺着波面和航向摆正艇身。转过 180° 后让艇尾先着水。平稳着水可得分并补充 8% 涡轮能量。连招每多一招加 4%，上限 24%。未完成动作扣 100 分和 8% 能量。操作过晚且动作未开始则不扣分。",
+    "波と進行方向に艇を合わせます。180° 回転後は船尾から着水。きれいな着水で得点とターボ 8% を獲得。コンボの追加技ごとに 4% 増え、上限は 24% です。未完の技は 100 点とターボ 8% を失います。入力が遅く技が始まらなければ減点はありません。",
+    "Alinea el casco con la ola y el rumbo. Tras 180°, aterriza de popa. Un aterrizaje limpio da puntos y un 8% de turbo. Cada truco extra suma un 4% hasta el 24%. Un " +
+      "truco incompleto cuesta 100 puntos y un 8% de turbo. No hay penalización si no llegó a empezar.",
+    "Alinhe o casco com a onda e o rumo. Após 180°, pouse de ré. Um pouso limpo dá pontos e 8% de turbo. Cada manobra extra soma 4% até 24%. Uma manobra incompleta custa " +
+      "100 pontos e 8% de turbo. Não há punição se o comando tardio não iniciar a manobra.",
+    "Aligne la coque sur la vague et le cap. Après un 180°, pose l’arrière en premier. Une réception propre rapporte des points et 8 % de turbo. Chaque figure en plus " +
+      "ajoute 4 %, jusqu’à 24 %. Une figure inachevée coûte 100 points et 8 % de turbo. Pas de pénalité si la figure n’a pas démarré.",
+    "Richte den Rumpf nach Welle und Kurs aus. Lande nach 180° mit dem Heck voraus. Eine saubere Landung bringt Punkte und 8 % Turbo. Jeder weitere Trick gibt 4 % dazu, " +
+      "bis zu 24 %. Ein unvollendeter Trick kostet 100 Punkte und 8 % Turbo. Startet der Trick nicht mehr, gibt es keinen Abzug.",
+    "Sejajarkan badan dengan ombak dan arah gerak. Setelah 180°, mendaratlah dengan buritan lebih dulu. Pendaratan mulus memberi poin dan 8% turbo. Setiap trik tambahan " +
+      "memberi 4% hingga 24%. Trik yang belum selesai mengurangi 100 poin dan 8% turbo. Tidak ada penalti jika trik belum dimulai.",
+    "Căn thân xe theo sóng và hướng đi. Sau 180°, tiếp nước bằng đuôi trước. Tiếp nước chuẩn được điểm và 8% turbo. Mỗi động tác thêm cộng 4%, tối đa 24%. Động tác dang dở " +
+      "mất 100 điểm và 8% turbo. Không bị phạt nếu lệnh muộn chưa kích hoạt động tác.",
+    "Linganisha chombo na wimbi na mwelekeo. Baada ya 180°, tua kwa sehemu ya nyuma kwanza. Ukitua vizuri unapata pointi na turbo 8%. Kila mbinu ya ziada huongeza 4% hadi " +
+      "24%. Usipomaliza mbinu unapoteza pointi 100 na turbo 8%. Hakuna adhabu ikiwa mbinu haikuanza.",
+    "Daidaita jiki da raƙumar ruwa da alkibla. Bayan 180°, sauka da baya da farko. Sauka lafiya yana ba ka maki da turbo 8%. Kowace ƙarin dabara tana ƙara 4% har 24%. Idan " +
+      "ba ka gama dabara ba za ka rasa maki 100 da turbo 8%. Babu hukunci idan ba a fara dabarar ba.",
+    "حاذِ الهيكل مع الموجة والمسار. بعد 180° اهبط بالمؤخرة أولًا. يمنحك الهبوط السليم نقاطًا و8% توربو. تضيف كل حركة أخرى 4% حتى 24%. تخسر 100 نقطة و8% توربو للحركة غير المكتملة. لا عقوبة إن تأخرت ولم تبدأ الحركة.",
+    "ظبّط جسم المركبة مع الموجة والاتجاه. بعد 180° انزل بالجزء الخلفي الأول. الهبوط السليم بيديك نقط و8% تيربو. كل حركة زيادة بتضيف 4% لحد 24%. الحركة الناقصة بتخصم 100 نقطة و8% تيربو. مفيش خصم لو الحركة مبدأتش.",
+    "لہر اور سمت کے مطابق جسم سیدھا کریں۔ 180° کے بعد پچھلا حصہ پہلے اتاریں۔ صاف لینڈنگ پر پوائنٹس اور 8% ٹربو ملتا ہے۔ ہر اضافی کرتب سے 4% بڑھتا ہے، زیادہ سے زیادہ 24%۔ " +
+      "ادھورے کرتب پر 100 پوائنٹس اور 8% ٹربو کٹتا ہے۔ کرتب شروع نہ ہو تو جرمانہ نہیں۔",
+    "लहर और दिशा के अनुसार जेट स्की सीधी करें। 180° के बाद पिछला हिस्सा पहले उतारें। साफ़ लैंडिंग पर अंक और 8% टर्बो मिलता है। हर अतिरिक्त करतब से 4% और मिलता है, अधिकतम " +
+      "24%। अधूरे करतब पर 100 अंक और 8% टर्बो कटता है। करतब शुरू न हो तो दंड नहीं।",
+    "लाट आणि दिशेनुसार जेट स्की सरळ करा. 180° नंतर मागचे टोक आधी उतरवा. नीट उतरल्यास गुण आणि 8% टर्बो मिळतो. प्रत्येक जास्तीच्या कसरतीला 4% वाढ, कमाल 24%. अधुरी कसरत " +
+      "केल्यास 100 गुण आणि 8% टर्बो कमी होतो. कसरत सुरू न झाल्यास दंड नाही.",
+    "ঢেউ ও গতির দিক অনুযায়ী জেট স্কি সোজা করুন। 180° ঘুরে পেছন দিক আগে নামান। ঠিকমতো নামলে পয়েন্ট ও 8% টার্বো পাবেন। প্রতি বাড়তি কসরতে আরও 4%, সর্বোচ্চ 24%। অসম্পূর্ণ " +
+      "কসরতে 100 পয়েন্ট ও 8% টার্বো কাটা যায়। কসরত শুরু না হলে জরিমানা নেই।",
+    "అలకు, ప్రయాణ దిశకు అనుగుణంగా జెట్ స్కీని సరిచేయండి. 180° తర్వాత వెనుక భాగం ముందుగా దించండి. సాఫీగా దిగితే పాయింట్లు, 8% టర్బో లభిస్తాయి. ప్రతి అదనపు విన్యాసానికి 4% " +
+      "చొప్పున గరిష్ఠంగా 24%. పూర్తి చేయకపోతే 100 పాయింట్లు, 8% టర్బో కోల్పోతారు. మొదలవకపోతే జరిమానా లేదు.",
+    "Line up with di wave and your direction. After 180°, land with di back first. Clean landing go give you points and 8% turbo. Each extra trick adds 4% up to 24%. If " +
+      "you no finish trick, you lose 100 points and 8% turbo. No penalty if di trick no start.",
+  ],
+  [
+    "Проходи между бирюзовыми стойками с молнией, чтобы пополнить турбо на 27%. Чистый круг засчитывается без контактов, выезда за буи и возврата на трассу. В заезде на " +
+      "время ворот нет. Трюки пополняют турбо во всех режимах.",
+    "Pass between the turquoise lightning posts for 27% turbo. For a clean lap, avoid contact, stay inside the buoys and don’t reset to the track. Time Trial has no gates. Tricks recharge turbo in every mode.",
+    "穿过带闪电标志的青色门柱可补充 27% 涡轮能量。无碰撞、不越过浮标、不使用赛道复位才算干净圈。计时赛没有加速门。所有模式下都能通过特技补充能量。",
+    "稲妻マークの青緑のゲートを通るとターボが 27% 回復します。接触、ブイの外への逸脱、コース復帰操作なしでクリーンラップ達成。タイムトライアルにゲートはありません。どのモードでも技でターボが回復します。",
+    "Pasa entre los postes turquesa con rayos para recargar un 27% de turbo. Para una vuelta limpia, evita contactos, no salgas de las boyas ni uses la vuelta a pista. En " +
+      "contrarreloj no hay puertas. Los trucos recargan turbo en todos los modos.",
+    "Passe entre os postes turquesa com raios para recuperar 27% de turbo. Para uma volta limpa, evite contato, fique dentro das boias e não use o retorno à pista. No " +
+      "contra-relógio não há portais. As manobras recarregam o turbo em todos os modos.",
+    "Passe entre les bornes turquoise marquées d’un éclair pour récupérer 27 % de turbo. Pour un tour propre, évite tout contact, reste entre les bouées et n’utilise pas " +
+      "le retour en piste. Pas de portes en contre-la-montre. Les figures rechargent le turbo dans tous les modes.",
+    "Fahre für 27 % Turbo zwischen den türkisfarbenen Blitzpfosten hindurch. Für eine saubere Runde vermeide Kontakte, bleibe innerhalb der Bojen und nutze kein " +
+      "Zurücksetzen. Im Zeitfahren gibt es keine Tore. Tricks laden in allen Modi Turbo auf.",
+    "Lewati tiang pirus bertanda petir untuk mengisi 27% turbo. Untuk putaran bersih, hindari benturan, tetap di dalam batas pelampung dan jangan gunakan tombol kembali ke " +
+      "lintasan. Balap waktu tidak punya gerbang. Trik mengisi turbo di semua mode.",
+    "Đi giữa các cột xanh ngọc có hình tia chớp để nạp 27% turbo. Muốn có vòng sạch, tránh va chạm, đừng vượt phao hay dùng nút về đường đua. Đua tính giờ không có cổng. Các pha nhào lộn nạp turbo ở mọi chế độ.",
+    "Pita kati ya nguzo za samawati zenye alama ya radi kuongeza turbo kwa 27%. Kwa mzunguko safi, epuka kugongana, usivuke maboya wala kutumia kitufe cha kurudi kwenye " +
+      "njia. Hakuna malango kwenye mbio za muda. Mbinu hujaza turbo katika hali zote.",
+    "Wuce tsakanin sanduna masu launin shuɗi-kore da alamar walƙiya don ƙara turbo 27%. Don zagaye mai tsabta, guji karo, kada ka wuce alamomin ruwa ko amfani da maɓallin " +
+      "komawa hanya. Babu ƙofofi a tseren lokaci. Dabaru suna cika turbo a kowane yanayi.",
+    "مر بين العمودين الفيروزيين بعلامة البرق لشحن 27% توربو. للفة نظيفة تجنب الاصطدام وتجاوز العوامات واستخدام زر العودة للمسار. لا بوابات في سباق الوقت. تشحن الحركات التوربو في كل الأنماط.",
+    "عدّي بين العمودين التركواز اللي عليهم برق عشان تشحن 27% تيربو. للّفة النظيفة متخبطش ولا تعدّي العوامات ولا تستخدم زرار الرجوع للمسار. سباق الوقت مفيهوش بوابات. الحركات بتشحن التيربو في كل الأوضاع.",
+    "بجلی کے نشان والے فیروزی کھمبوں کے درمیان سے گزر کر 27% ٹربو بھریں۔ صاف چکر کے لیے ٹکرانے، بوئیوں سے باہر جانے اور واپسی کا بٹن استعمال کرنے سے بچیں۔ وقت کی دوڑ میں گیٹ نہیں ہیں۔ ہر موڈ میں کرتب سے ٹربو بھرتا ہے۔",
+    "बिजली के निशान वाले फ़िरोज़ी खंभों के बीच से गुज़रकर 27% टर्बो भरें। साफ़ लैप के लिए टक्कर, बोया पार करने और ट्रैक पर वापसी बटन से बचें। टाइम ट्रायल में गेट नहीं होते। हर मोड में करतब से टर्बो भरता है।",
+    "विजेची खूण असलेल्या फिरोजी खांबांमधून गेल्यास 27% टर्बो मिळतो. स्वच्छ फेरीसाठी धडक, तरंगत्या खुणांपलीकडे जाणे आणि मार्गावर परतण्याचे बटण टाळा. वेळेच्या शर्यतीत गेट नसतात. सर्व मोडमध्ये कसरतींनी टर्बो भरतो.",
+    "বজ্রচিহ্নযুক্ত ফিরোজা খুঁটির মাঝ দিয়ে গিয়ে 27% টার্বো ভরুন। পরিষ্কার ল্যাপের জন্য সংঘর্ষ, বয়ার বাইরে যাওয়া এবং ট্র্যাকে ফেরার বোতাম এড়ান। টাইম ট্রায়ালে গেট নেই। সব মোডেই কসরতে টার্বো ভরে।",
+    "మెరుపు గుర్తున్న నీలి ఆకుపచ్చ స్తంభాల మధ్య వెళ్తే 27% టర్బో లభిస్తుంది. క్లీన్ ల్యాప్ కోసం ఢీకొనకండి, బోయీలను దాటకండి, ట్రాక్‌కు తిరిగివచ్చే బటన్ వాడకండి. టైమ్ " +
+      "ట్రయల్‌లో గేట్లు ఉండవు. అన్ని మోడ్‌లలో విన్యాసాలు టర్బోను నింపుతాయి.",
+    "Pass between di blue-green poles wey get lightning sign to add 27% turbo. For clean lap, no jam anything, no cross di buoys and no use reset. Time Trial no get gates. Tricks dey refill turbo for every mode.",
+  ],
+  [
+    "Трюки в воздухе",
+    "Aerial tricks",
+    "空中特技",
+    "空中トリック",
+    "Trucos en el aire",
+    "Manobras no ar",
+    "Figures aériennes",
+    "Tricks in der Luft",
+    "Trik di udara",
+    "Nhào lộn trên không",
+    "Mbinu za angani",
+    "Dabaru a sama",
+    "حركات جوية",
+    "حركات في الهوا",
+    "فضائی کرتب",
+    "हवा में करतब",
+    "हवेतील कसरती",
+    "আকাশে কসরত",
+    "గాల్లో విన్యాసాలు",
+    "Tricks for air",
+  ],
+  [
+    "Скорость и графики",
+    "Speed and graphs",
+    "速度与图表",
+    "速度とグラフ",
+    "Velocidad y gráficos",
+    "Velocidade e gráficos",
+    "Vitesse et graphiques",
+    "Tempo und Diagramme",
+    "Kecepatan dan grafik",
+    "Tốc độ và biểu đồ",
+    "Kasi na grafu",
+    "Gudu da jadawali",
+    "السرعة والرسوم البيانية",
+    "السرعة والرسوم البيانية",
+    "رفتار اور گراف",
+    "गति और ग्राफ़",
+    "वेग आणि आलेख",
+    "গতি ও গ্রাফ",
+    "వేగం, గ్రాఫ్‌లు",
+    "Speed and graphs",
+  ],
+  [
+    "Телеметрия разгона",
+    "Acceleration data",
+    "加速数据",
+    "加速データ",
+    "Datos de aceleración",
+    "Dados de aceleração",
+    "Données d’accélération",
+    "Beschleunigungsdaten",
+    "Data akselerasi",
+    "Dữ liệu tăng tốc",
+    "Data ya kuongeza kasi",
+    "Bayanan ƙara gudu",
+    "بيانات التسارع",
+    "بيانات التسارع",
+    "رفتار بڑھنے کے اعداد و شمار",
+    "त्वरण के आँकड़े",
+    "वेगवाढीची आकडेवारी",
+    "ত্বরণের তথ্য",
+    "త్వరణం వివరాలు",
+    "Acceleration data",
+  ],
+  [
+    "Торможение и телеметрия",
+    "Braking data",
+    "制动数据",
+    "ブレーキデータ",
+    "Datos de frenado",
+    "Dados de frenagem",
+    "Données de freinage",
+    "Bremsdaten",
+    "Data pengereman",
+    "Dữ liệu phanh",
+    "Data ya kufunga breki",
+    "Bayanan taka birki",
+    "بيانات الكبح",
+    "بيانات الفرامل",
+    "بریک کے اعداد و شمار",
+    "ब्रेक के आँकड़े",
+    "ब्रेकची आकडेवारी",
+    "ব্রেকের তথ্য",
+    "బ్రేకింగ్ వివరాలు",
+    "Braking data",
+  ],
+  [
+    "Волны и плавучесть",
+    "Waves and buoyancy",
+    "波浪与浮力",
+    "波と浮力",
+    "Olas y flotabilidad",
+    "Ondas e flutuação",
+    "Vagues et flottabilité",
+    "Wellen und Auftrieb",
+    "Gelombang dan daya apung",
+    "Sóng và lực nổi",
+    "Mawimbi na ueleaji",
+    "Raƙuman ruwa da shawagi",
+    "الأمواج والطفو",
+    "الموج والطفو",
+    "لہریں اور اچھال",
+    "लहरें और उत्प्लावन",
+    "लाटा आणि तरंगण्याची क्षमता",
+    "ঢেউ ও প্লবতা",
+    "అలలు, తేలే శక్తి",
+    "Waves and how di jet ski dey float",
+  ],
+  [
+    "В движении", "In motion", "动态预览", "走行プレビュー", "En marcha", "Em movimento", "En mouvement", "In Fahrt", "Saat melaju",
+    "Khi di chuyển", "Ukiendesha", "Yayin tuƙi", "أثناء الحركة", "أثناء الحركة", "حرکت میں", "चलते समय", "गतिमान दृश्य",
+    "চলন্ত অবস্থায়", "కదలికలో", "As e dey move",
+  ],
+  [
     "Предпросмотр", "Preview", "预览", "プレビュー", "Vista previa", "Prévia", "Aperçu", "Vorschau", "Pratinjau", "Xem trước",
     "Hakiki", "Duba kafin farawa", "معاينة", "معاينة", "پیش منظر", "पूर्वावलोकन", "पूर्वदृश्य", "পূর্বরূপ",
     "ముందస్తు వీక్షణ", "Preview",
@@ -10761,6 +11108,20 @@ SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "h
     "Максимальный темп", "Full pace", "全速竞速", "全速走行", "Ritmo máximo", "Ritmo máximo", "Cadence maximale",
     "Höchsttempo", "Laju maksimal", "Tốc độ tối đa", "Mwendo wa juu", "Iyakar gudu", "أقصى سرعة", "أقصى سرعة",
     "زیادہ سے زیادہ رفتار", "पूरी रफ़्तार", "कमाल वेग", "সর্বোচ্চ গতি", "గరిష్ఠ వేగం", "Full speed",
+  ],
+  [
+    "Подруливание выкл.",
+    "Steering assist off", "转向辅助关闭", "操舵アシストなし", "Dirección sin ayuda", "Direção sem auxílio",
+    "Aide désactivée", "Lenkhilfe aus", "Bantuan kemudi mati", "Tắt trợ lái", "Msaada umezimwa",
+    "An kashe taimakon tuƙi", "مساعدة التوجيه معطّلة", "مساعدة التوجيه مقفولة", "اسٹیئرنگ مدد بند",
+    "स्टीयरिंग मदद बंद", "सुकाणू मदत बंद", "স্টিয়ারিং সহায়তা বন্ধ", "స్టీరింగ్ సహాయం ఆఫ్", "Steering help off",
+  ],
+  [
+    "Подруливание",
+    "Steering assist", "转向辅助", "操舵アシスト", "Ayuda de giro", "Auxílio na curva",
+    "Aide au virage", "Lenkhilfe", "Bantuan kemudi", "Trợ lái", "Msaada wa usukani",
+    "Taimakon tuƙi", "مساعدة التوجيه", "مساعدة التوجيه", "اسٹیئرنگ مدد",
+    "स्टीयरिंग मदद", "सुकाणू मदत", "স্টিয়ারিং সহায়তা", "స్టీరింగ్ సహాయం", "Steering help",
   ],
   [
     "Помощь в поворотах",

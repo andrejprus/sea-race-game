@@ -3,6 +3,7 @@
 .claude/settings.local.json
 .DS_Store
 node_modules/
+*.md
 
 # Keep local checks and browser evidence out of the game repository.
 /tests/

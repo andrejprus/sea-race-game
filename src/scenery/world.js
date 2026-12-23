@@ -660,7 +660,8 @@
         const radius = biome === "karst" ? q(22, 51) : q(39, 77);
         const d = edge + radius + (this.track.runoff || 0) + q(83, 122);
         const m = this.center.at(x * d, 0, z * d, a + Math.PI);
-        terrain(m, shape, radius, q(...heights), stream(this.seed + 819 * i), 0);
+        const relief = game.coasts?.styles[this.track.id]?.relief ?? 1;
+        terrain(m, shape, radius, q(...heights) * relief, stream(this.seed + 819 * i), 0);
       }
     }
 
@@ -669,8 +670,12 @@
       game.settlements?.(this);
       game.traffic?.(this);
       game.places?.build(this);
+      const coast = game.coasts?.styles[this.track.id];
+      game.coasts?.headland(this);
+      const start = this.base.batch.count;
       this.banks();
       this.horizon();
+      game.coasts?.grade(coast, this.base.batch, start);
       const { biome, length } = this.track;
       const tropical = biome === "mangrove" || biome === "coral";
       if (tropical || ["karst", "harbor", "fjord", "pine", "whaling", "marina"].includes(biome)) {

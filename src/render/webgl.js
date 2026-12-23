@@ -112,7 +112,7 @@ SeaRace.WebGLRenderer = (() => {
         coast: coast(gl, world.shores),
         limit: SeaRace.device.texture(gl, 13, size, size, data),
         markers: course.markers(track),
-        arch: new Mesh(gl, course.gantry(track.width)),
+        arch: new Mesh(gl, course.gantry(track.width, track)),
         start: track.path(0),
       };
       // Unit two is shared with the sea pass. The terrain projection costs

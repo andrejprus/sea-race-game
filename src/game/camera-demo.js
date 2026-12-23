@@ -17,6 +17,9 @@ SeaRace.CameraDemo = class CameraDemo {
 
   restart() {
     const { track, race } = SeaRace.Session.prepare(this.config, true);
+    // On the practice course, keep the approach clear. A ramp launch just
+    // before the timed jump would depend on the craft's acceleration.
+    track.ramps = track.ramps.slice(1);
     this.track = track;
     this.race = race;
     this.camera.reset();
@@ -55,9 +58,13 @@ SeaRace.CameraDemo = class CameraDemo {
     const yaw = target.yaw - Math.atan2(lane - b.lane, 7 + .45 * b.speed);
     const error = SeaRace.math.deltaAngle(yaw, b.yaw);
     input.steer = SeaRace.math.clamp(2.4 * error + .2 * b.yawRate, -1, 1);
-    input.throttle = t < 7.4 ? 1 : 0;
+    // Ease off near 20 m/s so fast craft still make the first bend.
+    input.throttle = t < 7.4 ? SeaRace.math.clamp((20.5 - b.speed) * .5) : 0;
     input.boost = t >= 2 && t < 4;
-    input.jump = t < 4.5 && t + SeaRace.pacing.tick >= 4.5;
+    // A faster hull can already be airborne over a crest. Wait for water
+    // contact and prefer an upward stroke within a single jump cooldown.
+    input.jump = t + SeaRace.pacing.tick >= 4.5 && t < 5.5 && !b.jump &&
+      t >= b.nextJump && (b.heave >= 0 || t >= 5.2);
     input.brake = t >= 7.4 ? .8 : 0;
     return input;
   }
@@ -65,10 +72,11 @@ SeaRace.CameraDemo = class CameraDemo {
   advance(dt) {
     if (!this.playing || !(dt > 0)) return 0;
     const step = SeaRace.pacing.tick;
-    const delta = Math.min(dt, .1, this.duration - this.elapsed);
-    this.elapsed += delta;
+    const previous = this.elapsed;
+    this.elapsed += Math.min(dt, .1);
+    if (this.elapsed >= this.duration - 1e-10) this.elapsed = this.duration;
     const race = this.race, b = race.racers[0];
-    while (race.time + step <= this.elapsed + 1e-10) {
+    while (!race.finished && race.time + step <= this.elapsed + 1e-10) {
       this.poses.capture();
       this.weather = SeaRace.weather.at(this.config.weather, race.time);
       race.step(step, this.controls(b, race.time), this.weather);
@@ -78,6 +86,6 @@ SeaRace.CameraDemo = class CameraDemo {
       this.wake.update(race.racers, t, step, this.weather);
     }
     if (this.ended) this.playing = false;
-    return delta;
+    return this.elapsed - previous;
   }
 };

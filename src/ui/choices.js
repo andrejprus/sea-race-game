@@ -38,8 +38,6 @@ SeaRace.Choices = (() => {
       simulation: "Минимальное вмешательство",
     },
     difficulty: {
-      novice: "Спокойный темп",
-      rookie: "Помощь в поворотах",
       sport: "Полный контроль",
       pro: "Быстрые соперники",
       legend: "Максимальный темп",
@@ -68,14 +66,18 @@ SeaRace.Choices = (() => {
     if (key === "laps") return "";
     return subtitles[key]?.[id] || "";
   };
-  function difficultyRow(id, preview) {
+  function difficultyRow(id, preview, helmAssist) {
     const level = SeaRace.difficulty.get(id);
     const distance = preview
       ? SeaRace.ui.number(SeaRace.lapLength(preview.track.index, id)) + " м"
       : level.lengthPercent + "%";
     const mode = preview?.config.mode;
     const solo = mode === "trial" || mode === "demo";
-    const note = solo ? (level.assist ? subtitles.difficulty.rookie : subtitles.difficulty.sport) : subtitles.difficulty[id];
+    let note = solo ? subtitles.difficulty.sport : subtitles.difficulty[id];
+    if (level.assist) {
+      const duration = level.assistTime.toLocaleString(SeaRace.i18n.locale(), { style: "unit", unit: "second" });
+      note = helmAssist === 0 ? "Подруливание выкл." : `Подруливание ${duration}`;
+    }
     const prize = mode === "demo" ? "" :
       `<bdi dir="ltr">CR ×${(level.prizePercent / 100).toLocaleString(SeaRace.i18n.locale())}</bdi>`;
     return `<span><span class="difficulty-title">${level.name}<b>Круг · ${distance}</b></span>
@@ -313,7 +315,7 @@ SeaRace.Choices = (() => {
       const rows = entries.map(([value, name]) => {
         const note = info(key, value, startYaw);
         const symbol = languages ? "" : key === "index" ? silhouette(+value) : `<i>${glyph(key, value)}</i>`;
-        const body = key === "difficulty" ? symbol + difficultyRow(value, this.app.preview)
+        const body = key === "difficulty" ? symbol + difficultyRow(value, this.app.preview, this.app.profile.settings.helmAssist)
           : key === "laps" ? symbol + lapRow(Number(value), this.app.preview.track) : languages
           ? languageName(value)
           : `${symbol}<span>${name}${note ? `<small>${note}</small>` : ""}</span>`;

@@ -222,7 +222,23 @@
     return true;
   }
 
-  function integrate(r, input, race, track, sea, dt, assisted) {
+  // Only a steering input can start the short correction window. Let go
+  // gradually, and never carry a water steering command into a jump.
+  function assistTurn(r, steer, time, track, level, jump) {
+    const strength = r.handling.helmAssist / 100;
+    if (!strength || jump || r.jump || r.onRamp || r.reverse) {
+      r.assistUntil = 0;
+      return steer;
+    }
+    if (Math.abs(steer) > 0.05) r.assistUntil = time + level.assistTime;
+    if (time >= r.assistUntil) return steer;
+    const ahead = track.path(r.progress + 0.34 * r.speed, 0, r.point);
+    const error = angle(r.yaw - ahead.yaw) - (r.lane / track.width) * 0.6;
+    const help = strength * unit(r.speed / 12) * unit((r.assistUntil - time) * 4);
+    return clamp(steer + help * clamp(error * arcade.assistGain, -arcade.assistLimit, arcade.assistLimit), -1, 1);
+  }
+
+  function integrate(r, input, race, track, sea, dt, level) {
     r.startYaw = r.yaw;
     r.startX = r.x;
     r.startZ = r.z;
@@ -241,25 +257,13 @@
       r.startYaw = r.yaw;
       return;
     }
-    if (r.fallen) {
-      input = idle;
-      assisted = false;
-    }
+    const assisted = !r.id && level.assist && !r.fallen;
+    if (r.fallen) input = idle;
     const brake = Number.isFinite(input.brake) ? unit(input.brake) : 0;
     const throttle = Number.isFinite(input.throttle) ? unit(input.throttle) : 0;
     const speed = r.speed;
-    const plane = unit(speed / 12);
     let steer = Number.isFinite(input.steer) ? clamp(input.steer,-1,1) : 0;
-
-    // Rookie assistance can soften an overcorrection during or immediately
-    // after a turn, but holding the throttle alone cannot pilot the boat.
-    if (assisted && Math.abs(steer) > 0.05) r.assistUntil = race.time + arcade.assistTime;
-    if (assisted && race.time < r.assistUntil) {
-      const ahead = track.path(r.progress + 0.34 * speed, 0, r.point);
-      const error = angle(r.yaw - ahead.yaw) - (r.lane / track.width) * 0.6;
-      const help = plane * unit((r.assistUntil - race.time) * 4);
-      steer = clamp(steer + help * clamp(error * arcade.assistGain, -arcade.assistLimit, arcade.assistLimit), -1, 1);
-    }
+    if (assisted) steer = assistTurn(r, steer, race.time, track, level, input.jump);
     r.body.trick = input.trick;
     const canBoost = hydro.controls(r, throttle, brake, steer, dt, sea);
     r.impact *= Math.exp(-7 * dt);
@@ -556,7 +560,7 @@
               track,
               r.sea,
               dt,
-              !r.id && level.assist,
+              level,
             );
           }
         }

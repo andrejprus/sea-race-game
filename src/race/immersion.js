@@ -28,6 +28,39 @@ SeaRace.immersion = (() => {
   for (const v of Object.values(defaults)) if(Array.isArray(v))Object.freeze(v);
   Object.freeze(defaults);
 
+  // The same five immutable tables are read for every hull patch. Retain
+  // every knot and the exact binary64 subtraction used by propulsion.curve.
+  // A custom hull may have a different number of knots in each table.
+  const interpolators = new WeakMap();
+  function interpolate(table) {
+    let sample = interpolators.get(table);
+    if (sample) return sample;
+    const last = table.length - 1;
+    const y = new Float64Array(table), delta = new Float64Array(last);
+    for (let i=0; i<last; ++i) delta[i] = y[i+1] - y[i];
+    sample = x => {
+      const index = clamp(x) * last, i = Math.min(index | 0, last-1);
+      return y[i] + delta[i] * (index-i);
+    };
+    interpolators.set(table,sample);
+    return sample;
+  }
+  const kernels = new WeakMap();
+  function curves(c) {
+    let samples = kernels.get(c);
+    if (!samples) {
+      samples = Object.freeze({
+        wet: interpolate(c.wetted_area_curve),
+        drag: interpolate(c.submersion_drag_curve),
+        trim: interpolate(c.planing_trim_angle_curve),
+        area: interpolate(c.planing_effective_area_curve),
+        lift: interpolate(c.planing_lift_coefficient_curve),
+      });
+      kernels.set(c,samples);
+    }
+    return samples;
+  }
+
   function setup(b, options={}) {
     const m=b.body, c={...defaults};
     for (const key in c) {
@@ -49,6 +82,7 @@ SeaRace.immersion = (() => {
     if(curve(c.submersion_drag_curve,c.drag_reference_fraction)<1e-4)
       c.submersion_drag_curve=defaults.submersion_drag_curve;
     m.immersionConfig=Object.freeze(c);
+    curves(c);
     m.waterStates={};
     m.sections=options?.buoyancy_sample_points;
     m.keelCos=Math.cos(b.speedConfig.deadrise_deg*Math.PI/180);
@@ -102,16 +136,16 @@ SeaRace.immersion = (() => {
     m.waterMode="air";
   }
 
-  function section(q,m) {
-    const c=m.immersionConfig, w=q.water, f=q.fraction=clamp((w.height-q.world.y)/q.height);
+  function section(q,m,tables=curves(m.immersionConfig)) {
+    const w=q.water, f=q.fraction=clamp((w.height-q.world.y)/q.height);
     q.depth=f*q.height;
     const n=q.taper*f, base=1-q.taper;
     q.volume=q.maxVolume*f*(base+n);
     // Exact first moment of the tapered column.
     const centroid=q.depth*(.5*base+2*n/3)/(base+n);
     q.y=centroid-m.keel+(q.height-2*centroid)*clamp(-m.R[4]);
-    q.wettedArea=q.area*curve(c.wetted_area_curve,f)*(base+n)/m.keelCos;
-    q.projectedArea=q.area*curve(c.submersion_drag_curve,f)*(base+n);
+    q.wettedArea=q.area*tables.wet(f)*(base+n)/m.keelCos;
+    q.projectedArea=q.area*tables.drag(f)*(base+n);
     q.buoyancy=q.volume*w.density*m.gravity;
     return q.y;
   }
@@ -119,17 +153,17 @@ SeaRace.immersion = (() => {
   // Local dynamic pressure acts on the wet bottom only. Relief models
   // decreasing wetted length at high Froude number. Losing contact or
   // inverting the bottom removes all planing support, even at full speed.
-  function lift(b,m,q,s,co) {
+  function lift(b,m,q,s,co,tables=curves(m.immersionConfig)) {
     const w=q.water, c=m.immersionConfig, d=b.drive, v=q.relative;
     const forward=Math.max(0,v.x*s+v.z*co);
     const speed2=forward*forward;
     q.dynamicPressure=.5*w.density*speed2;
     const normal=clamp(m.R[3]*w.nx+m.R[4]*w.ny+m.R[5]*w.nz);
     const incidence=-(m.R[6]*w.nx+m.R[7]*w.ny+m.R[8]*w.nz);
-    const trim=curve(c.planing_trim_angle_curve,.5-incidence/(2*d.trim_limit));
-    const area=q.planingArea=Math.min(q.wettedArea,q.area*curve(c.planing_effective_area_curve,q.fraction)*
+    const trim=tables.trim(.5-incidence/(2*d.trim_limit));
+    const area=q.planingArea=Math.min(q.wettedArea,q.area*tables.area(q.fraction)*
       m.planingAreaGain*normal*normal*(1-q.fraction**4));
-    const shape=curve(c.planing_lift_coefficient_curve,forward/b.speedConfig.curve_speed);
+    const shape=tables.lift(forward/b.speedConfig.curve_speed);
     const release=1+speed2/(c.planing_pressure_relief*c.planing_pressure_relief);
     const coeff=m.planing_lift*c.planing_gain*defaults.planing_area_scale*shape*trim*(1+c.bow_lift_gain*q.z/m.arm)*
       (1-m.lift_loss*b.plunge)*(1-c.planing_ventilation*(w.aeration||0))/release;
@@ -259,5 +293,5 @@ SeaRace.immersion = (() => {
       a.PlaningTransition?"transition":a.Floating?"floating":"displacement";
     k.Gliding=a.Planing;
   }
-  return {defaults,setup,geometry,section,lift,impact,clear,pressure,distribute,state};
+  return {defaults,setup,curves,geometry,section,lift,impact,clear,pressure,distribute,state};
 })();

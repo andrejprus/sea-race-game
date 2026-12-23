@@ -84,6 +84,26 @@ SeaRace.ragdoll = (() => {
         if (chains[(i - 7) >> 1].root === j) continue;
         link(i, j, n[i].radius + n[j].radius, Infinity);
       }
+    // Cover the gaps between joint spheres without adding mass, buoyancy
+    // or replay channels. A span sharing a joint is free to bend there.
+    const pairs = [];
+    function pair({ a, b, radius }, c, e, r) {
+      if (a === c || a === e || b === c || b === e) return;
+      pairs.push({ a, b, c, e, reach: radius + r });
+    }
+    for (const [i, s] of segments.entries()) {
+      for (let j = 0; j < i; j++) {
+        const other = segments[j];
+        pair(s, other.a, other.b, other.radius);
+      }
+      pair(s, n[6], n[6], n[6].radius);
+      pair(s, n[4], n[4], n[4].radius);
+      pair(s, n[4], n[5], 0.09);
+      pair(s, n[2], n[3], 0.1);
+      pair(s, n[0], n[1], 0.12);
+      pair(s, n[0], n[4], 0.105);
+      pair(s, n[1], n[4], 0.105);
+    }
     const invI = { pitch: 1 / xx, yaw: zz / det, roll: yy / det, yz: -yz / det, xy: 0, xz: 0 };
     const torso = { body: { R: new Float64Array(9), invI }, x: 0, hullY: 0, z: 0 };
     return {
@@ -92,6 +112,7 @@ SeaRace.ragdoll = (() => {
       rest,
       mass,
       links,
+      pairs,
       torso,
       tmp: B.vec(),
       pose: new Float32Array(n.length * 3),
@@ -174,6 +195,79 @@ SeaRace.ragdoll = (() => {
     b.x -= x * v;
     b.y -= y * v;
     b.z -= z * v;
+  }
+
+  function disjoint(a, b, c, e, reach) {
+    return Math.max(a, b) + reach <= Math.min(c, e) || Math.max(c, e) + reach <= Math.min(a, b);
+  }
+
+  function displace(p, x, y, z, k) {
+    p.x += x * k;
+    p.y += y * k;
+    p.z += z * k;
+  }
+
+  // Closest points on two finite spans. The second may be a sphere.
+  // Clamp the second parameter, then project back onto the first span
+  // when the minimum lies at either end of the second.
+  function separate({ a, b, c, e, reach }) {
+    if (
+      disjoint(a.x, b.x, c.x, e.x, reach) ||
+      disjoint(a.y, b.y, c.y, e.y, reach) ||
+      disjoint(a.z, b.z, c.z, e.z, reach)
+    )
+      return;
+    const ux = b.x - a.x,
+      uy = b.y - a.y,
+      uz = b.z - a.z;
+    const vx = e.x - c.x,
+      vy = e.y - c.y,
+      vz = e.z - c.z;
+    let x = a.x - c.x,
+      y = a.y - c.y,
+      z = a.z - c.z;
+    const uu = ux * ux + uy * uy + uz * uz;
+    const vv = vx * vx + vy * vy + vz * vz;
+    const uv = ux * vx + uy * vy + uz * vz;
+    const u = ux * x + uy * y + uz * z;
+    const v = vx * x + vy * y + vz * z;
+    const det = uu * vv - uv * uv;
+    let s = det > 1e-12 ? clamp((uv * v - vv * u) / det) : 0;
+    const t = vv > 1e-12 ? clamp((v + uv * s) / vv) : 0;
+    if (t === 0 || t === 1) s = uu > 1e-12 ? clamp((uv * t - u) / uu) : 0;
+    x += ux * s - vx * t;
+    y += uy * s - vy * t;
+    z += uz * s - vz * t;
+    const length2 = x * x + y * y + z * z;
+    if (length2 >= reach * reach) return;
+    const length = Math.sqrt(length2);
+    let norm = length;
+    if (norm < 1e-8) {
+      // Exactly crossed axes have no separating vector. Pick their normal
+      // or a stable perpendicular for parallel axes and point contacts.
+      x = uy * vz - uz * vy;
+      y = uz * vx - ux * vz;
+      z = ux * vy - uy * vx;
+      norm = Math.hypot(x, y, z);
+      if (norm < 1e-8) {
+        x = Math.abs(ux) > Math.abs(uz) ? -uy : 0;
+        y = Math.abs(ux) > Math.abs(uz) ? ux : -uz;
+        z = Math.abs(ux) > Math.abs(uz) ? 0 : uy;
+        norm = Math.hypot(x, y, z);
+        if (norm < 1e-8) return;
+      }
+    }
+    // Equal and opposite corrections at the two contact points. The
+    // interpolation weights enter twice in the inverse effective mass.
+    const wa = (1 - s) * a.inv,
+      wb = s * b.inv,
+      wc = (1 - t) * c.inv,
+      we = t * e.inv;
+    const k = (reach - length) / (norm * ((1 - s) * wa + s * wb + (1 - t) * wc + t * we));
+    displace(a, x, y, z, k * wa);
+    displace(b, x, y, z, k * wb);
+    displace(c, x, y, z, -k * wc);
+    displace(e, x, y, z, -k * we);
   }
 
   // A length limit alone still lets a knee pop through dead centre.
@@ -642,6 +736,7 @@ SeaRace.ragdoll = (() => {
 
   function solve(d) {
     for (const chain of chains) bend(d, chain);
+    for (const pair of d.pairs) separate(pair);
     for (const link of d.links) distance(link);
     jacket(d);
   }
@@ -774,9 +869,11 @@ SeaRace.ragdoll = (() => {
     const h = dt / steps;
     d.splashEnergy = 0;
     for (let k = 0; k < steps; k++) {
-      let incoming = 0,
-        outgoing = 0,
-        moving = 0;
+      let cx = 0,
+        cy = 0,
+        cz = 0;
+      let moving = 0,
+        external = false;
       for (const p of d.n) waterImpulse(p, d, m, f, h);
       for (const s of d.segments) {
         if (k) midpoint(s);
@@ -792,7 +889,9 @@ SeaRace.ragdoll = (() => {
         p.vx += p.ix / p.share;
         p.vy += p.iy / p.share - h * m.gravity;
         p.vz += p.iz / p.share;
-        incoming += p.share * (p.vx * p.vx + p.vy * p.vy + p.vz * p.vz);
+        cx += p.share * p.vx;
+        cy += p.share * p.vy;
+        cz += p.share * p.vz;
         p.hit = null;
         p.x0 = p.x;
         p.y0 = p.y;
@@ -821,6 +920,7 @@ SeaRace.ragdoll = (() => {
         p.uy = (p.y - p.y0) / h;
         p.uz = (p.z - p.z0) / h;
         if (p.hit) {
+          external = true;
           respond(p, race, f.mass);
           // A moving obstacle can do work. Limit the energy introduced
           // when a craft has already overlapped a limb at the start of a tick.
@@ -828,17 +928,25 @@ SeaRace.ragdoll = (() => {
         }
       }
       for (const s of d.segments) {
-        if (s.hit) moving += segmentResponse(s, race, f.mass);
+        if (!s.hit) continue;
+        external = true;
+        moving += segmentResponse(s, race, f.mass);
       }
+      // Internal constraints can dissipate relative motion, but cannot
+      // brake the centre of mass. Only obstacles exchange momentum here.
+      if (external) cx = cy = cz = 0;
+      let incoming = 0,
+        outgoing = 0;
       for (const p of d.n) {
-        outgoing += p.share * (p.ux * p.ux + p.uy * p.uy + p.uz * p.uz);
+        incoming += p.share * ((p.vx - cx) ** 2 + (p.vy - cy) ** 2 + (p.vz - cz) ** 2);
+        outgoing += p.share * ((p.ux - cx) ** 2 + (p.uy - cy) ** 2 + (p.uz - cz) ** 2);
       }
       const limit = incoming + moving;
       const scale = outgoing > limit ? Math.sqrt(limit / outgoing) : 1;
       for (const p of d.n) {
-        p.vx = p.ux * scale;
-        p.vy = p.uy * scale;
-        p.vz = p.uz * scale;
+        p.vx = cx + (p.ux - cx) * scale;
+        p.vy = cy + (p.uy - cy) * scale;
+        p.vz = cz + (p.uz - cz) * scale;
       }
       d.age += h;
     }

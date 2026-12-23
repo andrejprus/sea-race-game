@@ -71,18 +71,21 @@ SeaRace.loading = (() => {
     if (!version.textContent && SeaRace.version) version.textContent = "v" + SeaRace.version;
     const percent = Math.floor(100 * completed / total);
     const label = labels[language][stages.indexOf(key)] + (key === "ready" ? "" : "…");
+    const value = label + " " + percent + "%";
+    if (loader.getAttribute("aria-valuetext") === value) return;
     if (stage.textContent !== label) stage.textContent = label;
-    if (number.textContent === String(percent) && loader.getAttribute("aria-valuetext") === label + " " + percent + "%") return;
     number.textContent = percent;
     fill.style.width = percent + "%";
     loader.setAttribute("aria-valuenow", percent);
-    loader.setAttribute("aria-valuetext", label + " " + percent + "%");
+    loader.setAttribute("aria-valuetext", value);
   }
   function next() {
     const path = scripts[completed]?.getAttribute("src") || "";
     const group = path.split("/")[1];
     if (group === "core" || group === "locales") show("locales");
-    else if (group === "materials") show("craft");
+    else if (group === "materials" || path.endsWith("/fleet.js")) show("craft");
+    else if (path.endsWith("/tracks.js") || path.endsWith("/weather.js")) show("scenery");
+    else if (/^src\/game\/(water|wave)/.test(path)) show("race");
     else if (group === "app.js" || path.endsWith("/updates.js")) show("ui");
     else show(stages.includes(group) ? group : "game");
   }

@@ -116,7 +116,9 @@ SeaRace.Raster = (() => {
   function daylight({ weather: w, reduceMotion }) {
     const night = Number(w.night || 0);
     const flash = reduceMotion ? 0 : w.lightning || 0;
-    const gain = 1 - 0.18 * w.clouds ** 2 - 0.25 * night + 0.38 * flash;
+    // Storm cover diffuses the key even when the new sun direction faces
+    // the hull. The forecast blends storm strength throughout the transition.
+    const gain = 1 - 0.18 * w.clouds ** 2 - 0.10 * (w.storm || 0) - 0.25 * night + 0.38 * flash;
     const [r, g, b] = w.palette[3];
     return {
       tint: [

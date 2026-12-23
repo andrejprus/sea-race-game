@@ -8,7 +8,7 @@ SeaRace.hazardMeshes = (() => {
   function build(kind, draw) {
     return (track = {}) => {
       const batch = new Batch();
-      draw(new Model(batch), shapes[kind], track.biome);
+      draw(new Model(batch), shapes[kind], track.biome, track);
       return batch.finish();
     };
   }
@@ -37,7 +37,8 @@ SeaRace.hazardMeshes = (() => {
     m.skin(rings,snow ? M.ice : coast && !palette ? M.sand : M.rock,false);
     m.cap(rings.at(-1),[0,height,0,strata.at(-1)[2]],snow ? M.snow : M.rock);
   }
-  const rock = build("rock",(m,p,biome) => {
+  const rock = build("rock",(m,p,biome,track) => {
+    if (SeaRace.coasts?.reef(m, p, track)) return;
     const q=stream(762);
     crag(m,p.radius,p.top,q,false,biome);
     for(let i=0;i<9;i++){
@@ -48,12 +49,13 @@ SeaRace.hazardMeshes = (() => {
       ],5,M.rock,false);
     }
   });
-  const shore = build("shore",(m,p,biome) => {
-    const q=stream(136);
+  const shore = build("shore",(m,p,biome,track) => {
+    const coast = SeaRace.coasts?.styles[track.id];
+    const q=stream(136 + (coast ? track.index * 137 : 0));
     crag(m,p.radius,p.top,q,true,biome);
     // Keep the summit below the collision ceiling. Broken fins of stone
     // and wind-combed tussocks break up the bare sand near the rider.
-    const grass=stream(414);
+    const grass=stream(414 + (coast ? track.index * 311 : 0));
     const barren=cold(biome) || biome==="volcano";
     const dry=biome==="dunes" || biome==="canyon";
     for (let j=0;j<(barren ? 0 : 20);j++) {
@@ -75,6 +77,7 @@ SeaRace.hazardMeshes = (() => {
       const a=i*2.4, r=q(.55,.88)*p.radius;
       crag(m.at(r*Math.sin(a),.28,r*Math.cos(a),a),q(.45,1.56),q(.82,2.4),q,false,biome);
     }
+    SeaRace.coasts?.grade(coast, m.batch, 0);
   });
   const pier = build("pier",(m,p) => {
     const r=p.radius;

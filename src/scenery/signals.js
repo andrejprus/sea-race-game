@@ -46,6 +46,7 @@
     santorini(m, s) {
       for (const t of both) pole(m.at(t * 3, 0, 0), 6, white, 0.66);
       ring(m, 0, 6, 0, 3, 0.75, s.accent, M.paint, 0, pi);
+      bar(m, [0, 6, 0], [0, 9, 0], 0.28, ink);
       m.turn(
         [
           [1, 2.7, gold],
@@ -188,9 +189,16 @@
       });
     },
     lucia(m) {
-      for (const t of both) crystal(m.at(t * 1.9, 0, 0), 2.5, 7 + t, green, t, 7);
-      bar(m, [-4, 5, 0], [4, 6, 0], 0.21, wood);
-      for (const j of [-2, 0, 2]) orb(m, j, 4, 1, 0.6, 1.1, gold, M.light);
+      for (const t of both) {
+        crystal(m.at(t * 2.3, 0, 0), 2.2, 7 + t, green, t, 7);
+        bar(m, [t * 3, 5, 0], [t * 3, 9, 0], 0.2, wood);
+      }
+      bar(m, [-3, 9, 0], [3, 9, 0], 0.21, wood);
+      for (const x of [-1.6, 0, 1.6]) {
+        const y = x ? 7.6 : 6.4;
+        bar(m, [x, 9, 0], [x, y, 0], 0.13, ink);
+        orb(m, x, y, 0, 0.59, 0.93, gold, M.light);
+      }
     },
     curacao(m) {
       for (const t of both) {
@@ -445,14 +453,17 @@
     },
     arenas(m) {
       pole(m, 4, red, 0.54);
+      orb(m, 0, 4, 0, 1.33, 1.43, gold, M.metal, 3);
+      m.box(0, 4, -3.2, 4.5, 0.37, 1.1, white);
+      m.tri([0, 4, -1.5], [0, 7, -3.6], [0, 4, -3.6], red, M.paint);
       for (const t of both) {
-        const f = m.at(0, 4, 0, t);
-        bar(f, [-4, 0, 0], [4, 0, 0], 0.51, white);
-        for (const x of both) orb(f, 3.8 * x, 4, 0, 0.43, 0.47, red, M.light);
+        const x = t * 2.45;
+        m.box(x, 4.6, 0, 4.5, 0.55, 1.7, red);
+        orb(m, 4.65 * t, 4.6, 0, 0.34, 0.37, white, M.light);
+        bar(m, [x, 3.9, -0.8], [x, 3.9, 1.3], 0.71, ink);
+        bar(m, [x - 0.64, 2.94, 1.4], [x + 0.64, 4.86, 1.4], 0.19, white);
+        orb(m, x, 3.9, 1.5, 0.39, 0.39, gold);
       }
-      orb(m, 0, 4, 0, 1.64, 1.76, gold, M.metal, 2.5);
-      m.box(0, 5, 0, 8.6, 0.6, 1.4, red);
-      m.tri([0, 5, -2], [0, 8, -4], [0, 4, -4], red, M.paint);
     },
     ushuaia(m, s) {
       pole(m, 9, ink, 0.68);
