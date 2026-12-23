@@ -1,0 +1,423 @@
+.place-launch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  margin-bottom: 12px;
+  font: 600 var(--copy)/1.4 var(--body);
+  background: linear-gradient(112deg, #0d495a, #123849);
+  border: 1px solid #5befef83;
+  color: var(--spray);
+  border-radius: 8px;
+}
+.place-launch .icon:last-child {
+  margin-left: auto;
+}
+.place-launch:is(:hover, :focus-visible) {
+  background: #14617e;
+}
+body:has(.decal-placement[open]) :is(#panel, .toolbar, #fps) {
+  visibility: hidden;
+}
+.decal-placement::backdrop {
+  background: transparent;
+}
+.decal-placement[open] {
+  --edge: clamp(12px, 2.4vw, 36px);
+  --gap: clamp(8px, 1.3vw, 20px);
+  --rail: min(1120px, 100%);
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  align-content: stretch;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  margin: 0;
+  padding: max(var(--edge), env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right))
+    max(var(--edge), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
+  border: 0;
+  background: linear-gradient(#000c1c99, transparent 25%, transparent 65%, #000c1ca6);
+  color: var(--paper);
+  font: 500 var(--copy)/1.4 var(--body);
+}
+.decal-placement :is(header, footer) {
+  display: grid;
+  align-items: center;
+  gap: var(--gap);
+  width: var(--rail);
+  background: linear-gradient(105deg, #0b2a41f7, #06182bf7);
+  border: 1px solid var(--line);
+  padding: 14px 18px;
+  border-radius: 15px;
+  box-shadow: 0 10px 28px #000b1d60;
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+.decal-placement header {
+  grid-template-columns: auto minmax(115px, 1fr) auto 1fr;
+}
+.decal-placement button,
+.place-history {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.decal-placement button {
+  min-height: 44px;
+  padding-inline: 13px;
+  background: #11314a;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color 0.24s var(--settle),
+    color 0.24s,
+    transform 0.2s,
+    border-color 0.2s;
+}
+.decal-placement button:hover:not(:disabled) {
+  background-color: #164965;
+  border-color: #4ef4efaa;
+}
+.decal-placement :is(input, button):focus-visible {
+  outline: 2px solid var(--spray);
+  outline-offset: 1px;
+}
+.decal-placement button:active:not(:disabled) {
+  transform: scale(0.977);
+}
+.place-caption {
+  min-width: 0;
+}
+.place-caption span {
+  color: var(--spray);
+}
+.place-caption h2 {
+  font-size: clamp(18px, 1.8vw, 22px);
+  line-height: 1.34;
+}
+.decal-placement nav {
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: #021323c4;
+  border: 1px solid var(--line);
+}
+.decal-placement nav button {
+  gap: 0;
+  flex: 1 0 auto;
+  min-height: 40px;
+  padding-inline: clamp(7px, 1.2vw, 18px);
+  font-weight: 500;
+  background: none;
+  border-radius: 6px;
+  border-color: transparent;
+}
+.decal-placement nav [aria-pressed="true"] {
+  color: var(--spray);
+  background: #124155;
+  border-color: #4ef4ef7a;
+  font-weight: 600;
+}
+.place-history {
+  justify-self: end;
+}
+.place-history button {
+  padding: 0;
+  width: 44px;
+}
+.place-view {
+  grid-area: 2/1;
+  z-index: 1;
+  justify-self: end;
+  align-self: start;
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  pointer-events: none;
+}
+.place-view .hint {
+  order: -1;
+  position: static;
+  align-self: center;
+  text-align: center;
+  padding: 5px 8px;
+}
+.place-view button {
+  pointer-events: auto;
+  flex: none;
+  min-height: 40px;
+  background: #06182bef;
+  box-shadow: 0 3px 12px #020f2566;
+}
+.place-view button[aria-pressed="true"] {
+  background: #115867;
+  border-color: var(--spray);
+  color: var(--spray);
+}
+.place-view [data-cmd="zoom"] span {
+  font: 400 var(--digits)/1.4 var(--display);
+}
+.place-surface {
+  grid-area: 2/1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+  overflow: hidden;
+}
+.place-surface.dragging {
+  cursor: grabbing;
+}
+.place-status {
+  position: absolute;
+  bottom: clamp(8px, 2vh, 18px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  gap: 8px;
+  align-items: stretch;
+  justify-content: center;
+  pointer-events: none;
+}
+.place-status > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: #06182bef;
+  border: 1px solid var(--line);
+  box-shadow: 0 3px 12px #020f2566;
+}
+body[data-screen="garage"] .decal-placement #notice {
+  position: static;
+  transform: none;
+  width: auto;
+  max-width: 100%;
+  padding: 6px 12px;
+}
+.place-status:has(#notice:not([hidden])) > span {
+  display: none;
+}
+.place-status .icon {
+  color: var(--spray);
+}
+.place-surface:focus-visible .place-point {
+  border-color: var(--spray);
+}
+.place-point {
+  white-space: pre;
+  font: 400 var(--digits)/1.4 var(--display);
+  color: var(--spray);
+}
+.decal-placement footer {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) repeat(2, minmax(135px, 0.47fr));
+  width: min(896px, 100%);
+}
+.place-range {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 6px;
+}
+.place-range output {
+  font: 400 var(--digits)/1.4 var(--display);
+  color: var(--spray);
+}
+.place-range input {
+  grid-column: 1/-1;
+  width: 100%;
+  min-width: 0;
+}
+.decal-placement [data-cmd="fit"] {
+  color: var(--spray);
+}
+.decal-placement [data-cmd="done"] {
+  color: var(--ink);
+  background: linear-gradient(100deg, #ffa82c, #ff7516);
+  border-color: #ffb247;
+  box-shadow: 0 3px 14px #f4691633;
+}
+.decal-placement [data-cmd="done"]:hover:not(:disabled) {
+  filter: brightness(1.12);
+  border-color: #ffd783;
+}
+@media (max-width: 930px), (max-height: 575px) {
+  .decal-placement[open] {
+    --edge: 10px;
+    --gap: 8px;
+  }
+  .decal-placement :is(header, footer) {
+    padding: 8px 10px;
+    border-radius: 12px;
+  }
+  .decal-placement header {
+    grid-template-columns: auto minmax(124px, 1fr) auto auto;
+  }
+  .decal-placement [data-cmd="back"] span {
+    display: none;
+  }
+  .decal-placement [data-cmd="back"] {
+    padding-inline: 10px;
+  }
+  .decal-placement nav button {
+    padding-inline: 7px;
+  }
+  .decal-placement nav button span {
+    display: none;
+  }
+  .decal-placement footer {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) repeat(2, 106px);
+  }
+  .decal-placement footer button {
+    padding-inline: 5px;
+    gap: 5px;
+  }
+}
+@media (max-width: 688px) {
+  .decal-placement header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .decal-placement nav {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .decal-placement nav button {
+    padding-inline: 4px;
+  }
+  .decal-placement footer {
+    grid-template-columns: 1fr 1fr;
+  }
+  .place-status {
+    font-size: 14px;
+    gap: 4px;
+  }
+  .place-status > span {
+    padding: 6px;
+    gap: 5px;
+  }
+}
+@media (max-width: 374px) {
+  .decal-placement[open] {
+    --edge: 6px;
+    --gap: 6px;
+  }
+  .decal-placement :is(header, footer) {
+    padding: 6px;
+  }
+  .decal-placement nav button {
+    padding-inline: 2px;
+  }
+  .place-view [data-cmd="solo"] span {
+    display: none;
+  }
+  .place-caption h2 {
+    font-size: 16px;
+  }
+  .place-status .icon {
+    display: none;
+  }
+}
+@media (max-height: 555px) {
+  .place-view {
+    margin-top: 5px;
+  }
+  .place-view button {
+    padding-inline: 9px;
+    gap: 4px;
+  }
+  .place-view [data-cmd="solo"] span {
+    display: none;
+  }
+  .decal-placement[open] {
+    --edge: 6px;
+    --gap: 6px;
+  }
+  .decal-placement :is(header, footer) {
+    padding: 4px 8px;
+  }
+  .decal-placement nav {
+    padding: 1px;
+  }
+  .decal-placement button,
+  .decal-placement nav button {
+    min-height: 36px;
+  }
+  .place-history {
+    gap: 4px;
+  }
+  .place-history button {
+    width: 36px;
+  }
+  .place-status > span:first-child {
+    display: none;
+  }
+  .place-status > .place-point {
+    padding: 3px 8px;
+  }
+  .place-status {
+    bottom: 4px;
+  }
+}
+@media (min-width: 460px) and (max-width: 688px) and (max-height: 555px) {
+  .decal-placement header {
+    grid-template-columns: 40px 1fr 78px;
+  }
+  .place-caption {
+    display: none;
+  }
+  .decal-placement nav {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .decal-placement nav button {
+    padding-inline: 0;
+  }
+  .decal-placement footer {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto auto;
+  }
+  .decal-placement footer button {
+    padding-inline: 7px;
+  }
+  .decal-placement footer .icon {
+    display: none;
+  }
+  .place-range {
+    gap: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .decal-placement header {
+    animation: place-enter 0.26s var(--settle) both;
+  }
+  .decal-placement footer {
+    animation: place-enter 0.31s var(--settle) both;
+  }
+  @keyframes place-enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

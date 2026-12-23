@@ -188,6 +188,15 @@ body[data-screen="home"] .toolbar .tool:active {
 .modes .action:nth-child(4) {
   animation-delay: 0.135s;
 }
+.modes .action:nth-child(5) {
+  animation-delay: 0.18s;
+}
+.modes .action:nth-child(6) {
+  animation-delay: 0.225s;
+}
+.modes [data-icon="knockout"] {
+  color: #ff937c;
+}
 .modes .action .mode-surface {
   isolation: isolate;
   position: relative;
@@ -415,7 +424,7 @@ body[data-screen="home"] .toolbar .tool:active {
     transform: skewX(-8deg);
   }
   .modes .action {
-    height: 6.25vh;
+    height: 5.86vh;
     min-height: 37px;
     font-size: clamp(14px, 2vh, 20px);
   }
@@ -449,7 +458,7 @@ body[data-screen="home"] .toolbar .tool:active {
     gap: 1vh;
   }
   .modes .action {
-    height: 9vh;
+    height: 8.6vh;
     font-size: clamp(14px, 3.55vh, 16px);
   }
   .modes .action .mode-surface {
@@ -499,7 +508,7 @@ body[data-screen="home"] .toolbar .tool:active {
   }
 }
 @media (max-width: 366px) {
-  .home-links .text-button > span {
+  .home-links .text-button > [data-icon] {
     display: none;
   }
 }

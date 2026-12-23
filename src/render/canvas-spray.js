@@ -27,7 +27,7 @@ SeaRace.CanvasSpray = (() => {
     draw(renderer, frame) {
       const { c, wake, boat, w, h, matrix: m } = renderer;
       const data = wake.particles,
-        night = frame.weather.night ? 3 : 0;
+        night = Number(frame.weather.night || 0);
       const { windX, windZ } = frame.weather;
       c.save();
       for (let i = 0; i < wake.count; i += 4) {
@@ -49,8 +49,15 @@ SeaRace.CanvasSpray = (() => {
           y = m[1] * vx + m[5] * vy + m[9] * vz;
         const scale = radius / Math.sqrt(x * x + y * y + 0.001);
         c.setTransform(y * scale, x * scale, -x * scale, y * scale, q.x, q.y);
-        c.globalAlpha = clamp(data[n + 10] * clamp((q.d - 1.09) * 0.59) * (1 - u * u));
-        c.drawImage(this.textures[material + night], -1, -1, 2, 2);
+        const opacity = clamp(data[n + 10] * clamp((q.d - 1.09) * 0.59) * (1 - u * u));
+        if (night < 1) {
+          c.globalAlpha = opacity * (1 - night);
+          c.drawImage(this.textures[material], -1, -1, 2, 2);
+        }
+        if (night) {
+          c.globalAlpha = opacity * night;
+          c.drawImage(this.textures[material + 3], -1, -1, 2, 2);
+        }
       }
       c.restore();
     }

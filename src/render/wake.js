@@ -20,7 +20,10 @@ SeaRace.WakeSystem = (() => {
       this.clear();
     }
 
-    clear() {
+    clear(focus = 0) {
+      // Reassign the fine spray to the racer in close-up. The particle
+      // budget stays bounded regardless of which camera is selected.
+      this.focus = focus;
       this.emitted = 0;
       this.impacts.hits.length = 0;
       // A token changes even when a seek happens to emit the same number
@@ -120,7 +123,7 @@ SeaRace.WakeSystem = (() => {
           list.push(point);
         }
         if (landed) this.burst(b, t, surface);
-        const baseRate = b.id === 0 ? 6300 : 960;
+        const baseRate = b.id === this.focus ? 6300 : 960;
         trail.carry += baseRate * dt * strength;
         const n = Math.floor(trail.carry);
         trail.carry -= n;
@@ -219,7 +222,7 @@ SeaRace.WakeSystem = (() => {
       // Reconstruct the same individual crests and large drops after a seek,
       // regardless of the number of earlier samples in the replay buffer.
       const rnd = random((Math.round(t * 120) * 15191 + 914971 + b.id * 8153) >>> 0);
-      const count = Math.floor((b.id === 0 ? 4370 : 780) * (0.39 + 0.61 * b.impact));
+      const count = Math.floor((b.id === this.focus ? 4370 : 780) * (0.39 + 0.61 * b.impact));
       const fx = Math.sin(b.yaw),
         fz = Math.cos(b.yaw);
       for (let i = 0; i < count; i++) {

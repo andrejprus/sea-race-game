@@ -87,9 +87,12 @@ SeaRace.pacing = (() => {
     constructor() {
       this.level = steps.length - 1;
       this.fps = 0;
+      this.target = 60;
       this.reset();
     }
     reset() {
+      this.streak = 0;
+      this.period = 0;
       this.cooldown = 0.74;
       this.count = 0;
       this.total = 0;
@@ -100,24 +103,44 @@ SeaRace.pacing = (() => {
       const [quality, resolution] = setting === "auto" ? steps[this.level] : [setting, 1];
       return { quality, resolution };
     }
+    // Learn a lower browser limit only from idle frames (menus, a paused race
+    // or a still replay). Rendering at half speed on a busy GPU must not lower it.
+    noteCadence(seconds, idle) {
+      if (!(seconds > 0 && seconds <= 0.035) || (!idle && seconds >= 1 / (this.target + 3))) {
+        this.streak = 0;
+        return;
+      }
+      const dt = Math.max(1 / 60, seconds);
+      if (Math.abs(dt - this.period) > 0.0012) this.streak = 0;
+      this.period += (dt - this.period) / ++this.streak;
+      if (this.streak < 10) return;
+      const hz = Math.max(30, Math.round(1 / this.period));
+      this.streak = 0;
+      if (Math.abs(this.target - hz) > 1) {
+        this.target = hz;
+        this.reset();
+      }
+    }
     sample(seconds, automatic) {
-      if (seconds <= 0.0001 || seconds > 0.25) return;
+      if (!(seconds > 0.0001 && seconds <= 0.25)) return;
+      if (this.target < 60) this.noteCadence(seconds, false);
       if (this.cooldown > 0) {
         this.cooldown -= seconds;
         return;
       }
       this.count++;
       this.total += seconds;
-      this.slow += Number(seconds > 1 / 47);
+      const minimum = Math.min(47, this.target * 0.88);
+      this.slow += Number(seconds > 1 / minimum);
       if (this.total < 1.12) return;
       const frequency = this.count / this.total;
       this.fps = Math.round(frequency);
       if (automatic) {
-        if (frequency < 47 || this.slow > this.count * 0.29) {
-          this.level = Math.max(0, this.level - (frequency < 32 ? 2 : 1));
+        if (this.slow > 1 && (frequency < minimum || this.slow > this.count * 0.29)) {
+          this.level = Math.max(0, this.level - (frequency < this.target * (32 / 60) ? 2 : 1));
           this.headroom = 0;
           this.cooldown = 0.7;
-        } else if (frequency > 57 && this.slow <= this.count * 0.055) {
+        } else if (frequency > this.target * 0.95 && this.slow <= this.count * 0.055) {
           this.headroom += this.total;
           if (this.headroom > 7 && this.level < steps.length - 1) {
             this.level++;

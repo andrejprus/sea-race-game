@@ -117,7 +117,7 @@ SeaRace.PartsList = class PartsList {
     if (!this.step || this.pager.hidden) return;
     const { first, end } = this.position;
     const total = this.grid.childElementCount;
-    const text = `${first + 1}–${end} из ${total}`;
+    const text = SeaRace.i18n.t(`${first + 1}–${end} из ${total}`);
     if (this.range.textContent !== text) this.range.textContent = text;
     const [up, down] = this.pageButtons;
     const focused = document.activeElement;

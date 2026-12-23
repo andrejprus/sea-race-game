@@ -11,7 +11,7 @@ SeaRace.builds = (() => {
       ? [
           ...text
             .normalize("NFC")
-            .replace(/[^\p{L}\p{N} .,!+_()#–—-]+/gu, " ")
+            .replace(/[^\p{L}\p{M}\p{N} .,!+_()#–—-]+/gu, " ")
             .trim()
             .replace(/\s+/g, " "),
         ]

@@ -16,14 +16,21 @@ SeaRace.Session = (() => {
       this.track = SeaRace.createTrack(config.index, config.reverse);
       this.demo = config.mode === "demo";
       this.race = SeaRace.createRace(this.track, this.demo ? { ...config, mode: "trial" } : config);
-      this.weather = SeaRace.weather.at(config.weather, 0);
+      this.climate = SeaRace.forecast.compile(config);
+      if (this.climate?.ids) this.config.forecast = this.climate.ids;
+      this.weather = SeaRace.forecast.at(this.climate, 0);
       for (const b of this.race.racers) SeaRace.motion.reset(b, 0, this.weather.wave);
       this.rider = new SeaRace.riding.Rider(this.player, this.weather);
       this.poses = new SeaRace.pacing.Poses(this.race.racers);
-      this.history = new SeaRace.highlights.History(this.race.racers);
+      this.history = new SeaRace.highlights.History(this.race.racers, this.race.knockout);
+      if (this.race.knockout) this.roundClips = [];
       if (this.demo) this.trace = new SeaRace.DriveTrace(this.track.length, this.player);
       this.previous = this.demo ? library.get(config) : null;
-      this.record = this.demo ? this.previous?.time : profile.record(config);
+      this.record = this.demo
+        ? this.previous?.time
+        : this.race.knockout
+          ? null
+          : profile.record(config);
       if (config.mode === "trial" || this.demo) {
         this.bestTape = this.demo ? this.previous?.tape : library.get(config, this.record);
         this.recording = new SeaRace.replay.Tape(config.vehicle);
@@ -46,7 +53,7 @@ SeaRace.Session = (() => {
         clean: 0,
       };
       if (!this.demo && config.mode !== "trial")
-        this.circuit = new SeaRace.challenges.Circuit(this.track, config.laps);
+        this.circuit = new SeaRace.challenges.Circuit(this.track, this.race.knockout ? 2 : config.laps);
       this.queued = {};
       this.laps = [];
       this.lastLap = 0;
@@ -88,7 +95,7 @@ SeaRace.Session = (() => {
           if (!this.prestart) this.history.restart(this.race.racers);
           continue;
         }
-        this.weather = SeaRace.weather.at(this.config.weather, this.race.time);
+        this.weather = SeaRace.forecast.at(this.climate, this.race.time);
         this.poses.capture();
         this.race.step(
           DT,
@@ -115,8 +122,9 @@ SeaRace.Session = (() => {
         this.stats.topSpeed = Math.max(this.stats.topSpeed, b.speed * 3.6);
         if (b.drift > 0.46 && !b.jump) this.stats.drift += DT;
         for (const ev of this.race.events) {
+          if (ev.type === "cutoff") this.roundClips.push(this.history.roundClip(ev.mark));
           if (ev.type === "jump") this.stats.jumps++;
-          if (ev.type === "lap" || ev.type === "finish") {
+          if (ev.type === "lap" || (ev.type === "finish" && !this.race.knockout)) {
             this.laps.push(this.race.time - this.lastLap);
             this.lastLap = this.race.time;
           }

@@ -82,6 +82,7 @@ SeaRace.Garage = (() => {
   class Garage {
     constructor(app) {
       this.app = app;
+      this.decalScroll = new SeaRace.SheetScroll(app);
       this.p = app.profile;
       this.pickers = new SeaRace.Pickers(this);
       this.el = byId("panel");
@@ -117,6 +118,7 @@ SeaRace.Garage = (() => {
       this.render(false, position);
     }
     close() {
+      this.decalScroll.disconnect();
       this.partsView?.disconnect();
       this.partsView = null;
       this.motion.finish(true);
@@ -198,6 +200,7 @@ SeaRace.Garage = (() => {
         orbit: this.orbit.update(dt, this.app.reduced),
         t: this.time,
         weather,
+        ...this.placement?.frame(dt),
       };
     }
     sync() {
@@ -283,7 +286,7 @@ SeaRace.Garage = (() => {
       const n = Number(value);
       if (this.lastHeadNote && !["zoom", "rotate", "orbitHome"].includes(action)) {
         // An older confirmation must never contradict the current preview.
-        if (byId("notice").textContent === this.lastHeadNote) byId("notice").hidden = true;
+        if (byId("notice").textContent === SeaRace.i18n.t(this.lastHeadNote)) byId("notice").hidden = true;
         this.lastHeadNote = null;
       }
       if (this.confirm) {
@@ -306,6 +309,9 @@ SeaRace.Garage = (() => {
         if (["back", "orbitHome", "telemetry"].includes(action)) return this.render(true);
       }
       switch (action) {
+        case "placeDecal":
+          if (this.tab === "decals" && this.designs.active) new SeaRace.DecalPlacement(this).open();
+          return;
         case "picker":
           this.pickers.open(value);
           return;
@@ -336,6 +342,9 @@ SeaRace.Garage = (() => {
           return;
         case "builds":
           if (this.tab === "parts") new SeaRace.BuildBook(this).open();
+          return;
+        case "decalsPage":
+          this.decalScroll.pageContent();
           return;
         case "partsPage":
           this.partsView?.page(n);
@@ -475,6 +484,12 @@ SeaRace.Garage = (() => {
       this.render(
         !["cycle", "series", "selectModel", "styleGroup", "part", "gearSlot"].includes(action),
       );
+      if (this.tab === "decals" && ["add", "duplicate", "move"].includes(action)) {
+        this.el.querySelector(".layer.picked")?.scrollIntoView({
+          block: "nearest",
+          behavior: this.app.reduced ? "instant" : "smooth",
+        });
+      }
     }
 
     input(el, final) {
@@ -691,6 +706,7 @@ SeaRace.Garage = (() => {
       const p = this.p,
         m = this.vehicle;
       const { scroll = 0, parts } = position;
+      this.decalScroll.disconnect();
       this.partsView?.disconnect();
       this.partsView = null;
       const previousGrid =
@@ -752,6 +768,7 @@ SeaRace.Garage = (() => {
           <div><div class="eyebrow">Мой гараж · ${Object.keys(p.data.garage).length} / ${vehicles.length}</div><h2 id="heading">${m.name}</h2></div>
           ${credits(p.balance)}</header>
         <nav class="tabs">${nav}</nav>
+        ${this.tab === "decals" ? this.designs.layerBar() : ""}
         <div class="bench${this.tab === "parts" ? " tuning-bench" : ""}">${content}</div>
         ${compare ? bars(spec(this.id, this.tuning), spec(this.id, this.installed)) : ""}
         <footer>${this.bottom()}</footer>
@@ -773,6 +790,10 @@ SeaRace.Garage = (() => {
       const bench = this.el.querySelector(".bench");
       if (this.tab === "parts") this.partsView = new SeaRace.PartsList(bench, parts, this.app.reduced);
       else bench.scrollTop = scroll;
+      if (this.tab === "decals") {
+        this.decalScroll.el = this.el;
+        this.decalScroll.watch(".bench");
+      }
       if (scroll && previousGrid != null) {
         const view = bench.getBoundingClientRect();
         // Keep the lens under the pointer while the hinge controls appear.

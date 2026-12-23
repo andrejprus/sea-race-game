@@ -1,0 +1,82 @@
+/* Only the matching script is loaded. Numerals use the original racing fonts. */
+@font-face {
+  font-family: TrackText;
+  src: url("../assets/fonts/noto-arabic.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFC;
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: TrackText;
+  src: url("../assets/fonts/noto-devanagari.woff2") format("woff2");
+  unicode-range: U+0900-097F, U+1CD0-1CFF, U+A8E0-A8FF;
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: TrackText;
+  src: url("../assets/fonts/noto-bengali.woff2") format("woff2");
+  unicode-range: U+0980-09FF;
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: TrackText;
+  src: url("../assets/fonts/noto-telugu.woff2") format("woff2");
+  unicode-range: U+0C00-0C7F;
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --display: Russo, TrackText, "Arial Black", Arial, sans-serif;
+  --body: Golos, TrackText, Arial, sans-serif;
+}
+html:not(:lang(ru)) :is(.sheet, .picker-popup) :is(h2, h3, .row, button) {
+  overflow-wrap: anywhere;
+}
+html:not(:lang(ru)) .sheet .row > span:first-child {
+  min-width: 0;
+}
+html:not(:lang(ru)) .setting-choice {
+  text-align: start;
+}
+html:is(:lang(hi), :lang(mr), :lang(te), :lang(bn), [dir="rtl"]) :is(h2, h3, .eyebrow, button, .data, .action) {
+  letter-spacing: normal;
+  font-style: normal;
+  line-height: 1.5;
+}
+html[dir="rtl"] :is(body, #touch, .parts-groups, .part-groups, .parts-grid, .credits, #timer, #lap, #position, kbd, input[type="range"]) {
+  /* Do not swap steering controls, the course, timelines or physical gauges. */
+  direction: ltr;
+}
+html[dir="rtl"] :is(.sheet, .mode-surface, .home-links, dialog, .hint, #notice, #toast, .garage-tabs, .build-caption, .counter) {
+  direction: rtl;
+}
+html[dir="rtl"] :is(.sheet header [data-action="back"], .mode-surface [data-icon="next"], .sheet .action.primary > svg:last-child) {
+  transform: scaleX(-1);
+}
+html[dir="rtl"] .setting-choice .chevron {
+  margin-left: 0;
+  margin-inline-start: auto;
+}
+html[dir="rtl"] .switch:checked::after {
+  transform: translateX(-18px);
+}
+html[dir="rtl"] :is(.sheet .action.primary .icon:last-child, .loudness output, .board li span) {
+  margin-left: 0;
+  margin-inline-start: auto;
+}
+html[dir="rtl"] .row b {
+  margin-right: 0;
+  margin-inline-end: auto;
+}
+html[dir="rtl"] :is(.sheet, .race-options) .choice-list button {
+  text-align: start;
+}
+html[dir="rtl"] .mode-surface > span:last-child {
+  margin-left: 0;
+  margin-inline-start: auto;
+}
+html[dir="rtl"] :is(.sheet-main, .garage-tabs) button {
+  unicode-bidi: isolate;
+}

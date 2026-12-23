@@ -44,6 +44,7 @@ SeaRace.WebGLRenderer = (() => {
       this.lamp = new Mesh(gl, course.lamp());
       this.chargePylon = new Mesh(gl, course.chargePylon());
       this.lightning = new Mesh(gl, course.lightning());
+      this.passMarker = new Mesh(gl, course.passMarker());
       this.models = new SeaRace.Models(gl);
       this.scene = null;
     }
@@ -59,14 +60,16 @@ SeaRace.WebGLRenderer = (() => {
       this.field = new Target(this.gl, 4, q.wake, q.wake, false);
     }
 
-    resize(resolution = 1) {
+    resize(resolution = 1, capture = false) {
       const { canvas: c, q } = this;
+      // Lift only the image budget for a still. Keep the existing water, shadows and textures.
+      const pixels = capture ? Math.max(q.maxPixels, qualityOptions.high.maxPixels) : q.maxPixels;
       const ratio =
         resolution *
         Math.min(
           devicePixelRatio || 1,
-          q.ratio,
-          Math.sqrt(q.maxPixels / Math.max(1, c.clientWidth * c.clientHeight)),
+          capture ? qualityOptions.ultra.ratio : q.ratio,
+          Math.sqrt(pixels / Math.max(1, c.clientWidth * c.clientHeight)),
         );
       const w = Math.max(1, Math.round(c.clientWidth * ratio));
       const h = Math.max(1, Math.round(c.clientHeight * ratio));
@@ -185,7 +188,10 @@ SeaRace.WebGLRenderer = (() => {
       const center = garage
         ? [0, 0.65, 0]
         : [b.x + 10 * Math.sin(b.yaw), 0, b.z + 10 * Math.cos(b.yaw)];
-      const light = view(add(center, scale(frame.weather.sun, 112)), center);
+      // The centre sits halfway between the near and far planes. Map the
+      // light's view-space depths [0, -2 * reach] onto clip space [-1, 1].
+      const reach = 112;
+      const light = view(add(center, scale(frame.weather.sun, reach)), center);
       const projection = new Float32Array([
         1 / span,
         0,
@@ -197,11 +203,11 @@ SeaRace.WebGLRenderer = (() => {
         0,
         0,
         0,
-        -1 / 112,
+        -1 / reach,
         0,
         0,
         0,
-        0,
+        -1,
         1,
       ]);
       this.lightVP = multiply(projection, light.matrix);
@@ -226,9 +232,11 @@ SeaRace.WebGLRenderer = (() => {
       p.vec3("sunColor", light);
       p.vec3("deep", deep);
       p.vec3("shallow", shallow);
-      p.vec4("climate", w.clouds, w.night ? 1 : 0, w.fog, frame.reduceMotion ? 0 : w.lightning);
-      p.vec4("elements", w.rain || 0, w.snow || 0, w.aurora ? 1 : 0, w.wave);
+      p.vec4("climate", w.clouds, Number(w.night || 0), w.fog, frame.reduceMotion ? 0 : w.lightning);
+      p.vec4("elements", w.rain || 0, w.snow || 0, Number(w.aurora || 0), w.wave);
       p.vec2("wind", w.windX, w.windZ);
+      const path = w.front && SeaRace.forecast.drift(w, t);
+      p.vec2("transport", path?.[0] ?? t * w.windX, path?.[1] ?? t * w.windZ);
       p.float("t", t);
       p.int("noiseMap", 0);
       p.int("shadowMap", 3);
@@ -315,7 +323,7 @@ SeaRace.WebGLRenderer = (() => {
       const { gl, canvas, programs, wake } = this;
       if (gl.isContextLost()) return;
       this.quality(frame.quality);
-      this.resize(frame.resolution);
+      this.resize(frame.resolution, frame.capture);
       const garage = frame.mode === "garage";
       if (garage && frame.cut) {
         this.render({ ...frame, orbit: frame.cut.from, cut: null, swap: null }, 0);
@@ -345,9 +353,10 @@ SeaRace.WebGLRenderer = (() => {
       this.models.prepare(frame);
       const objects = this.objects(frame, camera);
       const player = frame.racers[0];
-      const center = [Math.round(player.x * 10) / 10, Math.round(player.z * 10) / 10, 1 / WAKE_EXTENT];
+      const focus = frame.racers[frame.follow ?? 0];
+      const center = [Math.round(focus.x * 10) / 10, Math.round(focus.z * 10) / 10, 1 / WAKE_EXTENT];
       this.drawWake(center, frame.t);
-      this.drawShadow(objects, frame, player);
+      this.drawShadow(objects, frame, focus);
       this.reflection.bind();
       const reflected = this.drawScene(frame, objects, camera, projection, true);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -361,7 +370,7 @@ SeaRace.WebGLRenderer = (() => {
       sea.int("wakeMap", 4);
       sea.vec3("wakeArea", center);
       sea.float("wakeStep", 1 / this.field.width);
-      sea.vec2("center", Math.round(player.x * 5) / 5, Math.round(player.z * 5) / 5);
+      sea.vec2("center", Math.round(focus.x * 5) / 5, Math.round(focus.z * 5) / 5);
       const shadows = frame.racers.filter((b) => b.jump < 0.55 && (!b.id || b.finishTime === null));
       sea.vec3("neon", player.jump < 0.55 ? this.models.glow : [0, 0, 0]);
       sea.int("hullCount", shadows.length);
@@ -390,7 +399,7 @@ SeaRace.WebGLRenderer = (() => {
           material.int("noiseMap", 0);
           material.vec3("shallow", frame.weather.palette[5]);
           material.vec3("skyLight", frame.weather.palette[3]);
-          material.float("night", frame.weather.night ? 1 : 0);
+          material.float("night", Number(frame.weather.night || 0));
           material.vec3("eye", camera.eye);
           this.veil.update(this.sheets.vertices, n);
           this.veil.draw(gl.TRIANGLES, 0, this.sheets.elements);
@@ -399,7 +408,7 @@ SeaRace.WebGLRenderer = (() => {
         p.matrix("VP", vp);
         p.float("t", frame.t);
         p.float("scale", projection[5] * h);
-        p.float("night", frame.weather.night ? 1 : 0);
+        p.float("night", Number(frame.weather.night || 0));
         p.vec2("wind", frame.weather.windX, frame.weather.windZ);
         p.int("noiseMap", 0);
         wake.upload(this.drops);

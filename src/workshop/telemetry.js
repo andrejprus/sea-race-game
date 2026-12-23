@@ -13,7 +13,7 @@ SeaRace.Telemetry = (() => {
     c.font = `${weight} ${size}px Golos,sans-serif`;
     c.fillStyle = color;
     c.textAlign = align;
-    c.fillText(text, x, y);
+    c.fillText(SeaRace.i18n.t(text), x, y);
   }
   function line(c, x, y, x2, y2, color, width = 2) {
     c.strokeStyle = color;
@@ -155,14 +155,14 @@ SeaRace.Telemetry = (() => {
     c.shadowBlur = 15;
     c.shadowColor = "#8eaeffbd";
     c.font = "690 64px Golos,sans-serif";
-    c.fillText("Разработчик", 512, 80);
+    c.fillText(SeaRace.i18n.t("Разработчик"), 512, 80);
     line(c, 86, 59, 255, 59, "#62dbea", 4);
     line(c, 769, 59, 938, 59, "#ffbf90", 4);
     c.transform(1, 0, -0.116, 1, 17, 0);
     c.font = "134px Russo,sans-serif";
     c.shadowBlur = 22;
     c.shadowColor = "#ae7eda96";
-    c.fillText("Андрей Прус", 512, 212, 930);
+    c.fillText(SeaRace.i18n.t("Андрей Прус"), 512, 212, 930);
     c.restore();
     c.resetTransform();
   }

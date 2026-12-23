@@ -13,10 +13,8 @@ SeaRace.ui = (() => {
   };
   const timeDelta = (ticks) =>
     (ticks < 0 ? "−" : ticks > 0 ? "+" : "") + (Math.abs(ticks) / 100).toFixed(2) + " с";
-  const number = (n) => Math.round(n).toLocaleString("ru-RU");
-  const text = (node, value) => {
-    if (node.textContent !== String(value)) node.textContent = value;
-  };
+  const number = (n) => Math.round(n).toLocaleString(SeaRace.i18n.locale());
+  const text = SeaRace.i18n.write;
   const paint = (id, config) => (id ? rivals[id - 1] : config.look.colors.body);
   const byId = (id) => document.getElementById(id);
   function map(track, canvas) {
@@ -73,7 +71,7 @@ SeaRace.ui = (() => {
       ctx.restore();
     }
     const fg = canvas.getContext("2d");
-    return function draw(racers = [], ghost, gates) {
+    return function draw(racers = [], ghost, gates, target) {
       fg.clearRect(0, 0, w, h);
       fg.drawImage(background, 0, 0);
       if (gates) {
@@ -112,6 +110,16 @@ SeaRace.ui = (() => {
         if (i && r.finishTime !== null) continue;
         fg.save();
         fg.translate(...pos(r));
+        if (target === r.id) {
+          fg.beginPath();
+          fg.arc(0, 0, 15, 0, Math.PI * 2);
+          fg.lineWidth = 8;
+          fg.strokeStyle = "#3d0b1b";
+          fg.stroke();
+          fg.lineWidth = 5;
+          fg.strokeStyle = "#ff856d";
+          fg.stroke();
+        }
         fg.rotate(-r.yaw);
         fg.lineWidth = i ? 3 : 5;
         fg.strokeStyle = "#041b2b";
@@ -141,7 +149,9 @@ SeaRace.ui = (() => {
   class HUD {
     constructor() {
       for (const id of [
+        "hud",
         "positionBox",
+        "lapLabel",
         "position",
         "lap",
         "timer",
@@ -152,6 +162,9 @@ SeaRace.ui = (() => {
         "distance",
         "map",
         "trackName",
+        "windMeter",
+        "windVane",
+        "windSpeed",
         "speedArc",
         "speed",
         "boostBar",
@@ -166,6 +179,11 @@ SeaRace.ui = (() => {
     init(s) {
       this.drawMap = map(s.track, this.map);
       this.trial = s.demo || s.config.mode === "trial";
+      this.ko = s.race.knockout;
+      this.hud.classList.toggle("ko", !!this.ko);
+      this.hud.classList.remove("at-risk", "last-seconds");
+      text(this.lapLabel, this.ko ? "Раунд" : "Круг");
+      this.cutoffAt = -Infinity;
       this.goals = SeaRace.challenges.goals[s.config.index].filter(
         (g) => !s.profile.data.medals.includes(g.id),
       );
@@ -183,9 +201,11 @@ SeaRace.ui = (() => {
             ? "Рекорд  " + seconds(s.record)
             : "Первый заезд",
       );
-      this.recordLabel = this.record.textContent;
+      this.recordLabel = SeaRace.i18n.original(this.record);
       delete this.record.dataset.gap;
-      text(this.timerLabel, this.trial ? "Секундомер" : "Время");
+      this.sky = null;
+      this.windMeter.hidden = !this.ko;
+      this.timerLabel.textContent = this.ko ? "Вылет" : this.trial ? "Секундомер" : "Время";
       text(this.trackName, s.track.name);
       this.toast.textContent = "";
       this.lastOrder = "";
@@ -194,11 +214,51 @@ SeaRace.ui = (() => {
       this.toastTime = 0;
       this.update(s);
     }
+    wind({ windX, windZ }) {
+      // The map projects +X to the left and +Z up. Measure the actual vector:
+      // during a reversal the two preset winds can almost cancel one another.
+      const speed = Math.hypot(windX, windZ);
+      text(this.windSpeed, speed.toFixed(1).replace(".", ","));
+      const direction = speed < 0.05 ? null : Math.atan2(-windX, windZ);
+      this.windVane.style.transform = `rotate(${direction ?? 0}rad)`;
+      const sector = direction == null ? -1 : (Math.round((4 * direction) / Math.PI) + 8) % 8;
+      if (sector === this.windSector) return;
+      this.windSector = sector;
+      const names = [
+        "вверх",
+        "вверх вправо",
+        "вправо",
+        "вниз вправо",
+        "вниз",
+        "вниз влево",
+        "влево",
+        "вверх влево",
+      ];
+      this.windVane.style.opacity = sector < 0 ? 0 : 1;
+      this.windVane.setAttribute(
+        "aria-label",
+        sector < 0 ? "Штиль" : "Ветер дует " + names[sector] + " по карте",
+      );
+    }
     message(s, value, duration = 1.5) {
       text(this.toast, value);
       this.toastTime = s.clock + duration;
     }
     event(s, event) {
+      if (this.ko) {
+        if (event.type === "survived") {
+          this.infoTime = -1;
+          this.cutoffAt = s.clock;
+          const name = SeaRace.profile.racers[event.mark.out];
+          this.message(s, "Выбывает " + name, 1.9);
+          return;
+        }
+        if (
+          event.type === "lap" ||
+          (s.clock - this.cutoffAt < 1.6 && ["charge", "land"].includes(event.type))
+        )
+          return;
+      }
       if (event.type === "lap") this.message(s, `Круг ${s.laps.length} · ${seconds(s.laps.at(-1))}`);
       if (event.type === "recover") this.message(s, "Снова на трассе");
       if (event.type === "missed")
@@ -210,7 +270,7 @@ SeaRace.ui = (() => {
     update(s) {
       const r = s.player;
       const count = s.prestart > 0 ? Math.ceil(s.prestart - 1e-7) : s.race.time < 0.72 ? "Старт!" : "";
-      if (this.countdown.textContent !== String(count)) {
+      if (this.countdown.textContent !== String(SeaRace.i18n.t(count))) {
         text(this.countdown, count);
         if (count && !s.profile.settings.reduced)
           this.countdown.animate?.(
@@ -228,8 +288,24 @@ SeaRace.ui = (() => {
       this.speedArc.style.strokeDashoffset = 100 - 100 * clamp(r.speed / 49);
       this.boostBar.style.transform = `scaleX(${r.boost})`;
       this.boostBar.classList.toggle("on", r.turbo > 0.2);
-      text(this.timer, seconds(s.race.time));
-      text(this.lap, Math.min(s.config.laps, r.lap) + "/" + s.config.laps);
+      if (this.ko) {
+        this.wind(s.weather);
+        const id = s.climate?.ids?.[this.ko.round - 1];
+        if (id && id !== this.sky) {
+          this.sky = id;
+          const w = SeaRace.weather.presets[id];
+          this.timerLabel.innerHTML = `Вылет <i data-sky="${id}" role="img" aria-label="${w.name}">${SeaRace.Choices.weatherIcon(id, 17)}</i>`;
+          text(this.trackName, w.name);
+        }
+        const left = Math.max(0, this.ko.next - s.race.time);
+        text(this.timer, (Math.ceil(left * 10 - 1e-6) / 10).toFixed(1).replace(".", ",") + " с");
+        text(this.lap, this.ko.round + "/5");
+        this.hud.classList.toggle("last-seconds", left <= 5 + 1e-7);
+        this.timer.style.setProperty("--time-left", left / this.ko.period);
+      } else {
+        text(this.timer, seconds(s.race.time));
+        text(this.lap, Math.min(s.config.laps, r.lap) + "/" + s.config.laps);
+      }
       text(
         this.drift,
         r.jump > 0.049
@@ -244,10 +320,22 @@ SeaRace.ui = (() => {
       );
       if (this.infoTime > s.clock) return;
       this.infoTime = s.clock + 0.062;
-      this.drawMap(s.race.racers, s.ghost, s.circuit?.gates);
-      if (s.demo) this.sector(s);
       const order = s.race.order();
-      if (!this.trial) {
+      if (this.ko && !s.finished) {
+        order.length = this.ko.count;
+        const { danger, rival, gap } = this.ko.standing(order);
+        this.hud.classList.toggle("at-risk", danger);
+        this.objective.hidden = s.prestart > 0;
+        const meters = SeaRace.knockoutView.gapText(gap);
+        text(
+          this.objective,
+          danger ? "Обгони " + rival.name + " · " + meters : "Запас " + meters + " · " + rival.name,
+        );
+        s.marker = danger ? rival.id : null;
+      }
+      this.drawMap(s.race.racers, s.ghost, s.circuit?.gates, s.marker);
+      if (s.demo) this.sector(s);
+      if (!this.trial && !this.ko) {
         const active = this.goals.find((g) => !(s.stats[g.key] >= g.target));
         this.objective.hidden = !active || s.prestart > 0;
         if (active) {
@@ -258,7 +346,9 @@ SeaRace.ui = (() => {
               : "  " + Math.floor(progress) + "/" + active.target + active.unit;
           text(this.objective, active.label + amount);
         }
-        text(this.position, order.indexOf(r) + 1 + "/6");
+      }
+      if (!this.trial) {
+        text(this.position, order.indexOf(r) + 1 + "/" + order.length);
         const key = order.map((o) => o.id).join("");
         if (key !== this.lastOrder) {
           this.lastOrder = key;
@@ -338,5 +428,5 @@ SeaRace.ui = (() => {
       );
     }
   }
-  return { two, seconds, timeDelta, number, paint, map, byId, HUD };
+  return { two, seconds, timeDelta, number, text, paint, map, byId, HUD };
 })();

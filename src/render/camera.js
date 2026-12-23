@@ -13,7 +13,7 @@ SeaRace.Camera = (() => {
 
     update(frame, dt) {
       const { racers, t, weather, aspect, mode, view, countdown, reduceMotion } = frame;
-      const b = racers[0];
+      const b = racers[frame.follow ?? 0];
       if (mode === "reel") {
         const o = frame.orbit;
         const direction = b.yaw + o.angle;

@@ -13,7 +13,7 @@ SeaRace.shaders = (() => {
     uniform sampler2D noiseMap;
     uniform vec3 eye, sun, horizon, zenith, cloudColor, sunColor, deep, shallow;
     uniform float t;
-    uniform vec2 wind;
+    uniform vec2 transport;
     uniform vec4 climate, elements;
     #define CLOUDS climate.x
     #define NIGHT climate.y
@@ -86,7 +86,7 @@ SeaRace.shaders = (() => {
       float s=max(0.,dot(d,sun));
       vec3 base=skyGradient(d);
       vec2 uv=d.xz/(y+.15);
-      vec2 q=uv*.076+vec2(.13,.41)-wind*(t*.00025);
+      vec2 q=uv*.076+vec2(.13,.41)-transport*.00025;
       mat2 m=mat2(1.38,1.56,-1.56,1.38);
       float w=noise2d(q)*.61+noise2d(m*q)*.24;
       q=m*m*q;
@@ -97,9 +97,9 @@ SeaRace.shaders = (() => {
       vec3 light=mix(horizon*.71,cloudColor,smoothstep(.48,.765,p));
       light+=sunColor*rim*(.25+.32*pow(s,8.))*(1.-NIGHT);
 
-      if(NIGHT>.5) {
-        base+=starlight(d);
-        if(AURORA>.5) base+=aurora(d);
+      if(NIGHT>0.) {
+        base+=NIGHT*starlight(d);
+        if(AURORA>0.) base+=AURORA*aurora(d);
       }
       base=mix(base,light,cloud);
       // Roll off the bright sky before adding the disc. The outer halo
@@ -130,10 +130,15 @@ SeaRace.shaders = (() => {
     uniform sampler2D shadowMap;
     uniform mat4 lightVP;
     uniform float shadowTexel;
+    // At low sun the moving surface can leave through a depth plane first.
+    float shadowEdge(vec3 q) {
+      vec3 d=abs(q-.5);
+      return max(max(d.x,d.y),d.z);
+    }
     float visibility(vec3 p,float bias) {
       vec3 q=(lightVP*vec4(p,1.)).xyz*.5+.5;
-      float edge=max(abs(q.x-.5),abs(q.y-.5));
-      if(edge>.498||q.z>1.||q.z<0.)return 1.;
+      float edge=shadowEdge(q);
+      if(edge>.498)return 1.;
       float sum=0.;
       for(int i=0;i<4;i++) {
         vec2 offset=vec2(float(i%2)-.5,float(i/2)-.5);

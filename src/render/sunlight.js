@@ -9,8 +9,12 @@ SeaRace.sunlight = (() => {
   // effect on a source at infinity, even during a jump or replay orbit.
   function project(frame, camera, projection, basis) {
     const w = frame.weather;
-    if (frame.mode === "garage" || frame.reduceMotion || w.night || w.rain || w.snow || w.fog >= 0.012)
-      return null;
+    if (frame.mode === "garage" || frame.reduceMotion) return null;
+    const visibility =
+      (1 - (w.night || 0)) *
+      (1 - smooth(Math.max((w.rain || 0) / 0.85, w.snow || 0))) *
+      (1 - smooth((w.fog - 0.007) / 0.005));
+    if (visibility <= 0) return null;
     const { forward, side, up } = basis || view(camera.eye, camera.aim, camera.roll);
     const facing = dot(forward, w.sun);
     if (facing <= 0.15) return null;
@@ -19,7 +23,10 @@ SeaRace.sunlight = (() => {
     const border = Math.min(u, v, 1 - u, 1 - v);
     if (border <= 0) return null;
     const strength =
-      smooth(border / 0.065) * (0.5 + 0.5 * facing) * (1 - smooth((w.clouds - 0.43) / 0.4) * 0.88);
+      visibility *
+      smooth(border / 0.065) *
+      (0.5 + 0.5 * facing) *
+      (1 - smooth((w.clouds - 0.43) / 0.4) * 0.88);
     const radius = (0.0074 * projection[5]) / facing;
     return { u, v, radius, strength, aspect: projection[5] / projection[0] };
   }

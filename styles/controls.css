@@ -57,6 +57,15 @@
   min-height: 42px;
   text-align: center;
 }
+.route-picker [data-action="track"] {
+  flex: 0 0 40px;
+  padding-inline: 4px;
+}
+@media (max-width: 380px), (max-height: 550px) {
+  .route-picker [data-action="track"] {
+    flex-basis: 34px;
+  }
+}
 .route-picker .setting-choice span {
   flex: 1;
 }

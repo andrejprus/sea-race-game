@@ -1,7 +1,7 @@
 "use strict";
 
 SeaRace.Raster = (() => {
-  const { identity, multiply, clamp } = SeaRace.math;
+  const { identity, multiply, clamp, mix } = SeaRace.math;
   const pack = (r, g, b) =>
     0xff000000 | clamp(r | 0, 0, 255) | (clamp(g | 0, 0, 255) << 8) | (clamp(b | 0, 0, 255) << 16);
 
@@ -12,14 +12,12 @@ SeaRace.Raster = (() => {
   // A boat or a window frame can have several face normals at one point.
   // Project coincident positions once, retaining the original face colours,
   // index order and texture coordinates. Each group fits one scratch buffer.
-  function packGroups(surface, xyz, faces, colours) {
+  function packGroups(surface, xyz, faces) {
     const bits = new Int32Array(xyz.buffer);
     const slots = new Uint16Array(2048);
     const compact = new Float32Array(faces.length * 3);
     const offsets = (surface.offsets = new Uint16Array(faces.length));
-    const shades = (surface.shades = new Uint32Array(faces.length / 3));
     let cursor = 0;
-    for (let i = 0; i < faces.length; i += 3) shades[i / 3] = colours[faces[i]];
     surface.groups = [];
     for (let start = 0; start < faces.length; start += groupSize) {
       const end = Math.min(start + groupSize, faces.length),
@@ -74,51 +72,91 @@ SeaRace.Raster = (() => {
     surface.positions = compact.slice(0, cursor);
   }
 
+  // One colour per triangle. Alternate skies share all positions, indices,
+  // culling groups and projection buffers with the first sky.
+  function lighting(v, faces, weather) {
+    const colours = new Uint32Array(faces.length / 3);
+    const sun = weather.sun;
+    const light = weather.palette[3];
+    const dim = weather.night ? 0.24 : 1 - weather.clouds * 0.28;
+    for (let i = 0; i < colours.length; i++) {
+      const k = faces[i * 3] * 10;
+      const mat = v[k + 9];
+      const incidence = Math.max(0, v[k + 3] * sun[0] + v[k + 4] * sun[1] + v[k + 5] * sun[2]);
+      const ambient = (0.52 + 0.17 * v[k + 4]) * (weather.night ? 0.47 : 1);
+      const key = incidence * 0.74 * dim;
+      const glow = mat === 5 || mat === 13;
+      if (mat === 29) {
+        const slope = v[k + 4];
+        const sheen = 80 * Math.max(0, 1 - Math.abs(slope - 0.16) * 11);
+        const shade = clamp(0.61 + slope * 1.6, 0.24, 1.1) * 255;
+        colours[i] = pack(
+          v[k + 6] * shade + sheen * 0.73,
+          v[k + 7] * shade + sheen * 0.9,
+          v[k + 8] * shade + sheen,
+        );
+        continue;
+      }
+      if ((mat >= 23 && mat <= 26) || mat === 30) {
+        const key = mat === 23 ? 0.8 + 0.35 * incidence : mat >= 26 ? 0.71 + 0.51 * incidence : 1;
+        colours[i] = pack(v[k + 6] * 255 * key, v[k + 7] * 255 * key, v[k + 8] * 255 * key);
+        continue;
+      }
+      const r = glow ? 1.46 : ambient * 0.92 + light[0] * key;
+      const g = glow ? 1.32 : ambient + light[1] * key;
+      const b = glow ? 1.24 : ambient * 1.14 + light[2] * key;
+      // A zero denotes a paint zone to be filled at draw time.
+      colours[i] = v[k + 6] < 0 ? 0 : pack(v[k + 6] * 255 * r, v[k + 7] * 255 * g, v[k + 8] * 255 * b);
+    }
+    return colours;
+  }
+
+  // Match the hue of the key light and preserve enough fill to read
+  // numbers against dark water. The studio uses its own fixed lighting.
+  function daylight({ weather: w, reduceMotion }) {
+    const night = Number(w.night || 0);
+    const flash = reduceMotion ? 0 : w.lightning || 0;
+    const gain = 1 - 0.18 * w.clouds ** 2 - 0.25 * night + 0.38 * flash;
+    const [r, g, b] = w.palette[3];
+    return {
+      tint: [
+        gain * (0.56 + 0.44 * r) * (1 - 0.2 * night),
+        gain * (0.56 + 0.44 * g) * (1 - 0.09 * night),
+        gain * (0.56 + 0.44 * b) * (1 + 0.12 * night),
+      ],
+      direction: SeaRace.math.normalize([w.sun[0], w.sun[1] + 0.82, w.sun[2]]),
+    };
+  }
+  const white = [1, 1, 1];
+
   class Surface {
-    constructor(mesh, weather, coast = false) {
+    constructor(mesh, weather, coast = false, preview = false) {
       const { vertices: v, indices: f } = mesh;
       const n = v.length / 10;
       const xyz = new Float32Array(n * 3);
-      const colours = new Uint32Array(n);
-      const sun = weather.sun;
-      const light = weather.palette[3];
-      const dim = weather.night ? 0.24 : 1 - weather.clouds * 0.28;
       for (let i = 0, k = 0; i < n; i++, k += 10) {
         const mat = v[k + 9];
         if (mat === 18 || mat === 19) this.monitors = v;
         xyz[i * 3] = v[k];
         xyz[i * 3 + 1] = coast ? Math.max(-0.04, v[k + 1]) : v[k + 1];
         xyz[i * 3 + 2] = v[k + 2];
-        const incidence = Math.max(0, v[k + 3] * sun[0] + v[k + 4] * sun[1] + v[k + 5] * sun[2]);
-        const ambient = (0.52 + 0.17 * v[k + 4]) * (weather.night ? 0.47 : 1);
-        const key = incidence * 0.74 * dim;
-        const glow = mat === 5 || mat === 13;
-        if (mat === 29) {
-          const slope = v[k + 4];
-          const sheen = 80 * Math.max(0, 1 - Math.abs(slope - 0.16) * 11);
-          const shade = clamp(0.61 + slope * 1.6, 0.24, 1.1) * 255;
-          colours[i] = pack(
-            v[k + 6] * shade + sheen * 0.73,
-            v[k + 7] * shade + sheen * 0.9,
-            v[k + 8] * shade + sheen,
-          );
-          continue;
-        }
-        if ((mat >= 23 && mat <= 26) || mat === 30) {
-          const key = mat === 23 ? 0.8 + 0.35 * incidence : mat >= 26 ? 0.71 + 0.51 * incidence : 1;
-          colours[i] = pack(v[k + 6] * 255 * key, v[k + 7] * 255 * key, v[k + 8] * 255 * key);
-          continue;
-        }
-        const r = glow ? 1.46 : ambient * 0.92 + light[0] * key;
-        const g = glow ? 1.32 : ambient + light[1] * key;
-        const b = glow ? 1.24 : ambient * 1.14 + light[2] * key;
-        // A zero denotes a paint zone to be filled at draw time.
-        colours[i] =
-          v[k + 6] < 0 ? 0 : pack(v[k + 6] * 255 * r, v[k + 7] * 255 * g, v[k + 8] * 255 * b);
       }
+      const ids = preview ? Object.keys(SeaRace.weather.presets) : weather.front?.plan.ids;
+      if (ids) {
+        this.skies = new Map();
+        for (const id of new Set(ids)) this.skies.set(id, lighting(v, f, SeaRace.weather.presets[id]));
+        this.select(weather, preview);
+      } else this.shades = lighting(v, f, weather);
       this.matrix = mesh.matrix;
       if (this.monitors) this.indices = f;
-      packGroups(this, xyz, f, colours);
+      packGroups(this, xyz, f);
+    }
+    // A race or replay can only visit its own set of skies. Drop all the
+    // other light buffers when the preview ends, retaining the geometry.
+    select(weather, preview) {
+      this.palettes = weather.front?.plan.ids.map((id) => this.skies.get(id));
+      this.shades = this.palettes?.[0] ?? this.skies.get(weather.id);
+      if (!preview) this.skies = null;
     }
   }
 
@@ -140,7 +178,10 @@ SeaRace.Raster = (() => {
       this.depth.fill(0);
     }
     draw(surface, model = identity, paint = null, ghost = false, screens = null) {
-      const { positions: p, offsets, indices: f, shades, groups } = surface;
+      const { positions: p, offsets, indices: f, palettes, groups } = surface;
+      const front = palettes && this.front;
+      const shades = front ? palettes[front.k === 1 ? front.to : front.from] : surface.shades;
+      const next = front && front.k > 0 && front.k < 1 && palettes[front.to];
       const M = model === identity ? this.vp : multiply(this.vp, model);
       const { width: W, height: H } = this.canvas;
       const depth = this.depth,
@@ -149,7 +190,10 @@ SeaRace.Raster = (() => {
       const map = screens && surface.monitors;
       const rx = 1 + Math.hypot(M[0], M[4], M[8]);
       const ry = 1 + Math.hypot(M[1], M[5], M[9]);
-      const tint = paint ? pack(paint[0] * 255, paint[1] * 255, paint[2] * 255) : 0xffd0d0d0;
+      const light = this.light?.tint || white;
+      const tint = paint
+        ? pack(paint[0] * 255 * light[0], paint[1] * 255 * light[1], paint[2] * 255 * light[2])
+        : 0xffd0d0d0;
       for (const group of groups) {
         const { x, y, z, r, start, end, first, last } = group;
         const d = M[3] * x + M[7] * y + M[11] * z + M[15];
@@ -193,6 +237,15 @@ SeaRace.Raster = (() => {
             dxB = (cy - ay) / det,
             dyB = (ax - cx) / det;
           let rgb = shades[i / 3] || tint;
+          if (next && next !== shades) {
+            const to = next[i / 3] || tint;
+            if (rgb !== to)
+              rgb = pack(
+                mix(rgb & 255, to & 255, front.k) + 0.5,
+                mix((rgb >>> 8) & 255, (to >>> 8) & 255, front.k) + 0.5,
+                mix((rgb >>> 16) & 255, (to >>> 16) & 255, front.k) + 0.5,
+              );
+          }
           const va = map ? f[i] * 10 : 0;
           const panel = map && map[va + 9] === 18;
           if (map && map[va + 9] === 19) {
@@ -231,5 +284,5 @@ SeaRace.Raster = (() => {
       ctx.drawImage(this.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
     }
   }
-  return { Raster, Surface, pack };
+  return { Raster, Surface, pack, daylight };
 })();

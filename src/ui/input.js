@@ -61,7 +61,12 @@ SeaRace.Input = (() => {
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
-      if (editable(e.target) && e.code !== "Escape") return;
+      if (editable(e.target) && e.code !== "Escape") {
+        // Toggles and sliders keep focus after a change. Leave typing fields
+        // alone and preserve the native space/arrow keys on these controls.
+        const toggle = e.target.type === "checkbox" || e.target.type === "range";
+        if (!toggle || !["KeyM", "KeyF"].includes(e.code)) return;
+      }
       if (e.repeat && shortcuts[e.code]) return;
       const isDriving = this.active(),
         binding = controls[e.code];

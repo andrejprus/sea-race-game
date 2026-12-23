@@ -100,7 +100,7 @@ SeaRace.Glow = (() => {
       const { width: w, height: h } = gl.canvas;
       this.allocate(w, h);
       const studio = frame.mode === "garage";
-      const dark = studio || !!frame.weather.night;
+      const dark = studio ? 1 : Number(frame.weather.night || 0);
       gl.disable(gl.DEPTH_TEST);
       gl.activeTexture(gl.TEXTURE0 + 6);
       gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
@@ -109,7 +109,7 @@ SeaRace.Glow = (() => {
       this.collect.use();
       this.collect.int("image", 6);
       this.collect.vec2("stepSize", 1 / w, 1 / h);
-      this.collect.float("night", dark ? 1 : 0);
+      this.collect.float("night", dark);
       screen.draw();
 
       this.near.bind();
@@ -129,7 +129,8 @@ SeaRace.Glow = (() => {
       this.grade.int("halo", 8);
       this.grade.int("spread", 9);
       this.grade.vec3("light", frame.weather.palette[3]);
-      this.grade.float("intensity", studio ? 0.48 : dark ? 0.73 : frame.weather.rain ? 0.38 : 0.31);
+      const day = 0.31 + 0.07 * Math.min(1, (frame.weather.rain || 0) / 0.85);
+      this.grade.float("intensity", studio ? 0.48 : SeaRace.math.mix(day, 0.73, dark));
       screen.draw();
       gl.enable(gl.DEPTH_TEST);
     }

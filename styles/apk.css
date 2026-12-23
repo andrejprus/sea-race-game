@@ -1,0 +1,65 @@
+.home-links [data-action="apk"] [data-icon] {
+  color: var(--spray);
+}
+.sheet.apk-sheet {
+  width: min(94vw, 490px);
+}
+.apk-cover {
+  display: flex;
+  align-items: center;
+  aspect-ratio: 3.25;
+  border-radius: 9px;
+  background: linear-gradient(90deg, #04152eb3, transparent 62%),
+    url("../assets/art/rider.webp") 70% 37% / cover;
+  box-shadow: inset 0 0 0 1px #bbe9ff45;
+  direction: ltr;
+}
+.apk-cover img {
+  width: 52%;
+  filter: drop-shadow(0 3px 5px #0210239c);
+}
+.apk-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 14px 0;
+  color: var(--soft);
+  font-size: 14px;
+}
+.apk-info b {
+  color: var(--spray);
+}
+.apk-info span:first-of-type {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 12px;
+}
+.apk-sheet .sheet-main p {
+  margin-block: 10px 0;
+}
+.apk-sheet .sheet-main p.small {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.apk-sheet .primary {
+  text-align: start;
+}
+.apk-sheet .primary svg:last-child {
+  margin-inline-start: auto;
+}
+@media (max-height: 620px) {
+  .apk-cover { display: none; }
+  .apk-info { margin: 0 0 8px; }
+  .apk-sheet .sheet-main p { font-size: 14px; margin-top: 6px; }
+  .apk-sheet .sheet-main p.small { padding-top: 6px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .sheet.apk-sheet { width: min(94vw, 680px); }
+  .apk-sheet header, .apk-sheet footer { padding-block: 7px; }
+  .apk-sheet .sheet-main { padding-block: 8px; }
+  .apk-sheet .action.primary { min-height: 42px; }
+  .apk-sheet h2 { font-size: 21px; }
+  .apk-sheet .eyebrow { font-size: 12px; margin: 0; }
+}

@@ -9,3 +9,10 @@ node_modules/
 /test-results/
 /playwright-report/
 /coverage/
+
+# Local Android release output and developer signing material.
+/android/build/
+*.jks
+*.keystore
+*.p12
+__pycache__/

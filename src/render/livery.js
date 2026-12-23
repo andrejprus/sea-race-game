@@ -36,11 +36,56 @@ SeaRace.livery = (() => {
       "M -107 -32 Q -12 -21 113 -38 L 76 -7 L 75 -19 L 43 6 L 39 -14 L 9 10 L 2 -10 L -28 10 L -36 -10 L -66 5 Z M -100 -14 L -65 27 L -49 13 L -30 36 L -11 15 L 4 35 L 29 15 L 33 32 L 94 -4 Q 12 75 -78 32 Z",
   };
   const shapes = {};
+  // Composite the full winged race shield before applying layer opacity.
+  // Cache a single ink color. The hull, thumbnails and prize use one design.
+  let badge, badgeInk;
+  function champion(ink = "#ffbf37") {
+    if (badge && badgeInk === ink) return badge;
+    badgeInk = ink;
+    badge ??= document.createElement("canvas");
+    badge.width = 816;
+    badge.height = 408;
+    const c = badge.getContext("2d");
+    c.translate(408, 204);
+    c.scale(3, 3);
+    const dark = "#061527",
+      white = "#fffdf1";
+    const metal = c.createLinearGradient(0, -60, 0, 60);
+    metal.addColorStop(0, white);
+    metal.addColorStop(0.23, ink);
+    metal.addColorStop(0.78, ink);
+    metal.addColorStop(1, white);
+    const fill = (path, color) => {
+      c.fillStyle = color;
+      c.fill(new Path2D(path), "evenodd");
+    };
+    for (const sign of [-1, 1]) {
+      c.save();
+      c.scale(sign, 1);
+      fill("M32-29L133-40 116-17H106L91 3H79L66 21 28 27Z", dark);
+      fill("M38-24L123-34 114-22 38-15Z M38-10L99-16 89-2 38 1Z M38 6L73 3 63 16 38 20Z", metal);
+      fill("M46-24L121-33 113-29 46-21Z", white);
+      c.restore();
+    }
+    fill("M-54-42L0-56 54-42 46 20 0 64-46 20Z", dark);
+    fill("M-48-38L0-50 48-38 41 18 0 57-41 18Z", metal);
+    fill("M-42-34L0-44 42-34 36 15 0 49-36 15Z", dark);
+    fill("M-30-62L-12-52 0-66 12-52 30-62 24-42H-24Z", dark);
+    fill("M-23-54L-9-46 0-59 9-46 23-54 18-40H-18Z", metal);
+    fill("M-27 21L0 28 27 21 0 42Z", metal);
+    fill("M-15 25L0 28 15 25 0 32Z", dark);
+    c.transform(1, 0, -0.12, 1, 0, 0);
+    fill("M-28-14L-19-26H-8V16H-21V-14Z", white);
+    fill("M-2-17L7-26H29V-16H10V-10H23L30-4V9L23 16H5L-2 9Z M10 0H18V7H10Z", white);
+    return badge;
+  }
   function symbol(ctx, d) {
     ctx.save();
     ctx.fillStyle = ctx.strokeStyle = d.color;
     ctx.globalAlpha = d.opacity / 100;
-    if (paths[d.type]) {
+    if (d.type === "champion") {
+      ctx.drawImage(champion(d.color), -136, -68, 272, 136);
+    } else if (paths[d.type]) {
       shapes[d.type] ??= new Path2D(paths[d.type]);
       ctx.fill(shapes[d.type]);
     } else if (d.type === "number" || d.type === "text") {
@@ -77,7 +122,77 @@ SeaRace.livery = (() => {
     top: [0, 512, 512, 512],
     back: [512, 512, 512, 512],
   };
-  function render(ctx, layers) {
+  // Pixels per unit in the artwork. The wings span the entire width of
+  // the award, so the two compact mounts need a smaller base projection.
+  function scaleFor(area, type) {
+    if (area === "top") return type === "champion" ? 0.76 : 1.95;
+    if (area === "back") return type === "champion" ? 0.81 : 1.41;
+    return 1.04;
+  }
+
+  // Match the centre of the exposed bonnet to the mould, then to the
+  // family's actual bow stretch. One vertical slider step is 5 mm here.
+  // Existing graphics keep their original UVs until the player chooses Fit.
+  const offsets = new Map();
+  function bonnet(vehicle) {
+    if (!offsets.has(vehicle)) {
+      const centre = [1.28, 1.24, 1.31][vehicle % 3];
+      const vertices = [0, 0.5, centre, 0, 1, 0, 0, 0, 0, 0];
+      SeaRace.familyShape(vehicle, { vertices });
+      offsets.set(vehicle, Math.round((vertices[2] - 1.19) / 0.005));
+    }
+    return offsets.get(vehicle);
+  }
+
+  // This only runs on an explicit fit. Measure the rotated ink, including
+  // lettering with variable width and shapes with an off-centre origin.
+  let ruler;
+  function fit(d, vehicle = 0) {
+    const n = 384;
+    if (!ruler) {
+      const c = document.createElement("canvas");
+      c.width = c.height = n;
+      ruler = c.getContext("2d", { willReadFrequently: true });
+    }
+    ruler.clearRect(0, 0, n, n);
+    ruler.save();
+    ruler.translate(n / 2, n / 2);
+    ruler.rotate((d.angle * Math.PI) / 180);
+    symbol(ruler, { ...d, opacity: 100 });
+    ruler.restore();
+    const ink = ruler.getImageData(0, 0, n, n).data;
+    let left = n,
+      right = 0,
+      top = n,
+      bottom = 0;
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        if (ink[(y * n + x) * 4 + 3] < 4) continue;
+        left = Math.min(x, left);
+        right = Math.max(x + 1, right);
+        top = Math.min(y, top);
+        bottom = Math.max(y + 1, bottom);
+      }
+    }
+    if (right <= left || bottom <= top) return { x: 0, y: 0, size: 100 };
+    const area = d.area === "both" ? "left" : d.area;
+    const [, , w, h] = tiles[area];
+    // Leave room for the screws on the plate and for the taper of the bow.
+    const [maxW, maxH] = area === "top" ? [250, 140] : area === "back" ? [430, 430] : [584, 160];
+    const stretch = area === "back" ? 2.89 : 1;
+    const unit = scaleFor(area, d.type);
+    const zoom = Math.min(maxW / (right - left), maxH / ((bottom - top) * stretch));
+    const size = Math.max(10, Math.min(250, Math.floor((100 * zoom) / unit)));
+    const s = (size * unit) / 100;
+    return {
+      x: Math.round(((n - left - right) * 0.5 * s) / (0.004 * w)),
+      y:
+        Math.round(((top + bottom - n) * 0.5 * s * stretch) / (0.0036 * h)) +
+        (area === "top" && d.type !== "champion" ? bonnet(vehicle) : 0),
+      size,
+    };
+  }
+  function render(ctx, layers, vehicle = 0) {
     ctx.clearRect(0, 0, size, size);
     for (const d of layers) {
       for (const [area, [x, y, w, h]] of Object.entries(tiles)) {
@@ -86,8 +201,9 @@ SeaRace.livery = (() => {
         ctx.beginPath();
         ctx.rect(x + 2, y + 2, w - 4, h - 4);
         ctx.clip();
-        ctx.translate(x + w * (0.5 + 0.004 * d.x), y + h * (0.5 - 0.0036 * d.y));
-        const s = d.size * 0.01 * (area === "top" ? 1.95 : area === "back" ? 1.41 : 1.04);
+        const offset = area === "top" && d.type === "champion" ? bonnet(vehicle) : 0;
+        ctx.translate(x + w * (0.5 + 0.004 * d.x), y + h * (0.5 - 0.0036 * (d.y + offset)));
+        const s = d.size * 0.01 * scaleFor(area, d.type);
         ctx.scale(s, s * (area === "back" ? 2.89 : 1));
         ctx.rotate((Math.PI * d.angle) / 180);
         symbol(ctx, d);
@@ -106,18 +222,25 @@ SeaRace.livery = (() => {
       for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
         gl.texParameteri(gl.TEXTURE_2D, axis, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      // The transom compresses a square tile onto a nearly 3:1 plate.
+      const ext = gl.getExtension("EXT_texture_filter_anisotropic");
+      if (ext) {
+        const limit = gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+        gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, limit));
+      }
     }
-    update(layers) {
+    update(layers, vehicle) {
       if (!layers?.length) return;
       const hash = JSON.stringify(layers);
-      if (this.last === hash) return;
+      if (this.last === hash && this.vehicle === vehicle) return;
+      this.vehicle = vehicle;
       this.last = hash;
       if (!this.ctx) {
         const c = document.createElement("canvas");
         c.width = c.height = size;
         this.ctx = c.getContext("2d");
       }
-      render(this.ctx, layers);
+      render(this.ctx, layers, vehicle);
       const gl = this.gl;
       gl.activeTexture(gl.TEXTURE5);
       gl.bindTexture(gl.TEXTURE_2D, this.tex);
@@ -128,5 +251,5 @@ SeaRace.livery = (() => {
       this.gl.deleteTexture(this.tex);
     }
   }
-  return { Atlas, symbol, render };
+  return { Atlas, symbol, render, champion, fit };
 })();

@@ -138,6 +138,18 @@ SeaRace.AudioEngine = class AudioEngine {
         this.note(570, 570, 0.25, 0.13);
         this.note(840, 840, 0.36, 0.15, "sine", 0.14);
         break;
+      case "warning":
+        this.note(940, 810, 0.17, 0.14, "triangle");
+        this.note(1880, 1620, 0.115, 0.05);
+        break;
+      case "survived":
+        this.note(525, 660, 0.22, 0.12, "triangle");
+        this.note(785, 990, 0.32, 0.15, "triangle", 0.115);
+        break;
+      case "eliminated":
+        this.note(390, 196, 0.42, 0.155, "triangle");
+        this.note(294, 147, 0.6, 0.145, "triangle", 0.18);
+        break;
       case "finish":
         [330, 415, 495, 660, 830, 990].forEach((hz, i) =>
           this.note(hz, hz, 0.69, 0.19, "triangle", i * 0.112),

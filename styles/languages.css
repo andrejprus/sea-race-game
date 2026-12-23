@@ -1,0 +1,107 @@
+#language-label,
+#language-value bdi,
+.language-picker bdi,
+.language-picker h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#language-value {
+  min-height: 40px;
+  text-align: start;
+}
+#language-value .chevron {
+  margin-left: 0;
+  margin-inline-start: auto;
+}
+.language-picker {
+  width: 488px;
+  background: linear-gradient(147deg, #123c57, #0b2843 38%, #06162a 86%);
+}
+.language-picker::backdrop {
+  background: #01112566;
+}
+.language-picker header {
+  padding: 10px 12px 10px 18px;
+  background: linear-gradient(106deg, #29ebe51a, transparent 70%);
+  border-bottom-color: #77dcf248;
+}
+.language-picker header > svg {
+  flex: none;
+  width: 25px;
+  color: var(--spray);
+}
+.language-picker h3 {
+  flex: 1;
+  margin: 0;
+}
+.language-picker .dismiss {
+  width: 40px;
+  height: 40px;
+}
+.language-picker .choice-list {
+  max-height: min(72dvh, 500px);
+  padding: 9px;
+  scroll-padding: 7px;
+  scrollbar-color: #62c7da9c transparent;
+}
+.language-picker .choice-list::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  top: var(--thumb-top, 0);
+  inset-inline-end: 3px;
+  width: 3px;
+  height: var(--thumb-size, 0);
+  border-radius: 2px;
+  background: #62c7da9c;
+}
+.language-picker .choice-list button {
+  grid-template-columns: 28px minmax(0, 1fr) 18px;
+  gap: 13px;
+  padding: 8px 11px;
+  min-height: 42px;
+  font-size: 15px;
+  text-align: start;
+}
+.language-picker bdi {
+  justify-self: start;
+}
+.language-flag {
+  display: block;
+  flex: none;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #e0f6ff42, 0 2px 5px #01081759;
+}
+#language-value .language-flag {
+  width: 24px;
+  height: 18px;
+}
+.language-picker .choice-list button[aria-selected="true"] {
+  color: #fff;
+  background: linear-gradient(101deg, #18c4bf33, #18c4bf12);
+  border-color: #53eceab5;
+}
+.language-picker [aria-selected="true"] .icon {
+  color: var(--spray);
+  stroke-width: 3;
+}
+/* A controller can move focus while the browser is still in pointer mode. */
+.language-picker .choice-list button:focus-visible,
+.language-picker .choice-list button[aria-selected="false"]:focus {
+  outline: 2px solid var(--sun);
+  outline-offset: -2px;
+}
+@media (min-width: 464px) {
+  .language-picker .choice-list {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(var(--language-rows), auto);
+    gap: 2px 6px;
+  }
+}
+@media (max-height: 490px) {
+  .language-picker header {
+    padding-block: 5px;
+  }
+}

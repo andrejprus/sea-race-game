@@ -124,13 +124,14 @@
     lane = clamp(lane, -track.width * 0.76, track.width * 0.76);
     const desiredYaw = target.yaw - Math.atan2(lane - r.lane, 7 + 0.45 * v);
     const steer = clamp((angle(r.yaw - desiredYaw) * 3.9) / turnRate(v), -1, 1);
+    const sprint = race.knockout?.sprint(race, r);
     const boost =
-      level.pace > 0.8 &&
+      (sprint || level.pace > 0.8) &&
       corner < 0.46 &&
       v > 18 &&
       Math.abs(steer) < 0.44 &&
-      (r.boosting || r.boost > (level.pace > 0.9 ? 0.38 : 0.7)) &&
-      r.form > -0.75;
+      (r.boosting || r.boost > (sprint ? 0.22 : level.pace > 0.9 ? 0.38 : 0.7)) &&
+      (sprint || r.form > -0.75);
     r.input = {
       steer,
       boost,
@@ -414,7 +415,7 @@
     r.drift = approach(r.drift, r.jump ? 0 : slide, 8, dt);
 
     if (!judge(r, race, track, prev, p, dt, excess)) return;
-    if (r.progress >= race.laps * track.length) {
+    if (!race.knockout && r.progress >= race.laps * track.length) {
       const finish = race.laps * track.length;
       const fraction = unit((finish - prev) / (r.progress - prev));
       r.finishTime = race.time - dt * (1 - fraction);
@@ -441,9 +442,14 @@
   // player's crossing, including any rivals that crossed within the same tick.
   function createRace(
     track,
-    { laps = 3, difficulty = "sport", mode = "single", vehicle = 0, tuning, season = 1 } = {},
+    { laps = 3, difficulty = "sport", mode = "single", vehicle = 0, tuning, season = 1, period } = {},
   ) {
-    const level = levels[difficulty];
+    // Knockout races run for as long as 225 s. Give the field a tighter
+    // cruising pace from the start, independent of the player's position.
+    const level =
+      mode === "knockout" && difficulty !== "pro"
+        ? { ...levels[difficulty], pace: difficulty === "rookie" ? 0.785 : 0.938 }
+        : levels[difficulty];
     const racers = [spawn(track, 0, vehicle)];
     racers[0].pump = tuning?.pump || 0;
     const fleet = globalThis.SeaRace.fleet;
@@ -457,13 +463,15 @@
       }
     }
     for (const r of racers) hydro.reset(r);
+    const knockout = mode === "knockout" ? new SeaRace.Knockout(period) : null;
     const race = {
+      knockout,
       racers,
       laps,
       time: 0,
       finished: false,
       events: [],
-      order: () => racers.slice().sort(compare),
+      order: () => (knockout ? knockout.order(racers) : racers.slice().sort(compare)),
       step(dt, input = {}, weather = {}) {
         race.events.length = 0;
         if (race.finished || dt <= 0) return;
@@ -504,6 +512,7 @@
             globalThis.SeaRace.motion?.step(r, race.time + 3, sea.wave, dt);
           }
         }
+        if (knockout) return knockout.step(race);
         if (racers[0].finishTime !== null) {
           race.finished = true;
           race.time = racers[0].finishTime;

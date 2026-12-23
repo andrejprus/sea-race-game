@@ -8,21 +8,36 @@
   tip.setAttribute("aria-hidden", "true");
   tip.hidden = true;
   document.body.append(tip);
-  let timer, owner;
+  let timer, owner, fromKeyboard;
   function hide() {
     clearTimeout(timer);
     owner = null;
+    fromKeyboard = false;
     tip.hidden = true;
+    if (tip.parentNode !== document.body) document.body.append(tip);
   }
-  function show(button) {
-    if (!button || owner === button) return;
+  function show(button, keyboard = false) {
+    if (!button || (owner === button && keyboard === fromKeyboard)) return;
     hide();
     owner = button;
+    fromKeyboard = keyboard;
     timer = setTimeout(() => {
       if (!owner?.isConnected || !owner.getClientRects().length) return hide();
+      const pos = owner.getBoundingClientRect();
+      // Tab may have scrolled the row into view. A later manual scroll can
+      // leave focus on the same row even though it's behind the footer.
+      if (
+        !owner.matches(":hover") &&
+        !owner.contains(document.elementFromPoint(pos.left + pos.width / 2, pos.top + pos.height / 2))
+      )
+        return hide();
+      // In the top layer a modal obscures even a fixed, high-z-index hint.
+      const dialog = owner.closest("dialog[open]");
+      const dock = dialog?.querySelector("[data-hint-dock]");
+      if (dialog) (dock || dialog).append(tip);
       tip.textContent = owner.dataset.hint;
       tip.hidden = false;
-      const pos = owner.getBoundingClientRect();
+      if (dock) return;
       const left = (pos.left + pos.right - tip.offsetWidth) * 0.5;
       const top = pos.top - tip.offsetHeight - 9;
       tip.style.left = SeaRace.math.clamp(left, 8, innerWidth - tip.offsetWidth - 8) + "px";
@@ -30,15 +45,37 @@
     }, 480);
   }
   document.addEventListener("pointerover", (e) => {
-    if (e.pointerType === "mouse") show(e.target.closest("[data-hint]"));
+    if (!fromKeyboard && e.pointerType === "mouse") show(e.target.closest("[data-hint]"));
+  });
+  // When the list moves under a stationary cursor, browsers can report
+  // pointerover on a different row. Switch back only on actual mouse movement.
+  document.addEventListener("pointermove", (e) => {
+    if (!fromKeyboard || e.pointerType !== "mouse" || (!e.movementX && !e.movementY)) return;
+    fromKeyboard = false;
+    const button = e.target.closest("[data-hint]");
+    if (owner !== button) {
+      hide();
+      show(button);
+    }
   });
   document.addEventListener("pointerout", (e) => {
-    if (owner && !owner.contains(e.relatedTarget)) hide();
+    if (!fromKeyboard && owner && !owner.contains(e.relatedTarget)) hide();
   });
   document.addEventListener("focusin", (e) => {
-    if (e.target.matches("[data-hint]:focus-visible")) show(e.target);
+    if (!e.target.matches("[data-hint]:focus-visible")) return;
+    show(e.target, true);
+    e.target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
   });
-  for (const name of ["pointerdown", "click", "keydown", "focusout", "scroll"])
+  // Native scrolling can finish after focusin or pointerover. Keep only
+  // pending hints for the current button and let them use its final position.
+  document.addEventListener(
+    "scroll",
+    () => {
+      if (owner && (!tip.hidden || !owner.matches(":hover, :focus-visible"))) hide();
+    },
+    true,
+  );
+  for (const name of ["pointerdown", "click", "keydown", "focusout"])
     document.addEventListener(name, hide, true);
   window.addEventListener("blur", hide);
   window.addEventListener("resize", hide);

@@ -5,7 +5,6 @@ SeaRace.Models = (() => {
   const { multiply, transform } = SeaRace.math;
   const { rgb, neon } = SeaRace.fleet;
   const regions = [1, 2, 3, 4, 3, 3, 3, 3, 3, 3, 3, 3];
-  const numbers = [0, 7, 21, 34, 58, 86];
   const aux = ["jaw", "visor", "lens"];
   // Keep the entire turntable, interactive viewer and race on the same asset
   // pipeline. Color edits update uniforms, decal edits update only the atlas,
@@ -114,13 +113,17 @@ SeaRace.Models = (() => {
       this.limit = frame.racers.length > 1 ? 7 : 5;
       this.trim(this.limit);
       if (look) {
-        if (frame.swap && look.decals.length && this.atlas.last !== JSON.stringify(look.decals)) {
+        if (
+          frame.swap &&
+          look.decals.length &&
+          (this.atlas.vehicle !== vehicle || this.atlas.last !== JSON.stringify(look.decals))
+        ) {
           this.alternateAtlas ??= new SeaRace.livery.Atlas(gl);
           [this.atlas, this.alternateAtlas] = [this.alternateAtlas, this.atlas];
           gl.activeTexture(gl.TEXTURE5);
           gl.bindTexture(gl.TEXTURE_2D, this.atlas.tex);
         }
-        this.atlas.update(look.decals);
+        this.atlas.update(look.decals, vehicle);
         this.colors = Object.fromEntries(Object.entries(look.colors).map(([k, hex]) => [k, rgb(hex)]));
         if (frame.gear?.visor) {
           const tint = rgb(SeaRace.wardrobe.shades[frame.gear.visor]);
@@ -165,8 +168,7 @@ SeaRace.Models = (() => {
       const rider = !garage || !!frame.rider;
       const own = !b.id && !ghost;
       const custom = own && frame.look;
-      const playerNumber = frame.look?.jersey ?? frame.vehicle + 1;
-      const number = b.id ? numbers[b.id] + Number(numbers[b.id] === playerNumber) : playerNumber;
+      const number = SeaRace.fleet.jerseyNumber(b.id, frame);
       const gear = own && rider ? frame.gear : null;
       const fit = gear ? (frame.helmetFit ?? SeaRace.wardrobe.factory(gear.helmet, gear.visor)) : null;
       const model = this.load(id, rider, gear, number, fit);

@@ -5,7 +5,8 @@ SeaRace.DriveReview = (() => {
   const { fleet, icon } = SeaRace;
   const { intervals: N, perSector: step } = SeaRace.DriveTrace;
   const sign = (diff) => (diff < 0 ? "gain" : diff > 0 ? "loss" : "even");
-  const nameOf = (run) => fleet.vehicles[run.vehicle].name + (run.build ? " · " + run.build : "");
+  const nameOf = (run) => fleet.vehicles[run.vehicle].name +
+    (run.build ? ` · <bdi translate="no">${run.build}</bdi>` : "");
   const sequence = (fn) => Array.from({ length: 3 }, (_, i) => fn(i)).join("");
   const points = (pairs) => pairs.map(([x, y]) => x.toFixed(2) + "," + y.toFixed(2)).join(" ");
 

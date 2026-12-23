@@ -120,8 +120,8 @@ ${oceanWaves}
     // larger penumbra at dusk and a tighter one in full daylight.
     float waterLight(vec3 position,vec2 distort){
       vec3 q=(lightVP*vec4(position,1.)).xyz*.5+.5;
-      float edge=max(abs(q.x-.5),abs(q.y-.5));
-      if(edge>.497||q.z>1.||q.z<0.)return 1.;
+      float edge=shadowEdge(q);
+      if(edge>.497)return 1.;
       float grazing=1.-smoothstep(.15,.43,sun.y);
       float radius=max(shadowTexel*1.35,.0026+.011*grazing);
       float sum=0.;
@@ -142,7 +142,7 @@ ${oceanWaves}
       vec3 V=eye-p;
       float dist=length(V);
       V/=dist;
-      vec2 flow=vec2(.014,-.011)*t+wind*(t*.0009);
+      vec2 flow=vec2(.014,-.011)*t+transport*.0009;
       vec4 a=texture(noiseMap,x*.031+flow);
       vec4 b=texture(noiseMap,x.yx*.067-flow.yx*1.14+vec2(.0,.19));
       vec4 d=texture(noiseMap,x*.165-flow*1.47+(a.r-.5)*.045);

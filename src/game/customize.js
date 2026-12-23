@@ -39,6 +39,7 @@ SeaRace.customize = (() => {
     sail: "Парус",
     number: "Номер",
     text: "Надпись",
+    champion: "Чемпион",
   };
   const areas = {
     both: "Оба борта",
@@ -71,7 +72,7 @@ SeaRace.customize = (() => {
       size: range(d?.size, 10, 250, 100),
       angle: range(d?.angle, -180, 180, 0),
       opacity: range(d?.opacity, 5, 100, 100),
-      color: color(d?.color, "#ffffff"),
+      color: color(d?.color, type === "champion" ? "#ffbf37" : "#ffffff"),
       text: type === "number" ? text.replace(/\D/g, "").slice(0, 3) || "01" : text || "SPRINT",
     };
   }

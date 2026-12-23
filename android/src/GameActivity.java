@@ -1,0 +1,156 @@
+package dev.prus.searace;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.view.View;
+import android.webkit.*;
+import android.widget.Toast;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Collections;
+
+public final class GameActivity extends Activity {
+    private static final String ORIGIN = "https://appassets.androidplatform.net";
+    private WebView game;
+    private boolean ready, prompted, requestingPermission;
+    static GameActivity foreground; // Only accessed on the main thread.
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        game = new WebView(this);
+        setContentView(game);
+        WebSettings settings = game.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        game.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                String path = uri.getPath();
+                if (uri.toString().startsWith(ORIGIN + "/") && path != null && !path.contains("..")) {
+                    try {
+                        InputStream data = getAssets().open(path.substring(1));
+                        String type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(
+                                MimeTypeMap.getFileExtensionFromUrl(uri.toString()));
+                        if (path.endsWith(".js")) type = "application/javascript";
+                        if (path.endsWith(".woff2")) type = "font/woff2";
+                        if (path.endsWith(".svg")) type = "image/svg+xml";
+                        return new WebResourceResponse(type, "UTF-8", 200, "OK",
+                                Collections.singletonMap("Cache-Control", "no-store"), data);
+                    } catch (IOException ignored) { }
+                }
+                return new WebResourceResponse("text/plain", "UTF-8", 404, "Missing", null, null);
+            }
+
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (request.isForMainFrame() && (ORIGIN + "/check").equals(request.getUrl().toString())) {
+                    message("Проверяем обновления…");
+                    Updates.check(GameActivity.this, true, null);
+                }
+                return true; // Never navigate away from the bundled game.
+            }
+
+            @Override public void onPageFinished(WebView view, String url) {
+                ready = true;
+                offer(false);
+            }
+        });
+        game.loadUrl(ORIGIN + "/index.html");
+        UpdateJob.schedule(this);
+    }
+
+    private void immersive() {
+        game.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) immersive();
+    }
+
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            Updates.check(GameActivity.this, false, null);
+            game.postDelayed(this, Updates.HOUR);
+        }
+    };
+
+    @Override public void onResume() {
+        super.onResume();
+        foreground = this;
+        immersive();
+        game.onResume();
+        game.post(tick);
+        if (requestingPermission) {
+            requestingPermission = false;
+            if (getPackageManager().canRequestPackageInstalls()) Updates.install(this, true);
+            else message("Разрешение не выдано. Повторить можно в разделе Android.");
+        } else offer(false);
+    }
+
+    @Override public void onPause() {
+        game.removeCallbacks(tick);
+        game.onPause();
+        foreground = null;
+        super.onPause();
+    }
+
+    @Override public void onDestroy() {
+        game.destroy();
+        super.onDestroy();
+    }
+
+    @Override public void onBackPressed() {
+        game.evaluateJavascript("document.body.dataset.screen === 'home'", home -> {
+            if ("true".equals(home)) moveTaskToBack(true);
+            else game.evaluateJavascript("window.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape'}))", null);
+        });
+    }
+
+    void message(String text) {
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
+    }
+
+    // Defer a pending install until the player has returned from a race.
+    private final Runnable retry = () -> offer(false);
+    void offer(boolean manual) {
+        if (!ready || foreground != this || !Updates.pending(this) || (prompted && !manual)) return;
+        game.removeCallbacks(retry);
+        game.evaluateJavascript("['home','apk'].includes(document.body.dataset.screen)", menu -> {
+            if (foreground != this || !Updates.pending(this) || (prompted && !manual)) return;
+            if (!"true".equals(menu)) {
+                game.postDelayed(retry, 15000);
+                return;
+            }
+            boolean permitted = getPackageManager().canRequestPackageInstalls();
+            if (permitted && Updates.canAutoInstall(this)) {
+                Updates.install(this, false);
+                return;
+            }
+            prompted = true;
+            String detail = permitted ? "Установить новую версию игры?"
+                    : "Разреши Sea Stack Sprint устанавливать обновления в настройках Android. После этого вернись в игру.";
+            new AlertDialog.Builder(this).setTitle("Обновление загружено").setMessage(detail)
+                    .setNegativeButton("Позже", null)
+                    .setPositiveButton(permitted ? "Установить" : "Настройки", (dialog, which) -> {
+                        if (permitted) Updates.install(this, true);
+                        else {
+                            Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:" + getPackageName()));
+                            if (settings.resolveActivity(getPackageManager()) != null) {
+                                requestingPermission = true;
+                                startActivity(settings);
+                            } else message("Установка приложений запрещена на этом устройстве.");
+                        }
+                    }).show();
+        });
+    }
+}

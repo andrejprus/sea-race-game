@@ -413,6 +413,13 @@ SeaRace.fleet = (() => {
     const type = [1, 0, 2, 3, 4][rotation];
     return idFor(series, type);
   }
+  // Match race numbers across the race and replay cameras in
+  // both renderers, including a custom number chosen in the garage.
+  const numbers = [0, 7, 21, 34, 58, 86];
+  function jerseyNumber(id, frame) {
+    const player = frame.look?.jersey ?? frame.vehicle + 1;
+    return id ? numbers[id] + Number(numbers[id] === player) : player;
+  }
   return {
     vehicles,
     classes,
@@ -431,5 +438,6 @@ SeaRace.fleet = (() => {
     spec,
     performanceKey,
     opponent,
+    jerseyNumber,
   };
 })();

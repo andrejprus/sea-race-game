@@ -5,8 +5,8 @@
   const { Profile, rivals } = SeaRace.profile;
   const { rgb } = SeaRace.fleet;
   const { icon } = SeaRace;
-  const storageNotice = "Данные сохранятся только до закрытия страницы";
-  const choose = ["career", "single", "trial", "demo"];
+  const storageNotice = "Изменения действуют до перезагрузки или закрытия страницы";
+  const choose = ["career", "single", "trial", "demo", "knockout"];
   const colors = rivals.map(rgb);
   const localStore = () => {
     try {
@@ -21,6 +21,7 @@
     constructor() {
       const storage = localStore();
       this.profile = new Profile(storage);
+      SeaRace.i18n.use(this.profile.settings.language);
       this.library = new SeaRace.replay.Library(storage);
       this.wake = new SeaRace.WakeSystem();
       this.audio = new SeaRace.AudioEngine(this.profile.settings);
@@ -140,6 +141,8 @@
     }
     config() {
       if (this.screen === "career") return this.profile.stage();
+      if (this.screen === "knockout")
+        return this.profile.configure({ ...this.routeOptions, mode: "knockout" });
       if (this.screen === "demo") {
         const { id: vehicle, tuning, gear, look, helmetFit } = this.garage;
         return {
@@ -162,6 +165,7 @@
       });
     }
     get routeOptions() {
+      if (this.screen === "knockout") return this.profile.data.knockout.options;
       return this.screen === "demo" ? this.driveOptions : this.options;
     }
     route(index) {
@@ -211,12 +215,14 @@
         width: sheet.offsetWidth,
       };
       if (!rect) return;
+      byId("notice").style.setProperty("--sheet-right", rect.right + "px");
       this.shift =
         rect.width > innerWidth * 0.7 ? [0, 1 - rect.top / innerHeight] : [rect.right / innerWidth, 0];
     }
     show(screen, benchPosition = null) {
       if (screen === "race" && this.renderer?.loss) return;
       this.choices.close();
+      this.panels.pager.disconnect();
       const previous = this.screen;
       this.screen = screen;
       this.dirty = true;
@@ -239,10 +245,12 @@
         this.initializeRenderer();
         if (!this.session?.paused && screen !== "reel") this.renderer.reset();
       }
-      if (screen === "garage") {
-        // The garage already shows the storage warning next to the purchase.
+      if (screen === "garage" || screen === "knockout") {
+        // These screens keep the storage warning visible next to the controls.
         const notice = byId("notice");
-        if (notice.textContent === storageNotice) notice.hidden = true;
+        if (notice.textContent === SeaRace.i18n.t(storageNotice)) notice.hidden = true;
+      }
+      if (screen === "garage") {
         if (benchPosition) this.garage.restore(benchPosition);
         else this.garage.open();
       } else if (screen === "reel") this.reel.open();
@@ -370,6 +378,34 @@
         return;
       }
       switch (action) {
+        case "sheetPage":
+          this.panels.pager.pageContent();
+          break;
+        case "forecast":
+          if (this.screen === "knockout") new SeaRace.ForecastSheet(this).open();
+          break;
+        case "koPrizes":
+          if (this.screen === "knockout") new SeaRace.knockoutView.Prizes(this).open();
+          break;
+        case "koMedals":
+          new SeaRace.knockoutView.MedalTable(this).open();
+          break;
+        case "koPeriod": {
+          const period = Number(value);
+          if (
+            this.screen !== "knockout" ||
+            !SeaRace.Knockout.intervals.includes(period) ||
+            this.routeOptions.period === period
+          )
+            break;
+          this.routeOptions.period = period;
+          this.profile.save();
+          this.panels.refreshKnockout();
+          this.panel
+            .querySelector('[data-action="koPeriod"][aria-pressed=true]')
+            .focus({ preventScroll: true });
+          break;
+        }
         case "driveReview":
           if (this.screen === "result" && this.session?.demo) new SeaRace.DriveReview(this).open();
           break;
@@ -381,10 +417,12 @@
           if (!list.hidden) list.scrollIntoView({ block: "nearest" });
           break;
         }
+        case "koReplay":
         case "reel":
           if (!["race", "pause", "result"].includes(this.screen) || this.renderer.loss) return;
           if (this.screen === "race") this.pause();
-          this.reel = new SeaRace.Reel(this, this.screen);
+          if (action === "koReplay" && !this.session.roundClips?.[Number(value) - 1]) return;
+          this.reel = new SeaRace.Reel(this, this.screen, action === "koReplay" ? Number(value) : 0);
           this.show("reel");
           break;
         case "home":
@@ -399,9 +437,16 @@
         case "season":
           if (this.profile.nextSeason()) this.show("career");
           break;
+        case "champion":
         case "garage":
           this.garageFrom = this.screen;
           this.show("garage");
+          if (action === "champion" && this.profile.champion) {
+            this.garage.navigate("decals");
+            const gift = this.panel.querySelector(".champion-layer");
+            gift?.scrollIntoView({ block: "nearest", behavior: "instant" });
+            if (gift && !gift.disabled) gift.focus({ preventScroll: true });
+          }
           break;
         case "standings":
           this.tableFrom = this.screen;
@@ -466,11 +511,13 @@
           );
           break;
         case "single":
+        case "knockout":
         case "trial":
         case "career":
         case "help":
         case "settings":
         case "updates":
+        case "apk":
         case "stats":
           this.show(action);
           break;
@@ -478,6 +525,14 @@
     }
 
     option(key, value) {
+      if (key === "language") {
+        if (!SeaRace.i18n.valid(value)) return;
+        this.profile.set(key, value);
+        SeaRace.i18n.use(value);
+        this.panels.render("settings");
+        this.dirty = true;
+        return;
+      }
       if (key === "index") this.route(Number(value));
       else if (key === "weather" || key === "reverse") this.routeOptions[key] = value;
       else if (key === "laps") this.options.laps = +value;
@@ -488,6 +543,10 @@
           if (this.profile.settings.sound) this.audio.unlock();
           this.audio.apply();
         }
+      }
+      if (this.screen === "knockout" && (key === "difficulty" || key === "sound")) {
+        this.panels.refreshKnockout();
+        if (key === "difficulty") return;
       }
       if (this.screen !== "demo" && ["weather", "reverse", "laps"].includes(key)) this.profile.save();
       if (
@@ -528,12 +587,18 @@
       if (this.preview) {
         mode = "preview";
         t = this.preview.t += dt;
-        weather = SeaRace.weather.at(c.weather, t);
+        weather = SeaRace.weather.at(this.sheet?.previewWeather ?? c.forecast?.[0] ?? c.weather, t);
       } else {
         mode = s.finished ? "finish" : "race";
         if (s.finished) this.finishedTime += dt;
         t = s.renderTime + this.finishedTime;
-        weather = s.finished ? SeaRace.weather.at(c.weather, t) : s.weather;
+        // Use the interpolated race clock here and on replay. The first
+        // three seconds belong to the starting countdown.
+        weather = s.climate?.ids
+          ? SeaRace.forecast.at(s.climate, t - 3)
+          : s.finished
+            ? SeaRace.weather.at(c.weather, t)
+            : s.weather;
       }
       return {
         ...c,
@@ -545,29 +610,41 @@
         racers: s.racers,
         shift: this.shift,
         gates: s.circuit?.gates,
+        passTarget: mode === "race" ? s.marker : null,
         replayWake: c.mode === "demo" ? this.drives.wake : null,
         colors: [rgb(c.look.colors.body), ...colors],
         countdown: s.prestart || 0,
         ghost: s.ghost,
       };
     }
-    draw(dt) {
+    draw(dt, capture = false) {
       const render = this.graphics && !this.renderer.loss;
       const settings = this.profile.settings;
       const paused = this.session?.paused && !this.reel && this.screen !== "garage";
       const fps = byId("fps");
       fps.hidden = !settings.fps || !render;
-      if (!render || (!this.dirty && (paused || this.reel?.settled))) return;
-      this.dirty = false;
-      if (!paused) this.governor.sample(dt, settings.quality === "auto");
+      if (!render || (!capture && !this.dirty && (paused || this.reel?.settled))) {
+        if (!capture && !this.renderer?.loss) this.governor.noteCadence(dt, true);
+        return;
+      }
+      // The next animation frame restores the normal size, even for an idle replay.
+      this.dirty = capture;
+      if (capture) this.last = null;
+      else if (!paused) this.governor.sample(dt, settings.quality === "auto");
       const frame = this.compose(paused ? 0 : dt);
       Object.assign(frame, this.governor.read(settings.quality), {
+        capture,
         reduceMotion: this.reduced,
         view: settings.camera,
         aspect: innerWidth / innerHeight,
       });
+      if (capture) frame.resolution = 1;
       const camera = this.renderer.render(frame, paused ? 0 : (frame.motionDt ?? dt));
-      this.effects.draw(frame, this.screen === "result" ? this.finishedTime : 0, camera);
+      if (!camera) return;
+      const celebrate =
+        this.screen === "result" && (!this.session.result?.knockout || this.session.result.place === 1);
+      this.effects.draw(frame, celebrate ? this.finishedTime : 0, camera);
+      if (capture) return this.renderer.canvas;
       if (!fps.hidden) {
         const label = `${this.governor.fps || "…"} FPS · ${this.renderer.canvas.width}×${this.renderer.canvas.height}`;
         if (fps.textContent !== label) fps.textContent = label;

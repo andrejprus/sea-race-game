@@ -372,6 +372,23 @@
   width: max-content;
   font-size: 14px;
 }
+/* Keep transient messages over the water, clear of the race controls. */
+#panel.showcase:not([hidden]) ~ #notice {
+  left: calc(50% + var(--sheet-right, 0px) / 2);
+  max-width: calc(100% - var(--sheet-right, 0px) - 18px);
+  text-align: center;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  padding: 7px 10px;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #panel.showcase:not([hidden]) ~ #notice {
+    top: var(--top);
+    left: 50%;
+    max-width: 92%;
+    bottom: auto;
+  }
+}
 body[data-screen="garage"] #notice {
   bottom: var(--orbit-gap, 86px);
   left: var(--orbit-x, 50%);

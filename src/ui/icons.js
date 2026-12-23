@@ -3,9 +3,18 @@
 SeaRace.icon = (() => {
   // Each symbol uses the same 24 px grid, including the keyboard and touch HUD.
   const shapes = {
+    download: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
+    knockout:
+      '<path d="M3 5h18l-3 5H6Zm5 10 4 6 4-6M3 15h2m14 0h2"/><path d="M10 10v4l2 3 2-3v-4" fill="currentColor"/>',
+    medal: '<circle cx="12" cy="15" r="6.5"/><path d="m8 10-5-8h6l3 5 3-5h6l-5 8M12 12l2 3-2 3-2-3Z"/>',
     trace: '<path d="M3 3v18h18M3 15l4-5 4 3 4-8 3 5 3-3"/>',
     stacks: '<path d="m2 7 10-5 10 5-10 5L2 7Zm0 5 10 5 10-5M2 17l10 5 10-5"/>',
     plus: '<path d="M5 12h14M12 5v14"/>',
+    magnify: '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
+    move: '<path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4"/>',
+    undo: '<path d="M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2"/>',
+    redo: '<path d="m15 5 6 6-6 6m6-6H10a6 6 0 0 0-6 6v2"/>',
+    fit: '<path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M8 12h8m-4-4v8"/>',
     edit: '<path d="m4 15 11-11 5 5L9 20l-6 1 1-6Zm9-9 5 5M14 21h7"/>',
     helmet: '<path d="M4 20v-6a9 9 0 0 1 17-5L11 10l3 5h7v4l-10 2Z"/><circle cx="8" cy="12" r="1.2"/>',
     screen:
@@ -40,6 +49,13 @@ SeaRace.icon = (() => {
     pin: '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M2 12h2m4-8L6 2m10 2 2-2M12 2v2m8 8h2M4.5 5l1 1m13 0 1-1M12 20v2m-6-4-1 1m13-1 1 1"/>',
     cloud: '<path d="M7 17a5 5 0 1 1 1-10 6 6 0 0 1 11 2 4 4 0 0 1-1 8H7ZM7 20h.1m5 0h.1m5 0h.1"/>',
+    wind: '<path d="M3 8h9a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M5 16h9a3 3 0 1 1-3 3"/>',
+    fog: '<path d="M4 10a4 4 0 0 1 4-4 5 5 0 0 1 10 1 3 3 0 0 1 3 3M2 13h12m4 0h4M5 17h17M2 21h7m4 0h6"/>',
+    snow: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 2 3-2m-6 16 3-2 3 2M4 10l3-1-1-4m12 14-1-4 3-1m0-4-3-1 1-4M6 19l1-4-3-1"/>',
+    sunset: '<path d="M6 15a6 6 0 0 1 12 0M2 15h20M12 3v2M5 7l-2-2m16 2 2-2M5 18h14m-11 3h8"/>',
+    heat: '<path d="M5 21c-6-5 5-9 0-14m7 14c-6-6 6-12 0-19m7 19c-6-5 5-9 0-14"/>',
+    aurora: '<path d="M2 17c7-1 8-11 13-13 3-1-1 8 7 6M4 21c6-1 6-7 9-9 3 4 4 4 8 3M4 4v5M1.5 6.5h5"/>',
+    moon: '<path d="M21 14A9 9 0 1 1 10 3a8 8 0 0 0 11 11ZM18 3v6m-3-3h6"/>',
     wave: '<path d="M2 7q2 2 5 0t5 0 5 0 5 0M2 12q2 2 5 0t5 0 5 0 5 0M2 17q2 2 5 0t5 0 5 0 5 0"/>',
     camera:
       '<rect x="2" y="7" width="20" height="14" rx="3"/><circle cx="12" cy="14" r="4"/><path d="m7 7 2-4h6l2 4"/>',

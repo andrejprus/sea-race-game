@@ -209,6 +209,27 @@ SeaRace.course = (() => {
     return m.finish();
   }
 
+  // A double pennant over the boat to pass. Use world geometry so land,
+  // spray and the start gantry can actually occlude the marker.
+  function passMarker() {
+    const m = new Builder();
+    for (const sign of [-1, 1]) {
+      const arm = (w, h, width, y, z, color, mat) =>
+        m.quad(
+          [0, y, z],
+          [sign * w, y + h, z],
+          [sign * w, y + h + width, z],
+          [0, y + width, z],
+          color,
+          mat,
+        );
+      arm(0.48, 0.255, 0.235, -0.04, 0, dark, 2);
+      arm(0.42, 0.225, 0.134, 0.02, 0.018, [1, 0.042, 0.022], 5);
+      arm(0.48, 0.255, 0.222, 0.21, 0, dark, 2);
+      arm(0.42, 0.225, 0.1, 0.27, 0.018, white, 5);
+    }
+    return m.finish();
+  }
   // Both renderers must display each gate at the same instant, on exactly the
   // same side of the channel. The meshes can live on a GPU or in CPU memory.
   function place(frame, camera, scene, props, list) {
@@ -218,6 +239,17 @@ SeaRace.course = (() => {
     const w = weather.wave;
     const { markers, arch, start } = scene;
     const near = (p, r) => (p.x - camera.eye[0]) ** 2 + (p.z - camera.eye[2]) ** 2 < r * r;
+    const target = racers[frame.passTarget];
+    if (target && target.id && target.finishTime === null && near(target, 84)) {
+      const dx = camera.eye[0] - target.x,
+        dz = camera.eye[2] - target.z;
+      const scale = Math.max(0.68, Math.hypot(dx, dz) * 0.039);
+      const hull = SeaRace.weather.pose(target, t, w);
+      const bob = frame.reduceMotion ? 0 : 0.055 * Math.sin(t * 5);
+      const model = transform(target.x, hull.y + 2.35 + bob, target.z, Math.atan2(dx, dz));
+      for (let j = 0; j < 12; j++) model[j] *= scale;
+      list.push({ mesh: props.passMarker, model });
+    }
     if (near(start, 228)) {
       const { x, z, yaw, fx, fz, rx, rz } = start;
       list.push({ mesh: arch, model: transform(x, 0, z, yaw) });
@@ -265,7 +297,7 @@ SeaRace.course = (() => {
       list.push({ mesh: props.ramp, model: transform(ramp.x, y, ramp.z, ramp.yaw) });
     }
     for (const gate of frame.gates || []) {
-      const ahead = gate.distance - racers[0].progress;
+      const ahead = gate.distance - racers[frame.follow ?? 0].progress;
       if (ahead < -9 || ahead > 185 || !near(gate, 140)) continue;
       const { x, z, rx, rz, yaw } = gate;
       for (const s of [-1, 1]) {
@@ -297,5 +329,6 @@ SeaRace.course = (() => {
     sign,
     chargePylon,
     lightning,
+    passMarker,
   };
 })();

@@ -58,8 +58,9 @@ SeaRace.CanvasSea = (() => {
     // Snap to a world-aligned texel to avoid jitter when the camera pitches.
     trails(wake, frame) {
       this.heat.fill(0);
-      this.originX = 128 - Math.round(frame.racers[0].x * 2.5);
-      this.originZ = 128 - Math.round(frame.racers[0].z * 2.5);
+      const boat = frame.racers[frame.follow ?? 0];
+      this.originX = 128 - Math.round(boat.x * 2.5);
+      this.originZ = 128 - Math.round(boat.z * 2.5);
       wake.impacts.paintCPU(frame.t, this);
       for (const trail of wake.trails) {
         for (const a of trail.samples) {
@@ -111,9 +112,11 @@ SeaRace.CanvasSea = (() => {
       const firstY = (1 - 1 / H + projection[9]) / projection[5];
       const flash = frame.reduceMotion ? 0 : 137 * w.lightning;
       for (let i = 0; i < 512; i++) fog[i] = 1 - Math.exp(-w.fog * Math.max(0, i - 12) * 0.83);
-      const drift = t * (1.9 + w.wind * 0.19);
-      const day = w.night ? 0.13 : 1;
-      const transmission = w.rain || w.snow || w.fog > 0.012 ? 0.09 : 1;
+      const path = w.front && SeaRace.forecast.drift(w, t);
+      const drift = t * 1.9 + (path?.[2] ?? t * w.wind) * 0.19;
+      const day = 1 - 0.87 * (w.night || 0);
+      const obscured = Math.max((w.rain || 0) / 0.85, w.snow || 0, (w.fog - 0.007) / 0.005);
+      const transmission = 1 - 0.91 * clamp(obscured);
       const tilt = Math.abs(side[1]) * (Math.abs(firstX) + dx * W);
       const firstWater = Math.max(
         0,
@@ -170,10 +173,14 @@ SeaRace.CanvasSea = (() => {
             const d = alt - ridge;
             if (w.aurora && d > -0.044)
               glow =
+                w.aurora *
                 Math.exp(-Math.max(0, d) * 6.8) *
                 clamp((d + 0.044) * 20) *
                 (0.75 + 0.25 * Math.sin(rx * 119 + rz * 81 + t * 0.9));
-            stars = field[((rx * 570) & 255) + (((rz * 472 + alt * 235) & 255) << 8)] > 1.8 ? 158 : 0;
+            stars =
+              field[((rx * 570) & 255) + (((rz * 472 + alt * 235) & 255) << 8)] > 1.8
+                ? 158 * w.night
+                : 0;
           }
           pixels[j] = pack(
             horizon[0] * a +
@@ -200,8 +207,8 @@ SeaRace.CanvasSea = (() => {
           );
         }
       }
-      const ux = t * w.windX * 0.37,
-        uz = t * w.windZ * 0.37;
+      const ux = (path?.[0] ?? t * w.windX) * 0.37,
+        uz = (path?.[1] ?? t * w.windZ) * 0.37;
       const hInv = 1 / Math.max(0.001, up[1] * dy);
       for (let row = firstWater; row < H; row++) {
         const y = firstY - row * dy;

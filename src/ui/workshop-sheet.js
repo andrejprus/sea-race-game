@@ -1,14 +1,67 @@
 "use strict";
 
-// Garage plans and lap analysis have their own focus and commands. The
-// underlying screen stays intact, including scroll position and selection.
-SeaRace.WorkshopSheet = class WorkshopSheet {
-  constructor(app, kind, anchor) {
+// Lists share one overflow indicator across race screens and dialogs. Watch
+// each viewport independently so touch, keys and the arrow stay in sync.
+SeaRace.SheetScroll = class SheetScroll {
+  constructor(app) {
     this.app = app;
-    this.kind = kind;
-    this.anchor = anchor;
     this.refresh = () => this.updateScroll();
     this.observer = new ResizeObserver(this.refresh);
+  }
+  disconnect() {
+    this.observer.disconnect();
+    for (const region of this.regions || []) region.removeEventListener("scroll", this.refresh);
+    this.regions = [];
+    this.overflow = [];
+    this.next = null;
+  }
+  watch(selector) {
+    this.disconnect();
+    this.regions = [...this.el.querySelectorAll(selector)];
+    for (const region of this.regions) {
+      this.observer.observe(region);
+      region.addEventListener("scroll", this.refresh, { passive: true });
+    }
+    this.refresh();
+  }
+  updateScroll() {
+    if (!this.regions?.length || !this.el.isConnected || this.el.open === false) return;
+    const button = this.el.querySelector(".sheet-next");
+    this.overflow = this.regions.filter(
+      (el) =>
+        el.clientHeight &&
+        el.scrollHeight > el.clientHeight + 1 &&
+        ["auto", "scroll"].includes(getComputedStyle(el).overflowY),
+    );
+    button.hidden = !this.overflow.length;
+    this.next = null;
+    for (const region of this.regions) {
+      const more =
+        this.overflow.includes(region) &&
+        region.scrollHeight - region.scrollTop - region.clientHeight > 1;
+      region.classList.toggle("more-below", more);
+      if (more && !this.next) this.next = region;
+    }
+    const dir = this.next ? "down" : "up";
+    if (button.dataset.direction === dir) return;
+    button.dataset.direction = dir;
+    button.setAttribute("aria-label", this.next ? "Показать ниже" : "Вернуться наверх");
+    button.innerHTML = `<span>${this.next ? "Ещё" : "Наверх"}</span>${SeaRace.icon(dir, 17)}`;
+  }
+  pageContent() {
+    this.refresh();
+    const behavior = this.app.reduced ? "instant" : "smooth";
+    if (this.next) this.next.scrollBy({ top: Math.ceil(0.86 * this.next.clientHeight), behavior });
+    else for (const el of this.overflow) el.scrollTo({ top: 0, behavior });
+  }
+};
+
+// Dialogs keep their own focus and actions without replacing the race screen.
+SeaRace.WorkshopSheet = class WorkshopSheet extends SeaRace.SheetScroll {
+  constructor(app, kind, anchor) {
+    super(app);
+    this.kind = kind;
+    this.anchor = anchor;
   }
 
   open() {
@@ -43,7 +96,6 @@ SeaRace.WorkshopSheet = class WorkshopSheet {
         if (!e.repeat) this.back();
       }
     });
-    d.addEventListener("scroll", this.refresh, { capture: true, passive: true });
     this.draw();
     d.showModal();
     this.refresh();
@@ -57,42 +109,6 @@ SeaRace.WorkshopSheet = class WorkshopSheet {
       <button class="tool" data-cmd="back" aria-label="Закрыть">${SeaRace.icon("close", 20)}</button>
     </header>`;
   }
-  watch(selector) {
-    this.observer.disconnect();
-    this.regions = [...this.el.querySelectorAll(selector)];
-    for (const region of this.regions) this.observer.observe(region);
-    this.refresh();
-  }
-  updateScroll() {
-    if (!this.el.open) return;
-    const button = this.el.querySelector("[data-cmd=scroll]");
-    this.overflow = this.regions.filter(
-      (el) =>
-        el.clientHeight &&
-        el.scrollHeight > el.clientHeight + 1 &&
-        ["auto", "scroll"].includes(getComputedStyle(el).overflowY),
-    );
-    button.hidden = !this.overflow.length;
-    this.next = null;
-    for (const region of this.regions) {
-      const more =
-        this.overflow.includes(region) &&
-        region.scrollHeight - region.scrollTop - region.clientHeight > 1;
-      region.classList.toggle("more-below", more);
-      if (more && !this.next) this.next = region;
-    }
-    const dir = this.next ? "down" : "up";
-    if (button.dataset.direction === dir) return;
-    button.dataset.direction = dir;
-    button.setAttribute("aria-label", this.next ? "Показать ниже" : "Вернуться наверх");
-    button.innerHTML = `<span>${this.next ? "Ещё" : "Наверх"}</span>${SeaRace.icon(dir, 17)}`;
-  }
-  pageContent() {
-    this.refresh();
-    const behavior = this.app.reduced ? "instant" : "smooth";
-    if (this.next) this.next.scrollBy({ top: Math.ceil(0.86 * this.next.clientHeight), behavior });
-    else for (const el of this.overflow) el.scrollTo({ top: 0, behavior });
-  }
   focus(selector = "[data-cmd=back]") {
     const target = this.el.querySelector(selector);
     if (target?.getClientRects().length && !target.disabled) target.focus({ preventScroll: true });
@@ -105,7 +121,7 @@ SeaRace.WorkshopSheet = class WorkshopSheet {
     this.close();
   }
   close() {
-    this.observer.disconnect();
+    this.disconnect();
     this.el.close();
     this.el.remove();
     this.app.sheet = null;

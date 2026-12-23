@@ -93,6 +93,30 @@ SeaRace.Designs = (() => {
         <h3>Покрытие корпуса</h3>${choose("finish", finishes, this.look.finish)}
         <button class="text-button quiet" data-action="factory">${icon("replay", 17)} Вернуть заводские цвета</button>`;
     }
+    championLayer(full) {
+      const owned = this.p.champion;
+      const count = SeaRace.knockoutCup.total(this.p.data.knockout, 1);
+      const slot = this.look.decals.findIndex((d) => d.type === "champion") + 1;
+      const note = !owned
+        ? `«На вылет» · Золото ${count}/${SeaRace.tracks.length}`
+        : slot
+          ? `Уже добавлена · слой ${slot}`
+          : full
+            ? "Освободи один слой"
+            : "Добавить на оба борта";
+      return `<button type="button" class="champion-layer" data-action="add" data-value="champion" ${owned && !slot && !full ? "" : "disabled"}>
+        <canvas data-mark="champion" width="136" height="66" aria-hidden="true"></canvas>
+        <span><b>Чемпион</b>${note}</span>${icon(!owned ? "lock" : slot ? "check" : full ? "medal" : "plus", 18)}
+      </button>`;
+    }
+    layerBar() {
+      const n = this.look.decals.length;
+      return `<div class="layerbar">
+        <h3>Слои · ${n}/${maxLayers}</h3>
+        <button class="add-layer" data-action="add" ${n >= maxLayers ? "disabled" : ""}>+ Добавить</button>
+        <button class="sheet-next" data-action="decalsPage" hidden></button>
+      </div>`;
+    }
     decals() {
       const layers = this.look.decals,
         d = this.active;
@@ -106,8 +130,7 @@ SeaRace.Designs = (() => {
         )
         .join("");
       const full = layers.length >= maxLayers ? "disabled" : "";
-      return `<div class="layerbar"><h3>Слои · ${layers.length} / ${maxLayers}</h3>
-        <button class="add-layer" data-action="add" ${full}>+ Добавить</button></div>
+      return `${this.championLayer(full)}
         <div class="layers">${list}</div>
         ${
           d
@@ -117,6 +140,9 @@ SeaRace.Designs = (() => {
           <button data-action="duplicate" ${full}>Копия</button><button data-action="delete">Удалить</button></div>
           <div class="split-row">${SeaRace.Pickers.trigger("type", d.type)}${SeaRace.Pickers.trigger("area", d.area)}</div>
           ${["text", "number"].includes(d.type) ? `<label class="row">${shapes[d.type]}<input aria-label="Текст наклейки" maxlength="${d.type === "text" ? 12 : 3}" data-design="text" type="text" autocomplete="off" spellcheck="false" value="${d.text}"></label>` : ""}
+          <button type="button" class="place-launch" data-action="placeDecal" aria-haspopup="dialog" aria-expanded="false">
+            ${icon("move", 18)} Разместить на корпусе ${icon("right", 17)}
+          </button>
           ${SeaRace.Pickers.trigger("ink", d.color)}
           ${input("x", "По горизонтали", -100, 100, d.x)}
           ${input("y", "По вертикали", -100, 100, d.y)}
@@ -125,6 +151,7 @@ SeaRace.Designs = (() => {
           ${input("opacity", "Плотность", 5, 100, d.opacity, "%")}`
             : `<p class="small">Выбери первый рисунок. Каждый слой можно перенести, развернуть или перекрасить.</p>
           <div class="symbol-grid">${Object.entries(shapes)
+            .filter(([key]) => key !== "champion")
             .map(
               ([key, title]) =>
                 `<button data-action="add" data-value="${key}"><canvas data-mark="${key}" width="136" height="66"></canvas>${title}</button>`,
@@ -138,7 +165,8 @@ SeaRace.Designs = (() => {
         const ctx = canvas.getContext("2d");
         ctx.translate(68, 33);
         ctx.scale(0.41, 0.41);
-        SeaRace.livery.symbol(ctx, layer({ type: canvas.dataset.mark, color: "#abfcff" }));
+        const type = canvas.dataset.mark;
+        SeaRace.livery.symbol(ctx, layer({ type, color: type === "champion" ? undefined : "#abfcff" }));
       }
     }
     styles() {
@@ -188,7 +216,7 @@ SeaRace.Designs = (() => {
           this.index = i;
           break;
         case "add":
-          if (arr.length >= maxLayers) break;
+          if (arr.length >= maxLayers || (value === "champion" && !this.p.champion)) return false;
           this.index = arr.length;
           arr.push(
             layer({
@@ -196,6 +224,7 @@ SeaRace.Designs = (() => {
               area: this.active?.area || arr.at(-1)?.area || "both",
               x: arr.length ? Math.max(-61, 42 - arr.length * 12) : 0,
               y: 0,
+              ...(value === "champion" && { area: "both", x: 0, size: 145 }),
             }),
           );
           break;

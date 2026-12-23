@@ -17,21 +17,26 @@ SeaRace.Precipitation = (() => {
     }
 
     draw(ctx, frame, camera) {
+      if (!camera || frame.reduceMotion) return;
+      if (frame.weather.rain) this.pass(ctx, frame, camera, true);
+      if (frame.weather.snow) this.pass(ctx, frame, camera, false);
+    }
+
+    pass(ctx, frame, camera, rain) {
       const { weather: w, t } = frame;
-      if (!camera || frame.reduceMotion || (!w.rain && !w.snow)) return;
-      const rain = !!w.rain;
       const { width: W, height: H } = ctx.canvas;
       const { side, up, forward } = view(camera.eye, camera.aim, camera.roll);
-      const b = frame.racers[0],
+      const b = frame.racers[frame.follow ?? 0],
         fac = frame.mode === "preview" ? 0 : 1;
-      const wx = w.wind * Math.sin(w.angle),
-        wz = w.wind * Math.cos(w.angle);
+      const path = w.front && SeaRace.forecast.drift(w, t);
+      const wx = w.front?.meanX ?? w.wind * Math.sin(w.angle),
+        wz = w.front?.meanZ ?? w.wind * Math.cos(w.angle);
       const drift = rain ? 0.73 : 0.45;
       // Use the mean wind for long displacement, with a bounded oscillation.
       // Multiplying a changing wind vector by the entire race time would
       // make rain accelerate at the end of a lap.
-      const ox = drift * (t * wx + 0.4 * wz * Math.sin(t * 0.62)) - camera.eye[0];
-      const oz = drift * (t * wz - 0.4 * wx * Math.sin(t * 0.62)) - camera.eye[2];
+      const ox = drift * ((path?.[0] ?? t * wx) + 0.4 * wz * Math.sin(t * 0.62)) - camera.eye[0];
+      const oz = drift * ((path?.[1] ?? t * wz) - 0.4 * wx * Math.sin(t * 0.62)) - camera.eye[2];
       const speedX = w.windX * drift - (b.vx || 0) * fac;
       const speedZ = w.windZ * drift - (b.vz || 0) * fac;
       const vertical = b.jump > 0 ? 0.62 * (b.jumpVelocity || 0) : 0;
@@ -109,7 +114,7 @@ SeaRace.Precipitation = (() => {
         const x = width * (n % 2 ? 1 - 0.275 * points[i] : 0.275 * points[i]);
         const y = height * (points[i + 1] * 0.83 + run * run * 0.206);
         const r = size * (1.9 + 5 * z * z) * (0.72 + 0.5 * phase);
-        ctx.globalAlpha = 0.55 * clamp(phase * 9) * clamp((1 - phase) * 4);
+        ctx.globalAlpha = 0.55 * clamp(26 * density - n) * clamp(phase * 9) * clamp((1 - phase) * 4);
         const water = ctx.createRadialGradient(x - 0.32 * r, y - 0.27 * r, 0.1 * r, x, y, r);
         water.addColorStop(0, "#ffffffb6");
         water.addColorStop(0.21, "#bbe9ff1a");

@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="styles/menu.css" />
     <link rel="stylesheet" href="styles/hud.css" />
     <link rel="stylesheet" href="styles/panels.css" />
+    <link rel="stylesheet" href="styles/apk.css" />
     <link rel="stylesheet" href="styles/garage.css" />
     <link rel="stylesheet" href="styles/tuning.css" />
     <link rel="stylesheet" href="styles/headgear.css" />
@@ -19,12 +20,21 @@
     <link rel="stylesheet" href="styles/pickers.css" />
     <link rel="stylesheet" href="styles/reel.css" />
     <link rel="stylesheet" href="styles/controls.css" />
+    <link rel="stylesheet" href="styles/knockout.css" />
+    <link rel="stylesheet" href="styles/forecast.css" />
+    <link rel="stylesheet" href="styles/decal-placement.css" />
+    <link rel="stylesheet" href="styles/languages.css" />
+    <link rel="stylesheet" href="styles/localization.css" />
     <script defer src="src/core/math.js"></script>
+    <script defer src="src/core/i18n.js"></script>
+    <script defer src="src/locales/interface.js"></script>
+    <script defer src="src/locales/history.js"></script>
     <script defer src="assets/materials/rider-face.js"></script>
     <script defer src="src/race/tracks.js"></script>
     <script defer src="src/race/ramps.js"></script>
     <script defer src="src/race/hydrodynamics.js"></script>
     <script defer src="src/race/motion.js"></script>
+    <script defer src="src/race/knockout.js"></script>
     <script defer src="src/race/simulation.js"></script>
     <script defer src="src/craft/geometry.js"></script>
     <script defer src="src/workshop/fixtures.js"></script>
@@ -71,6 +81,7 @@
     <script defer src="src/scenery/world.js"></script>
     <script defer src="src/game/updates.js"></script>
     <script defer src="src/game/weather.js"></script>
+    <script defer src="src/game/forecast.js"></script>
     <script defer src="src/game/fleet.js"></script>
     <script defer src="src/game/challenges.js"></script>
     <script defer src="src/game/customize.js"></script>
@@ -98,10 +109,12 @@
     <script defer src="src/render/workshop-blend.js"></script>
     <script defer src="src/render/webgl.js"></script>
     <script defer src="src/game/builds.js"></script>
+    <script defer src="src/game/knockout-cup.js"></script>
     <script defer src="src/game/profile.js"></script>
     <script defer src="src/game/replay.js"></script>
     <script defer src="src/game/drive-trace.js"></script>
     <script defer src="src/game/test-drive.js"></script>
+    <script defer src="src/game/duel.js"></script>
     <script defer src="src/game/highlights.js"></script>
     <script defer src="src/game/session.js"></script>
     <script defer src="src/audio/engine.js"></script>
@@ -128,6 +141,8 @@
     <script defer src="src/ui/helmet-studio.js"></script>
     <script defer src="src/ui/garage-motion.js"></script>
     <script defer src="src/ui/workshop-sheet.js"></script>
+    <script defer src="src/ui/decal-drag.js"></script>
+    <script defer src="src/ui/decal-placement.js"></script>
     <script defer src="src/ui/lap-map.js"></script>
     <script defer src="src/ui/drive-review.js"></script>
     <script defer src="src/ui/build-book.js"></script>
@@ -135,6 +150,10 @@
     <script defer src="src/ui/parts-list.js"></script>
     <script defer src="src/ui/garage.js"></script>
     <script defer src="src/ui/reel.js"></script>
+    <script defer src="src/ui/forecast-sheet.js"></script>
+    <script defer src="src/ui/knockout-panels.js"></script>
+    <script defer src="src/ui/update-search.js"></script>
+    <script defer src="src/ui/apk.js"></script>
     <script defer src="src/ui/panels.js"></script>
     <script defer src="src/app.js"></script>
   </head>
@@ -161,6 +180,13 @@
             <span data-icon="next" aria-hidden="true"></span>
           </span>
         </button>
+        <button class="action" data-action="knockout">
+          <span class="mode-surface">
+            <span data-icon="knockout"></span>
+            <span>На вылет</span>
+            <span data-icon="next" aria-hidden="true"></span>
+          </span>
+        </button>
         <button class="action" data-action="trial">
           <span class="mode-surface">
             <span data-icon="clock"></span>
@@ -175,15 +201,22 @@
             <span data-icon="next" aria-hidden="true"></span>
           </span>
         </button>
+        <button class="action" data-action="stats">
+          <span class="mode-surface">
+            <span data-icon="stats"></span>
+            <span>Статистика</span>
+            <span data-icon="next" aria-hidden="true"></span>
+          </span>
+        </button>
       </nav>
       <div class="home-links">
         <button class="text-button" data-action="help">
           <span data-icon="keys"></span>
           Управление
         </button>
-        <button class="text-button" data-action="stats">
-          <span data-icon="stats"></span>
-          Статистика
+        <button class="text-button" data-action="apk">
+          <span data-icon="download"></span>
+          <span>Скачать APK</span>
         </button>
         <button class="text-button" data-action="updates">
           <span data-icon="updates"></span>
@@ -240,7 +273,7 @@
           <strong id="position"></strong>
         </div>
         <div class="data">
-          <span>Круг</span>
+          <span id="lapLabel">Круг</span>
           <strong id="lap"></strong>
         </div>
         <div class="data">
@@ -258,6 +291,19 @@
       <div id="mapBox">
         <canvas id="map" width="424" height="304" aria-label="Мини-карта"></canvas>
         <b id="trackName"></b>
+        <span id="windMeter" hidden>
+          <svg id="windVane" role="img" width="20" height="20" viewBox="0 0 24 24">
+            <path
+              d="M12 21V3m-6 6 6-6 6 6M7 14v4m10-4v4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <span id="windSpeed"></span> м/с
+        </span>
       </div>
       <div id="gauge">
         <svg viewBox="0 0 220 166" aria-hidden="true">

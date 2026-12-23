@@ -3,9 +3,10 @@
 SeaRace.SoftwareModel = (() => {
   // Small z-buffer for browsers which disable GPU access. Reuse the production
   // meshes, rider rig, wardrobe and tuning. The scenery and opponents are drawn
-  // by CanvasWorld at a lower resolution than the player.
+  // by CanvasWorld at a lower resolution, except the current replay subject.
   const { multiply, transform, clamp } = SeaRace.math;
   const { rgb } = SeaRace.fleet;
+  const studioLight = { direction: [-0.49, 0.83, 0], tint: [1, 1, 1] };
   const pixels = (c) => c.map((x) => Math.round(x * 255));
   function inkOffset(x, y, z) {
     let u, v;
@@ -82,15 +83,18 @@ SeaRace.SoftwareModel = (() => {
         this.palette.glass = this.palette.glass.map((c, i) => 0.26 * c + 0.74 * tint[i]);
       }
       this.palette.board = [11, 19, 30];
-      const stamp = JSON.stringify(look.decals);
+      const stamp = vehicle + ":" + JSON.stringify(look.decals);
       if (this.stamp !== stamp) {
         this.stamp = stamp;
         this.ink = null;
         if (look.decals.length) {
-          const c = document.createElement("canvas");
-          c.width = c.height = 1024;
-          const ctx = c.getContext("2d");
-          SeaRace.livery.render(ctx, look.decals);
+          if (!this.decalContext) {
+            const c = document.createElement("canvas");
+            c.width = c.height = 1024;
+            this.decalContext = c.getContext("2d", { willReadFrequently: true });
+          }
+          const ctx = this.decalContext;
+          SeaRace.livery.render(ctx, look.decals, vehicle);
           this.ink = ctx.getImageData(0, 0, 1024, 1024).data;
         }
       }
@@ -125,6 +129,7 @@ SeaRace.SoftwareModel = (() => {
       this.bounds = { left: w, top: h, right: 0, bottom: 0 };
       const b = frame.racers[0];
       const studio = frame.mode === "garage";
+      this.light = studio ? studioLight : SeaRace.Raster.daylight(frame);
       const { y, roll, pitch } = studio
         ? { y: 0.65, roll: 0, pitch: 0 }
         : SeaRace.weather.pose(b, frame.t, frame.weather.wave);
@@ -160,6 +165,8 @@ SeaRace.SoftwareModel = (() => {
           : braid.update(b, poses, dt, frame.t, frame.weather);
         this.raster(data, model, vp, 12);
       }
+      if (frame.follow) this.drawRival(frame, vp, frame.racers[frame.follow]);
+      else if (frame.mode !== "reel") this.rival = null;
       const { left, top, right, bottom } = this.bounds;
       const width = right - left,
         height = bottom - top;
@@ -169,7 +176,29 @@ SeaRace.SoftwareModel = (() => {
       }
     }
 
-    raster(mesh, m, vp, part) {
+    // Share depth with the player and the spray. Keep just one detailed
+    // opponent in memory and never apply the player's decals or visor to it.
+    drawRival(frame, vp, b) {
+      const id = b.vehicle || 0;
+      const jersey = SeaRace.fleet.jerseyNumber(b.id, frame);
+      if (this.rival?.id !== id || this.rival.jersey !== jersey) {
+        const { parts, pose } = SeaRace.createCraft(id % 3, true, jersey);
+        if (id > 2) SeaRace.familyShape(id, parts[0]);
+        this.rival = { id, jersey, parts, pose, kit: id > 2 ? SeaRace.familyKit(id) : null };
+      }
+      const { y, roll, pitch } = SeaRace.weather.pose(b, frame.t, frame.weather.wave);
+      const base = transform(b.x, y, b.z, b.yaw, roll, pitch);
+      this.wet = b.jump < 1 && !(b.deck > 1);
+      if (this.wet) this.waterline.update(frame, b);
+      const { parts, pose, kit } = this.rival;
+      const poses = pose(b, frame.t);
+      const paint = pixels(frame.colors[b.id]);
+      for (let i = 0; i < parts.length; i++)
+        this.raster(parts[i], multiply(base, poses[i]), vp, i, paint);
+      if (kit) this.raster(kit, base, vp, 0, paint);
+    }
+
+    raster(mesh, m, vp, part, paint = null) {
       const { vertices: v, indices: f } = mesh;
       if (!f.length) return;
       const W = this.output.width,
@@ -179,6 +208,13 @@ SeaRace.SoftwareModel = (() => {
       const q = this.tmp,
         M = multiply(vp, m);
       const p = this.palette;
+      const { direction, tint } = this.light;
+      // Rotate the directional light into the local basis once per part.
+      const axis = (i) => m[i] * direction[0] + m[i + 1] * direction[1] + m[i + 2] * direction[2];
+      const lx = axis(0),
+        ly = axis(4),
+        lz = axis(8);
+      const finish = paint ? 0 : this.finish;
       const wet = this.wet && part === 0;
       const sea = this.waterline;
       if (wet && sea.gaps.length < v.length / 10) {
@@ -205,10 +241,12 @@ SeaRace.SoftwareModel = (() => {
           sides[i / 10] = gap < -0.017 ? 0 : gap > 1 / 22 ? 2 : 1;
         }
         const ny = m[1] * v[i + 3] + m[5] * v[i + 4] + m[9] * v[i + 5];
-        const nx = m[0] * v[i + 3] + m[4] * v[i + 4] + m[8] * v[i + 5];
-        const light = 0.59 + 0.59 * Math.max(0, ny * 0.83 - nx * 0.49);
+        const direct = lx * v[i + 3] + ly * v[i + 4] + lz * v[i + 5];
+        const light = 0.59 + 0.59 * Math.max(0, direct);
         let c = null;
-        if (kind === 16) c = p.board;
+        if (paint) {
+          if (v[i + 6] < 0) c = paint;
+        } else if (kind === 16) c = p.board;
         else if (v[i + 6] < 0) c = part === 3 ? p.helmet : part > 1 ? p.suit : p.body;
         else if (part === 0) {
           if (kind === 4) c = p.metal;
@@ -217,8 +255,11 @@ SeaRace.SoftwareModel = (() => {
           else if (kind === 2 && v[i + 6] < 0.18 && v[i + 7] < 0.27 && v[i + 8] < 0.36) c = p.base;
         } else if (part === 1 && kind === 3 && Math.abs(x) > 0.19) c = p.grip;
         else if (part === 3 && kind === 8) c = p.glass;
-        const glossy = (kind === 2 && this.finish !== 1) || kind === 4 || kind === 8;
-        const glint = glossy ? Math.max(0, 1 - Math.abs(ny - 0.73) * 7) * (kind === 4 ? 86 : 39) : 0;
+        const glossy = (kind === 2 && finish !== 1) || kind === 4 || kind === 8;
+        const highlight = this.light === studioLight ? ny : 0.56 * ny + 0.44 * direct;
+        const glint = glossy
+          ? Math.max(0, 1 - Math.abs(highlight - 0.73) * 7) * (kind === 4 ? 86 : 39)
+          : 0;
         const opacity =
           kind === 28
             ? 0.86 + 0.16 * light
@@ -239,10 +280,10 @@ SeaRace.SoftwareModel = (() => {
                   ? c[k]
                   : 255 * v[i + 6 + k];
           if (part === 0 && kind === 2) {
-            if (this.finish === 3) base = base * 0.71 + 77 * Math.sin(2.4 * k + ny * 3) ** 2;
-            if (this.finish === 4) base *= 0.32 + 0.25 * Math.sin((x + y - z) * 65) ** 2;
-            if (this.finish === 5) base = base * 0.35 + 140 * (0.6 + 0.5 * ny);
-            if (this.finish === 2) base = base * 0.83 + 24;
+            if (finish === 3) base = base * 0.71 + 77 * Math.sin(2.4 * k + ny * 3) ** 2;
+            if (finish === 4) base *= 0.32 + 0.25 * Math.sin((x + y - z) * 65) ** 2;
+            if (finish === 5) base = base * 0.35 + 140 * (0.6 + 0.5 * ny);
+            if (finish === 2) base = base * 0.83 + 24;
           }
           q[j + 3 + k] = base * opacity + glint;
         }
@@ -281,11 +322,13 @@ SeaRace.SoftwareModel = (() => {
         const va = f[i] * 10,
           vb = f[i + 1] * 10,
           vc = f[i + 2] * 10;
-        const ink = !part && this.ink && v[va + 9] !== 5 && v[va + 9] !== 8 && v[va + 9] !== 21;
+        const ink =
+          !paint && !part && this.ink && v[va + 9] !== 5 && v[va + 9] !== 8 && v[va + 9] !== 21;
+        const exposure = v[va + 9] === 5 ? studioLight.tint : tint;
         const face = v[va + 9] === 17;
         const hair = v[va + 9] === 27;
         const cloth = v[va + 9] === 22;
-        const lens = part === 3 && this.clearLens && v[va + 9] === 8;
+        const lens = !paint && part === 3 && this.clearLens && v[va + 9] === 8;
         // Edge functions vary linearly along a scan line. Increment the
         // barycentric coordinates rather than dividing at every pixel.
         const du = (by - cy) / det,
@@ -320,9 +363,9 @@ SeaRace.SoftwareModel = (() => {
               const fy = v[va + 7] * s + v[vb + 7] * t + v[vc + 7] * h;
               const addr = 4 * (((fx * 0.49 * width) | 0) + (((fy * height) | 0) % height) * width);
               const amt = (q[a + 3] * u + q[b + 3] * r + q[c + 3] * l) / 255;
-              image[4 * off] = data[addr] * amt * 1.59 + 8;
-              image[4 * off + 1] = data[addr + 1] * amt * 1.36;
-              image[4 * off + 2] = data[addr + 2] * amt * 1.16;
+              image[4 * off] = (data[addr] * amt * 1.59 + 8) * tint[0];
+              image[4 * off + 1] = data[addr + 1] * amt * 1.36 * tint[1];
+              image[4 * off + 2] = data[addr + 2] * amt * 1.16 * tint[2];
               image[4 * off + 3] = 255;
               continue;
             }
@@ -337,7 +380,8 @@ SeaRace.SoftwareModel = (() => {
               const amt = tex.data[offset + 3] / 255;
               const shade = (q[a + 3] * u + q[b + 3] * r + q[c + 3] * l) / 255;
               for (let k = 0; k < 3; k++) {
-                image[4 * off + k] = (p.suit[k] * (1 - amt) + amt * tex.data[offset + k]) * shade;
+                image[4 * off + k] =
+                  (p.suit[k] * (1 - amt) + amt * tex.data[offset + k]) * shade * tint[k];
               }
               image[4 * off + 3] = 255;
               continue;
@@ -355,7 +399,8 @@ SeaRace.SoftwareModel = (() => {
                 : 0;
               for (let ch = 0; ch < 3; ch++) {
                 const base = ch === 0 ? 222 : ch === 1 ? 151 : 116;
-                image[4 * off + ch] = weight ? base + (tex.data[addr + ch] - base) * weight : base;
+                image[4 * off + ch] =
+                  (weight ? base + (tex.data[addr + ch] - base) * weight : base) * tint[ch];
               }
               image[4 * off + 3] = 255;
               continue;
@@ -381,10 +426,10 @@ SeaRace.SoftwareModel = (() => {
             for (let k = 0; k < 3; k++) {
               const light = q[a + 3 + k] * u + q[b + 3 + k] * r + q[c + 3 + k] * l;
               image[off * 4 + k] = lens
-                ? 0.2 * light + 0.8 * image[off * 4 + k]
+                ? 0.2 * light * tint[k] + 0.8 * image[off * 4 + k]
                 : alpha
-                  ? light * (1 - alpha) + this.ink[stamp + k] * alpha
-                  : light;
+                  ? (light * (1 - alpha) + this.ink[stamp + k] * alpha) * exposure[k]
+                  : light * exposure[k];
             }
             image[off * 4 + 3] = wetEdge ? 255 - 151 * wetEdge : 255;
           }

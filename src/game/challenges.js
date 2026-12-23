@@ -121,9 +121,9 @@ SeaRace.challenges = (() => {
   }
 
   const halfWidth = 3.1;
-  function route(track, laps) {
+  function route(track, laps, start = 0) {
     const gates = [];
-    for (let lap = 0; lap < laps; lap++) {
+    for (let lap = start; lap < start + laps; lap++) {
       for (const [i, t] of [0.135, 0.37, 0.617, 0.87].entries()) {
         const distance = (t + lap) * track.length;
         const side = [-0.19, 0.28, 0.04, -0.31][(i + track.index) % 4];
@@ -136,6 +136,7 @@ SeaRace.challenges = (() => {
   }
   class Circuit {
     constructor(track, laps) {
+      this.track = track;
       this.gates = route(track, laps);
       this.next = 0;
       this.clean = true;
@@ -146,7 +147,11 @@ SeaRace.challenges = (() => {
       if (b.jump > 0.05) stats.air += dt;
       if (b.outside || race.events.some((e) => ["collision", "offcourse", "recover"].includes(e.type)))
         this.clean = false;
-      if (race.events.some((e) => e.type === "lap" || e.type === "finish")) {
+      const lap = race.events.find((e) => e.type === "lap");
+      // A timed race has no final arch. Keep the next lap visible ahead,
+      // and retain old gates for scrubbing a round in the replay camera.
+      if (race.knockout && lap) this.gates.push(...route(this.track, 1, lap.lap));
+      if (lap || (!race.knockout && race.events.some((e) => e.type === "finish"))) {
         if (this.clean) stats.clean++;
         this.clean = true;
       }

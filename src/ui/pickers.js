@@ -108,6 +108,7 @@ SeaRace.Pickers = (() => {
     list(options) {
       return `<div class="choice-list" role="listbox" aria-label="${titles[this.key]}">
         ${Object.entries(options)
+          .filter(([v]) => v !== "champion" || this.garage.p.champion)
           .map(
             ([v, name]) =>
               `<button type="button" role="option" data-pick="${v}" aria-selected="${v === this.original}">${glyph(this.key, v)}<span>${name}</span>${icon("check", 18)}</button>`,

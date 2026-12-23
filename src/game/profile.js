@@ -9,12 +9,14 @@ SeaRace.profile = (() => {
   const difficulties = { rookie: "Любитель", sport: "Спорт", pro: "Профи" };
   const { vehicles, validId, validOption, performanceKey, price } = SeaRace.fleet;
   const { setup, appearance } = SeaRace.customize;
+  const prizePercent = (difficulty) => ({ rookie: 100, sport: 115, pro: 135 })[difficulty] || 100;
   const initialCredits = 4800;
   const maxCredits = 999999999;
   const { paints } = SeaRace.styleCatalog;
 
   const storageKey = "sea-stack-sprint.profile.v1";
   const defaultSettings = {
+    language: "ru",
     difficulty: "sport",
     sound: true,
     music: false,
@@ -79,6 +81,7 @@ SeaRace.profile = (() => {
   function clean(raw) {
     const s = raw?.settings || {};
     const settings = { ...defaultSettings };
+    if (SeaRace.i18n.valid(s.language)) settings.language = s.language;
     for (const key of ["sound", "music", "reduced", "autoOrbit", "ghost", "fps"]) {
       if (typeof s[key] === "boolean") settings[key] = s[key];
     }
@@ -136,6 +139,15 @@ SeaRace.profile = (() => {
           ? last.weather
           : SeaRace.tracks[index].weather,
     };
+    const knockout = SeaRace.knockoutCup.clean(raw?.knockout);
+    // Entitlement follows track results, never a separate, stale unlock flag.
+    if (!SeaRace.knockoutCup.champion(knockout)) {
+      for (const model of Object.values(garage)) {
+        for (const look of [model.look, ...model.styles]) {
+          if (look) look.decals = look.decals.filter((layer) => layer.type !== "champion");
+        }
+      }
+    }
     const medals = SeaRace.challenges.clean(raw?.medals);
     const ownedStyles = [
       ...new Set(
@@ -164,6 +176,7 @@ SeaRace.profile = (() => {
       builds: SeaRace.builds.clean(raw?.builds),
       credits,
       event,
+      knockout,
       medals,
       ownedStyles,
       wardrobe: SeaRace.wardrobe.clean(raw?.wardrobe),
@@ -215,6 +228,7 @@ SeaRace.profile = (() => {
       if (!Object.hasOwn(defaultSettings, key) || typeof value !== typeof defaultSettings[key])
         return false;
       if (key === "vehicle" && (!validId(value) || !this.data.garage[value])) return false;
+      if (key === "language" && !SeaRace.i18n.valid(value)) return false;
       if (key === "difficulty" && !Object.hasOwn(difficulties, value)) return false;
       if (key === "quality" && !["auto", "low", "medium", "high", "ultra"].includes(value))
         return false;
@@ -225,6 +239,21 @@ SeaRace.profile = (() => {
     }
     get current() {
       return this.data.garage[this.settings.vehicle];
+    }
+    get champion() {
+      return SeaRace.knockoutCup.champion(this.data.knockout);
+    }
+    canUseLook(look) {
+      return this.champion || !look.decals.some((layer) => layer.type === "champion");
+    }
+    knockoutPrize(config, place) {
+      return SeaRace.knockoutCup.prize(
+        this.data.knockout,
+        config,
+        place,
+        prizePercent(config.difficulty),
+        maxCredits - this.balance,
+      );
     }
     get balance() {
       return this.data.credits;
@@ -347,6 +376,7 @@ SeaRace.profile = (() => {
       const price = id === null ? 0 : this.stylePrice(id);
       if (!look || !Number.isFinite(price) || price > this.balance) return false;
       const final = appearance(this.settings.vehicle, look);
+      if (!this.canUseLook(final)) return false;
       if (price > 0) {
         this.data.ownedStyles.push(id);
         this.data.credits -= price;
@@ -357,7 +387,9 @@ SeaRace.profile = (() => {
     }
     storeStyle(slot, look) {
       if (!ordinal(slot, 3)) return false;
-      this.current.styles[slot] = appearance(this.settings.vehicle, look);
+      const final = appearance(this.settings.vehicle, look);
+      if (!this.canUseLook(final)) return false;
+      this.current.styles[slot] = final;
       this.save();
       return true;
     }
@@ -399,7 +431,8 @@ SeaRace.profile = (() => {
     finish(config, race, performance = {}) {
       if (!race.finished || this.recent.has(race) || config.mode === "demo") return null;
       const career = config.mode === "career",
-        trial = config.mode === "trial";
+        trial = config.mode === "trial",
+        knockout = config.mode === "knockout";
       if (
         career &&
         (config.season !== this.data.season ||
@@ -410,11 +443,12 @@ SeaRace.profile = (() => {
       const order = race.order().map((b) => b.id);
       if (trial ? order.length !== 1 || order[0] !== 0 : !orderValid(order)) return null;
       if (!Number.isFinite(race.time) || race.time <= 0) return null;
+      if (knockout ? !SeaRace.knockoutCup.valid(config, race, order) : race.knockout) return null;
       this.recent.add(race);
       const { stats, results, records } = this.data;
       const place = order.indexOf(0) + 1;
-      const previous = this.record(config);
-      const best = !previous || race.time < previous;
+      const previous = knockout ? null : this.record(config);
+      const best = !knockout && (!previous || race.time < previous);
       if (best) records[encodeKey(config)] = race.time;
       stats.races++;
       if (!trial) {
@@ -446,18 +480,23 @@ SeaRace.profile = (() => {
         if (result.unlock && this.data.ownedStyles.includes(paints.indexOf(result.unlock)))
           result.rebate = Math.round(result.unlock.price * 0.2);
       }
-      const prize = trial ? 520 : 660 + points[place - 1] * 94;
-      const bonus = career ? (result.cupFinished ? 2600 : 900) : 0;
-      const factor = { rookie: 1, sport: 1.15, pro: 1.35 }[config.difficulty] || 1;
-      result.earned = trial
-        ? []
-        : SeaRace.challenges.earned(config.index, performance, place, this.data.medals);
-      this.data.medals.push(...result.earned.map((g) => g.id));
-      result.skillReward = result.earned.reduce((sum, g) => sum + g.reward, 0);
-      result.reward =
-        Math.round(((prize * Math.sqrt(config.laps) + bonus) * factor) / 10) * 10 +
-        result.skillReward +
-        (result.rebate || 0);
+      if (knockout) {
+        const payment = this.knockoutPrize(config, place);
+        SeaRace.knockoutCup.award(this.data.knockout, config.index, result, payment);
+      } else {
+        const factor = prizePercent(config.difficulty) / 100;
+        const prize = trial ? 520 : 660 + points[place - 1] * 94;
+        const bonus = career ? (result.cupFinished ? 2600 : 900) : 0;
+        result.earned = trial
+          ? []
+          : SeaRace.challenges.earned(config.index, performance, place, this.data.medals);
+        this.data.medals.push(...result.earned.map((g) => g.id));
+        result.skillReward = result.earned.reduce((sum, g) => sum + g.reward, 0);
+        result.reward =
+          Math.round(((prize * Math.sqrt(config.laps) + bonus) * factor) / 10) * 10 +
+          result.skillReward +
+          (result.rebate || 0);
+      }
       this.data.credits = Math.min(maxCredits, this.balance + result.reward);
       this.save();
       return result;

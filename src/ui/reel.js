@@ -15,33 +15,84 @@ SeaRace.Reel = (() => {
     `<button class="tool" aria-label="${title}" data-hint="${title}" data-action="${name}" data-value="${value}">${content}</button>`;
 
   class Reel {
-    constructor(app, from) {
+    constructor(app, from, round = 0) {
       this.app = app;
       this.from = from;
       this.session = app.session;
-      this.clip = new SeaRace.highlights.Playback(this.session);
+      this.mark = this.session.race.knockout?.rounds[round - 1];
+      if (this.mark) {
+        this.returnScroll = app.panel.querySelector(".ko-result .sheet-main")?.scrollTop ?? 0;
+      }
+      this.follow = this.mark?.out ?? 0;
+      this.clip = new SeaRace.highlights.Playback(this.session, this.session.roundClips?.[round - 1]);
+      this.duel = this.clip.history.duel;
       this.orbit = new SeaRace.Orbit();
       this.orbit.reel = true;
-      this.orbit.mark("front");
+      this.orbit.mark(this.mark ? "chase" : "front");
       this.orbit.now = { ...this.orbit.goal };
       this.controller = new AbortController();
       this.colors = [rgb(this.session.config.look.colors.body), ...SeaRace.profile.rivals.map(rgb)];
     }
+    subjects() {
+      const m = this.mark;
+      if (!m) return "";
+      const ids = [...new Set([m.out, m.safe, 0])];
+      const choices = ids.map((id) => {
+        const color = SeaRace.ui.paint(id, this.session.config);
+        const label = id === m.out ? "Вылет" : id === m.safe ? "Проход" : "Мой заезд";
+        return `<button data-action="follow" data-value="${id}" aria-label="${label} · ${SeaRace.profile.racers[id]}"
+            aria-pressed="${id === this.follow}"><i style="background:${color}"></i>${SeaRace.profile.racers[id]}</button>`;
+      });
+      return `<nav class="ko-follow" aria-label="За кем следит камера">${choices.join("")}</nav>`;
+    }
+    decision() {
+      if (!this.duel) return "";
+      const { exchange, instant } = this.duel;
+      const title = exchange ? "К смене мест" : "К сближению";
+      const tip = (exchange ? "Последняя смена мест" : "Минимальный разрыв") + " · " + seconds(instant);
+      return `<button type="button" class="ko-decision" data-action="duel" aria-label="${tip}" aria-describedby="ko-lead" data-hint="${tip}">
+        ${icon("trace", 21)}
+        <span id="ko-lead"></span>
+        <span>${title} ${icon("right", 14)}</span>
+      </button>`;
+    }
+    showLead(time) {
+      const gap = this.duel.at(time);
+      const id = gap > 0 ? this.mark.safe : this.mark.out;
+      const value = Math.abs(gap);
+      let amount;
+      if (value < 0.001) amount = "< 1 мм";
+      else if (value < 0.01) amount = "+" + Math.round(value * 1000) + " мм";
+      else if (value < 1) amount = "+" + Math.round(value * 100) + " см";
+      else amount = "+" + SeaRace.knockoutView.gapText(value);
+      const name = SeaRace.profile.racers[id];
+      SeaRace.ui.text(this.lead, gap === 0 ? "Вровень" : name + " " + amount);
+    }
     open() {
       const el = this.app.panel;
-      el.className = "cinema";
+      el.className = this.mark ? "cinema ko-cinema" : "cinema";
+      const title = this.mark
+        ? "Раунд " + this.mark.number + " · " + SeaRace.knockoutView.gapText(this.mark.gap)
+        : this.session.track.name;
+      const caption = !this.mark
+        ? "Повтор"
+        : this.mark.out === 0
+          ? "Ваш вылет"
+          : "Выбывает " + SeaRace.profile.racers[this.mark.out];
       el.innerHTML = `<div id="viewfinder" aria-label="Вращение камеры"></div>
         <header class="reel-header">
           ${tool("back", "Назад", icon("back", 20))}
-          <div><span class="eyebrow">Повтор</span><h2 id="heading">${this.session.track.name}</h2></div>
-          <button data-action="photo" class="action primary">${icon("camera", 20)} Снимок</button>
+          <div><span class="eyebrow">${caption}</span><h2 id="heading">${title}</h2></div>
+          <button data-action="photo" aria-label="Снимок" class="action primary">${icon("camera", 20)} Снимок</button>
         </header>
+        ${this.subjects()}
         <footer class="reel-controls">
           <div class="reel-angles">
+            ${this.decision()}
             <nav aria-label="Камера">${Object.entries(shots)
               .map(
                 ([id, title]) =>
-                  `<button data-action="shot" data-value="${id}" aria-pressed="${id === "front"}">${title}</button>`,
+                  `<button data-action="shot" data-value="${id}" aria-pressed="${id === this.orbit.key}">${this.mark && id === "pilot" ? "Пилот" : title}</button>`,
               )
               .join("")}</nav>
             <div class="reel-zoom">${tool("zoom", "Отдалить", "−", 1.14)}${tool("zoom", "Приблизить", "+", 0.87)}</div>
@@ -58,6 +109,15 @@ SeaRace.Reel = (() => {
       this.play = el.querySelector('[data-action="playback"]');
       this.speed = el.querySelector('[data-action="rate"]');
       this.label = byId("timecode");
+      if (this.duel) {
+        this.lead = byId("ko-lead");
+        const track = document.createElement("div");
+        track.className = "ko-seek";
+        const ratio = (this.duel.instant - this.clip.start) / (this.clip.end - this.clip.start);
+        track.style.setProperty("--instant", ratio);
+        this.slider.replaceWith(track);
+        track.append(this.slider);
+      }
       this.play.disabled = this.slider.disabled = this.clip.end === 0;
       this.slider.addEventListener("input", () => {
         const c = this.clip;
@@ -86,6 +146,18 @@ SeaRace.Reel = (() => {
       this.controller.abort();
       this.app.reel = null;
       this.app.show(this.from);
+      if (this.mark) {
+        const trigger = this.app.panel.querySelector(
+          `[data-action=koReplay][data-value="${this.mark.number}"]`,
+        );
+        const rows = trigger?.closest(".sheet-main");
+        if (rows) rows.scrollTop = this.returnScroll;
+        trigger?.focus({ preventScroll: true });
+        // Keep the previous page, even if the player entered from its end.
+        // On rotation, reveal the original round if it no longer fits.
+        trigger?.scrollIntoView({ block: "nearest", behavior: "instant" });
+        this.app.panels.pager.refresh();
+      }
     }
     handle(action, value) {
       switch (action) {
@@ -97,6 +169,24 @@ SeaRace.Reel = (() => {
         case "confirm":
         case "playback":
           this.clip.toggle();
+          break;
+        case "duel":
+          if (this.duel) {
+            this.clip.seek(this.duel.instant);
+            this.app.dirty = true;
+          }
+          break;
+        case "follow":
+          if (this.follow === Number(value)) break;
+          this.follow = Number(value);
+          if (!this.app.reduced)
+            this.app.renderer.canvas.animate?.([{ opacity: 0.65 }, { opacity: 1 }], {
+              duration: 180,
+              easing: "ease-out",
+            });
+          for (const button of this.app.panel.querySelectorAll("[data-action=follow]"))
+            button.setAttribute("aria-pressed", button.dataset.value === value);
+          this.app.dirty = true;
           break;
         case "shot":
           this.orbit.mark(value);
@@ -121,6 +211,7 @@ SeaRace.Reel = (() => {
       this.slider.value = end === start ? 0 : Math.round((2000 * (time - start)) / (end - start));
       SeaRace.Choices.range(this.slider);
       this.label.textContent = seconds(time);
+      if (this.duel) this.showLead(time);
       this.slider.setAttribute("aria-valuetext", this.label.textContent);
       if (playing !== this.lastPlaying) {
         this.lastPlaying = playing;
@@ -138,11 +229,15 @@ SeaRace.Reel = (() => {
       );
     }
     frame(dt) {
-      const sampled = this.clip.at(dt);
+      const sampled = this.clip.at(dt, this.follow);
+      // Hold the final duel on screen right at the buzzer. All previous
+      // eliminations retain their real finish flags in the sampled history.
+      if (this.mark) sampled.racers[this.mark.out].finishTime = null;
       this.update();
       return {
         ...this.session.config,
         ...sampled,
+        follow: this.follow,
         helmetFit: this.session.hinges.at(sampled.t),
         track: this.session.track,
         gates: this.session.circuit?.gates,
@@ -156,13 +251,6 @@ SeaRace.Reel = (() => {
       this.clip.playing = false;
       // WebGL releases the back buffer on presentation. Draw and encode during
       // the same event, without permanently enabling preserveDrawingBuffer.
-      const screen = this.app.renderer.canvas;
-      const frame = document.createElement("canvas");
-      this.app.dirty = true;
-      this.app.draw(0);
-      frame.width = screen.width;
-      frame.height = screen.height;
-      const ctx = frame.getContext("2d", { alpha: false });
       const name =
         "Sea-Stack-Sprint-" +
         String(this.session.track.index + 1).padStart(2, "0") +
@@ -174,6 +262,12 @@ SeaRace.Reel = (() => {
         this.app.notify("Не удалось сохранить снимок");
       };
       try {
+        const screen = this.app.draw(0, true);
+        if (!screen) return fail();
+        const frame = document.createElement("canvas");
+        frame.width = screen.width;
+        frame.height = screen.height;
+        const ctx = frame.getContext("2d", { alpha: false });
         ctx.drawImage(screen, 0, 0);
         if (this.app.effects.active)
           ctx.drawImage(this.app.effects.canvas, 0, 0, frame.width, frame.height);
@@ -183,13 +277,18 @@ SeaRace.Reel = (() => {
             return;
           }
           const a = document.createElement("a");
-          a.download = name;
-          a.href = URL.createObjectURL(blob);
-          document.body.append(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-          this.saving = false;
+          try {
+            a.download = name;
+            a.href = URL.createObjectURL(blob);
+            document.body.append(a);
+            a.click();
+            this.saving = false;
+          } catch {
+            fail();
+          } finally {
+            a.remove();
+            if (a.href) setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+          }
         }, "image/png");
       } catch {
         fail();

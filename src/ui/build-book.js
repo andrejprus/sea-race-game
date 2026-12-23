@@ -46,7 +46,7 @@ SeaRace.BuildBook = (() => {
         <div class="book-body">
           <section class="book-trial">
             <div class="book-heading">
-              <h3>${this.name || (q.changes.length ? "На примерке" : q.model ? "С завода" : "Установлено")}</h3>
+              <h3${this.name ? ' translate="no" dir="auto"' : ""}>${this.name || (q.changes.length ? "На примерке" : q.model ? "С завода" : "Установлено")}</h3>
               ${available >= 0 && !this.name ? `<button data-cmd="store" data-arg="${available}">${icon("plus", 14)} Сохранить</button>` : ""}
             </div>
             <p class="build-spec">${power(g.id, g.tuning)}</p>
@@ -120,9 +120,9 @@ SeaRace.BuildBook = (() => {
       const active = builds.matches(slot.tuning, this.g.tuning);
       return `<div class="plan-slot ${active ? "on-model" : ""}">
         ${badge}
-        <div><h4>${slot.name}</h4>
+        <div><h4 translate="no" dir="auto">${slot.name}</h4>
         <span>${power(id, slot.tuning)}</span></div>
-        <button data-cmd="edit" data-arg="${i}" aria-label="Изменить сборку ${slot.name}">${icon("edit", 17)}</button>
+        <button data-cmd="edit" data-arg="${i}" translate="no" aria-label="${SeaRace.i18n.t("Изменить сборку")} ${slot.name}">${icon("edit", 17)}</button>
         <div class="slot-bottom">
           ${q.total ? cr(q.total) : "<span>Всё куплено</span>"}
           <button data-cmd="load" data-arg="${i}" ${active ? "disabled" : ""}>${active ? icon("check", 15) + "На модели" : "Примерить"}</button>
@@ -135,9 +135,9 @@ SeaRace.BuildBook = (() => {
       const slot = this.slots[index];
       const deleting = mode === "delete";
       const replacing = mode === "replace";
-      const name = slot?.name || "Сборка " + (index + 1);
+      const name = slot?.name || SeaRace.i18n.t("Сборка") + " " + (index + 1);
       const title = deleting
-        ? `Удалить «${name}»?`
+        ? `Удалить «<bdi translate="no">${name}</bdi>»?`
         : replacing
           ? "Заменить детали сборки?"
           : slot
