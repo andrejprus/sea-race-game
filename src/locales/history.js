@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "На короткой «Короне морей» островок с трезубцем теперь виден и в прямой гонке, и в реверсе.",
+    "The trident island is now visible in both directions on the short Crown of the Seas course.",
+    "在“海洋之冠”短赛道上，无论正向还是反向行驶，现在都能看到三叉戟小岛。",
+    "「海の王冠」のショートコースで、順走でも逆走でも三つ又の矛が立つ小島が見えるようになりました。",
+    "El islote del tridente ya se ve en ambos sentidos en el circuito corto de Corona de los Mares.",
+    "A ilhota do tridente agora aparece nos dois sentidos da pista curta de Coroa dos Mares.",
+    "L’îlot au trident est désormais visible dans les deux sens sur le circuit court de la Couronne des mers.",
+    "Auf der Kurzstrecke „Krone der Meere“ ist die Dreizackinsel jetzt in beiden Fahrtrichtungen zu sehen.",
+    "Pulau kecil dengan trisula kini terlihat dari kedua arah di lintasan pendek Mahkota Laut.",
+    "Giờ bạn có thể thấy đảo nhỏ có cây đinh ba khi đua theo cả hai chiều trên đường đua ngắn Vương miện đại dương.",
+    "Kwenye njia fupi ya Taji la Bahari, kisiwa kidogo chenye mkuki wa ncha tatu sasa kinaonekana katika pande zote mbili za mbio.",
+    "A gajeriyar hanyar Rawanin Tekuna, yanzu ana ganin ƙaramin tsibirin mai mashi mai kaifi uku daga kowane ɓangaren tsere.",
+    "تظهر الآن جزيرة الرمح الثلاثي في كلا الاتجاهين على مسار تاج البحار القصير.",
+    "جزيرة الرمح التلاتي بقت بتظهر في الاتجاهين على مسار تاج البحار القصير.",
+    "سمندروں کا تاج کے مختصر راستے پر اب دونوں سمتوں میں ترشول والا چھوٹا جزیرہ دکھائی دیتا ہے۔",
+    "समुद्रों का ताज के छोटे ट्रैक पर अब दोनों दिशाओं में त्रिशूल वाला छोटा द्वीप दिखता है।",
+    "समुद्रांचा मुकुट या छोट्या मार्गावर आता दोन्ही दिशांनी शर्यत करताना त्रिशूळ असलेले बेट दिसते.",
+    "সাগরের মুকুটের ছোট ট্র্যাকে এখন দুই দিকেই ত্রিশূলের দ্বীপটি দেখা যায়।",
+    "సముద్రాల కిరీటం చిన్న ట్రాక్‌పై ఇప్పుడు రెండు దిశల్లోనూ త్రిశూలం ఉన్న దీవి కనిపిస్తుంది.",
+    "For di short Crown of the Seas track, you fit now see di small island wey get three-prong spear for both directions.",
+  ],
+  [
     "Символы ста трасс",
     "Symbols of the 100 courses",
     "百条赛道的标志",
