@@ -150,7 +150,7 @@
     mesh.tube(add(p0, mul(axis, -0.005)), add(p0, mul(axis, 0.005)), r, p.metal, 6, r * 0.8);
   }
 
-  const competition = race.craftTools.performanceKit?.({
+  const hardwareTools = {
     turned,
     hose,
     bolt,
@@ -165,7 +165,9 @@
     violet,
     teal,
     amber,
-  });
+  };
+  const competition = race.craftTools.performanceKit?.(hardwareTools);
+  const auxiliary = race.craftTools.turboKit?.(hardwareTools);
 
   const kitFor = (level) => (level < 10 ? competition : competition.factory);
   const variant = (level) => (level - 6) % 4;
@@ -2138,9 +2140,9 @@
     const model = Number.isInteger(vehicle) && mounts[vehicle] ? vehicle : 0;
     const mount = mounts[model];
     const mesh = new Mesh();
-    const fit = (slot, operation) => {
+    const fit = (slot, operation, limit = 13) => {
       const level = tuning?.[slot];
-      if (Number.isInteger(level) && level > 0 && level <= 13) operation(mesh, mount, level);
+      if (Number.isInteger(level) && level > 0 && level <= limit) operation(mesh, mount, level);
     };
     fit("engine", engine);
     fit("pump", pump);
@@ -2153,6 +2155,11 @@
     fit("vinyl", (batch, _, level) => vinyl(batch, model, level));
     fit("neon", neon);
     fit("exhaust", exhaust);
+    if (auxiliary) {
+      fit("turbo", auxiliary.turbo, 14);
+      fit("cooling", auxiliary.cooling, 14);
+      fit("brakes", auxiliary.brakes, 14);
+    }
     if (board) numberBoard(mesh, mount);
     return mesh.finish();
   };

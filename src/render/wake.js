@@ -12,9 +12,10 @@ SeaRace.spray = (() => {
 
   // Record the spreading front in metres for both ocean renderers.
   function width(sample, age) {
-    if (sample.waveSpeed > 0) return Math.abs(sample.radius) + age * sample.waveSpeed + sample.braking * .46;
+    const plume = sample.turboPressure ? .93 * sample.turboPressure * -Math.expm1(-5 * age) : 0;
+    if (sample.waveSpeed > 0) return Math.abs(sample.radius) + age * sample.waveSpeed + sample.braking * .46 + plume;
     return 0.52 + (sample.braking || 0) * 0.46 + age * (2.68 + 1.88 * sample.power) +
-      (0.2 + 0.65 * sample.power) * -Math.expm1(-4.6 * age);
+      (0.2 + 0.65 * sample.power) * -Math.expm1(-4.6 * age) + plume;
   }
   function position(data, i, t, windX, windZ, out = []) {
     const age = t - data[i + 3];
@@ -253,6 +254,7 @@ SeaRace.WakeSystem = (() => {
         if (point) {
           loading(b, point, config, slam, collision);
           point.froth = point.power * (point.wake + .46 * point.braking) * (1 + point.churn);
+          point.turboPressure = SeaRace.turboSpray?.load(b, point) ?? 0;
           if (landed) this.burst(b, t, b.entry?.y ?? point.pose.surface, point.spray);
         }
         trail.wasFlying = b.jump > 0;
@@ -284,6 +286,9 @@ SeaRace.WakeSystem = (() => {
             this.redirect(b, point, timeOffset, jet);
           else if (this.random() < (0.16 + 0.1 * (b.turbo || 0)) * point.drive)
             this.jet(b, point, timeOffset, jet);
+          // Split the current budget. The particle rate and ring stay fixed.
+          else if (point.turboPressure && this.random() < .68 * point.turboPressure)
+            SeaRace.turboSpray.emit(this, point, timeOffset, weather);
           else this.fan(point, timeOffset);
         }
       }

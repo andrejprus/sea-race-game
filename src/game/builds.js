@@ -20,10 +20,13 @@ SeaRace.builds = (() => {
           .trim()
       : "";
 
-  // A plan describes equipment, never ownership. Store all nine levels,
-  // even when some currently match the installed ones.
+  // A saved plan predating the three extra systems has all three at stock.
+  // Do not turn a partially damaged plan into a valid one.
+  const additions = ["turbo", "cooling", "brakes"];
   function read(name, tuning) {
     const label = title(name);
+    if (tuning && additions.every((key) => !Object.hasOwn(tuning, key)))
+      tuning = { ...tuning, turbo: 0, cooling: 0, brakes: 0 };
     if (!label || !keys.every((k) => validOption(k, tuning?.[k]))) return null;
     return { name: label, tuning: Object.fromEntries(keys.map((k) => [k, tuning[k]])) };
   }

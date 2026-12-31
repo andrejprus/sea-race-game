@@ -164,8 +164,8 @@ SeaRace.highlights = (() => {
       this.jets = new Uint8Array(capacity * racers.length * jetStride);
       if (racers.every(b => b.body?.levels))
         this.water = new Int16Array(capacity * racers.length * waterStride);
-      this.source = racers.map(({ id, name, vehicle, pump, body, speedConfig, drive }) => ({
-        id, name, vehicle, pump, speedConfig, drive, seat: body?.seat,
+      this.source = racers.map(({ id, name, vehicle, pump, body, speedConfig, drive, hull }) => ({
+        id, name, vehicle, pump, speedConfig, drive, seat: body?.seat, turboPower: hull?.turboPower ?? 0,
         patch: body && { arm: body.arm, rail: body.rail, keel: body.keel },
       }));
       // Only the player needs full precision for the braid attachment.

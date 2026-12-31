@@ -92,6 +92,14 @@
   padding-block: 3px;
   scroll-snap-align: start;
 }
+.parts-list .product > .part-gain {
+  color: #8be8d6;
+  white-space: nowrap;
+  font: 700 var(--digits)/1.4 var(--body);
+}
+.parts-list .product:has(.part-gain) {
+  column-gap: 5px;
+}
 .parts-list .product:focus-visible,
 .group-strip button:focus-visible,
 .parts-pager button:focus-visible {

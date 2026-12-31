@@ -355,6 +355,11 @@ SeaRace.motion = (() => {
       const relief = clamp((.205 - angle) / .094);
       const transfer = wet * b.turbo * thrust * relief * (.42 + .58 * clamp(b.flowSpeed / 14));
       pitch -= .86 * weight * m.arm * transfer;
+      // The upgraded nozzle counters a rising bow above the local water slope.
+      if (b.hull.turboPower > 0) {
+        const trim = clamp((angle - .17) / .10);
+        pitch += .24 * wet * jet.z * m.arm * b.turbo * trim * trim * (3 - 2 * trim);
+      }
     }
     yaw+=brake.y+m.dragYaw;
     roll+=brake.z;

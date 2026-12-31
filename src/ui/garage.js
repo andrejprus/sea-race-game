@@ -40,8 +40,19 @@ SeaRace.Garage = (() => {
       missing > 0 ? `<span class="shortfall">Не хватает ${number(missing)} CR</span>` : "";
     return `<button data-action="${key}" class="action primary" ${disabled ? "disabled" : ""}>${label}${suffix}${warning}</button>`;
   }
-  function bars(after, before) {
-    const labels = [
+  const systems = ["turbo", "cooling", "brakes"];
+  function bars(after, before, slot) {
+    // Keep five rows on a short phone. Show the three new systems together
+    // so comparing a complete kit doesn't hide a change on the previous tab.
+    const labels = systems.includes(slot) ? [
+      ...systems.map((key) => {
+        const part = fleet.catalog[key];
+        const limit = 100 + part.bonus * (part.items.length - 1);
+        return [part.stat, (s) => 100 * s[key === "brakes" ? "brakeGain" : key + "Gain"], "%", limit];
+      }),
+      ["Запас", (s) => 1 / s.burn, " с", 10],
+      ["Скорость", (s) => s.top * 3.6, " км/ч", 180],
+    ] : [
       ["Мощность", (s) => s.power, " л. с.", 680],
       ["Скорость", (s) => s.top * 3.6, " км/ч", 180],
       ["Тяга", (s) => s.thrust, " м/с²", 40],
@@ -55,7 +66,7 @@ SeaRace.Garage = (() => {
         const start = (100 * Math.min(current, proposed)) / limit;
         const change = (100 * Math.abs(proposed - current)) / limit;
         const direction = proposed > current ? "gain" : "loss";
-        let precision = unit === " с" || unit === " м/с²" || unit === " км/ч" ? 1 : 0;
+        let precision = unit === " с" || unit === " м/с²" || unit === " км/ч" || unit === "%" ? 1 : 0;
         // An exhaust swap may only add a few tenths of a km/h. A mixed
         // preview can be even closer. Keep the signed number and strip in sync.
         while (
@@ -630,8 +641,10 @@ SeaRace.Garage = (() => {
                 : gear
                   ? wardrobe.series(i)?.palette[0]
                   : null;
+          const bonus = data[key].bonus;
+          const rating = bonus ? (i ? "+" : "") + i * bonus + "%" : two(i + 1);
           return `<button class="product ${i === this.level ? "picked" : ""}" data-action="try" data-value="${i}" aria-pressed="${i === this.level}">
-         <span class="item-number">${two(i + 1)}</span>${hue ? `<i style="background:${hue}"></i>` : ""}
+         <span class="item-number${bonus ? " part-gain" : ""}" dir="ltr">${rating}</span>${hue ? `<i style="background:${hue}"></i>` : ""}
          <b>${name}</b>
          ${state}</button>`;
         })
@@ -808,7 +821,7 @@ SeaRace.Garage = (() => {
         <nav class="tabs">${nav}</nav>
         ${this.tab === "decals" ? this.designs.layerBar() : ""}
         <div class="bench${this.tab === "parts" ? " tuning-bench" : ""}">${content}</div>
-        ${compare ? bars(spec(this.id, this.tuning), spec(this.id, this.installed)) : ""}
+        ${compare ? bars(spec(this.id, this.tuning), spec(this.id, this.installed), this.slot) : ""}
         <footer>${this.bottom()}</footer>
       </aside>
       <div id="orbit" class="${tour ? "tour" : ""}" aria-label="${tour ? "Осмотр гаража" : "Осмотр модели"}" ${this.confirm ? "inert" : ""}>

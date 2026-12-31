@@ -58,9 +58,12 @@ SeaRace.BuildViewer = class BuildViewer {
     g.tuning = side === "trial" ? { ...g.installed, ...g.trialParts } : { ...g.installed };
     g.motion.select(g);
     const spec = SeaRace.fleet.spec(g.id, g.tuning);
+    const detail = part.bonus
+      ? `${part.stat} · ${100 + g.tuning[key] * part.bonus}%`
+      : `${spec.power} л. с. · ${(spec.top * 3.6).toFixed(1)} км/ч`;
     g.el.querySelector(".view-target div").innerHTML =
       `<span>${part.name} · ${this.index + 1} / ${this.keys.length}</span>
-       <b>${SeaRace.builds.partName(key, g.tuning[key])}</b><span>${spec.power} л. с. · ${(spec.top * 3.6).toFixed(1)} км/ч</span>`;
+       <b>${SeaRace.builds.partName(key, g.tuning[key])}</b><span>${detail}</span>`;
     for (const button of g.el.querySelectorAll("[data-action=side]"))
       button.setAttribute("aria-pressed", button.dataset.value === side);
   }

@@ -328,8 +328,50 @@ SeaRace.fleet = (() => {
       ],
       prices: [0, 480, 890, 1640, 2450, 3690, 4920, 6410, 8180, 10380, 12300, 14650, 17500, 20750],
     },
+    turbo: {
+      name: "Турбо",
+      stat: "Тяга турбо",
+      bonus: 5,
+      items: [
+        "Стандарт",
+        "Pulse P1", "Pulse P2", "Pulse P3",
+        "Vortex V4", "Vortex V5", "Vortex V6",
+        "Apex A7", "Apex A8", "Apex A9",
+        "Twin T10", "Twin T11", "Twin T12",
+        "Cascade C13", "Cascade C14",
+      ],
+      prices: [0, 850, 1830, 3410, 4890, 6530, 8520, 10750, 13400, 16200, 19500, 23100, 27000, 31400, 36400],
+    },
+    cooling: {
+      name: "Охлаждение",
+      stat: "Восстановление",
+      bonus: 6,
+      items: [
+        "Стандарт",
+        "Flux F1", "Flux F2", "Flux F3",
+        "Chill C4", "Chill C5", "Chill C6",
+        "Polar P7", "Polar P8", "Polar P9",
+        "Cryo C10", "Cryo C11", "Cryo C12",
+        "Frost F13", "Frost F14",
+      ],
+      prices: [0, 540, 1160, 2180, 3200, 4380, 5820, 7460, 9250, 11350, 13600, 16100, 18900, 22000, 25400],
+    },
+    brakes: {
+      name: "Тормоза",
+      stat: "Торможение",
+      bonus: 2.5,
+      items: [
+        "Стандарт",
+        "Fin F1", "Fin F2", "Fin F3",
+        "Reef R4", "Reef R5", "Reef R6",
+        "Claw C7", "Claw C8", "Claw C9",
+        "Grip G10", "Grip G11", "Grip G12",
+        "Anchor A13", "Anchor A14",
+      ],
+      prices: [0, 500, 1080, 2020, 2970, 4150, 5460, 7070, 8910, 10900, 13200, 15700, 18500, 21500, 24900],
+    },
   };
-  const performance = ["engine", "pump", "handling", "boost", "exhaust"];
+  const performance = ["engine", "pump", "handling", "boost", "exhaust", "turbo", "cooling", "brakes"];
   const keys = Object.keys(catalog);
   const neon = [
     "#000000",
@@ -348,6 +390,14 @@ SeaRace.fleet = (() => {
     "#9687ff",
   ];
   const stock = Object.fromEntries(keys.map((k) => [k, 0]));
+  const validOption = (key, level) =>
+    Object.hasOwn(catalog, key) &&
+    Number.isInteger(level) &&
+    level >= 0 &&
+    level < catalog[key].items.length;
+  const installed = (tuning, key) => validOption(key, tuning?.[key]) ? tuning[key] : 0;
+  // The garage displays the same percentage per level that the solver uses.
+  const gain = (tuning, key) => (100 + catalog[key].bonus * installed(tuning, key)) / 100;
 
   // The first six settings stay compatible. Competition and factory
   // hardware have diminishing returns at the top end of the range.
@@ -365,6 +415,7 @@ SeaRace.fleet = (() => {
     const handling = rating(tuning.handling ?? 0);
     const boost = rating(tuning.boost ?? 0);
     const exhaust = rating(tuning.exhaust ?? 0);
+    const turboGain = gain(tuning, "turbo");
     const top =
       (id === 24 ? 18.06 : [27.8, 28.5, 32.5, 30.65, 29.4][type]) +
       0.86 * series +
@@ -378,7 +429,9 @@ SeaRace.fleet = (() => {
       0.18 * pump +
       0.27 * exhaust;
     const grip = [5.2, 6.4, 4.25, 3.8, 5.74][type] + series * 0.094 + handling * 0.36;
-    const extra = 9.5 + boost * 1.35 + (type === 4 ? 1.65 : 0);
+    // The turbo multiplies only the additional thrust. The reservoir
+    // retains its original contribution and determines the burn time.
+    const extra = (9.5 + boost * 1.35 + (type === 4 ? 1.65 : 0)) * turboGain;
     const burn =
       0.37 - (boost <= 5 ? boost * 0.035 : 0.175 + (boost - 5) * 0.015) - (type === 3 ? 0.029 : 0);
     return {
@@ -393,23 +446,23 @@ SeaRace.fleet = (() => {
       grip,
       extra,
       burn,
+      turboPower: installed(tuning, "turbo") / (catalog.turbo.items.length - 1),
+      turboGain,
+      coolingGain: gain(tuning, "cooling"),
+      brakeGain: gain(tuning, "brakes"),
       power: Math.round((id === 24 ? 74 : 138) + series * 28 + engine * 24 + pump * 6 + type * 4 + exhaust * 5),
     };
   }
 
-  // One digit per mechanical component, including a–d for levels 11–14.
-  // Leave the final digit out for a stock exhaust to retain older records.
-  const performanceKey = (tuning) =>
-    performance
-      .map((key) => (key === "exhaust" && !tuning?.exhaust ? "" : (tuning?.[key] || 0).toString(16)))
-      .join("");
+  // Keep old record and ghost keys at four or five digits. Once a new
+  // part is installed all eight positions are explicit, even a stock exhaust.
+  function performanceKey(tuning) {
+    const code = performance.map((key) => installed(tuning, key).toString(16)).join("");
+    if (!code.endsWith("000")) return code;
+    return code.slice(0, code[4] === "0" ? 4 : 5);
+  }
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
   const validId = (id) => Number.isInteger(id) && id >= 0 && id < vehicles.length;
-  const validOption = (key, level) =>
-    Object.hasOwn(catalog, key) &&
-    Number.isInteger(level) &&
-    level >= 0 &&
-    level < catalog[key].items.length;
   const price = (id, key, level) =>
     Math.round((catalog[key].prices[level] * (1 + vehicles[id].series * 0.09)) / 10) * 10;
 

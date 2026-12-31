@@ -30,7 +30,8 @@ SeaRace.engineState = (() => {
       // Round-off at the end of an exact-duration burst is not another pulse.
       if (b.boost < 1e-12) b.boost = 0;
     } else {
-      b.boost = clamp(b.boost + (arcade.boostRefill + arcade.driftRefill * b.drift) * dt);
+      const refill = (arcade.boostRefill + arcade.driftRefill * b.drift) * b.hull.coolingGain;
+      b.boost = clamp(b.boost + refill * dt);
     }
     // Retain the spool-up and decay of the motor, but immediately cap
     // residual boost when the pump loses its water supply.

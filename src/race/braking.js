@@ -64,7 +64,7 @@ SeaRace.braking = (() => {
     const name = Object.hasOwn(profiles, options.braking_profile) ? options.braking_profile : b.body.profile;
     const mode = profiles[name], family = families[b.drive.name];
     const rating = family[0] * mode.force * (factors[b.vehicle] ?? 1);
-    const p = { ...defaults, maximum_braking_force: rating,
+    const p = { ...defaults, maximum_braking_force: rating * b.hull.brakeGain,
       maximum_reverse_thrust: rating * defaults.reverse_rating_fraction,
       brake_rise_time: family[1] * mode.response,
       braking_thrust_recovery_time: family[2] * mode.response,
