@@ -778,6 +778,18 @@
         }
       }
       if (this.screen === "knockout" && key === "sound") this.panels.refreshKnockout();
+      if (this.screen === "knockout" && key === "difficulty") {
+        // The level changes the course length and the prizes. Keep the open
+        // sheet, so it does not replay its entrance, and the camera's clock.
+        const { t } = this.preview;
+        this.previewRace();
+        this.preview.t = t;
+        this.renderer.reset();
+        this.panels.refreshKnockout();
+        this.toolbar();
+        this.dirty = true;
+        return;
+      }
       if (this.screen !== "demo" && ["weather", "reverse", "laps"].includes(key)) this.profile.save();
       if (
         choose.includes(this.screen) &&

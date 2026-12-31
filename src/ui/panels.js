@@ -154,14 +154,16 @@ SeaRace.Panels = (() => {
         this.pager.watch(".sheet-main");
       }
       this.panel.querySelectorAll('input[type="range"]').forEach(SeaRace.Choices.range);
+      this.drawRoute();
+    }
+    drawRoute() {
       const route = byId("route");
-      if (route && this.app.preview) {
-        const tr = this.app.preview.track;
-        map(tr, route)();
-        byId("routeLength").textContent = number(tr.length) + " м";
-        const total = byId("raceDistance");
-        if (total) total.textContent = number(this.app.preview.race.finishDistance) + " м";
-      }
+      if (!route || !this.app.preview) return;
+      const tr = this.app.preview.track;
+      map(tr, route)();
+      byId("routeLength").textContent = number(tr.length) + " м";
+      const total = byId("raceDistance");
+      if (total) total.textContent = number(this.app.preview.race.finishDistance) + " м";
     }
     career() {
       const p = this.p,
@@ -236,11 +238,13 @@ SeaRace.Panels = (() => {
       const c = this.app.preview.config;
       c.period = this.p.data.knockout.options.period;
       ko.refreshRules(this.panel, this.p, c);
+      this.drawRoute();
       const warning = this.panel.querySelector(".ko-setup .warning");
-      if (warning.hidden === this.p.persistent) return;
-      warning.hidden = this.p.persistent;
-      if (!this.p.persistent) SeaRace.ui.text(warning, storageWarning(this.p));
-      SeaRace.ui.text(this.panel.querySelector(".ko-status"), knockoutStatus(this.p));
+      if (warning.hidden !== this.p.persistent) {
+        warning.hidden = this.p.persistent;
+        if (!this.p.persistent) SeaRace.ui.text(warning, storageWarning(this.p));
+        SeaRace.ui.text(this.panel.querySelector(".ko-status"), knockoutStatus(this.p));
+      }
       this.pager.refresh();
       this.app.align();
     }

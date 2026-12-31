@@ -6881,4 +6881,26 @@ SeaRace.i18n.add(["en","zh","ja","es","pt","fr","de","id","vi","sw","ha","ar","a
     "తేలికపాటి గ్రాఫిక్స్‌లో, «ఆటో» మధ్యస్థ సెట్టింగ్‌లలో రేసులో రైడర్ హెల్మెట్ ఇప్పుడు నిజంగా తేలికపాటి రూపం; అధిక నాణ్యత, గ్యారేజ్ కంటే తక్కువ వివరాలు ఉంటాయి.",
     "For light graphics and Auto medium settings, di rider helmet inside race don really be di light one now, e get less detail pass high quality and garage."
   ],
+  [
+    "При смене сложности в режиме «На вылет» окно заезда больше не появляется заново: трасса, длина круга и призы обновляются на месте.",
+    "Changing the difficulty in Knockout no longer makes the race sheet slide in again: the course, lap length and prizes update in place.",
+    "在淘汰赛中更改难度时，比赛面板不再重新弹出：赛道、单圈长度和奖金会原地更新。",
+    "ノックアウトで難易度を変えても、レース画面が再表示されなくなりました。コース、周回距離、賞金はその場で更新されます。",
+    "Al cambiar la dificultad en Eliminación, el panel de la carrera ya no vuelve a aparecer: el circuito, la longitud de la vuelta y los premios se actualizan en el mismo sitio.",
+    "Ao mudar a dificuldade na Eliminação, o painel da corrida já não volta a surgir: o percurso, o comprimento da volta e os prémios atualizam-se no lugar.",
+    "Changer la difficulté en Élimination ne fait plus réapparaître le panneau de course : le parcours, la longueur du tour et les prix se mettent à jour sur place.",
+    "Beim Ändern der Schwierigkeit im Ausscheidungsrennen wird das Rennfenster nicht mehr neu eingeblendet: Strecke, Rundenlänge und Preise aktualisieren sich an Ort und Stelle.",
+    "Mengubah tingkat kesulitan di mode Eliminasi tidak lagi memunculkan ulang panel balapan: lintasan, panjang lap, dan hadiah diperbarui di tempat.",
+    "Đổi độ khó trong chế độ Loại trực tiếp không còn khiến bảng đua hiện lại: đường đua, độ dài vòng và giải thưởng cập nhật tại chỗ.",
+    "Kubadilisha ugumu katika Mtoano hakufanyi tena paneli ya mbio ijitokeze upya: njia, urefu wa mzunguko na zawadi husasishwa mahali pake.",
+    "Sauya wahala a tseren Fitarwa ba ya sake fito da allon tseren: hanya, tsawon zagaye da kyaututtuka suna sabuntawa a wurinsu.",
+    "لم يعد تغيير الصعوبة في سباق الإقصاء يعيد إظهار لوحة السباق: يتحدث المسار وطول اللفة والجوائز في مكانها.",
+    "تغيير الصعوبة في سباق الإقصاء مبقاش يطلّع لوحة السباق من الأول: المسار وطول اللفة والجوايز بيتحدثوا في مكانهم.",
+    "ناک آؤٹ میں مشکل بدلنے پر دوڑ کا پینل اب دوبارہ نہیں ابھرتا: راستہ، چکر کی لمبائی اور انعامات اپنی جگہ پر تازہ ہوتے ہیں۔",
+    "नॉकआउट में कठिनाई बदलने पर रेस का पैनल अब दोबारा नहीं उभरता: ट्रैक, लैप की लंबाई और इनाम अपनी जगह पर अपडेट होते हैं।",
+    "नॉकआउटमध्ये काठिण्य बदलल्यावर शर्यतीचे पॅनेल आता पुन्हा सरकून येत नाही: मार्ग, फेरीची लांबी आणि बक्षिसे जागेवरच अद्ययावत होतात.",
+    "নকআউটে কঠিনতা বদলালে রেসের প্যানেল আর নতুন করে ভেসে ওঠে না: ট্র্যাক, ল্যাপের দৈর্ঘ্য ও পুরস্কার নিজের জায়গাতেই হালনাগাদ হয়।",
+    "నాకౌట్‌లో కష్టతను మార్చినప్పుడు రేసు ప్యానెల్ ఇక మళ్లీ ప్రత్యక్షం కాదు: ట్రాక్, ల్యాప్ పొడవు, బహుమతులు ఉన్నచోటే నవీకరించబడతాయి.",
+    "When you change difficulty for Knockout, di race panel no dey show again from start: di track, lap length and prize dey update for di same place."
+  ],
 ]);
