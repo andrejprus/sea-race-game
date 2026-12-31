@@ -44,9 +44,8 @@ SeaRace.loading = (() => {
   loader.translate = false;
   loader.toggleAttribute("data-reduced", settings?.reduced === true);
   loader.innerHTML = `
+    <div class="cover-halo" aria-hidden="true"></div>
     <div class="load-sea" aria-hidden="true">
-      <div class="load-swell"></div>
-      <div class="load-swell load-break"></div>
       <canvas width="1338" height="753"></canvas>
     </div>
     <div class="load-status">

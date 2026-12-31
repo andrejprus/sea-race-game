@@ -5,8 +5,7 @@
 SeaRace.MainMenu = class MainMenu {
   // Start decoding as soon as the document is parsed, while the rest of the game loads.
   static prepareArt() {
-    const cover = new Image();
-    cover.src = document.getElementById("coverArt").href;
+    const cover = document.getElementById("coverArt");
     const logo = document.querySelector(".wordmark img");
     const decode = async (image) => {
       if (image.decode) return image.decode();
@@ -16,7 +15,46 @@ SeaRace.MainMenu = class MainMenu {
         image.addEventListener("error", resolve, { once: true });
       });
     };
-    return { cover, logo, ready: Promise.allSettled([decode(cover), decode(logo)]) };
+    const controller = new AbortController();
+    const photo = async () => {
+      const id = SeaRace.covers.pick();
+      const path = "assets/art/covers/" + String(id).padStart(3, "0") + ".avif";
+      for (const url of [path, cover.dataset.fallback]) {
+        if (controller.signal.aborted) break;
+        let blob;
+        try {
+          // One download for the loader, menu and APK page, even with no-store.
+          // Local files must go straight to the decoder without a network API.
+          if (location.protocol === "https:" || location.protocol === "http:") {
+            const response = await fetch(url, { signal: controller.signal, priority: "high" });
+            if (!response.ok) continue;
+            const bytes = await response.blob();
+            // Some offline WebViews do not identify AVIF from the extension.
+            const type = url.endsWith(".avif") ? "image/avif" : "image/webp";
+            blob = URL.createObjectURL(bytes.type === type ? bytes : bytes.slice(0, bytes.size, type));
+          }
+          cover.src = blob || url;
+          await decode(cover);
+        } catch {
+          if (blob) URL.revokeObjectURL(blob);
+          continue;
+        }
+        if (!cover.naturalWidth || controller.signal.aborted) {
+          if (blob) URL.revokeObjectURL(blob);
+          continue;
+        }
+        const frame = url === path ? id : 0;
+        const left = SeaRace.covers.wake[frame][4];
+        cover.dataset.frame = String(frame);
+        // Let the menu use the space before the first part of the hull.
+        const style = document.documentElement.style;
+        style.setProperty("--hull-left", left);
+        style.setProperty("--cover-art", 'url("' + cover.src + '")');
+        return;
+      }
+    };
+    const picture = photo();
+    return { cover, logo, picture, controller, ready: Promise.allSettled([picture, decode(logo)]) };
   }
 
   constructor(home, panel) {
@@ -41,7 +79,7 @@ SeaRace.MainMenu = class MainMenu {
     // asking the browser which font subsets the final layout actually needs.
     await Promise.resolve();
     void this.home.offsetWidth;
-    const { cover, logo, ready: art } = SeaRace.MainMenu.art;
+    const { logo, cover, controller, ready: art } = SeaRace.MainMenu.art;
     const fonts = document.fonts?.ready;
     SeaRace.loading?.menu(art, fonts);
     const ready = Promise.all([art, fonts]);
@@ -54,7 +92,10 @@ SeaRace.MainMenu = class MainMenu {
     clearTimeout(timer);
 
     // Keep the first view stable even if a timed-out resource arrives later.
-    if (!cover.naturalWidth) document.getElementById("cover").classList.add("no-photo");
+    if (!cover.dataset.frame) {
+      controller.abort();
+      document.getElementById("cover").classList.add("no-photo");
+    }
     if (!logo.naturalWidth) logo.replaceWith(logo.alt);
     if (document.fonts?.status === "loading") this.home.classList.add("system-font");
     SeaRace.MainMenu.art = null;
@@ -63,18 +104,18 @@ SeaRace.MainMenu = class MainMenu {
     this.loading = null;
     this.home.inert = this.toolbar.inert = false;
     loader.inert = true;
-    if (document.body.classList.contains("reduced") || !loader.animate) {
+    if (document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches || !loader.animate) {
       loader.remove();
       return;
     }
-    // Dim the outgoing title first so the two wordmarks don't compete mid-fade.
+    // Keep exposure constant as the two screens share a single photograph.
+    loader.querySelector(".load-status").animate(
+      { opacity: [1, 0] },
+      { duration: 105, fill: "forwards" },
+    );
     const fade = loader.animate(
-      [
-        { opacity: 1, filter: "brightness(1)" },
-        { opacity: 0.96, filter: "brightness(.15)", offset: 0.32 },
-        { opacity: 0, filter: "brightness(.15)" },
-      ],
-      { duration: 320, easing: "cubic-bezier(.32,.08,.19,1)", fill: "forwards" },
+      { opacity: [1, 0] },
+      { delay: 75, duration: 245, easing: "cubic-bezier(.32,.08,.19,1)", fill: "forwards" },
     );
     fade.onfinish = fade.oncancel = () => loader.remove();
   }

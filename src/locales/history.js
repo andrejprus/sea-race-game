@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "При запуске игра выбирает один из 200 кадров с гонщицей. Для первых ста трасс есть по два ракурса. На заставке и в меню брызги летят из-под корпуса гидроцикла.",
+    "Each launch picks one of 200 shots of the rider, with two angles for each of the first 100 courses. Spray flies off the hull on the loading screen and in the menu.",
+    "每次启动游戏都会从 200 张车手照片中随机选择一张。前 100 条赛道各有两种拍摄角度。加载画面和主菜单里，水花从摩托艇两侧飞溅而出。",
+    "起動するたびに、最初の100コースを2つの角度から撮影した全200枚のライダーの写真から1枚が選ばれます。ロード画面とメニューでは船体から水しぶきが上がります。",
+    "Al iniciar el juego aparece una de las 200 fotos de la piloto, dos ángulos para cada uno de los primeros 100 circuitos. El casco de la moto levanta espuma en la pantalla de carga y en el menú.",
+    "A cada partida, o jogo escolhe uma das 200 fotos da pilota, com dois ângulos para cada uma das primeiras 100 pistas. Na tela de carregamento e no menu, a água espirra sob o casco do jet ski.",
+    "Au démarrage, le jeu choisit l’une des 200 photos de la pilote. Les 100 premiers circuits ont chacun deux angles de vue. Des gerbes d’eau jaillissent sous la coque à l’écran de chargement et dans le menu.",
+    "Bei jedem Start erscheint eines von 200 Fotos der Fahrerin. Für die ersten 100 Strecken gibt es zwei Perspektiven. Auf dem Ladebildschirm und im Menü spritzt Wasser unter dem Rumpf hervor.",
+    "Setiap kali gim dibuka, salah satu dari 200 foto pembalap muncul. Setiap lintasan dari 100 lintasan pertama punya dua sudut pandang. Air memercik dari bawah badan jet ski di layar pemuatan dan menu.",
+    "Mỗi lần mở trò chơi, bạn sẽ thấy một trong 200 ảnh của tay đua. Mỗi đường trong 100 đường đua đầu tiên có hai góc chụp. Nước bắn lên từ dưới thân mô tô nước trên màn hình tải và trong trình đơn.",
+    "Kila unapofungua mchezo, utaona moja ya picha 200 za mwanariadha. Kila moja ya njia 100 za kwanza ina picha kutoka pembe mbili. Maji huruka kutoka chini ya pikipiki ya majini kwenye skrini ya kupakia na kwenye menyu.",
+    "Duk lokacin da ka buɗe wasan, za a zaɓi ɗaya daga cikin hotuna 200 na mai tseren. Kowace hanya cikin 100 na farko tana da hotuna daga kusurwoyi biyu. Ruwa yana fesowa daga ƙarƙashin babur a allon lodawa da menu.",
+    "عند التشغيل، تختار اللعبة صورة من بين 200 صورة للمتسابقة. للمسارات المئة الأولى زاويتان للتصوير لكل مسار. يتطاير رذاذ الماء من أسفل الدراجة المائية على شاشة التحميل وفي القائمة.",
+    "كل مرة بتفتح اللعبة هتشوف صورة من 200 صورة للمتسابقة. أول 100 مسار لكل واحد فيهم زاويتين تصوير. الميّه بتتطاير من تحت الجيت سكي في شاشة التحميل والقايمة.",
+    "ہر بار گیم شروع ہونے پر ریسر کی 200 تصاویر میں سے ایک دکھائی دیتی ہے۔ پہلے 100 ٹریکس میں سے ہر ایک کے دو زاویے ہیں۔ لوڈنگ اسکرین اور مینو میں جیٹ اسکی کے نیچے سے پانی کی پھوار اٹھتی ہے۔",
+    "हर बार गेम शुरू होने पर रेसर की 200 तस्वीरों में से एक दिखती है। पहले 100 ट्रैक में से हरेक के दो अलग कोण हैं। लोडिंग स्क्रीन और मेन्यू में जेट स्की के नीचे से पानी की बौछार उठती है।",
+    "गेम सुरू करताना रेसरच्या 200 फोटोंपैकी एक दिसतो. पहिल्या 100 ट्रॅकपैकी प्रत्येकाचे दोन वेगवेगळे कोन आहेत. लोडिंग स्क्रीन आणि मेनूमध्ये जेट स्कीच्या खालून पाण्याचे तुषार उडतात.",
+    "গেম শুরু হলে রেসারের 200টি ছবির একটি দেখা যায়। প্রথম 100টি ট্র্যাকের প্রতিটির ছবি দুটো ভিন্ন কোণ থেকে তোলা। লোডিং স্ক্রিন আর মেনুতে জেট স্কির নিচ থেকে পানি ছিটকে ওঠে।",
+    "గేమ్ ప్రారంభించిన ప్రతిసారి రేసర్‌కి సంబంధించిన 200 ఫొటోల్లో ఒకటి కనిపిస్తుంది. ప్రతి ట్రాక్‌ను రెండు కోణాల్లో చిత్రీకరించాం. లోడింగ్ స్క్రీన్‌లో, మెనూలో జెట్ స్కీ కింది నుంచి నీళ్లు ఎగసిపడతాయి.",
+    "Any time you open di game, e go show one of di 200 pictures of di rider. Each of di first 100 tracks get two different angles. Water dey splash from under di jet ski for di loading screen and menu.",
+  ],
+  [
     "Турбо, охлаждение и тормоза",
     "Turbo, cooling and brakes",
     "涡轮、冷却与刹车",

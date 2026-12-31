@@ -8,9 +8,9 @@
 <link rel="icon" href="assets/icon.svg">
 <link rel="stylesheet" href="styles/base.css">
 <link rel="stylesheet" href="styles/loading.css">
-<link id="coverArt" rel="preload" href="assets/art/rider.webp" as="image" fetchpriority="high">
 </head>
 <body data-screen="home" data-background="art">
+<img id="coverArt" data-fallback="assets/art/rider.webp" alt="" hidden fetchpriority="high">
 <div id="loading"></div>
 <link rel="stylesheet" href="styles/menu.css">
 <link rel="stylesheet" href="styles/hud.css">
@@ -42,6 +42,7 @@
 <link rel="stylesheet" href="styles/pause.css">
 <link rel="stylesheet" href="styles/atlas.css">
 <script defer src="src/core/math.js"></script>
+<script defer src="src/ui/cover.js"></script>
 <script defer src="src/ui/loading.js"></script>
 <script defer src="src/ui/main-menu.js"></script>
 <script defer src="src/game/updates.js"></script>
@@ -247,7 +248,7 @@
 <script defer src="src/ui/inertia.js"></script>
 <script defer src="src/app.js"></script>
 <canvas id="game" aria-label="Гоночная трасса"></canvas>
-<div id="cover" aria-hidden="true"></div>
+<div id="cover" aria-hidden="true"><div class="cover-halo"></div></div>
 <canvas id="atmosphere" aria-hidden="true"></canvas>
 <div id="vignette" aria-hidden="true"></div>
 
