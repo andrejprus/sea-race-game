@@ -119,6 +119,7 @@ SeaRace.ForecastSheet = (() => {
     save(enabled) {
       const app = this.app;
       const scroll = app.panel.querySelector(".sheet-main").scrollTop;
+      app.profile.sync();
       if (enabled) app.routeOptions.forecast = this.ids.slice();
       else delete app.routeOptions.forecast;
       app.profile.save();

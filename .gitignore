@@ -17,3 +17,6 @@ node_modules/
 *.keystore
 *.p12
 __pycache__/
+
+# Local one-click deploy launcher.
+/deploy.command

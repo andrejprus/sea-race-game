@@ -51,6 +51,7 @@
       this.finishedTime = 0;
       this.dirty = true;
       this.bind();
+      this.watchProfile();
       this.show("home");
       this.menu.reveal();
       requestAnimationFrame((t) => this.tick(t));
@@ -115,6 +116,32 @@
       media.addEventListener?.("change", () => this.toolbar());
       if (!document.fullscreenEnabled) byId("full").hidden = true;
     }
+    // Another tab saves to the same profile. Every change re-reads it, these
+    // events only bring the screen up to date sooner.
+    watchProfile() {
+      this.profile.changed = (before) => {
+        const settings = this.profile.settings;
+        if (settings.language !== before.language) SeaRace.i18n.use(settings.language);
+        if (settings.helmTilt !== before.helmTilt || settings.helmStick !== before.helmStick)
+          this.input.helm.configure(false);
+        if (this.session && settings.stabilization !== before.stabilization)
+          SeaRace.balanceControl.profile(this.session.player, settings.stabilization);
+        this.audio.apply();
+        this.dirty = true;
+        // Let the action that noticed the change finish first.
+        queueMicrotask(() => this.redraw(before.vehicle));
+      };
+      window.addEventListener("storage", () => this.profile.sync());
+      window.addEventListener("focus", () => this.profile.sync());
+    }
+    redraw(vehicle) {
+      this.toolbar();
+      if (this.menu.loading || this.choices.dialog || this.sheet) return;
+      if (this.screen === "garage") this.garage.follow(vehicle);
+      else if (choose.includes(this.screen)) this.show(this.screen);
+      else if (this.screen === "stats" || this.screen === "standings") this.panels.render(this.screen);
+    }
+
     initializeRenderer() {
       if (this.renderer) return;
       this.renderer = new SeaRace.Display(
@@ -187,6 +214,7 @@
       return this.screen === "demo" ? this.driveOptions : this.options;
     }
     route(index) {
+      this.profile.sync();
       const options = this.routeOptions;
       options.index = (index + SeaRace.tracks.length) % SeaRace.tracks.length;
       options.weather = SeaRace.tracks[options.index].weather;
@@ -263,6 +291,7 @@
     }
     show(screen, benchPosition = null) {
       if (screen === "race" && this.renderer?.loss) return;
+      if (this.screen) this.profile.sync();
       this.choices.close();
       this.panels.pager.disconnect();
       const previous = this.screen;
@@ -327,6 +356,14 @@
     }
     start(config) {
       if (!config || this.renderer?.loss) return;
+      this.profile.sync();
+      const { data } = this.profile;
+      if (config.mode === "career" &&
+          (config.season !== data.season || config.index !== data.results.length)) {
+        this.show("career");
+        this.notify("Этот этап уже учтён.");
+        return;
+      }
       const demo = config.mode === "demo";
       const updated = demo ? config : this.profile.configure(config);
       // A new free race draws a seed once. A restart, comparison, timed
@@ -476,6 +513,7 @@
           this.dirty = true;
           break;
         case "cameraReset":
+          this.profile.sync();
           Object.assign(this.profile.settings, SeaRace.cameraSettings.defaults, { camera: 0 });
           this.profile.save();
           this.panels.render("settings", "camera");
@@ -483,6 +521,7 @@
           this.dirty = true;
           break;
         case "helmReset": {
+          this.profile.sync();
           const s=this.profile.settings;
           for(const [key,value] of Object.entries(SeaRace.steering.settings))if(key.startsWith("helm"))s[key]=value;
           s.stabilization="balanced";
@@ -521,6 +560,7 @@
           new SeaRace.knockoutView.MedalTable(this).open();
           break;
         case "koPeriod": {
+          this.profile.sync();
           const period = Number(value);
           if (
             this.screen !== "knockout" ||
@@ -655,6 +695,7 @@
     }
 
     option(key, value) {
+      this.profile.sync();
       if (key.startsWith("waveBit")) {
         const bit=1<<Number(key.slice(7)), mask=this.profile.settings.waveMask;
         this.profile.set("waveMask",value ? mask|bit : mask&~bit);

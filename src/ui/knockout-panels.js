@@ -59,6 +59,7 @@ SeaRace.knockoutView = (() => {
         const i = Number(arg),
           opts = this.cup.options;
         if (i !== opts.index) {
+          this.app.profile.sync();
           opts.index = i;
           opts.weather = tracks[i].weather;
           this.app.profile.save();

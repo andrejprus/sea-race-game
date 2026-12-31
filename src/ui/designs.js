@@ -49,6 +49,10 @@ SeaRace.Designs = (() => {
       this.previewId = null;
       this.look = appearance(this.p.settings.vehicle, this.p.current.look);
       this.index = Math.max(0, this.look.decals.length - 1);
+      this.base = JSON.stringify(this.look);
+    }
+    get untouched() {
+      return this.previewId === null && JSON.stringify(this.look) === this.base;
     }
     get active() {
       return this.look.decals[this.index];

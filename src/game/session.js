@@ -241,6 +241,7 @@ SeaRace.Session = (() => {
     }
 
     saveSpeed() {
+      this.profile.sync?.();
       const records = this.profile.data?.speedRecords, id = this.player.vehicle;
       if (!records || this.demo || this.player.velocity.alarms) return;
       // Preserve the measured drift, but do not write an idle hull's

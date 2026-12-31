@@ -45,6 +45,7 @@ SeaRace.builds = (() => {
     if (!validId(id) || !validSlot(index)) return false;
     const plan = read(name, tuning);
     if (!plan) return false;
+    profile.sync();
     const row = slots(profile, id);
     row[index] = plan;
     profile.data.builds[id] = row;
@@ -53,6 +54,7 @@ SeaRace.builds = (() => {
   }
   function remove(profile, id, index) {
     if (!validId(id) || !validSlot(index)) return false;
+    profile.sync();
     const row = slots(profile, id);
     if (!row[index]) return false;
     row[index] = null;

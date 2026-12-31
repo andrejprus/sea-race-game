@@ -233,13 +233,30 @@ SeaRace.profile = (() => {
     };
   }
 
+  // Update the objects in place. The menu, input, audio engine and a running
+  // session keep references to the settings, the route and the garage.
+  function adopt(target, source) {
+    for (const key of Object.keys(target)) if (!Object.hasOwn(source, key)) delete target[key];
+    for (const [key, value] of Object.entries(source)) {
+      const old = target[key];
+      if (value && old && typeof value === "object" && typeof old === "object" &&
+          Array.isArray(value) === Array.isArray(old) && !Object.isFrozen(old))
+        adopt(old, value);
+      else target[key] = value;
+    }
+    if (Array.isArray(target)) target.length = source.length;
+  }
+
   class Profile {
     constructor(storage) {
       this.storage = storage;
       this.persistent = !!storage;
+      // The text last read from or written to storage.
+      this.stored = null;
       let raw;
       try {
-        raw = JSON.parse(storage?.getItem(storageKey) || "null");
+        this.stored = storage?.getItem(storageKey) ?? null;
+        raw = JSON.parse(this.stored || "null");
       } catch {
         this.persistent = false;
       }
@@ -265,10 +282,35 @@ SeaRace.profile = (() => {
       const { start, end } = calendar[index];
       return standings(this.data.results.slice(start, end));
     }
+    // Another tab may have saved since our last look. Every change starts here,
+    // so it applies to the newest progress and save() cannot undo it. The
+    // "storage" event alone is not enough, a game opened from disk may miss it.
+    sync() {
+      let text, raw;
+      try {
+        text = this.storage?.getItem(storageKey);
+        if (!text || text === this.stored) return false;
+        raw = JSON.parse(text);
+      } catch {
+        return false;
+      }
+      if (!raw || typeof raw !== "object") return false;
+      this.stored = text;
+      const data = clean(raw);
+      // Each tab keeps the route it is showing.
+      data.event = this.data.event;
+      data.knockout.options = this.data.knockout.options;
+      const before = { ...this.settings };
+      adopt(this.data, data);
+      this.changed?.(before);
+      return true;
+    }
     save() {
       if (!this.storage) return false;
       try {
-        this.storage.setItem(storageKey, JSON.stringify(this.data));
+        const text = JSON.stringify(this.data);
+        this.storage.setItem(storageKey, text);
+        this.stored = text;
         this.persistent = true;
       } catch {
         this.persistent = false;
@@ -278,6 +320,7 @@ SeaRace.profile = (() => {
     set(key, value) {
       if (!Object.hasOwn(defaultSettings, key) || typeof value !== typeof defaultSettings[key])
         return false;
+      this.sync();
       if(Object.hasOwn(SeaRace.steering.settings,key)&&!SeaRace.steering.valid(key,value))return false;
       if (Object.hasOwn(SeaRace.cameraSettings.ranges, key) && !SeaRace.cameraSettings.valid(key, value)) return false;
       if (key==="waveMask" && !ordinal(value,1<<17)) return false;
@@ -363,6 +406,7 @@ SeaRace.profile = (() => {
     // or part just selects it. Funds and equipment commit in one storage write.
     select(id) {
       if (!validId(id)) return false;
+      this.sync();
       if (!this.data.garage[id]) {
         if (this.balance < vehicles[id].price) return false;
         this.data.garage[id] = setup(id);
@@ -372,16 +416,22 @@ SeaRace.profile = (() => {
       this.save();
       return true;
     }
-    quote(key, level) {
+    quote(key, level, vehicle = this.settings.vehicle) {
       if (!validOption(key, level)) return Infinity;
-      return this.current.owned[key].includes(level) ? 0 : price(this.settings.vehicle, key, level);
+      return this.data.garage[vehicle].owned[key].includes(level) ? 0 : price(vehicle, key, level);
     }
     equip(key, level) {
-      const cost = this.quote(key, level);
+      // The part belongs to the model on screen, even if another tab has
+      // selected a different one in the meantime.
+      const vehicle = this.settings.vehicle;
+      this.sync();
+      const car = this.data.garage[vehicle];
+      const cost = car ? this.quote(key, level, vehicle) : Infinity;
       if (this.balance < cost) return false;
-      if (cost) this.current.owned[key].push(level);
+      if (cost) car.owned[key].push(level);
       this.data.credits -= cost;
-      this.current.tuning[key] = level;
+      car.tuning[key] = level;
+      this.settings.vehicle = vehicle;
       this.save();
       return true;
     }
@@ -402,6 +452,7 @@ SeaRace.profile = (() => {
       return this.gearPrice("helmet", id) + upgrade + glass;
     }
     wearHelmet(id, fit) {
+      this.sync();
       const cost = this.quoteHelmet(id, fit);
       if (!Number.isFinite(cost) || cost > this.balance) return false;
       const { heads, owned, equipped } = this.data.wardrobe;
@@ -427,6 +478,7 @@ SeaRace.profile = (() => {
     wear(key, item) {
       if (!SeaRace.wardrobe.valid(key, item)) return false;
       const id = this.data.wardrobe.equipped.helmet;
+      this.sync();
       if (key === "helmet") return this.wearHelmet(item, this.helmetFor(item));
       if (key === "visor")
         return this.wearHelmet(id, { ...this.helmetFor(id), position: "down", optic: item });
@@ -442,6 +494,7 @@ SeaRace.profile = (() => {
     fitGear(gear, outfit = true) {
       // Check the whole selection before changing either ownership or funds.
       // Switching a complete outfit commits once, even on limited storage.
+      this.sync();
       const price = this.gearTotal(gear);
       if (!Number.isFinite(price) || this.balance < price) return false;
       const { owned, equipped } = this.data.wardrobe;
@@ -474,23 +527,29 @@ SeaRace.profile = (() => {
       return stages && this.unlockedStages >= stages ? Math.round(price * 0.8) : price;
     }
     paint(look, id = null) {
+      const vehicle = this.settings.vehicle;
+      this.sync();
       const price = id === null ? 0 : this.stylePrice(id);
       if (!look || !Number.isFinite(price) || price > this.balance) return false;
-      const final = appearance(this.settings.vehicle, look);
-      if (!this.canUseLook(final)) return false;
+      const final = appearance(vehicle, look);
+      if (!this.canUseLook(final) || !this.data.garage[vehicle]) return false;
       if (price > 0) {
         this.data.ownedStyles.push(id);
         this.data.credits -= price;
       }
-      this.current.look = final;
+      this.data.garage[vehicle].look = final;
+      this.settings.vehicle = vehicle;
       this.save();
       return true;
     }
     storeStyle(slot, look) {
       if (!ordinal(slot, 3)) return false;
-      const final = appearance(this.settings.vehicle, look);
-      if (!this.canUseLook(final)) return false;
-      this.current.styles[slot] = final;
+      const vehicle = this.settings.vehicle;
+      this.sync();
+      const final = appearance(vehicle, look);
+      if (!this.canUseLook(final) || !this.data.garage[vehicle]) return false;
+      this.data.garage[vehicle].styles[slot] = final;
+      this.settings.vehicle = vehicle;
       this.save();
       return true;
     }
@@ -521,6 +580,7 @@ SeaRace.profile = (() => {
       });
     }
     nextSeason() {
+      this.sync();
       if (!this.completed) return false;
       this.data.season++;
       this.data.results = [];
@@ -534,6 +594,7 @@ SeaRace.profile = (() => {
 
     finish(config, race, performance = {}) {
       if (!race.finished || this.recent.has(race) || config.mode === "demo") return null;
+      this.sync();
       const career = config.mode === "career",
         trial = config.mode === "trial",
         knockout = config.mode === "knockout";

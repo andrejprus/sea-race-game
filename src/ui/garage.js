@@ -125,6 +125,21 @@ SeaRace.Garage = (() => {
       this.pickers.close();
       this.orbit.close();
     }
+    // Another tab saved. Show its purchases, and its model if the bench still
+    // shows the one that was selected before.
+    follow(previous) {
+      if (this.viewer || this.pickers.dialog) return;
+      const vehicle = this.p.settings.vehicle;
+      const moved = vehicle !== previous && this.id === previous;
+      if (moved) {
+        this.id = vehicle;
+        this.trialParts = {};
+        this.undoTrial = null;
+      }
+      if (moved || this.designs.untouched) this.designs.reset();
+      if (this.tab === "parts") this.level = this.trialParts[this.slot] ?? this.installed[this.slot];
+      this.render(true);
+    }
     rotationControl() {
       const button = this.el.querySelector('[data-action="rotate"]');
       if (!button) return;

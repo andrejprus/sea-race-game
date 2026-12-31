@@ -1,0 +1,5 @@
+#!/bin/sh
+# Every 5 commits the game and the APK are published, see tools/deploy.py.
+root=$(git rev-parse --show-toplevel) || exit 0
+/usr/bin/python3 -B "$root/tools/deploy.py" --hook
+exit 0
