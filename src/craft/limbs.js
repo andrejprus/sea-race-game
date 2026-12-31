@@ -503,6 +503,25 @@
     }
   }
 
+  // During a fall the knees can cross under the pelvis. Compress soft
+  // tissue towards the midplane with a positive slope even at full contact.
+  // Fade out before the knee so that neither joint has to move.
+  function innerThigh(v, { start, lower, bend, last, ring, side }, body) {
+    const root = lower + bend, span = last - root;
+    for (let j = root + 1; j <= last; j++) {
+      const falloff = side * smooth(0, 0.84, (j - root) / span);
+      for (let i = 0; i < ring; i++) {
+        const k = (start + j * ring + i) * 10;
+        const distance = side * (body[0] * (v[k] - body[12]) +
+          body[1] * (v[k + 1] - body[13]) + body[2] * (v[k + 2] - body[14]));
+        if (distance >= 0.068) continue;
+        const overlap = 0.068 - distance;
+        const amount = falloff * overlap * overlap / (0.062 + overlap);
+        for (let l = 0; l < 3; l++) v[k + l] += body[l] * amount;
+      }
+    }
+  }
+
   // Centred surface derivatives yield a smooth unit normal across the
   // shared rings. No diagonal of a tessellated quad gets extra weight.
   function normals(v, { start, ring, last, arm }) {
@@ -568,6 +587,8 @@
         const chain = this.chains[i];
         deform(this.mesh.vertices, chain, poses[5 + i * 2], poses[4 + i * 2]);
         if (chain.tailored) fairProfile(this.mesh.vertices, chain);
+        if (chain.tailored && !chain.arm && poses.offSeat)
+          innerThigh(this.mesh.vertices, chain, poses[2]);
         if (chain.arm && fitShoulder) {
           fitShoulder(this.mesh.vertices, chain, poses[2]);
           if (chain.covered) this.fairArm(chain);

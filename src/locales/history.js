@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "Когда гонщица вытягивает ноги в полёте или падает с гидроцикла, контуры бёдер остаются плавными.",
+    "The rider’s thighs keep a smooth contour when she stretches her legs out in the air or falls off the jet ski.",
+    "当车手在空中伸直双腿或从摩托艇上跌落时，大腿轮廓依然流畅。",
+    "空中で脚を伸ばしたときや水上バイクから落ちたときも、ライダーの太もものラインが滑らかになりました。",
+    "El contorno de los muslos se mantiene suave al estirar las piernas en el aire o caer de la moto de agua.",
+    "O contorno das coxas da piloto continua suave quando ela estica as pernas no ar ou cai da moto aquática.",
+    "Les contours des cuisses de la pilote restent lisses quand elle tend les jambes en l’air ou tombe du jet-ski.",
+    "Die Konturen der Oberschenkel bleiben glatt, wenn die Fahrerin in der Luft die Beine ausstreckt oder vom Jetski fällt.",
+    "Kontur paha pembalap tetap mulus saat ia meluruskan kaki di udara atau terjatuh dari jet ski.",
+    "Đường nét đùi của tay đua vẫn mượt khi cô duỗi chân trên không hoặc ngã khỏi mô tô nước.",
+    "Umbo la mapaja ya mkimbizaji linabaki laini anaponyoosha miguu hewani au anapoanguka kutoka kwenye pikipiki ya majini.",
+    "Siffar cinyoyin mai tseren tana nan sumul idan ta miƙe ƙafafunta a sama ko ta faɗo daga babur ɗin ruwa.",
+    "تبقى خطوط الفخذين انسيابية عندما تمدّ المتسابقة ساقيها في الهواء أو تسقط عن الدراجة المائية.",
+    "شكل الفخدين بيفضل انسيابي لما المتسابقة تفرد رجليها في الهوا أو تقع من على الجيت سكي.",
+    "جب ریسر ہوا میں ٹانگیں سیدھی کرتی ہے یا جیٹ اسکی سے گرتی ہے تو رانوں کی ساخت ہموار رہتی ہے۔",
+    "जब रेसर हवा में पैर सीधे करती है या जेट स्की से गिरती है, तो जाँघों का आकार स्वाभाविक बना रहता है।",
+    "रेसर हवेत पाय सरळ करते किंवा जेट स्कीवरून पडते तेव्हाही मांड्यांचा आकार नैसर्गिक राहतो.",
+    "রেসার আকাশে পা সোজা করলে বা জেট স্কি থেকে পড়ে গেলেও উরুর গড়ন মসৃণ থাকে।",
+    "రేసర్ గాలిలో కాళ్లు చాపినప్పుడు లేదా జెట్ స్కీ నుంచి పడినప్పుడు తొడల ఆకృతి సహజంగా ఉంటుంది.",
+    "Di rider thigh dem still look smooth wen she stretch her legs for air or fall from di jet ski."
+  ],
+  [
     "Погода на трассе",
     "Race weather",
     "赛道天气",

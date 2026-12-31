@@ -138,6 +138,7 @@
       this.bind = new Float32Array(ring * 3);
       this.tangent = new Float32Array(ring * 3);
       this.offset = new Float64Array(3);
+      this.extension = new Float32Array(ring);
       this.cut = suit;
       this.weightsOnLeg = [0, 0.919, 0.579, 0.289, 0.112, 0.025, 0];
       this.joins = [];
@@ -146,6 +147,8 @@
       for (let i = 0; i < ring; i++) {
         const u = ((i / ring) * 20 + 15) % 20;
         const a = u * Math.PI * 0.1;
+        // The inner thigh has less room for folds than the outer hip.
+        this.extension[i] = 0.055 + 0.925 * smooth(Math.max(0, -Math.sin(a)));
         const b = i * 21;
         const rest = this.rest;
         // The short cut joins its own cuff. The long cut follows the
@@ -230,6 +233,12 @@
     update(v, skin, body, leg, seated = true) {
       const { chain, control, rest, width, rows, start, weights, hem, tangent, offset } = this;
       const { ring, side } = chain;
+      // Measure how far the femur swings back and in relative to the
+      // rider, independent of the rotation of the craft or a loose body.
+      const swing = leg[4] * body[8] + leg[5] * body[9] + leg[6] * body[10];
+      const inward = side * (leg[4] * body[0] + leg[5] * body[1] + leg[6] * body[2]);
+      const reach = smooth(Math.min(1, Math.max(0, (swing + 0.46) / 0.42)));
+      const cross = smooth(Math.min(1, Math.max(0, (inward + 0.24) / 0.27)));
       // The leg edge and the waist are pinned. Intermediate rings blend
       // motion into the pelvis rather than revolving the hips with a knee.
       for (let i = 0; i < ring; i++) {
@@ -251,7 +260,6 @@
           control[k + 3 + l] = neutral + delta * this.weightsOnLeg[1];
           travel += delta * delta;
           before += (skin[q + l] - skin[prev + l]) ** 2;
-          after += (control[k + 3 + l] - skin[q + l]) ** 2;
         }
         // A raised thigh can move farther than the available cloth above
         // it. Limit travel towards the belt smoothly, in all three axes.
@@ -263,6 +271,28 @@
               body[4 + l] * rest[d + 1] + body[8 + l] * rest[d + 2] + offset[l] * weight;
           }
         }
+        // When the feet trail behind the craft, spread the bend along
+        // the five free control points instead of folding at the thigh.
+        if (reach) {
+          const relax = 0.36 * reach * (1 - 0.75 * cross * (1 - this.extension[i]));
+          for (let pass = 0; pass < 4; pass++)
+            for (let d = k + 3; d < k + 18; d++)
+              control[d] += relax * (control[d - 3] + control[d + 3] - 2 * control[d]);
+        }
+        // As the knees come together, take up the slack towards the
+        // direct path to the seam. Keep both pinned rings untouched.
+        if (cross) {
+          const tension = cross * this.extension[i];
+          for (let j = 1; j <= 5; j++) {
+            const d = k + 3 * j;
+            for (let l = 0; l < 3; l++) {
+              const along = control[k + l] + (control[k + 18 + l] - control[k + l]) * (j / 6);
+              control[d + l] += tension * (along - control[d + l]);
+            }
+          }
+        }
+        for (let l = 0; l < 3; l++)
+          after += (control[k + 3 + l] - skin[q + l]) ** 2;
         const scale = Math.sqrt(after / Math.max(before, 1e-12));
         for (let l = 0; l < 3; l++)
           tangent[bb + l] = (skin[q + l] - skin[prev + l]) * scale -
