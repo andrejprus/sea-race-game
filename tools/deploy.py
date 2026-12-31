@@ -40,6 +40,14 @@ TRASH = "_deploy-trash-"
 # Belongs to the FTP server itself, not to the site.
 KEEP = {".ftpquota"}
 GAME = b"<title>Sea Stack Sprint"
+# Tells browsers never to keep a copy of the game, so a deploy is visible on the next
+# load. The APK ignores this file.
+HTACCESS = b"""<IfModule mod_headers.c>
+Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+Header set Pragma "no-cache"
+Header set Expires "0"
+</IfModule>
+"""
 
 
 class Refused(Exception):
@@ -308,7 +316,14 @@ def publish_tree(ftp, files):
         if name.startswith("."):
             print("Удаляется скрытый файл:", name)
     for name in sorted(entries(ftp, stage), key=lambda n: (n == "index.html", n)):
-        ftp.rename(stage + "/" + name, name)
+        try:
+            ftp.rename(stage + "/" + name, name)
+        except ftplib.error_perm as error:
+            if not name.startswith("."):
+                raise
+            # A hidden file the server protects must not stop the game from moving in.
+            print("Сервер не дал заменить скрытый файл:", name, "-", error)
+            ftp.delete(stage + "/" + name)
     ftp.rmd(stage)
     remove(ftp, trash, "dir")
 
@@ -326,7 +341,7 @@ def deploy(from_head):
         version = android.game_version()
         print("Сборка APK", version, "versionCode", code)
         apk = android.build(code, version, files).read_bytes()
-    payload = {**files, TARGET: apk}
+    payload = {**files, TARGET: apk, ".htaccess": HTACCESS}
     # Reserved before the server changes, so an interrupted run can never reuse it.
     save_state(versionCode=code)
     print("Загрузка файлов:", len(payload))
@@ -334,7 +349,8 @@ def deploy(from_head):
         guard(ftp)
         publish_tree(ftp, payload)
     print("Проверка по HTTPS...")
-    verify(payload)
+    # Apache never serves .htaccess itself, the other files are compared byte by byte.
+    verify({path: data for path, data in payload.items() if path != ".htaccess"})
     save_state(commit=sha, versionCode=code)
     print("Готово:", SITE, version, "versionCode", code, "APK", hashlib.sha256(apk).hexdigest())
 
