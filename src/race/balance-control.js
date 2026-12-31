@@ -284,11 +284,8 @@ SeaRace.balanceControl = (() => {
     B.point(b.inertia.target, 0, 0, 0);
     const active = air && b.stunt ? SeaRace.tricks.control(b) : null;
     const n = active?.length || 0;
-    let X = 0, Y = 0, Z = 0, T = 0, feet = 0, left = 0, right = 0;
+    let X = 0, Y = 0, Z = 0, T = 0;
     if (n) for (const key of active) {
-      if (key === "superman") feet = 1;
-      if (key === "oneHand" || key === "noHands") left = 1;
-      if (key === "noHands") right = 1;
       const p = tricks[key];
       X += p[0] * (SeaRace.tricks.figures[key].axis ? b.stunt.turn.dir : 1);
       Y += p[1];
@@ -303,11 +300,12 @@ SeaRace.balanceControl = (() => {
       z += (Z / n - z) * f;
       tuck += (T / n - tuck) * f;
     }
-    // Release the anchors only for explicit stunts. Restore them before entry.
-    const release = clamp((m.flightTime - m.anchor_return_time) / m.control_window);
-    b.freeFeet = anchor(b.freeFeet, feet * release, m, dt);
-    b.freeLeft = anchor(b.freeLeft, left * release, m, dt);
-    b.freeRight = anchor(b.freeRight, right * release, m, dt);
+    if (active) SeaRace.tricks.supports(b, dt);
+    else {
+      b.freeFeet = anchor(b.freeFeet, 0, m, dt);
+      b.freeLeft = anchor(b.freeLeft, 0, m, dt);
+      b.freeRight = anchor(b.freeRight, 0, m, dt);
+    }
     x = clamp(x, -m.rider_lean_side_limit, m.rider_lean_side_limit);
     z = clamp(z, -m.rider_lean_backward_limit, m.rider_lean_forward_limit);
     const scale = Math.min(1, m.center_of_mass_max_shift / (m.share * Math.hypot(x, y, z) || 1e-10));
@@ -335,13 +333,18 @@ SeaRace.balanceControl = (() => {
     v.y *= k;
     v.z *= k;
   }
-  function demand(k, p, a, rate, inertia, max, remaining, limit) {
-    if (!k.target[a]) return -rate / p.angular_response_time;
-    const gap = k.target[a] - k.rotation[a];
+  function demand(k, p, a, rate, inertia, max, remaining, limit, offset = 0) {
+    if (!k.target[a] && !offset) return -rate / p.angular_response_time;
+    const gap = offset + (k.target[a] ? k.target[a] - k.rotation[a] : 0);
     // The torque budget limits both spin-up and stopping distance. Short
     // flights can end in an incomplete rotation. Never snap to the target.
     const accel = max / inertia;
-    const stop = Math.sqrt(2 * accel * Math.abs(gap) * p.spin_braking_fraction);
+    // The torque servo cannot reverse an existing spin instantaneously.
+    // Lead the braking point by its response time so that a half-turn
+    // does not sweep past the landing and then visibly wind back.
+    const braking = accel * p.spin_braking_fraction;
+    const lead = braking * p.angular_response_time;
+    const stop = Math.sqrt(2 * braking * Math.abs(gap) + lead * lead) - lead;
     const goal =
       Math.sign(gap) *
       Math.min(limit, stop, Math.abs(gap) * p.spin_gain, Math.max(0, remaining) * accel);
@@ -407,10 +410,17 @@ SeaRace.balanceControl = (() => {
         wz = b.bankRate;
       const l = B.product(i, wx, wy, wz, m.tmp);
       const blend = clamp(m.trickBlend * m.trick_response);
-      const limit = b.stunt.limit;
+      const limit = Math.min(b.stunt.limit, b.stunt.turn.pace * b.stunt.throttle);
+      // Holding a completed turn used to lock the pitch at takeoff even
+      // when the bow was still pointing up a steep ramp. Ease back into
+      // the approach cone inside the same finite torque budget.
+      const pitch = deltaAngle(0, b.trim) - (axis.x ? k.rotation.x - k.target.x : 0);
+      const level = b.stunt.turn.done
+        ? (clamp(pitch, -.28, .28) - pitch) * clamp(near * 2) * Math.min(1, landing)
+        : 0;
       B.product(
         i,
-        demand(k, p, "x", wx, i.pitch, max, m.flightTime, limit),
+        demand(k, p, "x", wx, i.pitch, max, m.flightTime, limit, level),
         demand(k, p, "y", wy, i.yaw, max, m.flightTime, limit),
         demand(k, p, "z", wz, i.roll, max, m.flightTime, limit),
         t,

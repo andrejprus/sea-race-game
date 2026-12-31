@@ -348,7 +348,11 @@
       const doll = racer.fallen && racer.jointPose ? racer.body?.separated?.doll : null;
       const neck = doll?.n[5];
       this.water = neck?.water;
-      this.settle = this.water ? smooth((finite(doll.swimTime) - 0.12) / 0.35) : 0;
+      this.socketHeight = this.water ? to[1] - poses[2][13] : 0;
+      // The trailing length meets the surface with the jacket, often
+      // before the head has come back up for the first stroke.
+      this.settle = this.water ? Math.max(smooth(finite(doll.swimTime) / .24),
+        smooth(doll.n[4].wet / .58), smooth(neck.wet / .65)) : 0;
       if (this.water) {
         const w = this.water;
         this.level = w.height - racer.fallY + finite(w.dx) * (racer.fallX - neck.x) +
@@ -546,14 +550,16 @@
       const { axes: m, position: p, velocity: v, predicted: q, input: b, state } = this;
       let lastA = rootSide,
         lastB = rootPitch,
+        height = this.socketHeight,
         depth = b[18];
       const tuck = b[12],
         aft = b[11],
         rear = sqrt(Math.max(0.01, 1 - aft * aft));
       // When the torso rolls upright, its rearward axis may still point
       // skyward. Let the emerging wet length sag toward the waterline.
-      const settle = this.settle * smooth(m[4] / 0.5);
-      const slope = settle ? atan2(m[7], m[4]) - 0.28 : 0;
+      const settle = this.settle * smooth((m[4] + .57) / .5);
+      const plunge = settle * smooth((-m[7] - .35) / .55);
+      const slope = settle ? atan2(m[7], m[4]) - .28 : 0;
       for (let i = 1; i <= links; i++) {
         const k = 3 * i;
         // Resolve predicted tangents in the hull frame. Bound local bend
@@ -566,14 +572,14 @@
         const dz = m[6] * x + m[7] * y + m[8] * z;
         let a0 = atan2(dx, sqrt(dy * dy + dz * dz));
         let b0 = atan2(dy, Math.max(0.0001, -dz));
-        if (settle && i > 2 && b0 > slope) {
+        if (settle && i > 1 && b0 > slope) {
           const air = smooth((0.03 - this.depthAt(k)) / 0.14);
-          b0 -= (b0 - slope) * settle * air * smooth((i - 2) / 4) * 0.14;
+          b0 -= (b0 - slope) * settle * air * smooth((i - 2 + plunge) / 4) * (.14 + .14 * plunge);
         }
         if (!initial && i > 1) {
           const da = a0 - state[2 * i - 2],
             db = b0 - state[2 * i - 1];
-          const limit = h * (5.65 + 4 * smooth((i - 12) / 4));
+          const limit = h * (5.65 + 4 * smooth((i - 12) / 4) + 8 * plunge);
           if (da * da + db * db > limit * limit) {
             const damp = limit / sqrt(da * da + db * db);
             a0 = state[2 * i - 2] + da * damp;
@@ -581,13 +587,15 @@
           }
         }
         let a = clamp(clamp(a0, lastA - 0.253, lastA + 0.253), -1.024, 1.024);
-        let pitch = clamp(clamp(b0, lastB - 0.34, lastB + 0.34), -1.49, 0.68);
+        let pitch = clamp(clamp(b0, lastB - .34 - .15 * plunge, lastB + .34), -1.49 - .34 * plunge, .68);
         // Require motion away from the back protector, initially almost
         // along its outward normal. The tail may hang freely behind it.
-        const clearance =
-          i <= 6
-            ? 0.989 * (1 - smooth((i - 1.41) / 5.3))
-            : clamp((0.253 - depth) / (linkLength * 1.52), -1, 1);
+        // As the braid flattens against the wet jacket, share the
+        // remaining clearance among the links before the shoulder blades.
+        const cone = .989 * (1 - smooth((i - 1.41) / (5.3 - 1.7 * plunge)));
+        const gap = .253 - .054 * plunge - depth;
+        const clearance = i <= 6 ? Math.max(cone, plunge * clamp(gap / (linkLength * (8 - i)), 0, 1))
+          : clamp(gap / (linkLength * 1.52), -1, 1);
         const cosine = sin(a) * aft + rear * cos(a) * cos(pitch - tuck);
         if (cosine < clearance) {
           // Project onto the admissible cone around the vest normal.
@@ -600,6 +608,11 @@
           a = atan2(x, sqrt(y * y + z * z));
           pitch = atan2(y, z);
         }
+        // The chin can tuck down on entry. Slide over the top of the
+        // back pad before letting the soaked braid turn down its face.
+        if (this.water && i <= 6 && depth < .195) {
+          pitch = Math.max(pitch, -atan2(Math.max(0, height - .472), .207 - depth));
+        }
         const ca = cos(a),
           sa = sin(a);
         depth += linkLength * (sa * aft + rear * ca * cos(pitch - tuck));
@@ -608,6 +621,7 @@
         const u = sa * linkLength,
           w = ca * sin(pitch) * linkLength,
           r = -ca * cos(pitch) * linkLength;
+        height += w;
         let speed2 = 0,
           incident2 = 0;
         for (let j = 0; j < 3; j++) {

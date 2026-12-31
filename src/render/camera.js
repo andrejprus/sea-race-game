@@ -11,6 +11,87 @@ SeaRace.Camera = (() => {
     return frame.water?.height?.(x, z, frame.t) ?? height(x, z, frame.t, frame.water ?? frame.weather.wave);
   }
 
+  // How much of the sight line from the rider to the lens is blocked?
+  // Use the same three hull discs and nearby solids as the contact solver.
+  function obstruction(x, z, ux, uz, range, body) {
+    const dx = body.x - x, dz = body.z - z;
+    const radius = body.radius ?? body.hull.beam * .5;
+    const half = body.radius ? 0 : (body.hull.length - body.hull.beam) * .5;
+    const ax = half ? Math.sin(body.yaw) * half : 0;
+    const az = half ? Math.cos(body.yaw) * half : 0;
+    let score = 0;
+    for (let i = half ? -1 : 0; i <= (half ? 1 : 0); i++) {
+      const a = dx + i * ax, c = dz + i * az;
+      const along = a * ux + c * uz;
+      if (along <= 0 || along > range + radius) continue;
+      const miss = Math.abs(a * uz - c * ux);
+      score = Math.max(score, radius + .22 - miss);
+    }
+    return score;
+  }
+
+  function followRider(frame, b, chase, eye, aim, lens, dt) {
+    const d = b.body?.separated?.doll;
+    const age = d?.age ?? 1;
+    const quiet = frame.reduceMotion;
+    const narrow = clamp(1 - frame.aspect);
+    // The portrait chase starts farther back and needs a longer move.
+    const u = clamp((age - .02) / ((quiet ? 1.16 : 1) + .29 * narrow));
+    const blend = u * u * (3 - 2 * u);
+    const range = (quiet ? 3.55 : 2.55) + .58 * narrow;
+    // Work in the interpolated jacket frame. Do not follow the spinning
+    // hull's pitch, or aim through the surface when the head goes under.
+    const pose = b.jointPose;
+    const basis = SeaRace.math.transform(0, 0, 0, b.fallYaw, b.fallAngle, b.fallTrim);
+    const offset = k => pose[18] * basis[k] + pose[19] * basis[k+4] + pose[20] * basis[k+8];
+    const x = b.fallX + .53 * offset(0), z = b.fallZ + .53 * offset(2);
+    const water = waterLevel(frame, x, z);
+    const y = Math.max(water + .075, b.fallY + .57 * offset(1));
+    const yaw = chase.yaw;
+    const rail = frame.track.path(b.progress);
+    const limit = (frame.track.waterWidth ?? frame.track.width) + .6;
+    if (!chase.rescue || age < chase.rescue.age) {
+      const dx = x - b.x + .14 * ((b.fallVX ?? 0) - b.vx);
+      const dz = z - b.z + .14 * ((b.fallVZ ?? 0) - b.vz);
+      const side = Math.sign(dx * Math.cos(yaw) - dz * Math.sin(yaw)) || 1;
+      chase.rescue = { side, angle: 0 };
+    }
+    const rig = chase.rescue;
+    const wanted = rig.side * (quiet ? .12 : .66);
+    let best = Infinity, chosen = wanted;
+    for (let i = -5; i <= 5; i++) {
+      const angle = i === 0 ? wanted : i * .32;
+      const ux = Math.sin(angle - yaw), uz = -Math.cos(angle - yaw);
+      const side = (x + ux * range - rail.x) * rail.rx + (z + uz * range - rail.z) * rail.rz;
+      let blocked = Math.max(0, Math.abs(side) - limit, obstruction(x, z, ux, uz, range, b));
+      for (const q of d?.nearby ?? []) {
+        const body = q.sweptBody ?? q;
+        if (body.body === b.body || !body.radius && !body.hull) continue;
+        blocked = Math.max(blocked, obstruction(x, z, ux, uz, range, body));
+      }
+      const score = 8 * blocked + Math.abs(angle - wanted) + .78 * Math.abs(angle - rig.angle);
+      if (score < best) {
+        best = score;
+        chosen = angle;
+      }
+    }
+    const step = (quiet ? 1.8 : 2.45) * dt;
+    if (rig.age == null) rig.angle = chosen;
+    else rig.angle += clamp((chosen - rig.angle) * smooth(9, dt), -step, step);
+    rig.age = age;
+    const direction = rig.angle - yaw;
+    eye[0] = mix(eye[0], x + Math.sin(direction) * range, blend);
+    eye[2] = mix(eye[2], z - Math.cos(direction) * range, blend);
+    const level = waterLevel(frame, eye[0], eye[2]);
+    const crest = Math.max(level, waterLevel(frame, mix(x, eye[0], .5), mix(z, eye[2], .5)));
+    eye[1] = Math.max(crest + minClearance, mix(eye[1], Math.max(water + 1.7, y + 1.24), blend));
+    aim[0] = mix(aim[0], x, blend);
+    aim[1] = mix(aim[1], y, blend);
+    aim[2] = mix(aim[2], z, blend);
+    return { eye, aim, roll: chase.roll * (1 - blend), fov: lens,
+      waterGap: eye[1] - level, underwater: false, surfaced: false };
+  }
+
   // Establish the venue while the race clock is stopped. Keep the crest
   // beside the countdown digits and finish the move before the last second.
   // The chase springs continue to settle independently behind the shot.
@@ -89,7 +170,7 @@ SeaRace.Camera = (() => {
       // Keep the ejected rider in view even as an empty craft recoils and
       // spins away. Blend the focus by separation so the cut is seekable.
       const falling = b.fallen && b.jointPose;
-      const focus = falling ? clamp(Math.hypot(b.x-b.fallX,b.z-b.fallZ)/4) : 0;
+      const focus = falling ? mode === "reel" ? 1 : clamp(Math.hypot(b.x-b.fallX,b.z-b.fallZ)/4) : 0;
       const x = falling ? mix(b.x,b.fallX,focus) : b.x;
       const z = falling ? mix(b.z,b.fallZ,focus) : b.z;
       if (mode === "reel") {
@@ -285,6 +366,7 @@ SeaRace.Camera = (() => {
         this.chasePitch = Math.max(minPitch, clamp(this.chasePitch, low, high));
       }
       aim[1] = eye[1] - span * Math.tan(this.chasePitch);
+      if (falling) return followRider(frame, b, chase, eye, aim, lens, dt);
       if (mode === "race" && view === 0 && !reduceMotion && frame.countdown > 1 &&
           !frame.replayWake && SeaRace.coasts?.styles[frame.track.id]) {
         showStart(frame, eye, aim, lens);

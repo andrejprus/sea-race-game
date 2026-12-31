@@ -960,6 +960,37 @@ SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "h
     "అసంపూర్ణ విన్యాసం", "Trick no finish",
   ],
   [
+    "Удерживай", "Keep holding", "按住", "長押し", "Mantén pulsado", "Continue segurando", "Maintiens", "Halten",
+    "Tahan", "Giữ tiếp", "Endelea kushikilia", "Ci gaba da riƙewa", "استمر بالضغط", "كمّل ضغط", "دبائے رکھیں",
+    "दबाए रखें", "दाबून ठेवा", "চেপে রাখুন", "నొక్కి ఉంచండి", "Hold am",
+  ],
+  [
+    "Можно отпустить", "You can release", "可以松开", "離してOK", "Ya puedes soltar", "Pode soltar", "Tu peux relâcher",
+    "Jetzt loslassen", "Boleh lepas", "Có thể thả", "Unaweza kuachia", "Za ka iya sakewa", "يمكنك الإفلات", "ممكن تسيب",
+    "اب چھوڑ سکتے ہیں", "अब छोड़ सकते हैं", "आता सोडा", "এবার ছাড়ুন", "ఇక వదలవచ్చు", "You fit leave am",
+  ],
+  [
+    "К посадке", "Prepare to land", "准备落水", "着水準備", "Prepara el aterrizaje", "Prepare o pouso", "Prépare la réception",
+    "Landung vorbereiten", "Siap mendarat", "Chuẩn bị tiếp nước", "Jiandae kutua", "Shirya sauka", "استعد للهبوط", "استعد للنزول",
+    "اترنے کی تیاری", "उतरने की तैयारी", "उतरण्याची तयारी", "নামার প্রস্তুতি", "దిగడానికి సిద్ధం", "Ready to land",
+  ],
+  [
+    "Всплывает", "Surfacing", "浮出水面", "浮上中", "Saliendo a flote", "Emergindo", "Remontée", "Auftauchen",
+    "Muncul ke permukaan", "Đang nổi lên", "Anaibuka", "Tana fitowa", "تصعد إلى السطح", "بتطلع للسطح", "اوپر آ رہی ہے",
+    "ऊपर आ रही है", "वर येत आहे", "ভেসে উঠছে", "పైకి వస్తోంది", "E dey come up",
+  ],
+  [
+    "Плывёт к борту", "Swimming to the craft", "游向摩托艇", "艇に向かって泳いでいます", "Nadando hacia la moto",
+    "Nadando até a moto", "Nage vers le jet-ski", "Schwimmt zum Jetski", "Berenang ke jetski", "Bơi về phía mô tô nước",
+    "Anaogelea kuelekea chombo", "Tana iyo zuwa jirgin", "تسبح نحو الدراجة", "بتعوم ناحية الجيت سكي", "کشتی کی طرف تیر رہی ہے",
+    "जेट स्की तक तैर रही है", "जेट स्कीकडे पोहत आहे", "জেট স্কির দিকে সাঁতরাচ্ছে", "జెట్ స్కీ వైపు ఈదుతోంది", "E dey swim go meet di jet ski",
+  ],
+  [
+    "У борта", "Alongside", "到达艇旁", "艇のそば", "Junto a la moto", "Ao lado da moto", "Près du jet-ski", "Am Jetski",
+    "Di samping jetski", "Bên mạn", "Kando ya chombo", "Gefen jirgin", "بجوار الدراجة", "جنب الجيت سكي", "کشتی کے پاس",
+    "जेट स्की के पास", "जेट स्कीजवळ", "জেট স্কির পাশে", "జెట్ స్కీ పక్కన", "E don reach di jet ski",
+  ],
+  [
     "Мало времени", "Not enough time", "时间不足", "時間不足", "Falta tiempo", "Pouco tempo", "Temps insuffisant",
     "Zu wenig Zeit", "Waktu kurang", "Thiếu thời gian", "Muda hautoshi", "Lokaci bai isa ba", "الوقت لا يكفي", "الوقت مش كفاية",
     "وقت کم ہے", "समय कम है", "वेळ कमी आहे", "সময় কম", "సమయం తక్కువ", "Time no reach",

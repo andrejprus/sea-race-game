@@ -25,6 +25,9 @@ SeaRace.riderLoad = (() => {
     p.turbo = b.turbo;
     p.jump = b.jump;
     p.jumpVelocity = b.jumpVelocity;
+    p.pitchRate = b.pitchRate;
+    p.bankRate = b.bankRate;
+    p.yawRate = b.yawRate;
     p.bucket = b.bucket;
     p.massSide = b.massSide;
     p.massRise = b.massRise;
@@ -49,6 +52,15 @@ SeaRace.riderLoad = (() => {
     };
     if (!(p?.dt > 0)) return result;
     const previous = { ...p, id: b.id, seat: b.body.seat };
+    // Speed and boost also pose the shoulders. An impact can cut both
+    // instantly, but that change of input is not a muscular velocity.
+    // Keep the actual joint springs and the release of each support.
+    const prior = (key, rate) => b[key] + clamp(p[key] - b[key], -rate * p.dt, rate * p.dt);
+    previous.speed = prior("speed", 15);
+    previous.turbo = prior("turbo", 3);
+    previous.slip = prior("slip", 14);
+    previous.drift = prior("drift", 4);
+    result.spin = p;
     // The upper body is integrated after contact. Reconstruct the start
     // of its motion from the live springs, independently of display FPS.
     if (b.rise != null) {
@@ -85,7 +97,12 @@ SeaRace.riderLoad = (() => {
       // +Z is the front of the jacket. Guard the face only when it is
       // turning into the wave. The knees can flex even on a sideways fall.
       const facing = (dx * d.R[6] - d.R[7] + dz * d.R[8]) / Math.sqrt(1 + dx * dx + dz * dz);
-      const strength = ready * soon * (arm ? smooth((facing - 0.05) / 0.65) : smooth(facing + 0.55));
+      // On a side entry the lower arm comes in first. Keep the high arm
+      // free to balance and let a back-first fall settle onto the jacket.
+      const side = root % 2 ? -1 : 1;
+      const low = side * (dx * d.R[0] - d.R[1] + dz * d.R[2]) / Math.sqrt(1 + dx * dx + dz * dz);
+      const guard = Math.max(smooth((facing - .05) / .65), .78 * smooth((low - .18) / .68));
+      const strength = ready * soon * (arm ? guard : smooth(facing + .55 + .22 * low));
       if (!strength) continue;
       const anchor = arm ? neck : a;
       const x = c.x - anchor.x, y = c.y - anchor.y, z = c.z - anchor.z;
@@ -106,13 +123,109 @@ SeaRace.riderLoad = (() => {
     }
   }
 
-  // A short recovery stroke after the vest enters the water. Drives act
-  // in jacket space. They exchange momentum with the torso, leaving lift
-  // and translation to the existing buoyancy, drag and contact solver.
-  function swim(d, dt) {
+  // Aim for the nearest point of the hull's centre line. Stop short of
+  // its skin by a head and an outstretched arm, including at the stern.
+  function approach(d, r) {
+    const fx = Math.sin(r.yaw), fz = Math.cos(r.yaw);
+    const x = r.x - r.fallX, z = r.z - r.fallZ;
+    const half = .5 * (r.hull.length - r.hull.beam);
+    const along = clamp(x * fx + z * fz, -half, half);
+    const dx = x - along * fx, dz = z - along * fz;
+    const distance = Math.hypot(dx, dz);
+    const gap = distance - r.hull.beam * .5;
+    if (gap > 0) d.bearing = Math.atan2(dx, dz);
+    if (d.phase === "rise") {
+      const head = d.n[6];
+      // Under an overturned hull, sweep out past the nearest rail first.
+      // Trying to rise vertically here pins the helmet against the deck.
+      if (head.y < head.water.height && gap < .28) {
+        if (distance > .025) d.bearing = Math.atan2(-dx, -dz);
+        return smooth((.28 - gap) / .32);
+      }
+      if (head.y < head.water.height || d.R[4] < .05) return 0;
+      if (d.submerged) ripple(d, head, "surface", .28);
+    }
+    // Hysteresis keeps a rocking craft from restarting the kick.
+    d.phase = gap < (d.phase === "tread" ? 1.18 : .95) ? "tread" : "swim";
+    return d.phase === "swim" ? smooth((gap - .9) / .86) : 0;
+  }
+
+  function ripple(d, p, kind, gain) {
+    const w = p.water;
+    d.rippleReady = true;
+    Object.assign(d.ripple, {
+      kind, gain, x: p.x, y: w.height, z: p.z,
+      vx: p.vx - (w.vx ?? 0), vy: p.vy - (w.rate ?? 0), vz: p.vz - (w.vz ?? 0),
+      currentX: w.vx ?? 0, currentZ: w.vz ?? 0,
+    });
+  }
+
+  // The arms scull to turn the shoulders, the vest rights the trunk.
+  // Distribute the couple about the centre of the immersed mass so
+  // righting alone can't pull the rider towards the craft.
+  function paddle(d, dt, drive, push, lift, wx, wy, wz) {
+    const R = d.R, q = d.tmp;
+    const yaw = Math.atan2(-R[2], R[0]), fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const tilt = Math.atan2(-R[7], R[4]), roll = Math.asin(clamp(R[1], -1, 1));
+    const turn = SeaRace.math.deltaAngle(yaw, d.bearing);
+    const w = d.n[4].water;
+    const slope = fx * (w.dx ?? 0) + fz * (w.dz ?? 0);
+    const pitch = .37 + .56 * drive - clamp(slope, -.25, .25);
+    SeaRace.balance.rotate(R, wx, wy, wz, q);
+    // A back-first entry needs a stronger righting stroke. The vest
+    // has already lifted the shoulders, but the hips still trail in
+    // front. Sweep the feet underneath before starting a long pull.
+    const righting = smooth(R[7] / .62) * smooth((R[4] + .88) / .64);
+    const ax = clamp(44 * (pitch - tilt) - 11 * (q.x * fz - q.z * fx), -21, 21 + 31 * righting);
+    let ay = clamp(12 * (clamp(5 * turn, -3.2, 3.2) - q.y), -28, 28);
+    const az = clamp(-61 * roll - 14 * (q.x * fx + q.z * fz), -24, 24);
+    let x = ax * fz + az * fx, z = az * fz - ax * fx;
+    if (d.capsized && d.phase === "rise" && drive) {
+      // When upside down yaw is ambiguous. Roll the shoulders towards the
+      // open side before trying to lift the head into the hull. The couple
+      // is the cross product of jacket up and the outward, rising stroke.
+      const ux = .94 * Math.sin(d.bearing), uz = .94 * Math.cos(d.bearing);
+      const turnX = 56 * (R[4] * uz - R[5] * .34) - 11 * q.x;
+      const turnY = 56 * (R[5] * ux - R[3] * uz) - 11 * q.y;
+      const turnZ = 56 * (R[3] * .34 - R[4] * ux) - 11 * q.z;
+      x += drive * (clamp(turnX, -32, 32) - x);
+      ay += drive * (clamp(turnY, -32, 32) - ay);
+      z += drive * (clamp(turnZ, -32, 32) - z);
+    }
+    let m = 0, cx = 0, cy = 0, cz = 0;
+    for (const p of d.n) {
+      if (p.hit || p.blocked) continue;
+      const weight = p.wet * p.share;
+      m += weight;
+      cx += weight * p.x;
+      cy += weight * p.y;
+      cz += weight * p.z;
+    }
+    if (m < .12) return;
+    cx /= m;
+    cy /= m;
+    cz /= m;
+    const thrust = Math.min(7.5, push) * drive;
+    const tx = thrust * Math.sin(d.bearing), tz = thrust * Math.cos(d.bearing);
+    const ty = Math.min(4, lift);
+    for (const p of d.n) {
+      if (!p.wet || p.hit || p.blocked) continue;
+      const a = p.x - cx, b = p.y - cy, c = p.z - cz;
+      const h = dt * p.wet;
+      p.vx += h * (tx + ay * c - z * b);
+      p.vy += h * (ty + z * a - x * c);
+      p.vz += h * (tz + x * b - ay * a);
+    }
+  }
+
+  // Drives in jacket space exchange momentum with the torso. Only an
+  // immersed stroke can push against the water and produce propulsion.
+  function swim(d, dt, r, remaining = SeaRace.mass.arcade.remountTime - d.swimTime) {
     d.swimTime += dt;
     const t = d.swimTime;
-    const effort = smooth((t - 0.1) / 0.25) * smooth((2.8 - t) / 0.65);
+    // Ease out of the last pull for pickup. If the recovery lane is
+    // occupied, float on the vest while the game looks for a clear slot.
+    const effort = smooth((t - .05) / .23) * smooth(remaining / .22);
     if (!effort || !d.n[4].wet) return;
     const B = SeaRace.balance, R = d.R, q = d.tmp;
     const torso = d.torso;
@@ -121,18 +234,25 @@ SeaRace.riderLoad = (() => {
       chest.vz - (water.vz ?? 0));
     const strength = effort * smooth((5 - speed) / 3) * smooth(chest.wet / 0.35);
     if (!strength) return;
+    const drive = r ? approach(d, r) : 0;
+    const towardX = Math.sin(d.bearing), towardZ = Math.cos(d.bearing);
+    // Scull while turning, then lengthen the stroke in the new direction.
+    const reachScale = drive * smooth(towardZ * R[0] - towardX * R[2]);
+    const last = d.strokePhase;
+    const cycle = d.phase === "rise" && !drive && !last ? 0 : (last + dt * strength / 1.12) % 1;
+    d.strokePhase = cycle;
+    const extend = smooth(cycle / .21);
+    const catchWater = smooth((cycle - .21) / .24);
+    const pull = smooth((cycle - .45) / .26);
+    const gather = smooth((cycle - .71) / .29);
+    const fold = smooth((cycle - .35) / .31) - smooth((cycle - .66) / .22);
+    const kick = smooth((cycle - .58) / .17) - smooth((cycle - .75) / .25);
+    let push = 0, lift = 0;
 
     // Measure the jacket's spin so damping only slows motion at the joint.
-    let mx = 0, my = 0, mz = 0;
-    for (const p of d.core) {
-      B.unrotate(R, p.vx, p.vy, p.vz, q);
-      mx += p.share * (p.ry * q.z - p.rz * q.y);
-      my += p.share * (p.rz * q.x - p.rx * q.z);
-      mz += p.share * (p.rx * q.y - p.ry * q.x);
-    }
-    const { x: wx, y: wy, z: wz } = B.product(torso.body.invI, mx, my, mz, q);
+    const { x: wx, y: wy, z: wz } = SeaRace.ragdoll.jacketSpin(d);
     let fx = 0, fy = 0, fz = 0;
-    mx = my = mz = 0;
+    let mx = 0, my = 0, mz = 0;
     function reach(root, tip, x, y, z, rate, limit, gain) {
       const a = d.n[root], p = d.n[tip];
       if (!gain || a.hit || p.hit) return;
@@ -156,22 +276,42 @@ SeaRace.riderLoad = (() => {
     }
 
     // Lift the chin as the front of the jacket pitches into the surface.
-    const tilt = clamp(0.13 - 0.85 * R[7], -0.12, 0.75);
+    const tilt = clamp(.09 - .89 * R[7], -.12, .75);
     const length = SeaRace.ragdoll.headLength;
     reach(5, 6, 0, length * Math.cos(tilt), -length * Math.sin(tilt), 17, 18, 1);
     for (const span of d.segments) span.b.blocked = !!span.hit;
     for (const { root, joint, tip, arm, side } of SeaRace.ragdoll.chains) {
-      const elbow = d.n[joint], end = d.n[tip];
-      if (elbow.hit || elbow.blocked || end.blocked) continue;
+      const a = d.n[root], elbow = d.n[joint], end = d.n[tip];
+      if (a.hit || elbow.hit || elbow.blocked || end.blocked || end.hit) continue;
       const wet = smooth((elbow.wet + end.wet) / 0.7);
+      const phase = cycle * 2 * Math.PI + side * .43;
       if (arm) {
-        const phase = 7 * t + side * 0.52;
-        const sweep = Math.sin(phase), press = Math.cos(phase);
-        reach(root, tip, side * (0.32 - 0.19 * sweep), -0.2 + 0.12 * press,
-          0.34 + 0.1 * sweep, 13, 30, wet);
+        // Head-up breaststroke. Reach together, sweep wide, draw under
+        // the shoulders and fold back in. Keep the catch near the surface.
+        const out = -.09 - .03 * extend + .46 * catchWater - .13 * pull - .30 * gather;
+        const front = .23 + .36 * extend - .16 * catchWater - .39 * pull + .19 * gather;
+        const depth = .12 - .10 * extend + .05 * catchWater + .11 * pull - .06 * gather;
+        const v = (1 - reachScale) * (.28 + .11 * Math.cos(phase)) + reachScale * front;
+        const h = clamp(a.water.height - a.y - depth, -.34, .1);
+        const lateral = reachScale * out + (1 - reachScale) * (.18 - .22 * Math.sin(phase));
+        reach(root, tip, side * lateral, R[4] * h - R[7] * v, R[4] * v + R[7] * h, 22, 56, wet);
+        const at = side > 0 ? .35 : .47;
+        if (last < at && cycle >= at && end.wet && end.y > end.water.height - .26 &&
+          d.n[6].wet < .5) ripple(d, end, "stroke", .14 + .09 * drive);
       } else {
-        const kick = side * Math.sin(10 * t);
-        reach(root, tip, side * 0.09, -0.74 + 0.07 * kick, 0.22 * kick, 10, 21, wet);
+        // Recover the heels during the pull, then snap out and together
+        // just before the hands stretch into the next glide.
+        const flutter = side * Math.sin(phase * 2) * (1 - reachScale);
+        reach(root, tip, side * (.065 + .22 * kick), -.8 + .29 * fold + .07 * flutter,
+          -.08 - .29 * fold + .18 * flutter, 17, 47, wet);
+      }
+      // Only a sweep pushing water away from the destination contributes.
+      const backward = (a.vx - end.vx) * towardX + (a.vz - end.vz) * towardZ;
+      push += end.wet * (arm ? 5.8 : 4.6) * clamp(backward / 1.15);
+      // Once the first underwater pull clears the rail, press down
+      // against the water to bring the face up alongside the craft.
+      if (d.phase === "rise" && cycle) {
+        lift += end.wet * (1 - drive) * 3 * clamp((a.vy - end.vy) / .95);
       }
     }
     // Apply the combined opposite impulse and moment as one rigid motion.
@@ -184,6 +324,7 @@ SeaRace.riderLoad = (() => {
       p.vy += q.y;
       p.vz += q.z;
     }
+    if (r) paddle(d, dt * strength, drive, push, lift, wx, wy, wz);
   }
 
   function collision(b, jx, jy, jz) {

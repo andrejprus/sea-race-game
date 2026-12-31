@@ -93,9 +93,9 @@ SeaRace.WakeSystem = (() => {
       this.density = 1;
       this.particles = new Float32Array(capacity * PARTICLE_FLOATS);
       this.eddies = Array.from({ length: MAX_EDDIES }, () => ({}));
-      this.bubbles = Array.from({ length: MAX_HULLS }, () => ({}));
+      this.bubbles = Array.from({ length: 2 * MAX_HULLS }, () => ({}));
       const slots = MAX_HULLS * (MAX_SAMPLES + 1) * 2
-        + 4 * (SeaRace.ImpactWaves.capacity + MAX_EDDIES + MAX_HULLS);
+        + 4 * (2 * SeaRace.ImpactWaves.capacity + MAX_EDDIES + this.bubbles.length);
       this.ribbon = new Float32Array(slots * RIBBON_FLOATS);
       this.impacts = new SeaRace.ImpactWaves();
       this.trails = Array.from({ length: MAX_HULLS }, () => ({
@@ -112,8 +112,9 @@ SeaRace.WakeSystem = (() => {
       this.air?.clear();
       this.eddyCount = this.bubbleCount = 0;
       this.foamLife = TRACK_LIFE;
-      const { hits, pool } = this.impacts;
+      const { hits, ripples, pool } = this.impacts;
       while (hits.length) pool.push(hits.pop());
+      while (ripples.length) pool.push(ripples.pop());
       // A token changes even when a seek happens to emit the same number
       // of drops. It does not keep a finished replay's buffers alive.
       this.stream = {};
@@ -200,7 +201,7 @@ SeaRace.WakeSystem = (() => {
       const nose = m.noseWet || 0, stern = m.sternWet || 0;
       const port = m.portWet || 0, starboard = m.starboardWet || 0;
       const depth = Math.max(hit, clamp((Math.max(nose, stern, port, starboard) - .36) / .64));
-      if (!depth || this.bubbleCount >= MAX_HULLS) return;
+      if (!depth || this.bubbleCount >= this.bubbles.length) return;
       const a = this.bubbles[this.bubbleCount++];
       const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw);
       const along = (nose - stern) * (b.body?.arm ?? b.patch?.arm ?? 1);
@@ -217,6 +218,21 @@ SeaRace.WakeSystem = (() => {
       this.air.emit(b, trail, t, dt, depth, hit, density);
     }
 
+    // The thin layer of aerated water stays with the immersed torso.
+    // Read only recorded coordinates so it also follows a backwards seek.
+    swimmer(b, t, weather) {
+      if (this.bubbleCount >= this.bubbles.length) return;
+      const level = SeaRace.weather.height(b.fallX, b.fallZ, t, b.water ?? weather.wave);
+      const wet = clamp((level - b.fallY + .15) / .32);
+      if (!wet) return;
+      const a = this.bubbles[this.bubbleCount++];
+      a.x = b.fallX;
+      a.z = b.fallZ;
+      a.radius = .65 + .45 * wet;
+      a.strength = .62 * wet;
+      a.speed = 5.6 + .27 * b.id;
+    }
+
     update(racers, t, dt, weather) {
       const config = racers[0]?.water?.config;
       this.currents(racers[0]?.water, racers[this.focus]);
@@ -225,7 +241,8 @@ SeaRace.WakeSystem = (() => {
       this.air?.trim(t);
       for (const b of racers) {
         const trail = this.trails[b.id];
-        if (b.riderSplash) this.riderBurst(b.riderSplash,b.id,t);
+        if (b.fallen && b.jointPose) this.swimmer(b, t, weather);
+        if (b.riderSplash) this.riderBurst(b.riderSplash, b.id, t);
         const list = trail.samples;
         // Old samples become free slots. The current head can be newer
         // than the last retained trail sample and has its own slot.
@@ -418,16 +435,36 @@ SeaRace.WakeSystem = (() => {
 
     // The rider can hit water several metres from the craft. The event is
     // recorded at the entering joint, independently of the hull's wake.
-    riderBurst(hit,id,t) {
-      const rnd = random((Math.round(t*120)*15191+id*8153+37)>>>0);
-      const n = Math.round((id===this.focus?230:62)*this.density*hit.gain);
-      for (let i=0;i<n;i++) {
-        const angle = TAU*rnd(), x=Math.sin(angle), z=Math.cos(angle);
-        const radial = (.4+2.6*rnd())*hit.gain;
-        const up = .55+4.2*rnd()*hit.gain;
-        this.spawn(hit.x+.09*x,hit.y+.035,hit.z+.09*z,t,
-          .16*hit.vx+radial*x,up,.16*hit.vz+radial*z,.17+.095*up,
-          .009+.025*rnd(),0,.81);
+    riderBurst(hit, id, t) {
+      const rnd = random((Math.round(t * 120) * 15191 + id * 8153 + 37) >>> 0);
+      const stroke = hit.kind === "stroke", surface = hit.kind === "surface";
+      const gain = hit.gain;
+      const count = stroke ? 155 : surface ? 240 : 750;
+      const plume = stroke || surface ? gain : Math.sqrt(gain);
+      const n = Math.round(count * this.density * plume * (id === this.focus ? 1 : .26));
+      const speed = Math.hypot(hit.vx, hit.vz);
+      const fx = speed ? hit.vx / speed : 0, fz = speed ? hit.vz / speed : 1;
+      const travel = clamp(speed / 11);
+      const lift = clamp((hit.normal ?? 0) / 7);
+      this.impacts.ripple(hit, t);
+      for (let i = 0; i < n; i++) {
+        // A low fan follows a glancing strike. A steeper entry raises a
+        // broken crown of drops with fine spray just above its rim.
+        const mist = !stroke && !surface && rnd() < .38 * plume;
+        const angle = TAU * rnd(), x = Math.sin(angle), z = Math.cos(angle);
+        const fan = 1 + travel * Math.abs(x) * .76;
+        const radial = (.42 + 2.45 * rnd()) * plume;
+        const across = radial * x * fan;
+        const along = radial * z + speed * (.1 + .21 * rnd());
+        const up = stroke ? .37 + 1.18 * rnd() : surface ? .56 + 1.66 * rnd()
+          : .58 + (2.1 + 3.42 * lift) * plume * (.22 + .78 * rnd());
+        const width = stroke ? .055 : .09 + .14 * gain;
+        const radius = (.009 + .026 * rnd()) * (mist ? 3.35 : stroke ? .62 : 1);
+        this.spawn(hit.x + width * (x * fz + z * fx), hit.y + .034,
+          hit.z + width * (z * fz - x * fx), t + rnd() * (stroke ? .018 : .056),
+          (hit.currentX ?? 0) + fz * across + fx * along, up,
+          (hit.currentZ ?? 0) + fz * along - fx * across,
+          .12 + .114 * up, radius, mist ? 1 : 0, mist ? .28 : .84, rnd());
       }
     }
 

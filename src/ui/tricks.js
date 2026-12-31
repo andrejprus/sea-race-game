@@ -83,9 +83,18 @@ SeaRace.TrickView = (() => {
         write(this.detail, "Мало времени");
       } else if (moves.length) {
         write(this.name, line(moves.map(move => move.key)));
-        const speed = Math.hypot(b.pitchRate, b.yawRate, b.bankRate);
-        const info = action === turn && turn ? Math.round(speed * 180 / Math.PI) + "°/с" : "";
-        write(this.detail, action ? Math.min(99, Math.round(100*progress)) + "%  " + info : "✓  Посадка");
+        if (action) {
+          const speed = Math.hypot(b.pitchRate, b.yawRate, b.bankRate);
+          const hint = action === turn && flight.active.includes(turn.key)
+            ? Math.round(speed * 180 / Math.PI) + "°/с" : "Удерживай";
+          write(this.detail, Math.min(99, Math.round(100*progress)) + "%  ·  " + hint);
+        } else {
+          // A pose is credited at full reach, well before both hands or
+          // boots are back. Only result() can announce an actual landing.
+          const extended = pose && Math.max(b.freeFeet, b.freeLeft, b.freeRight) > .001;
+          const cue = !extended ? "К посадке" : pose.returning ? "Возврат" : "Можно отпустить";
+          write(this.detail, "✓  " + cue);
+        }
       } else {
         write(this.name, any ? "Трюки" : "Посадка");
         write(this.detail, "");

@@ -196,20 +196,26 @@
     ];
     const dynamic = Number.isFinite(racer.massSide);
     const stretch = racer.freeFeet || 0;
+    const freeHand = s => (s === 1 ? racer.freeLeft : racer.freeRight) || 0;
+    const salute = freeHand(1) - freeHand(-1);
+    const spread = Math.min(freeHand(1), freeHand(-1));
     if (dynamic) {
       const origin = race.mass.defaults.rider_mass_position;
       const seat = racer.body?.seat ?? racer.seat ?? origin;
       hip[0] = seat.x - origin.x + 0.58 * racer.massSide;
-      hip[1] = seat.y - origin.y + 0.816 + racer.massRise + 0.006 * breath + 0.08 * stretch;
-      hip[2] = seat.z - origin.z - 0.266 + 0.61 * racer.massForward - 0.08 * stretch;
+      hip[1] = seat.y - origin.y + 0.816 + racer.massRise + 0.006 * breath;
+      hip[2] = seat.z - origin.z - 0.266 + 0.61 * racer.massForward;
     }
+    // Unweight the footwells before moving aft. At extension the shoulders
+    // stay over the bars while the legs trail the hips, clear of the seat.
+    hip[1] += .16 * stretch + .08 * stretch * (1 - stretch);
+    hip[2] -= .31 * stretch * stretch;
     const palm = racer.handPush || 0, boot = racer.footPush || 0, recoil = racer.recoil || 0;
     const intent = palm + boot;
     hip[0] += .096*palm + .12*boot + .09*recoil;
     hip[1] += .027*Math.abs(palm) + .09*Math.abs(boot);
     hip[2] -= .05*Math.abs(recoil);
     const tuck =
-      0.79 * stretch +
       0.213 +
       0.226 * run +
       0.141 * turbo +
@@ -219,18 +225,22 @@
       0.011 * bounce;
     const body = rotate(
       hip,
-      (live ? -0.164 : -0.254) * steer - 0.047 * turn + (racer.reach ?? 0) + 0.062 * glance + .17*palm + .10*boot - .21*recoil,
-      (live ? 0.147 : 0.201) * turn + 0.017 * idle + (racer.shoulder ?? (dynamic ? -0.93*racer.massSide : 0)) - .34*palm + .095*boot - .33*recoil,
-      tuck - .145*Math.abs(intent) - .18*Math.abs(recoil),
+      (live ? -0.164 : -0.254) * steer - 0.047 * turn + (racer.reach ?? 0) + 0.062 * glance + .23 * salute + .17*palm + .10*boot - .21*recoil,
+      (live ? 0.147 : 0.201) * turn + 0.017 * idle + (racer.shoulder ?? (dynamic ? -0.93*racer.massSide : 0)) + .11 * salute - .34*palm + .095*boot - .33*recoil,
+      tuck + (1.36 + .018 * breath - tuck) * stretch - .17 * spread - .145*Math.abs(intent) - .18*Math.abs(recoil),
     );
 
-    const freeHand = s => (s === 1 ? racer.freeLeft : racer.freeRight) || 0;
     const hand = s => {
       const p = point(bars, rig.grip(s)), f = freeHand(s);
       if (palm*s > 0) return pushTarget(racer,point(body,rig.shoulder(s)),p,s,palm*s,false);
       if (!f) return p;
       const shoulder = point(body, rig.shoulder(s));
-      return add(mul(p, 1-f), mul(add(shoulder, [s*0.49, 0.31, 0.08]), f));
+      const arc = 4 * f * (1 - f);
+      const solo = s * salute;
+      // Sweep around the handlebar guard. A free hand rises higher when
+      // the opposite shoulder still carries the load through its grip.
+      const reach = [s * (.545 - .13 * solo), .264 + .167 * solo + .013 * breath, -.055];
+      return add(add(mul(p, 1 - f), mul(add(shoulder, reach), f)), [s*.10*arc, .105*arc, .018*arc]);
     };
     // At full lock the outside hand moves forward. Load that arm by shifting
     // the rider's weight along its line of pull before solving both elbows.
@@ -259,15 +269,16 @@
     // Playback can sample any time directly, without accumulating an offset.
     transforms.breath = breath;
     for (const s of leftAndRight) {
+      const f = freeHand(s);
       const punch = Math.max(0,palm*s);
       bend(
         transforms,
         point(body, rig.shoulder(s)),
         hand(s),
         punch ? [s*(.78-.58*punch), -.56-.065*punch, -.62-.19*punch] :
-          [s * (0.78 + 0.35 * run + 0.21 * drift), -0.56 + 0.38 * run - 0.19 * air, -0.62],
+          [s * (0.78 + 0.35 * run + 0.21 * drift - .65*f), -0.56 + 0.38 * run - 0.19 * air - .37*f, -0.62],
         punch ? [s*(1-.82*punch), .12-.81*punch, .65*punch] :
-          [s, 0.12, 0],
+          [s * (1 - .6*f), 0.12 - .66*f, .28*f],
         rig.upperArm,
         rig.forearm,
       );
@@ -279,12 +290,21 @@
           [s*(.31-.23*f),.09+.57*f,1-.38*f], [0,-.55*f,1], rig.thigh,rig.shin);
         continue;
       }
+      const root = point(body, rig.hip(s));
+      const ankle = rig.ankle(s);
+      let pole = [s * (0.31 + 0.076 * drift), 0.09, 1], front = [0, 0, 1];
+      if (stretch) {
+        const f = stretch, arc = 4 * f * (1 - f);
+        const trail = add(root, [s*.095, -.035 + .015*breath, -.847]);
+        for (let k=0;k<3;k++) ankle[k] += (trail[k] - ankle[k]) * f;
+        ankle[0] += s * .092 * arc;
+        ankle[1] += .038 * arc;
+        pole = [s * (.31 - .24*f + .08*arc), .09 - .86*f, 1 - .94*f];
+        front = [0, -Math.sin(1.42*f), Math.cos(1.42*f)];
+      }
       bend(
         transforms,
-        point(body, rig.hip(s)),
-        add(rig.ankle(s), [0, 0.62*stretch, -0.75*stretch]),
-        [s * (0.31 + 0.076 * drift), 0.09, 1],
-        [0, 0, 1],
+        root, ankle, pole, front,
         rig.thigh,
         rig.shin,
       );
@@ -324,7 +344,8 @@
         const f = Math.abs(racer.footPush);
         matrix = rotate([0,0,0],1.28*racer.footPush,.42*racer.footPush,.08*f);
       } else {
-        matrix = hand ? matrices[1].slice() : rotate([0,0,0],0,0,0);
+        const f = racer.freeFeet || 0;
+        matrix = hand ? matrices[1].slice() : rotate([0,0,0], 0, -.16 * f * Math.sign(anchor[0]), 2.08 * f);
       }
       const at = point(matrix, anchor);
       for (let k=0;k<3;k++) matrix[12+k] += segment[12+k]-at[k];
@@ -342,7 +363,7 @@
         matrices.push(glove);
       } else if (fallen || !swing) matrices.push(attachment(hand, rig.grip(s), true));
       else {
-        const glove = rotate([0,0,0], 0, s*.27*swing, 1.4*swing);
+        const glove = rotate([0,0,0], -.29 * (racer.steer || 0) * (1 - swing), s*.61*swing, 1.4*swing);
         const at = point(glove, rig.grip(s));
         for (let k=0;k<3;k++) glove[12+k] += hand[12+k]-at[k];
         matrices.push(glove);

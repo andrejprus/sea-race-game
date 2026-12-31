@@ -88,15 +88,8 @@ SeaRace.contest = (() => {
       // The rider and empty hull keep their total linear momentum. The
       // existing fall, swim, collision and remount systems own the rest.
       SeaRace.contacts.fall(b,race);
-      const f = b.body.separated;
       const kick = move === boot ? 3.25 : 2.7;
-      const ratio = f.mass * b.body.inverse;
-      f.vx += kick*nx;
-      f.vz += kick*nz;
-      f.heave += .77;
-      b.vx -= kick*nx*ratio;
-      b.vz -= kick*nz*ratio;
-      b.heave -= .77*ratio;
+      SeaRace.ragdoll.pushOff(b,kick*nx,.77,kick*nz);
       b.shakenUntil = 0;
     } else {
       b.pushSide = side;

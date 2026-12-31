@@ -199,6 +199,10 @@
 #recover.pressed {
   background: #ffc25a;
 }
+#recover.pickup {
+  left: 50%;
+  font-variant-numeric: tabular-nums;
+}
 #mapBox {
   bottom: var(--bottom);
   left: var(--edge);

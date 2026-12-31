@@ -5,7 +5,7 @@
   top: calc(var(--top) + 66px);
   transform: translateX(-50%);
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px 14px;
   width: max-content;
@@ -18,10 +18,13 @@
   border-radius: 6px;
   overflow: hidden;
   font: 600 14px/1.15 var(--body);
+  font-variant-numeric: tabular-nums;
 }
 #airTrick strong {
   font-size: 16px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #trickValue {
   white-space: nowrap;
@@ -39,6 +42,7 @@
 }
 #trickKeys span {
   width: 18px;
+  line-height: 1.4;
   text-align: center;
   border-radius: 3px;
   background: #051729;
@@ -49,7 +53,7 @@
 }
 #trickDetail {
   grid-column: 1 / -1;
-  white-space: pre;
+  white-space: pre-wrap;
   color: var(--signal);
 }
 #trickDetail:empty {

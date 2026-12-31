@@ -120,6 +120,7 @@ SeaRace.ragdoll = (() => {
       segments,
       sweeps: [],
       splash: {},
+      ripple: {},
       age: 0,
     };
   }
@@ -175,6 +176,39 @@ SeaRace.ragdoll = (() => {
       p.x += cx;
       p.y += cy;
       p.z += cz;
+    }
+  }
+
+  // The rest points are centred on the jacket's centre of mass, so a
+  // uniform velocity drops out of this angular momentum sum.
+  function jacketSpin(d) {
+    let mx = 0, my = 0, mz = 0;
+    for (const p of d.core) {
+      const q = B.unrotate(d.R, p.vx, p.vy, p.vz, d.tmp);
+      mx += p.share * (p.ry * q.z - p.rz * q.y);
+      my += p.share * (p.rz * q.x - p.rx * q.z);
+      mz += p.share * (p.rx * q.y - p.ry * q.x);
+    }
+    return B.product(d.torso.body.invI, mx, my, mz, d.tmp);
+  }
+
+  // An edge dipping in at high speed can roll the jacket very quickly.
+  // The broad face then resists the turn. Damp excess angular speed about
+  // its centre, without taking away forward momentum or steering the pose.
+  function waterBrake(d, h) {
+    let wet = 0;
+    for (const p of d.n) wet += p.share * p.wet;
+    if (!wet) return;
+    const { x, y, z } = jacketSpin(d);
+    const rate = Math.hypot(x, y, z);
+    if (rate <= 7) return;
+    const drag = h * 2.8 * Math.sqrt(wet) * (rate - 7);
+    const k = drag / (1 + drag);
+    for (const p of d.core) {
+      const q = B.rotate(d.R, y * p.rz - z * p.ry, z * p.rx - x * p.rz, x * p.ry - y * p.rx, d.tmp);
+      p.vx -= k * q.x;
+      p.vy -= k * q.y;
+      p.vz -= k * q.z;
     }
   }
 
@@ -348,6 +382,26 @@ SeaRace.ragdoll = (() => {
     r.jointPose = d.pose;
   }
 
+  // A push changes the speed of the whole rider. Apply the reaction to
+  // the empty hull and give every joint the same change in velocity.
+  function pushOff(r, x, y, z) {
+    const f = r.body.separated, d = f.doll;
+    const ratio = f.mass * r.body.inverse;
+    r.vx -= ratio * x;
+    r.heave -= ratio * y;
+    r.vz -= ratio * z;
+    if (r.jump) r.jumpVelocity = r.heave;
+    f.vx += x;
+    f.heave += y;
+    f.vz += z;
+    for (const p of d.n) {
+      p.vx += x;
+      p.vy += y;
+      p.vz += z;
+    }
+    publish(r, d);
+  }
+
   function release(r, pose, dv, nx, nz, motion) {
     const m = r.body,
       f = m.separated,
@@ -356,7 +410,14 @@ SeaRace.ragdoll = (() => {
     f.torso = d.torso;
     d.R = f.torso.body.R;
     d.age = 0;
+    d.phase = "flight";
+    d.hardLanding = r.inertia?.landingAge === 0 && !!r.inertia.lastLanding?.unsafe;
+    d.capsized = !d.hardLanding && !!r.corner?.capsized;
+    d.entryBursts = 0;
     d.swimTime = 0;
+    d.strokePhase = 0;
+    d.bearing = r.yaw;
+    d.submerged = false;
     d.nextSplash = 0;
     d.nearby.length = 0;
     for (const s of d.segments) {
@@ -402,22 +463,61 @@ SeaRace.ragdoll = (() => {
     r.fallAngle = r.bank;
     r.fallTrim = r.trim;
     r.freeLeft = r.freeRight = r.freeFeet = 1;
+    // The impact turns the hull under the rider. Only the remaining
+    // supports transmit this change of angular velocity. Preserve the
+    // original spin of a stunt even when both hands are off the bars.
+    const beforeHit = motion?.spin;
+    const shock = d.hardLanding ? r.inertia.lastLanding.normal : dv;
+    const loose = beforeHit ? clamp(shock / 12) *
+      (1 - .12 * (motion.left + motion.right) - .18 * motion.feet) : 0;
     const spin = B.rotate(m.R, f.wx, f.wy, f.wz, B.vec());
+    if (shock > 0) {
+      const speed = Math.hypot(spin.x, spin.y, spin.z);
+      // The arms cannot lock the whole body to a spinning wreck.
+      const gain = (1 - loose) * (speed > 6 ? (6 + 2 * Math.tanh((speed - 6) / 2)) / speed : 1);
+      spin.x *= gain;
+      spin.y *= gain;
+      spin.z *= gain;
+      if (loose) {
+        const w = B.rotate(m.R, beforeHit.pitchRate, beforeHit.yawRate, beforeHit.bankRate, d.tmp);
+        spin.x += loose * w.x;
+        spin.y += loose * w.y;
+        spin.z += loose * w.z;
+      }
+    }
     // Retain part of the pre-impact velocity. Transfer the opposite
     // impulse to the bare craft. Bound the kick by dissipated contact work.
     const ratio = f.mass * m.inverse;
     const budget = Math.max(0, m.contactLoss || 0);
     const kick = Math.min(18, 0.63 * dv, Math.sqrt((0.55 * budget) / (f.mass * (1 + ratio))));
-    const kx = -nx * kick,
+    let kx = -nx * kick,
       ky = 0.285 * kick,
       kz = -nz * kick;
-    r.vx -= ratio * kx;
-    r.vz -= ratio * kz;
-    r.heave -= ratio * ky;
-    if (r.jump) r.jumpVelocity = r.heave;
-    f.vx += kx;
-    f.heave += ky;
-    f.vz += kz;
+    if (!kick && (d.hardLanding || d.capsized)) {
+      // The rider rolls off the lower rail as a foot or hand braces.
+      // Allow the empty bow to pass alongside instead of driving over
+      // the swimmer. On a capsized craft a short push against the rail
+      // lets the vest rise beside the hull even when it is stationary.
+      const impact = r.inertia.lastLanding;
+      const x = Math.cos(r.yaw), z = -Math.sin(r.yaw);
+      const v = (f.vx - r.vx) * x + (f.vz - r.vz) * z;
+      // On an inverted craft, the rolling deck can be carrying the
+      // shoulders back towards the keel. Choose the nearer exit after
+      // a short brace instead of amplifying that inward motion.
+      const offset = (f.x - r.x) * x + (f.z - r.z) * z;
+      const slide = d.capsized ? offset + .1 * v : Math.abs(v) > .4 ? v : 0;
+      const side = Math.sign(slide || -m.R[1] || motion?.lean || 1);
+      const support = motion ? Math.max(motion.left, motion.right, motion.feet) : 1;
+      // Water resistance per kilogram scales with the inverse cube root
+      // of mass. Quicker extension helps lighter riders clear the same rail.
+      const brace = 1.9 * clamp(Math.cbrt(85 / f.mass), 1, 1.6);
+      const relative = support * (d.hardLanding ? Math.min(2.7, .18 * impact.normal) : brace);
+      const work = d.hardLanding ? .02 * impact.loss : 125;
+      const limit = Math.sqrt(v * v + 2 * (1 + ratio) * work / f.mass);
+      const delta = support ? Math.max(0, Math.min(relative, limit) - side * v) / (1 + ratio) : 0;
+      kx = x * side * delta;
+      kz = z * side * delta;
+    }
     let vx = 0,
       vy = 0,
       vz = 0;
@@ -451,7 +551,7 @@ SeaRace.ragdoll = (() => {
       p.vy += f.heave - vy;
       p.vz += f.vz - vz;
     }
-    publish(r, d);
+    pushOff(r, kx, ky, kz);
   }
 
   // Reject distant objects once per tick, then solve only nearby contacts.
@@ -491,7 +591,7 @@ SeaRace.ragdoll = (() => {
     for (const q of race.cargo ?? []) mobile(q, q.radius);
     for (const q of race.buoys ?? []) mobile(q, q.hull.beam * 0.5);
     for (const q of race.racers ?? []) {
-      if (q.finishTime != null || (q === r && d.age < 0.12)) continue;
+      if (q.finishTime != null || (q === r && !d.capsized && d.age < (d.hardLanding ? .04 : .12))) continue;
       mobile(q, q.hull.length * 0.5);
     }
     const ramp = SeaRace.ramps;
@@ -521,7 +621,7 @@ SeaRace.ragdoll = (() => {
     p.nz = z;
     p.hit = q.sweptBody ?? q;
   }
-  function contact(p, q) {
+  function contact(p, q, recess) {
     const radius = p.radius;
     if (q.rampShape) {
       const { half, length, height, slope } = SeaRace.ramps,
@@ -572,7 +672,7 @@ SeaRace.ragdoll = (() => {
     x -= R[6] * u + R[3] * h;
     y -= R[7] * u + R[4] * h;
     z -= R[8] * u + R[5] * h;
-    const reach = radius + q.hull.beam * 0.48;
+    const reach = radius + q.hull.beam * 0.48 - recess;
     const l2 = x * x + y * y + z * z;
     if (l2 >= reach * reach) return;
     const l = Math.sqrt(l2);
@@ -661,7 +761,7 @@ SeaRace.ragdoll = (() => {
     return (u * tilt - dot) / len;
   }
 
-  function segmentContact(s, q) {
+  function segmentContact(s, q, recess) {
     const { a, b, probe } = s;
     if (a.hit === (q.sweptBody ?? q) && b.hit === a.hit) return;
     const t = alongSpan(s, q);
@@ -675,7 +775,7 @@ SeaRace.ragdoll = (() => {
     probe.z = z;
     probe.radius = s.radius;
     probe.hit = null;
-    contact(probe, q);
+    contact(probe, q, recess);
     if (!probe.hit) return;
     // The contact is a linear combination of the two joints. The squared
     // interpolation weights give its inverse effective mass. Transfer the
@@ -806,18 +906,31 @@ SeaRace.ragdoll = (() => {
       const vx = p.vx - (w.vx ?? 0),
         vy = p.vy - (w.rate ?? 0),
         vz = p.vz - (w.vz ?? 0);
-      if (!p.wet) {
+      if (!f.inWater) {
         f.inWater = true;
-        const energy = 0.5 * f.mass * p.waterShare * (Math.min(0, vy) ** 2 + 0.36 * (vx * vx + vz * vz));
-        if (energy > Math.max(1, d.splashEnergy) && d.age >= d.nextSplash) {
+        d.phase = "entry";
+      }
+      if (!p.wet && d.phase === "entry" && d.entryBursts < 4 && d.age >= d.nextSplash) {
+        // Closing speed through a moving, sloped surface. Tangential
+        // motion makes a fan, but cannot create a crown on its own.
+        const dx = w.dx ?? 0, dz = w.dz ?? 0;
+        const normal = Math.max(0, (dx * p.vx + dz * p.vz - vy) / Math.sqrt(1 + dx * dx + dz * dz));
+        const energy = 0.5 * f.mass * p.waterShare *
+          (normal ** 2 + .32 * clamp(normal / 1.5) * (vx * vx + vz * vz));
+        if (energy > Math.max(1, d.splashEnergy)) {
           d.splashEnergy = energy;
           Object.assign(d.splash, {
+            kind: "entry",
             x: p.x,
             y: w.height,
             z: p.z,
             vx,
+            vy,
             vz,
-            gain: clamp(Math.sqrt(energy) / 14),
+            normal,
+            currentX: w.vx ?? 0,
+            currentZ: w.vz ?? 0,
+            gain: clamp(Math.sqrt(energy) / 16),
           });
         }
       }
@@ -856,7 +969,13 @@ SeaRace.ragdoll = (() => {
       p.drag = i >= 7 ? 1.38 : 1;
       fastest = Math.max(fastest, p.vx * p.vx + p.vy * p.vy + p.vz * p.vz);
     }
-    if (d.swimTime || d.n[4].wet > 0.2) SeaRace.riderLoad.swim(d, dt);
+    const chest = d.n[4];
+    d.rippleReady = false;
+    if (d.n[6].wet > .5) d.submerged = true;
+    if (d.phase === "entry" && chest.wet > .2 && chest.vy - (chest.water.rate ?? 0) > -.65) {
+      d.phase = "rise";
+    }
+    if (d.phase === "rise" || d.swimTime) SeaRace.riderLoad.swim(d, dt, r, r.remountAt - race.time);
     else SeaRace.riderLoad.brace(d, m.gravity, dt);
     for (const s of d.segments) {
       midpoint(s);
@@ -873,7 +992,7 @@ SeaRace.ragdoll = (() => {
         cy = 0,
         cz = 0;
       let moving = 0,
-        external = false;
+        external = false, hullOnly = true;
       for (const p of d.n) waterImpulse(p, d, m, f, h);
       for (const s of d.segments) {
         if (k) midpoint(s);
@@ -908,11 +1027,16 @@ SeaRace.ragdoll = (() => {
         q.z = q.sweptBody.z - remaining * q.dz;
       }
       for (const s of d.segments) s.hit = null;
+      // The legs start inside the footwells. When the deck is already
+      // underwater, close those recesses gradually as the rider rolls
+      // out. Switching on the whole capsule at once can flip the torso.
+      const recess = d.capsized ? r.hull.beam * .36 * clamp(1 - d.age / .20) : 0;
       for (let iteration = 0; iteration < 7; iteration++) {
         solve(d);
         for (const q of d.nearby) {
-          for (const p of d.n) contact(p, q);
-          for (const s of d.segments) segmentContact(s, q);
+          const gap = (q.sweptBody ?? q) === r ? recess : 0;
+          for (const p of d.n) contact(p, q, gap);
+          for (const s of d.segments) segmentContact(s, q, gap);
         }
       }
       for (const p of d.n) {
@@ -921,6 +1045,7 @@ SeaRace.ragdoll = (() => {
         p.uz = (p.z - p.z0) / h;
         if (p.hit) {
           external = true;
+          if (p.hit !== r) hullOnly = false;
           respond(p, race, f.mass);
           // A moving obstacle can do work. Limit the energy introduced
           // when a craft has already overlapped a limb at the start of a tick.
@@ -930,11 +1055,20 @@ SeaRace.ragdoll = (() => {
       for (const s of d.segments) {
         if (!s.hit) continue;
         external = true;
+        if (s.hit !== r) hullOnly = false;
         moving += segmentResponse(s, race, f.mass);
       }
       // Internal constraints can dissipate relative motion, but cannot
       // brake the centre of mass. Only obstacles exchange momentum here.
-      if (external) cx = cy = cz = 0;
+      // The rider and deck can still be travelling together when contact
+      // resumes. Their shared speed cannot power a second launch. Bound
+      // the correction by the incoming motion relative to the deck.
+      if (external && hullOnly) {
+        cx = r.vx;
+        cy = r.jump ? r.jumpVelocity : r.heave;
+        cz = r.vz;
+        moving = 0;
+      } else if (external) cx = cy = cz = 0;
       let incoming = 0,
         outgoing = 0;
       for (const p of d.n) {
@@ -948,14 +1082,16 @@ SeaRace.ragdoll = (() => {
         p.vy = cy + (p.uy - cy) * scale;
         p.vz = cz + (p.uz - cz) * scale;
       }
+      if (f.inWater) waterBrake(d, h);
       d.age += h;
     }
     if (d.splashEnergy) {
       const s = (r.riderSplash = d.splash);
       race.water?.impact?.(s.x, s.z, t, d.splashEnergy, s.vx, s.vz, "impact");
-      d.nextSplash = d.age + 0.065;
-    }
+      d.entryBursts++;
+      d.nextSplash = d.age + 0.095;
+    } else if (d.rippleReady) r.riderSplash = d.ripple;
     publish(r, d);
   }
-  return { release, step, chains, headLength };
+  return { release, step, pushOff, jacketSpin, chains, headLength };
 })();

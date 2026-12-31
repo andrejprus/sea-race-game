@@ -9,10 +9,35 @@ SeaRace.ImpactWaves = (() => {
     static capacity = 24;
     constructor() {
       this.hits = [];
+      this.ripples = [];
       this.pool = [];
     }
     trim(t) {
       while (this.hits.length && t - this.hits[0].t > life) this.pool.push(this.hits.shift());
+      while (this.ripples.length && t - this.ripples[0].t > 1.4) this.pool.push(this.ripples.shift());
+    }
+    // Keep swimmers out of the hull landing budget. Only the initial
+    // plunge can throw a wall of water, never a normal stroke.
+    ripple(hit, t) {
+      if (this.ripples.length === ImpactWaves.capacity) this.pool.push(this.ripples.shift());
+      const b = this.pool.pop() ?? {};
+      const speed = Math.hypot(hit.vx, hit.vz);
+      const entry = hit.kind === "entry";
+      b.t = t;
+      b.x = hit.x;
+      b.z = hit.z;
+      b.fx = speed ? hit.vx / speed : 0;
+      b.fz = speed ? hit.vz / speed : 1;
+      b.vx = hit.vx;
+      b.vz = hit.vz;
+      b.currentX = hit.currentX ?? 0;
+      b.currentZ = hit.currentZ ?? 0;
+      b.force = hit.gain;
+      b.surface = hit.y;
+      b.lift = entry && hit.gain > .12 ? Math.min(4.8, .62 + .42 * (hit.normal ?? 0) + 1.24 * hit.gain) : 0;
+      b.stretch = entry ? .82 * clamp(speed / 9) : .14;
+      b.life = entry ? .65 + .75 * hit.gain : hit.kind === "stroke" ? .53 : .74;
+      this.ripples.push(b);
     }
     record(b, t, surface, spray = 1) {
       if (this.hits.length === ImpactWaves.capacity) this.pool.push(this.hits.shift());
@@ -56,6 +81,15 @@ SeaRace.ImpactWaves = (() => {
         const intensity = (0.23 + 0.98 * b.force) * (1 - age / life) ** 1.62 * clamp(age / 0.06);
         draw(b, b.x + b.vx * carry + b.currentX * age, b.z + b.vz * carry + b.currentZ * age,
           age, radius, length, intensity);
+      }
+      for (const b of this.ripples) {
+        const age = t - b.t;
+        if (age <= 0 || age >= b.life) continue;
+        const carry = .07 * (1 - Math.exp(-5 * age));
+        const radius = .11 + .16 * b.force + (.69 + 1.45 * b.force) * age;
+        const intensity = 1.22 * b.force * (1 - age / b.life) ** 1.5 * clamp(age / .045);
+        draw(b, b.x + b.vx * carry + b.currentX * age, b.z + b.vz * carry + b.currentZ * age,
+          age, radius, 1 + b.stretch * Math.exp(-3.2 * age), intensity);
       }
     }
     paint(t, ribbon, count, emit) {
@@ -158,6 +192,43 @@ SeaRace.ImpactWaves = (() => {
               vertices[ptr++] = hit.t + 0.29 * age;
               vertices[ptr++] = side * 2;
             }
+          }
+        }
+      }
+      // One small, broken rim around the entering limb. Tilt the lip
+      // along the impact velocity and keep its foot on the moving wave.
+      // Reuse free landing mesh slots, newest first, even on a seek.
+      for (let k = this.ripples.length - 1; k >= 0 && mesh.count < capacity; k--) {
+        const hit = this.ripples[k], age = t - hit.t;
+        const life = .14 + hit.lift * .09;
+        if (!hit.lift || age <= 0 || age >= life) continue;
+        const start = mesh.count++ * (columns + 1) * (rows + 1) * 8;
+        const travel = SeaRace.spray.travel(age, 2);
+        const wind = (age - travel) * SeaRace.spray.wind[2];
+        const power = Math.sqrt(hit.force);
+        const alpha = clamp((hit.force - .12) * 3.2) * clamp(age * 32) * clamp(2.4 * (1 - age / life));
+        const x = hit.x + hit.currentX * age, z = hit.z + hit.currentZ * age;
+        for (let j = 0; j <= columns; j++) {
+          const u = j / columns, angle = (u - .5) * 2 * Math.PI;
+          const side = Math.sin(angle), front = Math.cos(angle);
+          const scallop = .22 * Math.sin(7 * angle + hit.t * 37) + .17 * Math.cos(11 * angle - hit.t * 16);
+          const lift = hit.lift * (.92 + scallop + .08 * front);
+          const rise = age * (lift - .5 * SeaRace.spray.gravity * age);
+          const radius = .09 + .12 * power + (.68 + 1.52 * power + scallop) * travel;
+          const rx = radius * (hit.fx * front - hit.fz * side);
+          const rz = radius * (hit.fz * front + hit.fx * side);
+          const floor = SeaRace.weather.height(x + rx * .64, z + rz * .64, t, water ?? weather.wave);
+          for (let i = 0; i <= rows; i++) {
+            const v = i / rows, flare = .64 + .49 * v * v;
+            let p = start + (i * (columns + 1) + j) * 8;
+            vertices[p++] = x + rx * flare + v * (hit.vx * travel * .23 + weather.windX * wind);
+            vertices[p++] = floor - .04 + v * (hit.surface - floor + .09 + rise);
+            vertices[p++] = z + rz * flare + v * (hit.vz * travel * .23 + weather.windZ * wind);
+            vertices[p++] = u;
+            vertices[p++] = v;
+            vertices[p++] = alpha * clamp(.5 + 3 * rise);
+            vertices[p++] = hit.t + age * .28;
+            vertices[p] = 3;
           }
         }
       }

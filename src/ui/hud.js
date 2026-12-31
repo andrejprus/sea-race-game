@@ -16,6 +16,7 @@ SeaRace.ui = (() => {
   const number = (n) => Math.round(n).toLocaleString(SeaRace.i18n.locale());
   const text = SeaRace.i18n.write;
   const landings = { level: "Ровно", bow: "Носом", stern: "Кормой", side: "Бортом" };
+  const swimmer = { rise: "Всплывает", swim: "Плывёт к борту", tread: "У борта" };
   const paint = (id, config) => (id ? rivals[id - 1] : config.look.colors.body);
   const byId = (id) => document.getElementById(id);
   function windHeading({ windX, windZ }, yaw, previous) {
@@ -302,7 +303,7 @@ SeaRace.ui = (() => {
           return;
       }
       if (event.type === "lap") this.message(s, `Круг ${s.laps.length} · ${seconds(s.laps.at(-1))}`);
-      if (event.type === "fall") this.message(s, "Падение", 2);
+      if (event.type === "fall") this.toastTime = 0;
       if (event.type === "recover") this.message(s, "Снова на трассе");
       if (event.type === "missed")
         this.message(s, event.arch ? "Пройди под аркой" : "Срезка · вернись к отметке", 2.2);
@@ -362,14 +363,20 @@ SeaRace.ui = (() => {
             { duration: count === "Старт!" ? 710 : 990, easing: "ease-out" },
           );
       }
-      if (s.clock >= this.toastTime) text(this.toast, "");
+      // While the rider is off the seat the camera and instruments follow
+      // her. An empty craft can still be doing 40 km/h during a stroke.
+      if (s.clock >= this.toastTime) {
+        const phase = r.fallen && r.body.separated.doll?.phase;
+        text(this.toast, r.fallen ? swimmer[phase] ?? "Падение" : "");
+      }
       this.tricks.update(s);
       this.contestView.update(s);
       const mph = s.profile.settings.mph || r.speedConfig.speedometer_unit === "mph";
-      text(this.speed, Math.round(r.velocity.dial * (mph ? 2.23693629 : 3.6)));
+      const dial = r.fallen ? Math.hypot(r.fallVX, r.fallVZ) : r.velocity.dial;
+      text(this.speed, Math.round(dial * (mph ? 2.23693629 : 3.6)));
       text(this.speedUnit, mph ? "mph" : "км/ч");
-      this.speedReverse.hidden = !!r.jump || !r.velocity.reverse;
-      this.speedArc.style.strokeDashoffset = 100 - 100 * clamp(r.velocity.dial / 60);
+      this.speedReverse.hidden = !!r.fallen || !!r.jump || !r.velocity.reverse;
+      this.speedArc.style.strokeDashoffset = 100 - 100 * clamp(dial / 60);
       if (s.profile.settings.speedDebug || this.speedView) (this.speedView ??= new SeaRace.SpeedView()).update(s);
       this.boostBar.style.transform = `scaleX(${r.boost})`;
       const charge = Math.round(r.boost * 100);
@@ -413,7 +420,8 @@ SeaRace.ui = (() => {
                 ? "Турбо"
                 : "",
       );
-      if (this.infoTime > s.clock) return;
+      if (this.infoTime > s.clock && this.pickup === !!r.fallen) return;
+      this.pickup = !!r.fallen;
       this.infoTime = s.clock + 0.062;
       const order = s.race.order();
       if (this.ko && !s.finished) {
@@ -485,6 +493,17 @@ SeaRace.ui = (() => {
       const lost = missed || r.outside || wrong || Math.abs(r.lane) > track.width * 0.95;
       this.recover.hidden = !lost && !r.fallen;
       this.recover.disabled = s.race.time < r.nextRecover;
+      // The race clock stops on pause. If every safe place is occupied,
+      // keep the button available without promising a zero-second pickup.
+      if (r.fallen) {
+        const left = Math.ceil((r.remountAt - s.race.time) * 10 - 1e-6);
+        const eta = left > 0 && Number.isFinite(left) ? (left / 10).toFixed(1) + " с" : "…";
+        this.recover.classList.add("pickup");
+        text(this.recover, "На трассу · " + eta);
+      } else if (this.recover.classList.contains("pickup")) {
+        this.recover.classList.remove("pickup");
+        text(this.recover, "На трассу");
+      }
       const scale = clamp(r.speed, 12, 39);
       const step = scale * 0.36;
       let dir = 0,
@@ -503,7 +522,7 @@ SeaRace.ui = (() => {
           }
         }
       }
-      this.guidance.hidden = (!dir && !lost) || s.prestart > 0;
+      this.guidance.hidden = !!r.fallen || (!dir && !lost) || s.prestart > 0;
       if (this.guidance.hidden) return;
       this.guidance.classList.toggle("left", dir < 0);
       this.guidance.classList.toggle("urgent", lost || Math.abs(dir) > 0.78);
