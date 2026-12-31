@@ -406,6 +406,7 @@
     if (!style) return;
     const atlas = kit.shore?.atlas;
     const scene = atlas?.get(id);
+    if (scene) atlas.backdrop(world);
     if (scene) atlas.dress(world);
     const { ground, stations } = style;
     const stone = mix(ground, 0x403843, 0.52);

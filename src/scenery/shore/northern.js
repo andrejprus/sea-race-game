@@ -181,7 +181,7 @@
     shelf(m,q,rows[4],Math.floor(q(0,n)),Math.floor(n*.49),w,w*1.14,0x816365,0x211c28);
   }
 
-  atlas.ecology(["pine","fjord","ice","whaling","volcano","aurora"],{
+  atlas.ecology(["pine","fjord","ice","whaling","volcano","aurora","cedar","gust"],{
     pine:boreal, fjord:granite, ice:pressure, floe:pressure,
     tundra, basalt:igneous
   });

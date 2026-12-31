@@ -475,7 +475,7 @@
   }
 
   atlas.add("cedar",{main:lake,shore:lakeBank,barrier:m=>cone(m,8.5,104),emblem:twig,
-    view:{distance:57,x:1.86,height:26.8}});
+    view:{distance:57,x:1.86,height:26.8,angle:.14}});
 
   // Mineral veins run obliquely through individual fractured blocks.
   // Offset the upper facets to leave ledges of weathered orange sandstone.

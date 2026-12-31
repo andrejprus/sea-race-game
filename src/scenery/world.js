@@ -582,6 +582,7 @@
           // The canopy extends several metres beyond the limestone foot.
           const margin = q(7, 12) + (type === "fjord" ? 4 : type === "mangrove" ? 5 : bay ? 2.5 : 0);
           const build = (m, local) => {
+            if (this.backdrop?.quay(m,radius,local,biome,i,lod)) return;
             if (urban && (biome !== "marina" || i % 4)) {
               this.quay(m, radius);
               if (biome === "industrial") terminal(this, m, radius, local, false);
@@ -628,6 +629,7 @@
             side,
             r,
             (m, v) => {
+              if (this.backdrop?.middle(m,r,v,d)) return;
               if (urban && (biome === "neon" || d % 4 < 2)) {
                 this.quay(m, r);
                 waterfront(m, r, v, biome === "neon", 0);
@@ -643,6 +645,7 @@
     }
 
     horizon() {
+      if (this.backdrop?.horizon()) return;
       const biome = this.destination?.[1] ?? this.track.biome;
       const horizonStyle = game.coasts?.styles[this.track.id]?.skyline;
       const [shape, heights] = horizonStyle ?? biomes[biome].slice(4);
