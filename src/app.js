@@ -17,10 +17,29 @@
   };
   const media = window.matchMedia("(prefers-reduced-motion: reduce)");
 
+  function applyLocalCredits(profile) {
+    if (location.hostname !== "sea-race-game.test" || !location.search) return;
+    const url = new URL(location.href);
+    const amounts = url.searchParams.getAll("cr");
+    if (amounts.length !== 1 || !/^\d+$/.test(amounts[0])) return;
+    // Never overwrite an unreadable save on opening a link.
+    if (profile.storage && !profile.persistent) return;
+    if (!profile.setBalance(Number(amounts[0]))) return;
+
+    // Reloading after a purchase must keep the remaining balance.
+    url.searchParams.delete("cr");
+    try {
+      history.replaceState(history.state, "", url);
+    } catch {
+      // Some embedded browsers disallow changing the address.
+    }
+  }
+
   class Game {
     constructor() {
       const storage = localStore();
       this.profile = new Profile(storage);
+      applyLocalCredits(this.profile);
       SeaRace.i18n.use(this.profile.settings.language);
       this.library = new SeaRace.replay.Library(storage);
       this.wake = new SeaRace.WakeSystem();

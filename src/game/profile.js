@@ -464,6 +464,15 @@ SeaRace.profile = (() => {
     get balance() {
       return this.data.credits;
     }
+    setBalance(credits) {
+      if (!ordinal(credits, maxCredits + 1)) return false;
+      this.sync();
+      if (this.balance !== credits) {
+        this.data.credits = credits;
+        this.save(() => this.setBalance(credits), "credits");
+      }
+      return true;
+    }
     // Previewing never calls these commands. A second click on an owned model
     // or part just selects it. Funds and equipment commit in one storage write.
     select(id) {
