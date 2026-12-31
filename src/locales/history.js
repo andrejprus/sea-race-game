@@ -6617,4 +6617,26 @@ SeaRace.i18n.add(["en","zh","ja","es","pt","fr","de","id","vi","sw","ha","ar","a
     "ఘోస్ట్‌ల జాబితా రాయలేకపోతే, ఆటను మళ్లీ ప్రారంభించాక కొత్తది కాకుండా పాత రికార్డులే ముందుగా తొలగుతాయి.",
     "If di ghost list no fit save, after you restart di game na old records dey comot first, no be di newest one."
   ],
+  [
+    "Если новый лучший круг не удаётся записать, прежние призраки больше не удаляются.",
+    "If a new best lap cannot be saved, the existing ghosts are no longer deleted.",
+    "如果新的最佳圈无法保存，原有的幽灵记录不再被删除。",
+    "新しいベストラップを保存できない場合でも、これまでのゴーストは削除されなくなりました。",
+    "Si no se puede guardar una nueva mejor vuelta, los fantasmas anteriores ya no se eliminan.",
+    "Se uma nova melhor volta não puder ser gravada, os fantasmas anteriores já não são apagados.",
+    "Si un nouveau meilleur tour ne peut pas être enregistré, les anciens fantômes ne sont plus supprimés.",
+    "Kann eine neue Bestrunde nicht gespeichert werden, werden vorhandene Geister nicht mehr gelöscht.",
+    "Jika putaran terbaik baru tidak bisa disimpan, bayangan yang sudah ada tidak lagi dihapus.",
+    "Nếu không lưu được vòng đua tốt nhất mới, các bóng ma cũ không còn bị xóa.",
+    "Ikiwa mzunguko mpya bora hauwezi kuhifadhiwa, vivuli vilivyopo havifutwi tena.",
+    "Idan ba a iya ajiye sabon zagaye mafi kyau ba, ba a sake goge tsofaffin inuwoyi.",
+    "إذا تعذر حفظ أفضل لفة جديدة، لم تعد الأشباح السابقة تُحذف.",
+    "لو أفضل لفة جديدة ماتحفظتش، الأشباح القديمة مبقتش تتمسح.",
+    "اگر نیا بہترین لیپ محفوظ نہ ہو سکے تو پرانے گھوسٹ اب حذف نہیں ہوتے۔",
+    "अगर नया सर्वश्रेष्ठ लैप सहेजा न जा सके, तो पुराने घोस्ट अब नहीं हटाए जाते।",
+    "नवीन सर्वोत्तम फेरी जतन करता आली नाही, तर आधीचे घोस्ट आता हटवले जात नाहीत.",
+    "নতুন সেরা ল্যাপ সংরক্ষণ করা না গেলে আগের ঘোস্টগুলো আর মুছে যায় না।",
+    "కొత్త అత్యుత్తమ ల్యాప్ సేవ్ కాకపోతే, పాత ఘోస్ట్‌లు ఇకపై తొలగించబడవు.",
+    "If new best lap no fit save, di old ghosts no go comot again."
+  ],
 ]);

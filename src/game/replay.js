@@ -141,19 +141,36 @@ SeaRace.replay = (() => {
       if (!this.storage) return false;
       try {
         const keys = this.ghosts().filter((k) => k !== key);
-        // Evict old ghosts, never personal records or career progress.
-        const evict = () => this.storage.removeItem(prefix + keys.shift());
-        while (keys.length >= maxGhosts) evict();
         const data = JSON.stringify({ time, frames: tape.values });
-        for (;;) {
-          try {
-            this.storage.setItem(prefix + key, data);
-            break;
-          } catch (error) {
-            if (error?.name !== "QuotaExceededError" || !keys.length) throw error;
-            evict();
+        const removed = [];
+        // Evict old ghosts, never personal records or career progress.
+        const evict = () => {
+          const name = prefix + keys.shift();
+          const text = this.storage.getItem(name);
+          this.storage.removeItem(name);
+          removed.push([name, text]);
+        };
+        // Write first and trim afterwards, a ghost that cannot be stored must
+        // not cost an old one.
+        try {
+          for (;;) {
+            try {
+              this.storage.setItem(prefix + key, data);
+              break;
+            } catch (error) {
+              if (error?.name !== "QuotaExceededError" || !keys.length) throw error;
+              // Rewriting a stored ghost needs no space. If even that is
+              // refused, eviction cannot help.
+              if (!removed.length)
+                this.storage.setItem(prefix + keys[0], this.storage.getItem(prefix + keys[0]));
+              evict();
+            }
           }
+        } catch (error) {
+          for (const [name, text] of removed.reverse()) this.storage.setItem(name, text);
+          throw error;
         }
+        while (keys.length >= maxGhosts) evict();
         // The ghost is stored even if its age cannot be noted: get() reads it
         // directly and the next save finds it among the storage keys. The index
         // is worth at most one old ghost.
