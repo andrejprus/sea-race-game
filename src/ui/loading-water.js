@@ -20,10 +20,10 @@
     const [sx, sy, bx, by] = wake[id];
     const dir = Math.sign(sx - bx);
     const random = SeaRace.math.random(318 + id * 1193);
-    const course = (id - 1) % (SeaRace.covers.count / 2) + 1;
+    const course = SeaRace.covers.course(id) + 1;
     const storm = [8, 16, 31, 40, 60, 64, 75, 95].includes(course);
-    const rain = storm || [4, 14, 19, 34, 42, 56, 63, 74, 88, 98].includes(course);
-    const snow = [9, 29, 59, 89].includes(course);
+    const rain = storm || [4, 14, 19, 34, 42, 56, 63, 74, 88, 98, 103].includes(course);
+    const snow = [9, 29, 59, 89, 108].includes(course);
     const drops = [];
     const width = 1672, height = 941;
     ctx.scale(canvas.width / width, canvas.height / height);

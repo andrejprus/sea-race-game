@@ -1,6 +1,6 @@
 "use strict";
 
-// Frames 1–100 and 101–200 show the same courses in two different shoots.
+// Pairs 001–100 / 101–200 and 201–210 / 211–220 share a course.
 // Visit each course once per half of the deck, then use its other photograph.
 SeaRace.covers = (() => {
   // Each row gives the stern, the bow and the leftmost part of the hull
@@ -47,37 +47,56 @@ SeaRace.covers = (() => {
     [12, 72, 77, 82, 7], [90, 70, 30, 81, 15], [12, 64, 76, 79, 10], [92, 69, 29, 84, 22], [14, 67, 72, 78, 11],
     [17, 73, 62, 84, 11], [92, 77, 36, 86, 21], [90, 72, 26, 83, 12], [19, 66, 79, 77, 16], [88, 71, 33, 83, 12],
     [89, 71, 25, 86, 4], [15, 73, 69, 85, 6], [85, 73, 36, 79, 18], [13, 73, 65, 84, 7], [91, 70, 33, 81, 16],
+    [85, 65, 32, 80, 11], [17, 70, 76, 81, 15], [94, 66, 33, 80, 18], [7, 66, 76, 82, 5], [90, 67, 33, 75, 15],
+    [13, 74, 75, 82, 10], [90, 65, 34, 78, 17], [17, 67, 74, 77, 10], [90, 65, 29, 82, 6], [10, 71, 73, 83, 8],
+    [15, 62, 74, 79, 12], [94, 68, 27, 88, 6], [18, 68, 79, 80, 15], [92, 64, 32, 78, 16], [12, 65, 72, 79, 11],
+    [94, 65, 36, 81, 21], [11, 68, 70, 79, 10], [91, 68, 31, 79, 17], [8, 71, 77, 80, 3], [90, 67, 35, 79, 20],
   ];
-  const count = 200;
-  const courses = count / 2;
-  const key = "sea-stack-sprint.covers.v1";
+  const count = 220;
   const ids = Array.from({ length: count }, (_, i) => i + 1);
-  const course = id => (id - 1) % courses;
+  const lithuania = ids.slice(200);
+  const course = id => id > 200 ? 100 + (id - 201) % 10 : (id - 1) % 100;
 
-  function history() {
+  function history(key, series) {
     try {
       const raw = localStorage.getItem(key);
-      if (!raw || raw.length > count * 4) return [];
+      if (!raw || raw.length > 4 * series.length + 1) return [];
       const data = JSON.parse(raw);
-      if (!Array.isArray(data) || data.length > count ||
-          !data.every(n => Number.isInteger(n) && n >= 1 && n <= count) ||
+      if (!Array.isArray(data) || data.length > series.length ||
+          !data.every(n => Number.isInteger(n) && n >= series[0] && n <= count) ||
           new Set(data).size !== data.length) return [];
-      const first = data.slice(0, courses);
+      const first = data.slice(0, series.length / 2);
       if (new Set(first.map(course)).size === first.length) return data;
-    } catch {
+    } catch (error) {
+      if (error instanceof SyntaxError) return [];
       // Storage can be blocked even for reads in a local file or a WebView.
+      return null;
     }
     return [];
   }
 
   function pick(current) {
-    const shown = history();
-    // The visible photograph is still known when storage is disabled.
-    const previous = course(shown[shown.length - 1] ?? current);
-    if (shown.length === count) shown.length = 0;
-    const first = shown.length < courses;
+    // A link to a specific shot never advances the player's regular sequence.
+    const photo = typeof location !== "undefined" ? new URLSearchParams(location.search).get("photo") : null;
+    const requested = /^[0-9]{1,3}$/.test(photo) && Number(photo);
+    if (!current && requested && requested <= count) return requested;
+    const series = photo === "lt" || requested > 200 && requested <= count ? lithuania : ids;
+    const key = series === ids ? "sea-stack-sprint.covers.v1" : "sea-stack-sprint.covers.lt.v1";
+    const saved = history(key, series);
+    const shown = saved ?? [];
+    const previous = course(current || shown[shown.length - 1]);
+    // Introduce the new host once, including on an existing 200-photo install.
+    const debut = series === ids && saved && !current && !shown.some(id => id > 200);
+    if (shown.length === series.length) shown.length = 0;
+    const first = shown.length < series.length / 2;
     const used = new Set(first ? shown.map(course) : shown);
-    const pool = ids.filter(id => course(id) !== previous && !used.has(first ? course(id) : id));
+    const pool = (debut ? lithuania : series).filter(id =>
+      course(id) !== previous && !used.has(first ? course(id) : id));
+    // A direct link can coincide with the last unused photo in a prior cycle.
+    if (!pool.length) {
+      shown.length = 0;
+      pool.push(...series.filter(id => course(id) !== previous));
+    }
     const id = pool[Math.floor(Math.random() * pool.length)];
     try {
       localStorage.setItem(key, JSON.stringify([...shown, id]));
@@ -87,5 +106,5 @@ SeaRace.covers = (() => {
     return id;
   }
 
-  return { count, pick, wake };
+  return { count, pick, wake, course };
 })();

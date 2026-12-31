@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "В главном меню теперь 220 снимков. На 20 новых кадрах видны десять городов Литвы. Рядом с фотографией указаны страна, номер трассы и название города или локации.",
+    "The main menu now has 220 shots, including 20 new views of ten Lithuanian cities. Each shows the host country, course number and city or location name.",
+    "主菜单现有 220 张照片，其中 20 张新照片展示了立陶宛的十座城市。每张照片都标有国家、赛道编号和城市或地点名称。",
+    "メインメニューの写真は全220枚。リトアニアの10都市を写した20枚が加わり、開催国、コース番号、都市や場所の名前が表示されます。",
+    "El menú principal tiene 220 fotos, con 20 nuevas de diez ciudades de Lituania. Cada una muestra el país, el número de circuito y la ciudad o el lugar.",
+    "O menu principal tem 220 fotos, com 20 novas de dez cidades da Lituânia. Cada uma mostra o país, o número da pista e a cidade ou o local.",
+    "Le menu principal compte 220 photos, dont 20 nouvelles de dix villes de Lituanie. Chacune indique le pays, le numéro du circuit et le nom de la ville ou du lieu.",
+    "Im Hauptmenü gibt es 220 Fotos, darunter 20 neue aus zehn Städten Litauens. Dazu stehen Land, Streckennummer und Stadt oder Ort.",
+    "Menu utama kini berisi 220 foto, termasuk 20 foto baru dari sepuluh kota di Lituania. Tiap foto menampilkan negara, nomor lintasan dan nama kota atau lokasi.",
+    "Trình đơn chính có 220 ảnh, gồm 20 ảnh mới về mười thành phố Litva. Trên mỗi ảnh có quốc gia, số đường đua và tên thành phố hoặc địa điểm.",
+    "Menyu kuu ina picha 220, zikiwemo picha 20 mpya za miji kumi ya Lithuania. Kila picha ina nchi, nambari ya njia na jina la mji au eneo.",
+    "Babban zaɓi yana da hotuna 220, ciki har da sabbin hotuna 20 na birane goma a Lithuania. Kowane hoto yana nuna ƙasa, lambar hanya da sunan birni ko wurin.",
+    "تضم القائمة الرئيسية 220 صورة، منها 20 صورة جديدة لعشر مدن في ليتوانيا. تظهر مع كل صورة الدولة ورقم المسار واسم المدينة أو الموقع.",
+    "القائمة الرئيسية فيها 220 صورة، منها 20 صورة جديدة لعشر مدن في ليتوانيا. جنب كل صورة هتلاقي البلد ورقم المسار واسم المدينة أو المكان.",
+    "مرکزی مینو میں اب 220 تصاویر ہیں جن میں لتھوانیا کے دس شہروں کی 20 نئی تصاویر شامل ہیں۔ ہر تصویر کے ساتھ ملک، ٹریک نمبر اور شہر یا مقام کا نام ہے۔",
+    "मुख्य मेन्यू में अब 220 तस्वीरें हैं। 20 नई तस्वीरें लिथुआनिया के दस शहरों की हैं। हर तस्वीर के साथ देश, ट्रैक नंबर और शहर या जगह का नाम दिखता है।",
+    "मुख्य मेनूमध्ये आता 220 फोटो आहेत. 20 नवे फोटो लिथुआनियातील दहा शहरांचे आहेत. फोटोसोबत देश, ट्रॅक क्रमांक आणि शहर किंवा ठिकाणाचे नाव दिसते.",
+    "প্রধান মেনুতে এখন 220টি ছবি আছে। নতুন 20টি ছবিতে লিথুয়ানিয়ার দশটি শহর দেখা যায়। ছবির পাশে দেশ, ট্র্যাক নম্বর ও শহর বা জায়গার নাম থাকে।",
+    "ప్రధాన మెనూలో ఇప్పుడు 220 ఫొటోలు ఉన్నాయి. 20 కొత్త ఫొటోల్లో లిథువేనియాలోని పది నగరాలు కనిపిస్తాయి. ప్రతి ఫొటోతో పాటు దేశం, ట్రాక్ నంబరు, నగరం లేదా ప్రదేశం పేరు కనిపిస్తాయి.",
+    "Main menu get 220 pictures now, including 20 new ones from ten cities for Lithuania. Each picture show country, track number and city or place name.",
+  ],
+  [
     "Вид на трассу до старта",
     "Course view before the start",
     "赛前赛道预览",

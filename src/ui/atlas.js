@@ -12,6 +12,41 @@ SeaRace.atlas = (() => {
   function host(track) {
     return `<bdi translate="no" class="host-country">${countryName(track.country)}</bdi>`;
   }
+  // Match the photograph, even when the last course played was elsewhere.
+  function showLocation() {
+    const art = document.getElementById("coverArt");
+    const home = document.getElementById("home");
+    if (!art || !home) return;
+    const place = document.createElement("div");
+    place.className = "cover-place";
+    place.translate = false;
+    place.dir = "ltr";
+    home.append(place);
+    const splash = place.cloneNode();
+    splash.setAttribute("aria-hidden", "true");
+    document.getElementById("loading")?.append(splash);
+
+    function render() {
+      const index = SeaRace.covers.course(Number(art.dataset.frame));
+      const track = tracks[index];
+      place.hidden = splash.hidden = !track;
+      if (!track) return;
+      const title = SeaRace.i18n.t(track.name);
+      const country = countryName(track.country);
+      const caption = '<span class="cover-locale">' + flag(track) +
+        (title === country ? "" : '<bdi>' + country + '</bdi>') +
+        '<span class="cover-serial">#' + serial(track) + '</span></span>' +
+        '<bdi class="cover-title">' + title + '</bdi>';
+      place.innerHTML = caption;
+      if (splash.isConnected) splash.innerHTML = caption;
+    }
+    const observer = new MutationObserver(render);
+    observer.observe(art, { attributeFilter: ["data-frame"] });
+    observer.observe(document.documentElement, { attributeFilter: ["lang"] });
+    render();
+  }
+  if (typeof document !== "undefined" && SeaRace.covers) showLocation();
+
   function label(index) {
     const track = tracks[index];
     return `${serial(track)} · ${track.name} · ${countryName(track.country)}`;
