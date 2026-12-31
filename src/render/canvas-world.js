@@ -30,13 +30,15 @@ SeaRace.CanvasWorld = (() => {
         current.preview = preview;
         return;
       }
-      const batches = SeaRace.createScenery(track).batches;
+      const world = SeaRace.createScenery(track);
+      const { batches } = world;
       this.water.limit = course.limitMap(track);
       // Keep geometry and all five lighting palettes through every round,
       // including replay seeks to a different round on this course.
       this.scene = {
         key,
         route,
+        viewpoint: world.viewpoint,
         preview,
         sites: batches.map((b) => new Surface(b, weather, !b.matrix, preview, true)),
         start: track.path(0),

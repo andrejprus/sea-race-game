@@ -689,7 +689,7 @@
           flock(this, this.frame(t * length), this.q, tropical);
         }
       }
-      return { batches: this.parts.map((batch) => batch.finish()), shores: this.shores };
+      return { batches: this.parts.map((batch) => batch.finish()), shores: this.shores, viewpoint: this.viewpoint };
     }
   }
 

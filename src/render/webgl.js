@@ -112,6 +112,7 @@ SeaRace.WebGLRenderer = (() => {
       const { size, data } = course.limitMap(track);
       this.scene = {
         route,
+        viewpoint: world.viewpoint,
         limitSize: size,
         batches: world.batches.map((batch) => ({ mesh: new Mesh(gl, batch), matrix: batch.matrix })),
         coast: coast(gl, world.shores),
@@ -445,7 +446,7 @@ SeaRace.WebGLRenderer = (() => {
       if (!garage) this.loadTrack(frame.track);
       frame.motionDt = dt;
       const { width: w, height: h } = canvas;
-      const camera = (frame.previewCamera ?? this.camera).update(frame, dt);
+      const camera = (frame.previewCamera ?? this.camera).update(frame, dt, this.scene);
       const projection = perspective(camera.fov, w / h, 0.085, 555);
       if (frame.shift) {
         projection[8] = -frame.shift[0];

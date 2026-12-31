@@ -49,7 +49,8 @@ SeaRace.CanvasRenderer = (() => {
         if (this.layer.height !== this.h) this.layer.height = this.h;
         this.layer.getContext("2d", { alpha: false }).drawImage(c, 0, 0);
       }
-      const cam = (frame.previewCamera ?? this.camera).update(frame, dt);
+      if (frame.mode === "preview") this.raceWorld.setup(frame);
+      const cam = (frame.previewCamera ?? this.camera).update(frame, dt, this.raceWorld.scene);
       const projection = perspective(cam.fov, this.w / this.h, 0.08, 555);
       this.focal = projection[5] * this.h * 0.5;
       if (frame.shift) {

@@ -359,7 +359,9 @@
     reserve(world, Math.min(length * 0.16, 156), world.outside, 22, (m, q) => {
       // A ship, pier or open span stands in the water itself.
       if (style.waterLevel == null) landing(world, m, q, style);
+      const first = m.batch.count, moving = world.parts.length;
       kit.architecture[id](m.at(0, style.waterLevel ?? 3.6, 0), style, world, q);
+      game.scenicView?.landmark(world, m, first, moving);
     });
     const patches = [0.075, 0.27, 0.46, 0.68, 0.88];
     patches.forEach((f, i) => {

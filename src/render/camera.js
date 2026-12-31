@@ -79,8 +79,12 @@ SeaRace.Camera = (() => {
       return this.chaseY;
     }
 
-    update(frame, dt) {
+    update(frame, dt, scene) {
       const { racers, t, weather, aspect, mode, view, reduceMotion } = frame;
+      if (mode === "preview" && scene?.viewpoint) {
+        const shot = SeaRace.scenicView?.camera(frame, scene);
+        if (shot) return shot;
+      }
       const b = racers[frame.follow ?? 0];
       // Keep the ejected rider in view even as an empty craft recoils and
       // spins away. Blend the focus by separation so the cut is seekable.
