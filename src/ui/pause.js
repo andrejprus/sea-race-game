@@ -81,13 +81,9 @@ SeaRace.pauseView = (() => {
 
   function helmet(s) {
     const head = s.hinges.at(s.renderTime);
-    const visor = head.position !== "none" && !head.flip
-      ? `<button data-action="visor">${icon("helmet", 18)}${head.position === "up" ? "Опустить визор" : "Поднять визор"}</button>`
-      : "";
-    const jaw = head.type === "modular"
+    return head.type === "modular"
       ? `<button data-action="jaw">${icon("helmet", 18)}${head.flip ? "Закрыть модуляр" : "Открыть модуляр"}</button>`
       : "";
-    return visor + jaw;
   }
 
   // Leave the map, expanded goals and their scroll position in place.

@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "В меню паузы убрали кнопку визора. В гонке поднимать и опускать его по-прежнему можно клавишей H.",
+    "The visor button has been removed from the pause menu. Press H during a race to raise or lower the visor.",
+    "暂停菜单已移除面罩按钮。比赛中仍可按 H 键升降面罩。",
+    "ポーズメニューからバイザーボタンを削除しました。レース中は引き続き H キーで開閉できます。",
+    "Se ha quitado el botón de la visera del menú de pausa. En carrera puedes seguir usando H para subirla o bajarla.",
+    "O botão da viseira saiu do menu de pausa. Durante a corrida, use H para subir ou baixar a viseira.",
+    "Le bouton de la visière a été retiré du menu de pause. En course, la touche H permet toujours de la lever ou de la baisser.",
+    "Die Visiertaste wurde aus dem Pausenmenü entfernt. Im Rennen öffnest und schließt du das Visier weiterhin mit H.",
+    "Tombol kaca helm dihapus dari menu jeda. Saat balapan, tekan H untuk menaikkan atau menurunkannya.",
+    "Nút kính mũ đã được bỏ khỏi menu tạm dừng. Trong cuộc đua, bạn vẫn có thể nhấn H để nâng hoặc hạ kính.",
+    "Kitufe cha kioo cha kofia kimeondolewa kwenye menyu ya kusitisha. Bonyeza H wakati wa mbio ili kukiinua au kukishusha.",
+    "An cire maɓallin gilashin hular kwano daga jerin zaɓin dakatawa. A tseren, danna H don ɗaga ko sauke shi.",
+    "أُزيل زر واقي الوجه من قائمة الإيقاف المؤقت. لا يزال بإمكانك رفعه وخفضه بالضغط على H أثناء السباق.",
+    "شيلنا زرار زجاج الخوذة من قايمة الإيقاف المؤقت. تقدر ترفعه وتنزّله بزر H وقت السباق.",
+    "وقفے کے مینو سے ہیلمٹ کے شیشے کا بٹن ہٹا دیا گیا ہے۔ ریس میں شیشہ اوپر یا نیچے کرنے کے لیے H دبائیں۔",
+    "पॉज़ मेन्यू से वाइज़र का बटन हटा दिया गया है। रेस में अब भी H दबाकर वाइज़र उठा या गिरा सकते हैं।",
+    "विराम मेनूमधून व्हायझरचे बटण काढले आहे. शर्यतीत H दाबून व्हायझर वर किंवा खाली करता येतो.",
+    "বিরতি মেনু থেকে হেলমেটের কাচের বোতামটি সরানো হয়েছে। রেসের সময় H চেপে কাচ তুলতে বা নামাতে পারবেন।",
+    "పాజ్ మెనూలో వైజర్ బటన్ తీసేశాం. రేసులో H నొక్కి వైజర్ పైకి లేదా కిందికి కదిలించవచ్చు.",
+    "We don comot visor button for pause menu. You still fit press H as you dey race to raise or lower am."
+  ],
+  [
     "Поединки на воде",
     "Duels on the water",
     "水上对决",
