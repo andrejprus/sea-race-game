@@ -522,6 +522,7 @@
     ]);
     s.batch.shoreline(s, ring, r, lod);
     reef(s,ring,r,h,"dunes",lod);
+    s.batch.outcrop?.(s,"dunes",r,h,lod,null,null,point);
     if (!lod || r < 11) return;
     const oasis = q() < 0.36;
     for (let i = 0; i < 8; i++) {
@@ -604,6 +605,7 @@
     const crest = [r * lean, h * profile.at(-1)[0], 0, profile.at(-1)[2]];
     const snowy = type === "tundra" || type === "floe" || type === "fjord";
     m.cap(rows.at(-1), crest, type === "volcano" ? M.lava : snowy ? M.snow : material);
+    m.batch.outcrop?.(m,type,r,h,lod,rows,crest);
     if (type === "volcano") {
       for (let k = 0; k < sections; k += 4) lavaFlow(m, rows, k, r * 0.012);
       return m.at(crest[0], crest[1], crest[2]);
