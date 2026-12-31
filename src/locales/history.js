@@ -6771,4 +6771,26 @@ SeaRace.i18n.add(["en","zh","ja","es","pt","fr","de","id","vi","sw","ha","ar","a
     "రాయడం నిజంగా విజయవంతమైనప్పుడే సేవ్ మళ్లీ అందుబాటులో ఉందని ఆట చెబుతుంది, గ్యారేజ్ హెచ్చరిక వెంటనే నవీకరించబడుతుంది.",
     "Game go talk say saving don return only when writing really work, and di garage warning go update sharp sharp."
   ],
+  [
+    "Если сохранение ненадолго перестало читаться во время игры, призрак нового рекорда тоже сохраняется после восстановления.",
+    "If the save briefly stops being readable during play, the ghost of a new record is also stored once reading recovers.",
+    "如果游戏过程中存档暂时无法读取，恢复后新纪录的幽灵也会保存下来。",
+    "プレイ中にセーブが一時的に読めなくなっても、復旧後に新記録のゴーストも保存されます。",
+    "Si la partida guardada deja de leerse un momento durante el juego, al recuperarse también se guarda el fantasma del nuevo récord.",
+    "Se o jogo guardado deixar de ser lido por momentos durante a partida, o fantasma do novo recorde também é gravado após a recuperação.",
+    "Si la sauvegarde devient brièvement illisible en cours de jeu, le fantôme d’un nouveau record est lui aussi enregistré dès le rétablissement.",
+    "Ist der Spielstand während des Spiels kurz nicht lesbar, wird nach der Wiederherstellung auch der Geist eines neuen Rekords gespeichert.",
+    "Jika simpanan sempat tidak bisa dibaca saat bermain, bayangan rekor baru juga disimpan setelah pulih.",
+    "Nếu dữ liệu lưu tạm thời không đọc được khi đang chơi, bóng ma của kỷ lục mới cũng được lưu khi khôi phục.",
+    "Ikiwa hifadhi haisomeki kwa muda wakati wa kucheza, kivuli cha rekodi mpya pia huhifadhiwa inaposomeka tena.",
+    "Idan an ɗan kasa karanta ajiyar wasa yayin wasa, ana kuma ajiye inuwar sabon tarihi bayan an dawo.",
+    "إذا تعذرت قراءة الحفظ لفترة وجيزة أثناء اللعب، يُحفظ أيضًا شبح الرقم القياسي الجديد بعد استعادة القراءة.",
+    "لو الحفظ ماتقراش لحظة وأنت بتلعب، شبح الرقم القياسي الجديد كمان بيتحفظ لما القراءة ترجع.",
+    "اگر کھیل کے دوران محفوظ ڈیٹا تھوڑی دیر کے لیے نہ پڑھا جا سکے تو بحالی کے بعد نئے ریکارڈ کا گھوسٹ بھی محفوظ ہو جاتا ہے۔",
+    "अगर खेल के दौरान सेव थोड़ी देर के लिए न पढ़ा जा सके, तो बहाल होने पर नए रिकॉर्ड का घोस्ट भी सहेजा जाता है।",
+    "खेळताना सेव्ह थोड्या वेळासाठी वाचता आले नाही, तर पूर्ववत झाल्यावर नव्या विक्रमाचा घोस्टही जतन होतो.",
+    "খেলার সময় সেভ কিছুক্ষণ পড়া না গেলে, ঠিক হওয়ার পর নতুন রেকর্ডের ঘোস্টও সংরক্ষিত হয়।",
+    "ఆడుతున్నప్పుడు సేవ్ కొద్దిసేపు చదవలేకపోతే, తిరిగి చదవగలిగాక కొత్త రికార్డ్ ఘోస్ట్ కూడా సేవ్ అవుతుంది.",
+    "If save no gree read small time while you dey play, e go still keep di ghost of new record when reading come back."
+  ],
 ]);

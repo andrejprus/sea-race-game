@@ -341,23 +341,30 @@ SeaRace.profile = (() => {
     }
     // redo makes the change again if this write fails and another tab saves
     // before the next one succeeds. A later change with the same key replaces it.
-    save(redo, key) {
+    // written runs once such a delayed change does reach storage.
+    save(redo, key, written) {
       if (!this.storage || this.replaying) return false;
-      if (!this.temporary)
-        try {
-          const text = JSON.stringify(this.data);
-          this.storage.setItem(storageKey, text);
-          this.stored = text;
-          this.pending = [];
-          return (this.persistent = true);
-        } catch {
-          this.persistent = false;
-        }
+      if (!this.temporary && this.write()) {
+        const made = this.pending;
+        this.pending = [];
+        for (const change of made) change.written?.();
+        return true;
+      }
       if (redo) {
         if (key) this.pending = this.pending.filter((change) => change.key !== key);
-        this.pending.push({ redo, key });
+        this.pending.push({ redo, key, written });
       }
       return false;
+    }
+    write() {
+      try {
+        const text = JSON.stringify(this.data);
+        this.storage.setItem(storageKey, text);
+        this.stored = text;
+        return (this.persistent = true);
+      } catch {
+        return (this.persistent = false);
+      }
     }
     // Each change checks prices, ownership and stages again, so nothing is
     // paid or awarded twice.
@@ -716,10 +723,13 @@ SeaRace.profile = (() => {
         order: () => order.map((id) => ({ id })),
       };
       const driven = { ...performance };
-      // The session sets keepGhost when it could not store the ghost itself.
-      this.save(() => {
-        if (this.finish(config, { ...done }, driven)?.best) result.keepGhost?.();
-      });
+      this.save(
+        () => this.finish(config, { ...done }, driven),
+        undefined,
+        // The session sets keepGhost when it could not store the ghost itself.
+        // Only a lap that ended up as the saved record may replace the ghost.
+        () => this.record(config) === done.time && result.keepGhost?.(),
+      );
       return result;
     }
   }
