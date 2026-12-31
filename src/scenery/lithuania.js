@@ -112,20 +112,7 @@
       kit.shore.train(world,m);
     },
     alytus(m, style, world, q) { kit.shore.roseBridge(world,m,q); },
-    druskininkai(m, style, world, q) {
-      for (const s of both) {
-        frame(m.at(s*14,0,-2),22,3.2,slate);
-        m.box(s*14,22,-2,3,.6,10,style.accent);
-        const z=3*s-2;
-        m.rod([-14,22,z],[14,22,z],.13,.13,slate,M.metal);
-        const car = world.move(m.at(0,22,z), t=>[s*11.4*Math.sin(.54*t),0,0,0,0,.034*s*Math.cos(.54*t)]);
-        car.box(0,-1.7,0,.26,3.4,.28,slate,M.metal);
-        car.box(0,-5,0,5.4,4.6,3.6,s>0?style.accent:yellow);
-        car.box(0,-4.7,0,5.6,2.8,3.9,glass,M.glass);
-        car.box(0,-4.7,0,.22,2.9,4,slate);
-        for (let j=0;j<3;j++) pine(m.at((5+j*3)*s,0,7),q(8,14),q);
-      }
-    },
+    druskininkai(m, style, world) { kit.shore.ropeway(world,m); },
     trakai(m, { roof }) {
       hall(m.at(0,0,-3),22,12,12,brick,roof,3);
       m.box(0,3.4,6,25,6.8,2,brick);
@@ -272,11 +259,7 @@
     kaunas(m) { kit.shore.kaunasTower(m); },
     panevezys(m) { kit.shore.railWheel(m); },
     alytus(m) { kit.shore.roseCrest(m); },
-    druskininkai(m,s) {
-      m.box(0,3,0,6,6,5,s.accent);
-      m.box(0,3.7,0,6.2,3.2,5.2,glass,M.glass);
-      ring(m,0,7,0,1.65,.42,slate);
-    },
+    druskininkai(m) { kit.shore.gondola(m); },
     trakai(m,s) { turret(m,3.6,5,s.roof); },
     siauliai(m) { pole(m,5,slate); dial(m.at(0,5,0),3); },
     zarasai(m) { cage(m,3.1,6,0x24b8c6,10); ring(m,0,7,0,2,.41,chalk); },
@@ -294,12 +277,7 @@
     kaunas(s) { kit.shore.kaunasTower(s.m); },
     panevezys(s) { kit.shore.railWheel(s.m); },
     alytus(s) { kit.shore.roseCrest(s.m); },
-    druskininkai(s) {
-      s.bar(-6,8,6,10,.37,slate);
-      s.bar(0,9,0,5,.38,slate);
-      s.block(0,3.5,8,6,0x79d127);
-      for (const x of both) s.block(1.7*x,4.3,2.7,2.5,glass,.6);
-    },
+    druskininkai(s) { kit.shore.gondola(s.m); },
     trakai(s) {
       s.block(0,2,9,4,brick);
       for(const x of [-4,0,4]){
