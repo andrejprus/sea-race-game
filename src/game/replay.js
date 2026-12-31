@@ -132,13 +132,14 @@ SeaRace.replay = (() => {
         return null;
       }
     }
-    save(config, time, tape) {
+    // Without write the ghost lasts until the page closes.
+    save(config, time, tape, write = true) {
       if (!(tape instanceof Tape) || !tape.complete(time)) return false;
       const key = SeaRace.profile.encodeKey(config);
       if (!validKey(key)) return false;
       this.cache.set(key, { time, tape });
       if (this.cache.size > 12) this.cache.delete(this.cache.keys().next().value);
-      if (!this.storage) return false;
+      if (!this.storage || !write) return false;
       try {
         const keys = this.ghosts().filter((k) => k !== key);
         const data = JSON.stringify({ time, frames: tape.values });

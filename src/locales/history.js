@@ -6661,4 +6661,26 @@ SeaRace.i18n.add(["en","zh","ja","es","pt","fr","de","id","vi","sw","ha","ar","a
     "పాజ్‌కు కొద్ది ముందు నొక్కిన జంప్, తిరిగి రావడం ఇక రేసు కొనసాగినప్పుడు అమలు కావు.",
     "Jump and return wey you press just before pause no go work again when race continue."
   ],
+  [
+    "Во временном режиме медленный круг больше не заменяет сохранённого призрака лучшего круга.",
+    "In temporary mode, a slower lap no longer replaces the saved best-lap ghost.",
+    "在临时模式下，较慢的单圈不再替换已保存的最佳圈幽灵。",
+    "一時モードで走った遅いラップが、保存済みのベストラップのゴーストを上書きしなくなりました。",
+    "En el modo temporal, una vuelta más lenta ya no sustituye el fantasma guardado de la mejor vuelta.",
+    "No modo temporário, uma volta mais lenta já não substitui o fantasma guardado da melhor volta.",
+    "En mode temporaire, un tour plus lent ne remplace plus le fantôme enregistré du meilleur tour.",
+    "Im vorübergehenden Modus ersetzt eine langsamere Runde nicht mehr den gespeicherten Geist der Bestrunde.",
+    "Dalam mode sementara, putaran yang lebih lambat tidak lagi menggantikan bayangan putaran terbaik yang tersimpan.",
+    "Ở chế độ tạm thời, một vòng chậm hơn không còn thay thế bóng ma của vòng tốt nhất đã lưu.",
+    "Katika hali ya muda, mzunguko wa polepole haubadilishi tena kivuli kilichohifadhiwa cha mzunguko bora.",
+    "A yanayin wucin gadi, zagaye mai jinkiri ba ya sake maye gurbin inuwar zagaye mafi kyau da aka ajiye.",
+    "في الوضع المؤقت، لم تعد اللفة الأبطأ تستبدل شبح أفضل لفة المحفوظ.",
+    "في الوضع المؤقت، اللفة الأبطأ مبقتش تحل محل شبح أفضل لفة المحفوظ.",
+    "عارضی موڈ میں سست لیپ اب محفوظ شدہ بہترین لیپ کے گھوسٹ کی جگہ نہیں لیتا۔",
+    "अस्थायी मोड में धीमा लैप अब सहेजे गए सर्वश्रेष्ठ लैप के घोस्ट की जगह नहीं लेता।",
+    "तात्पुरत्या मोडमध्ये संथ फेरी आता जतन केलेल्या सर्वोत्तम फेरीच्या घोस्टची जागा घेत नाही.",
+    "অস্থায়ী মোডে ধীর ল্যাপ আর সংরক্ষিত সেরা ল্যাপের ঘোস্ট বদলে দেয় না।",
+    "తాత్కాలిక మోడ్‌లో నెమ్మదైన ల్యాప్ ఇకపై సేవ్ చేసిన అత్యుత్తమ ల్యాప్ ఘోస్ట్‌ను భర్తీ చేయదు.",
+    "For temporary mode, slower lap no dey replace di saved best-lap ghost again."
+  ],
 ]);

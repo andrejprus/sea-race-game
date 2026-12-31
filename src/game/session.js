@@ -273,7 +273,10 @@ SeaRace.Session = (() => {
       }
       this.result = this.profile.finish(this.config, this.race, this.stats);
       if (this.result?.best && this.recording) {
-        this.ghostStored = this.library.save(this.config, this.race.time, this.recording);
+        // A temporary profile does not know the saved record. Its lap must not
+        // replace the saved ghost.
+        this.ghostStored = this.library.save(
+          this.config, this.race.time, this.recording, !this.profile.temporary);
       }
     }
   }
