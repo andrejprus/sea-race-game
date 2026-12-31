@@ -30,6 +30,10 @@ SeaRace.profile = (() => {
     reduced: false,
     autoOrbit: true,
     volume: 0.62,
+    motorVolume: .88,
+    waterVolume: .78,
+    fxVolume: .93,
+    musicVolume: .48,
     vehicle: 0,
     ghost: true,
     fps: false,
@@ -129,7 +133,8 @@ SeaRace.profile = (() => {
     if (ordinal(s.turboBlur, 101)) settings.turboBlur = s.turboBlur;
     if (ordinal(s.camera, 3)) settings.camera = s.camera;
 
-    if (Number.isFinite(s.volume) && s.volume >= 0 && s.volume <= 1) settings.volume = s.volume;
+    for (const key of ["volume","motorVolume","waterVolume","fxVolume","musicVolume"])
+      if (Number.isFinite(s[key]) && s[key] >= 0 && s[key] <= 1) settings[key] = s[key];
     const season = Number.isSafeInteger(raw?.season) && raw.season > 0 ? raw.season : 1;
     const results = [];
     for (const result of Array.isArray(raw?.results) ? raw.results : []) {
@@ -397,7 +402,7 @@ SeaRace.profile = (() => {
       if (key === "quality" && !SeaRace.pacing.presets.includes(value))
         return false;
       if (key === "riderMass" && !SeaRace.mass.selectable(value)) return false;
-      if (key === "volume" && !(value >= 0 && value <= 1)) return false;
+      if ((key === "volume" || key.endsWith("Volume")) && !(value >= 0 && value <= 1)) return false;
       if (key === "balanceMask" && !ordinal(value, 1 << 18)) return false;
       if (key === "stabilization" && !Object.hasOwn(SeaRace.balanceControl.profiles, value)) return false;
       if ((key === "motionBlur" || key === "turboBlur") && !ordinal(value, 101)) return false;

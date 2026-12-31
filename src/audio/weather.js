@@ -20,7 +20,7 @@ SeaRace.WeatherAudio = class WeatherAudio {
       filter.frequency.value = frequency;
       filter.Q.value = q;
       level.gain.value = 0;
-      source.connect(filter).connect(level).connect(this.engine.mix ?? master);
+      source.connect(filter).connect(level).connect(this.engine.studio?.water ?? this.engine.mix ?? master);
       return { gain: level.gain, frequency: filter.frequency };
     };
     this.rain = layer("bandpass", 4100, .76);
@@ -38,6 +38,7 @@ SeaRace.WeatherAudio = class WeatherAudio {
     const gale = SeaRace.math.clamp((Math.hypot(w.windX || 0, w.windZ || 0) - 5) / 18);
     const rain = w.rain || 0;
     const thunder = w.thunder || 0;
+    this.engine.studio?.cues.storm(w,preview);
     if (!rain && !thunder && w.wind < 5) return this.stop();
     if (voices && !voices.has(this.source)) this.source = null;
     if (!this.source) this.start();
@@ -48,14 +49,16 @@ SeaRace.WeatherAudio = class WeatherAudio {
     this.gale.gain.setTargetAtTime(gale * (.19 + .18 * gust) * scale, now, .12);
     // A close broadband crack gives way to lower, rolling echoes. Keep
     // energy in the low mids so the rumble is audible on phone speakers.
+    const body = this.engine.studio?.buffers.thunder ? .57 : 1;
     this.crack.frequency.setTargetAtTime(175 + 680 * thunder ** 3, now, .035);
-    this.crack.gain.setTargetAtTime(.72 * thunder ** 2 * scale, now, .024);
+    this.crack.gain.setTargetAtTime(.72 * thunder ** 2 * scale * body, now, .024);
     this.roll.frequency.setTargetAtTime(98 + 142 * thunder, now, .09);
-    this.roll.gain.setTargetAtTime(1.95 * thunder * scale, now, .047);
+    this.roll.gain.setTargetAtTime(1.95 * thunder * scale * body, now, .047);
   }
 
   stop() {
     if (!this.source) return;
+    this.engine.studio?.quietWeather();
     if (this.engine.stop) this.engine.stop(this.source);
     else {
       this.source.stop();

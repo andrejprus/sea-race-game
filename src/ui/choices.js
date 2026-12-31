@@ -215,7 +215,8 @@ SeaRace.Choices = (() => {
         return;
       }
       if (el.dataset.option === "riderMass") el.previousElementSibling.textContent = el.value + " kg";
-      if (el.dataset.option?.startsWith("helm") || ["volume","motionBlur","turboBlur","waveShake"].includes(el.dataset.option)) el.previousElementSibling.textContent = el.value + "%";
+      if (key?.startsWith("helm") || key?.endsWith("Volume") || ["volume","motionBlur","turboBlur","waveShake"].includes(key))
+        el.previousElementSibling.textContent = el.value + "%";
     }
     constructor(app) {
       this.app = app;

@@ -42,7 +42,11 @@ SeaRace.Settings = (() => {
           toggle("ghost", "Призрак рекорда")),
         block("Звук", "audio",
           toggle("sound", "Звуки игры") + toggle("music", "Музыка") +
-          range("volume", "Громкость", Math.round(100 * s.volume))),
+          range("volume", "Общая громкость", Math.round(100 * s.volume)) +
+          range("motorVolume", "Моторы", Math.round(100 * s.motorVolume)) +
+          range("waterVolume", "Вода и погода", Math.round(100 * s.waterVolume)) +
+          range("fxVolume", "Сигналы и эффекты", Math.round(100 * s.fxVolume)) +
+          range("musicVolume", "Громкость музыки", Math.round(100 * s.musicVolume))),
       ],
       controls: SeaRace.Helm.options(s, toggle, pick, block, range),
       telemetry: [

@@ -49,6 +49,10 @@
       this.garage = new SeaRace.Garage(this);
       this.hud = new HUD();
       window.addEventListener("pagehide", () => this.session?.saveSpeed());
+      window.addEventListener("pagehide", () => {
+        this.weatherAudio?.stop();
+        this.audio.suspend();
+      });
       this.cornerView = new SeaRace.CornerView();
       this.inertiaView = new SeaRace.InertiaView();
       this.brakingView = new SeaRace.BrakingView();
@@ -102,9 +106,10 @@
           this.cameraPreview[key] = el.valueAsNumber;
           this.dirty = true;
         }
-        if (!key || (!final && key !== "volume")) return;
+        if (!key || (!final && key !== "volume" && !key.endsWith("Volume"))) return;
         const value = el.type === "checkbox" ? el.checked : el.value;
         this.option(key, value);
+        if (final && key.endsWith("Volume")) this.audio.studio?.audition(key);
       };
       this.panel.addEventListener("change", (e) => update(e.target, true));
       this.panel.addEventListener("input", (e) => update(e.target, false));
@@ -488,7 +493,7 @@
         return;
       }
       if (action === "choose") {
-        this.audio.play("select");
+        this.audio.play("select", {action});
         this.choices.open(value);
         return;
       }
@@ -514,7 +519,7 @@
         if (box) box.checked = this.profile.settings.sound;
         return;
       }
-      this.audio.play("select");
+      this.audio.play("select", {action});
       if (this.screen === "garage") {
         this.garage.handle(action, value);
         if (this.screen === "garage" && !this.reduced)
@@ -780,7 +785,8 @@
       else {
         const numeric = Object.hasOwn(SeaRace.steering.ranges, key) || Object.hasOwn(SeaRace.cameraSettings.ranges, key)
           || ["waveShake", "motionBlur", "turboBlur", "camera", "riderMass"].includes(key);
-        const val = key === "volume" ? value / 100 : numeric ? Number(value) : value;
+        const volume = key === "volume" || key.endsWith("Volume");
+        const val = volume ? value / 100 : numeric ? Number(value) : value;
         this.profile.set(key, val);
         if (key === "quality") {
           this.governor.reset();
@@ -792,7 +798,7 @@
           for (const box of this.panel.querySelectorAll('input[type="checkbox"][data-option$="Debug"]'))
             box.checked = this.profile.settings[box.dataset.option];
         }
-        if (["sound", "volume", "music"].includes(key)) {
+        if (volume || key === "sound" || key === "music") {
           if (this.profile.settings.sound) this.audio.unlock();
           this.audio.apply();
         }
@@ -945,6 +951,7 @@
         this.wake.density = frame.quality === "lite" ? .28 : frame.quality === "low" ? .48 : frame.quality === "medium" ? .74 : frame.quality === "ultra" ? 1 : .9;
       const diagnostics=this.screen==="race" && !capture ? this.session?.waveLog : null;
       const camera = this.renderer.render(frame, paused ? 0 : (frame.motionDt ?? dt),diagnostics);
+      if (this.reel && !capture) this.audio.studio?.playback(frame,this.reel.clip);
       if (!camera) return;
       const celebrate =
         this.screen === "result" && (!this.session.result?.knockout || this.session.result.place === 1);
@@ -978,6 +985,7 @@
       const start = log || measure ? performance.now() : 0;
       const input = this.input.read();
       this.update(dt, input);
+      this.audio.studio?.frame(this);
       const updated = measure ? performance.now() : 0;
       this.draw(dt, false, elapsed);
       if (log || measure) {

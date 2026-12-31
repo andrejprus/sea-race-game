@@ -8,10 +8,11 @@ SeaRace.AudioEngine = class AudioEngine {
   }
 
   unlock() {
-    if (!this.settings.sound || this.failed) return;
+    if (!this.settings.sound || globalThis.document?.hidden) return;
     try {
-      if (!this.ctx) {
-        const ctx = (this.ctx = new AudioContext());
+      if (!this.ctx || this.ctx.state === "closed") {
+        const Context = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+        const ctx = (this.ctx = new Context());
         this.master = ctx.createGain();
         this.master.gain.value = 0;
         this.master.connect(ctx.destination);
@@ -20,6 +21,7 @@ SeaRace.AudioEngine = class AudioEngine {
         const random = SeaRace.math.random(58246);
         for (let i = 0; i < data.length; i++) data[i] = random() * 2 - 1;
         this.noise = noise;
+        this.studio = SeaRace.Studio?.open(this);
         this.wind = this.rumble(1900, "bandpass");
         this.wash = this.rumble(470, "lowpass");
         this.surf = this.rumble(180, "bandpass");
@@ -47,7 +49,7 @@ SeaRace.AudioEngine = class AudioEngine {
           tone.frequency.value = 355;
           osc.type = type;
           gain.gain.value = 0;
-          osc.connect(tone).connect(gain).connect(this.master);
+          osc.connect(tone).connect(gain).connect(this.studio?.harmonics ?? this.master);
           osc.start();
           return { osc, gain, pitch, tone };
         });
@@ -57,9 +59,12 @@ SeaRace.AudioEngine = class AudioEngine {
         this.beat = 0;
         this.next = 0;
       }
-      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      if (this.ctx.state === "suspended" || this.ctx.state === "interrupted") this.ctx.resume().catch(() => {});
+      this.failed = this.blocked = false;
       this.apply();
     } catch {
+      this.ctx?.close?.().catch(() => {});
+      this.ctx = this.studio = null;
       this.failed = true;
     }
   }
@@ -68,8 +73,9 @@ SeaRace.AudioEngine = class AudioEngine {
     if (!this.ctx || this.failed) return;
     const now = this.ctx.currentTime;
     this.master.gain.cancelScheduledValues(now);
-    this.master.gain.setTargetAtTime(this.settings.sound ? this.settings.volume : 0, now, 0.018);
+    this.master.gain.setTargetAtTime(this.settings.sound ? (this.settings.volume ?? .62) : 0, now, 0.018);
     this.music.gain.setTargetAtTime(this.settings.music ? 0.31 : 0, now, 0.04);
+    this.studio?.apply();
   }
 
   rumble(frequency, filter, stereo = false) {
@@ -83,13 +89,16 @@ SeaRace.AudioEngine = class AudioEngine {
     tone.frequency.value = frequency;
     gain.gain.value = 0;
     const pan = stereo && ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-    noise.connect(tone).connect(gain).connect(pan ?? this.master);
-    pan?.connect(this.master);
+    const field = this.studio?.field ?? this.master;
+    noise.connect(tone).connect(gain).connect(pan ?? field);
+    pan?.connect(field);
     noise.start(0, frequency / 900);
     return { gain, tone, pan: pan?.pan };
   }
 
-  note(freq, end, duration, volume, type = "sine", delay = 0, destination = this.master) {
+  note(freq, end, duration, volume, type = "sine", delay = 0, destination = this.studio?.fx ?? this.master) {
+    if (this.studio && destination === this.studio.fx)
+      return this.studio.cues.hit(freq,end,duration,volume,type === "noise" ? "air" : type,delay);
     const ctx = this.ctx,
       now = ctx.currentTime + delay;
     const gain = ctx.createGain(),
@@ -115,7 +124,8 @@ SeaRace.AudioEngine = class AudioEngine {
   }
 
   play(name, event, waterGain = 1) {
-    if (!this.ctx || !this.settings.sound || this.failed) return;
+    if (!this.ctx || !this.settings.sound || this.settings.volume === 0 || this.failed || this.blocked) return;
+    if (this.studio?.cues.play(name,event,waterGain)) return;
     switch (name) {
       case "select":
         this.note(480, 690, 0.085, 0.08);
@@ -211,6 +221,7 @@ SeaRace.AudioEngine = class AudioEngine {
   }
 
   score(now) {
+    if (this.studio) return;
     const beat = 60 / 124 / 2;
     if (this.next < now - 0.2) this.next = now;
     while (this.next < now + 0.12) {
@@ -231,7 +242,7 @@ SeaRace.AudioEngine = class AudioEngine {
   }
 
   update(session, input) {
-    if (!this.ctx || this.failed || !this.settings.sound) return;
+    if (!this.ctx || this.failed || this.blocked || !this.settings.sound) return;
     const now = this.ctx.currentTime;
     const active = session && !session.paused && !session.finished;
     const p = session?.player;
@@ -352,6 +363,8 @@ SeaRace.AudioEngine = class AudioEngine {
   }
 
   suspend() {
+    this.blocked = true;
+    this.studio?.stop();
     if (this.ctx?.state === "running") this.ctx.suspend().catch(() => {});
   }
 };
