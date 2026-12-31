@@ -249,14 +249,16 @@
       const x = v[i],
         y = v[i + 1],
         z = v[i + 2];
-      if (y < 0.285 || z < 0.035) continue;
-      const neck = Math.exp(-((y - 0.584) ** 2 * 310 + x * x * 132));
-      const centre = Math.exp(-((y - 0.369) ** 2 * 178 + x * x * 1220));
-      const line = y - 0.522 - 0.18 * Math.abs(x);
-      const clavicle =
-        Math.exp(-x * x * 142) *
-        (0.025 * Math.exp(-((line + 0.011) ** 2) * 4100) - 0.035 * Math.exp(-line * line * 5200));
-      const shade = 0.136 * neck + 0.231 * centre + clavicle;
+      const front = smooth(Math.max(0, Math.min(1, (z - 0.002) / 0.075)));
+      const neck = bell(y - 0.611, 0.053) * bell(x, 0.105);
+      const centre = bell(y - 0.369, 0.075) * bell(x, 0.029);
+      const line = y - 0.514 - 0.155 * Math.abs(x);
+      const clavicle = bell(Math.abs(x) - 0.09, 0.081) *
+        (0.044 * bell(line + 0.015, 0.013) - 0.032 * bell(line, 0.012));
+      const socket = bell(Math.abs(x) - 0.189, 0.046) * bell(y - 0.418, 0.068) * bell(z, 0.106);
+      const belt = bell(y - 0.112, 0.021);
+      const shade = (0.11 + 0.076 * front) * neck + front * (0.231 * centre + clavicle) +
+        0.18 * socket + 0.086 * belt;
       v[i + 6] *= 1 - 0.78 * shade;
       v[i + 7] *= 1 - shade;
       v[i + 8] *= 1 - 1.08 * shade;

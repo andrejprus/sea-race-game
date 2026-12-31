@@ -254,6 +254,19 @@
             new Seat(chain, suit, detail, layout, bind[2], bind[8 + i * 2], gear.suit === 10),
         );
       this.mesh = layout.finish();
+      if (suit >= 7) {
+        // Skin pigment belongs to the rider. Bind the texture once in the
+        // neutral pose so a turn cannot slide it over the elbows or knees.
+        // Sewn and UV-split vertices inherit the very same coordinates.
+        const { vertices } = this.update(bind);
+        const rest = new Float32Array((vertices.length / 10) * 3);
+        for (let i = 0, j = 0; i < vertices.length; i += 10, j += 3) {
+          rest[j] = vertices[i];
+          rest[j + 1] = vertices[i + 1];
+          rest[j + 2] = vertices[i + 2];
+        }
+        this.mesh.rest = rest;
+      }
     }
     update(poses) {
       const skin = this.rig.update(poses, shoulder).vertices;

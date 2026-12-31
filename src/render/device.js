@@ -60,7 +60,7 @@ SeaRace.device = (() => {
   }
 
   class Mesh {
-    constructor(gl, { vertices, indices }, layout = [3, 3, 3, 1], dynamic = false) {
+    constructor(gl, { vertices, indices, rest }, layout = [3, 3, 3, 1], dynamic = false) {
       this.gl = gl;
       this.vao = gl.createVertexArray();
       this.buffer = gl.createBuffer();
@@ -74,6 +74,14 @@ SeaRace.device = (() => {
         gl.vertexAttribPointer(i, size, gl.FLOAT, false, this.stride * 4, offset * 4);
         offset += size;
       });
+      if (rest) {
+        // Attribute 4 stays fixed when update() replaces the posed vertices.
+        this.restBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.restBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, rest, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(4);
+        gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 0, 0);
+      }
       if (indices) {
         this.indexBuffer = gl.createBuffer();
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.indexBuffer);
@@ -107,6 +115,7 @@ SeaRace.device = (() => {
       const gl = this.gl;
       gl.deleteVertexArray(this.vao);
       gl.deleteBuffer(this.buffer);
+      if (this.restBuffer) gl.deleteBuffer(this.restBuffer);
       if (this.indexBuffer) gl.deleteBuffer(this.indexBuffer);
     }
   }

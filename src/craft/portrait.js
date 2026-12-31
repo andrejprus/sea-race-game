@@ -126,8 +126,8 @@
     m.face(rows.at(-1), skin, [0, 1, 0]);
   }
 
-  // A transported oval section gives swept hair and the rolled ear helix
-  // soft edges. Material 27 uses along-strand coordinates, even when bent.
+  // A transported oval section keeps along-strand coordinates even on
+  // locks that sweep around the edge of the helmet.
   function lock(m, guide, radius, color, segments, sides, section = 1, taper = 0.14) {
     const points = line(segments, (t) => sample(guide, t * (guide.length - 1)));
     let a;
@@ -155,41 +155,51 @@
       }
   }
   function ear(m, at, detail) {
-    const n = detail ? 20 : 12;
-    m.blob(at([0.103, 0.084, 0.006]), [0.013, 0.032, 0.017], skin, n, detail ? 14 : 7);
-    m.blob(at([0.113, 0.086, 0.005]), [0.0034, 0.018, 0.009], [0.67, 0.334, 0.244, 20], n, 7);
-    lock(
-      m,
-      [
-        [0.113, 0.069, 0.012],
-        [0.114, 0.061, 0.002],
-        [0.117, 0.076, -0.008],
-        [0.119, 0.096, -0.012],
-        [0.114, 0.112, -0.004],
-        [0.109, 0.113, 0.013],
-        [0.111, 0.098, 0.017],
-      ].map(at),
-      0.0042,
-      skin,
-      detail ? 27 : 16,
-      7,
-      0.95,
-      0.73,
-    );
-    lock(
-      m,
-      [
-        [0.115, 0.073, 0.005],
-        [0.118, 0.085, -0.002],
-        [0.115, 0.099, 0.004],
-      ].map(at),
-      0.0033,
-      skin,
-      11,
-      6,
-    );
-    m.blob(at([0.109, 0.063, 0.008]), [0.007, 0.009, 0.008], skin, 10, 7);
-    m.blob(at([0.115, 0.062, 0.007]), [0.0029, 0.0034, 0.0034], p.bright, 9, 5);
+    // Roll the outer rim, inner ridge, concha and soft lobe out of the
+    // same surface. h is the height, w runs towards the face, u points out.
+    const side = at([1, 0, 0])[0];
+    const occlusion = [];
+    const rows = line(detail ? 32 : 20, (t) => {
+      const latitude = (t - 0.5) * 3.08;
+      const h = Math.sin(latitude), radius = Math.cos(latitude);
+      const lobe = smooth((-h - 0.46) / 0.42);
+      return angles(detail ? 40 : 24, (angle) => {
+        const w = radius * Math.cos(angle), u = side * radius * Math.sin(angle);
+        const outer = smooth(u / 0.35);
+        const rim = bell((u - 0.52) / 0.215, 0) * (1 - lobe);
+        const concha = bell((w - 0.09) / 0.45, (h + 0.09) / 0.39);
+        const groove = bell((u - 0.72) / 0.11, 0) * (1 - lobe);
+        const fold = bell((w + 0.31 - 0.68 * h * h) / 0.18, h / 0.56);
+        const tragus = bell((w - 0.53) / 0.22, (h + 0.15) / 0.16);
+        const relief = 0.0058 * rim + 0.0031 * fold + 0.0038 * tragus -
+          0.0071 * concha - 0.0016 * groove;
+        const x = 0.102 - 0.0025 * w + 0.0126 * u + 0.0026 * lobe + outer * relief;
+        const z = 0.005 - 0.0045 * h + 0.018 * (1 + 0.136 * h - 0.123 * lobe) * w;
+        occlusion.push(outer * (0.34 * concha + 0.125 * groove + 0.064 * smooth(h)));
+        return at([x, 0.0845 + 0.0313 * h, z]);
+      });
+    });
+    const first = m.vertices.length;
+    m.grid(rows, skin, null, true);
+    for (let j = 0; j < occlusion.length; j++) {
+      const i = first + 10 * j + 6, d = occlusion[j];
+      m.vertices[i] *= 1 - 0.61 * d;
+      m.vertices[i + 1] *= 0.965 - d;
+      m.vertices[i + 2] *= 0.958 - 1.15 * d;
+    }
+    m.face(rows[0], skin, [0, -1, 0]);
+    m.face(rows.at(-1), skin, [0, 1, 0]);
+    m.blob(at([0.113, 0.062, 0.008]), [0.0029, 0.0034, 0.0034], p.bright, 12, 8);
+  }
+  // Sweep the short locks under the rim towards the base of the braid.
+  function nape(m, center, size, tint, detail) {
+    const first = m.vertices.length;
+    m.blob(center, size, [0, 0, tint, 27], detail ? 34 : 18, detail ? 19 : 10);
+    for (let i = first; i < m.vertices.length; i += 10) {
+      const x = m.vertices[i] / size[0], y = (m.vertices[i + 1] - center[1]) / size[1];
+      m.vertices[i + 6] = 0.5 + 0.43 * x * (1 - 0.14 * y);
+      m.vertices[i + 7] = 0.5 - 0.46 * y;
+    }
   }
   function strap(m, at, side) {
     const guide = [
@@ -311,8 +321,8 @@
 
   tools.athleteHead = (m, detail = true) => {
     face(m, detail);
-    m.blob([0, 0.068, -0.076], [0.084, 0.057, 0.06], [0.218, 0.069, 0.033, 3], 18, 8);
-    m.blob([0, 0.029, -0.107], [0.051, 0.031, 0.033], [0.37, 0.108, 0.038, 3], 17, 7);
+    nape(m, [0, 0.068, -0.076], [0.084, 0.057, 0.06], 0.66, detail);
+    nape(m, [0, 0.029, -0.107], [0.051, 0.031, 0.033], 0.78, detail);
     for (const s of [-1, 1]) {
       const at = ([x, y, z]) => [s * x, y, z];
       ear(m, at, detail);

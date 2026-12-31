@@ -439,7 +439,10 @@
               v[k + l] += push * (direction * up[l] - (inside[l] * cos) / sin);
           }
         }
-        color(v, k, 0, 0.999 - 0.025 * binding);
+        // Contact with the cuff or thigh binding attenuates the broad
+        // skylight. Keep a little warmth on either side of the joint.
+        const warmth = (arm ? 0.31 : 0.21) * (1 - smooth(0, 0.42, u));
+        color(v, k, warmth, 0.999 - 0.085 * binding - 0.116 * contact);
       }
     }
     for (let l = 0; l < 3; l++) {

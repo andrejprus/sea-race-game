@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "Свет на лице, шее и руках стал мягче. В движении фактура кожи остаётся на месте, а блики скользят вдоль косы.",
+    "Light falls more softly on the face, neck and arms. Skin texture stays in place as the rider moves and highlights travel along her braid.",
+    "面部、颈部和手臂的光线更加柔和。车手移动时，皮肤纹理保持稳定，辫子上的高光随之流动。",
+    "顔、首、腕に当たる光が柔らかくなりました。ライダーが動いても肌の質感がずれず、三つ編みに沿って光が移ります。",
+    "La luz en la cara, el cuello y los brazos es más suave. Al moverse la piloto, la textura de la piel permanece en su sitio y los reflejos recorren la trenza.",
+    "A luz no rosto, no pescoço e nos braços ficou mais suave. Quando a piloto se move, a textura da pele fica no lugar e os reflexos percorrem a trança.",
+    "La lumière est plus douce sur le visage, le cou et les bras. Quand la pilote bouge, la texture de sa peau reste en place et les reflets glissent le long de sa tresse.",
+    "Gesicht, Hals und Arme sind weicher ausgeleuchtet. Bei Bewegungen bleibt die Hautstruktur an Ort und Stelle und Lichtreflexe wandern über den Zopf.",
+    "Cahaya di wajah, leher, dan lengan kini lebih lembut. Saat pembalap bergerak, tekstur kulit tetap pada tempatnya dan kilau cahaya menyusuri kepang.",
+    "Ánh sáng trên mặt, cổ và cánh tay dịu hơn. Khi tay đua di chuyển, vân da vẫn ở đúng vị trí và ánh sáng lướt dọc bím tóc.",
+    "Mwanga usoni, shingoni na mikononi ni laini zaidi. Mkimbiaji anaposogea, muundo wa ngozi hubaki mahali pake na mng’ao hufuata msuko wa nywele.",
+    "Haske a fuska da wuya da hannaye ya fi laushi. Idan mai tseren ta motsa, yanayin fatar jikinta ba ya gusawa, haske kuma yana bin kitson kanta.",
+    "أصبحت الإضاءة ألطف على الوجه والرقبة والذراعين. عند تحرك المتسابقة تبقى تفاصيل البشرة في موضعها وينساب اللمعان على طول الضفيرة.",
+    "الإضاءة بقت أنعم على الوش والرقبة والدراعين. لما المتسابقة بتتحرك، تفاصيل الجلد بتفضل في مكانها واللمعة بتمشي على طول الضفيرة.",
+    "چہرے، گردن اور بازوؤں پر روشنی نرم ہو گئی ہے۔ ریسر کی حرکت کے ساتھ جلد کی بناوٹ اپنی جگہ برقرار رہتی ہے اور چمک چوٹی پر سفر کرتی ہے۔",
+    "चेहरे, गर्दन और बाँहों पर रोशनी अब नरम है। रेसर के हिलने पर भी त्वचा की बनावट अपनी जगह रहती है और चमक चोटी पर सरकती है।",
+    "चेहरा, मान आणि हातांवरील प्रकाश आता सौम्य आहे. रेसर हलली तरी त्वचेचा पोत जागेवर राहतो आणि वेणीवरून चमक सरकते.",
+    "মুখ, ঘাড় ও বাহুতে আলো এখন আরও কোমল। রেসার নড়লেও ত্বকের সূক্ষ্ম নকশা জায়গায় থাকে আর বিনুনি বরাবর আলোর ঝিলিক সরে যায়।",
+    "ముఖం, మెడ, చేతులపై కాంతి మరింత మృదువుగా పడుతుంది. రేసర్ కదిలినా చర్మపు ఆకృతి స్థానంలోనే ఉంటుంది, జడ వెంట మెరుపులు కదులుతాయి.",
+    "Light for face, neck and arms don soft. As di rider dey move, skin texture stay for im place and light dey shine along di braid."
+  ],
+  [
     "Линия спины плавно переходит в талию. Номер и полосы на спине повторяют изгибы ткани.",
     "The back curves smoothly into the waist. The race number and stripes on the back follow the fabric.",
     "背部和腰部的线条过渡更自然。背后的号码和条纹贴合衣料的曲线。",

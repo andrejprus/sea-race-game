@@ -222,8 +222,7 @@ SeaRace.SoftwareModel = (() => {
       for (let i = 0, j = 0; i < v.length; i += 10, j += 6) {
         const x = v[i],
           y = v[i + 1],
-          z = v[i + 2],
-          kind = v[i + 9];
+          z = v[i + 2];
         const w = M[3] * x + M[7] * y + M[11] * z + M[15];
         const inv = w > 0.04 ? 1 / w : 0;
         q[j] = (1 + (M[0] * x + M[4] * y + M[8] * z + M[12]) * inv) * W * 0.5;
@@ -237,9 +236,33 @@ SeaRace.SoftwareModel = (() => {
           gaps[i / 10] = gap * inv;
           sides[i / 10] = gap < -.22 ? 0 : gap > 1 / 22 ? 2 : 1;
         }
+        const kind = v[i + 9];
         const ny = m[1] * v[i + 3] + m[5] * v[i + 4] + m[9] * v[i + 5];
         const direct = lx * v[i + 3] + ly * v[i + 4] + lz * v[i + 5];
+        if (kind === 17 || kind === 20 || kind === 28) {
+          // Use the same broad terminator as skinLight. The photographed
+          // area already has its own shading, easing into the ears and neck.
+          const wrap = clamp((direct + 0.62) / 1.58);
+          const soft = 0.663 + 0.072 * ny + 0.397 * wrap * wrap * (3 - 2 * wrap);
+          if (kind === 17) {
+            q[j + 3] = soft + (0.93 - soft) * 0.47 * v[i + 8];
+          } else {
+            const intensity = 255 * (kind === 28 ? soft * 0.53 + 0.437 : soft);
+            q[j + 3] = v[i + 6] * intensity * 0.982;
+            q[j + 4] = v[i + 7] * intensity;
+            q[j + 5] = v[i + 8] * intensity * 1.034;
+          }
+          continue;
+        }
         const light = 0.59 + 0.59 * Math.max(0, direct);
+        // The textile and braid carry UV and a single intensity. They
+        // never read any of the palette or finish channels below.
+        if (kind === 22 || kind === 27) {
+          const fiber = kind === 27 ? light * 0.49 + 0.589 : 1;
+          const amount = kind === 27 ? light : light + 0.064;
+          q[j + 3] = 255 * fiber * v[i + 8] * amount;
+          continue;
+        }
         let c = null;
         if (paint) {
           if (v[i + 6] < 0) c = paint;
@@ -257,32 +280,21 @@ SeaRace.SoftwareModel = (() => {
         const glint = glossy
           ? Math.max(0, 1 - Math.abs(highlight - 0.73) * 7) * (kind === 4 ? 86 : 39)
           : 0;
-        const opacity =
-          kind === 28
-            ? 0.86 + 0.16 * light
-            : kind === 20
-              ? 0.49 + 0.46 * light
-              : kind === 21 || kind === 22
-                ? light + 0.064
-                : kind === 5
-                  ? 1.38
-                  : light * (v[i + 6] === -0.5 ? 0.54 : 1);
-        for (let k = 0; k < 3; k++) {
-          let base =
-            kind === 27
-              ? 255 * (light * 0.49 + 0.589) * v[i + 8]
-              : kind === 22
-                ? 255 * v[i + 8]
-                : c
-                  ? c[k]
-                  : 255 * v[i + 6 + k];
-          if (part === 0 && kind === 2) {
+        const opacity = kind === 21 ? light + 0.064 :
+          kind === 5 ? 1.38 : light * (v[i + 6] === -0.5 ? 0.54 : 1);
+        if (part === 0 && kind === 2 && finish) {
+          for (let k = 0; k < 3; k++) {
+            let base = c ? c[k] : 255 * v[i + 6 + k];
             if (finish === 3) base = base * 0.71 + 77 * Math.sin(2.4 * k + ny * 3) ** 2;
             if (finish === 4) base *= 0.32 + 0.25 * Math.sin((x + y - z) * 65) ** 2;
             if (finish === 5) base = base * 0.35 + 140 * (0.6 + 0.5 * ny);
             if (finish === 2) base = base * 0.83 + 24;
+            q[j + 3 + k] = base * opacity + glint;
           }
-          q[j + 3 + k] = base * opacity + glint;
+        } else {
+          q[j + 3] = (c ? c[0] : 255 * v[i + 6]) * opacity + glint;
+          q[j + 4] = (c ? c[1] : 255 * v[i + 7]) * opacity + glint;
+          q[j + 5] = (c ? c[2] : 255 * v[i + 8]) * opacity + glint;
         }
       }
 
@@ -361,9 +373,9 @@ SeaRace.SoftwareModel = (() => {
               const fy = v[va + 7] * s + v[vb + 7] * t + v[vc + 7] * h;
               const addr = 4 * (((fx * 0.49 * width) | 0) + (((fy * height) | 0) % height) * width);
               const amt = (q[a + 3] * u + q[b + 3] * r + q[c + 3] * l) / 255;
-              image[4 * off] = (data[addr] * amt * 1.59 + 8) * tint[0];
-              image[4 * off + 1] = data[addr + 1] * amt * 1.36 * tint[1];
-              image[4 * off + 2] = data[addr + 2] * amt * 1.16 * tint[2];
+              image[4 * off] = (data[addr] * amt * 1.27 + 8) * tint[0];
+              image[4 * off + 1] = data[addr + 1] * amt * 1.1 * tint[1];
+              image[4 * off + 2] = data[addr + 2] * amt * 0.95 * tint[2];
               image[4 * off + 3] = 255;
               continue;
             }
@@ -395,12 +407,22 @@ SeaRace.SoftwareModel = (() => {
               const addr = tex
                 ? 4 * (((uvX * tex.width) | 0) + ((uvY * tex.height) | 0) * tex.width)
                 : 0;
+              const jaw = clamp((uvY - 0.54) / 0.37);
+              const tone = 1 - 0.117 * jaw * jaw * (3 - 2 * jaw);
+              const light = q[a + 3] * u + q[b + 3] * r + q[c + 3] * l;
               for (let ch = 0; ch < 3; ch++) {
-                const base = ch === 0 ? 222 : ch === 1 ? 151 : 116;
+                const base = (ch === 0 ? 219 : ch === 1 ? 153 : 122) * tone;
                 image[4 * off + ch] =
-                  (weight ? base + (tex.data[addr + ch] - base) * weight : base) * tint[ch];
+                  (weight ? base + (tex.data[addr + ch] - base) * weight : base) * light * tint[ch];
               }
               image[4 * off + 3] = 255;
+              continue;
+            }
+            if (!ink && !lens && side === 6) {
+              image[off * 4] = (q[a + 3] * u + q[b + 3] * r + q[c + 3] * l) * exposure[0];
+              image[off * 4 + 1] = (q[a + 4] * u + q[b + 4] * r + q[c + 4] * l) * exposure[1];
+              image[off * 4 + 2] = (q[a + 5] * u + q[b + 5] * r + q[c + 5] * l) * exposure[2];
+              image[off * 4 + 3] = 255;
               continue;
             }
             let stamp = -1;
