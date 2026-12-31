@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "Капли на объективе меняют форму при ударе и сливаются друг с другом. В поворотах вода стекает наискосок, оставляя изогнутые следы. Дождь каждый раз попадает в новые точки.",
+    "Droplets on the lens change shape on impact and merge on contact. In turns, water runs sideways in curved trails. Raindrops land in different places each time.",
+    "水滴撞上镜头时会变形，碰到一起时会融合。转弯时水滴沿斜线滑动，留下弯曲的水痕。每次雨滴的落点都不同。",
+    "レンズに当たった水滴は形を変え、触れ合うと一つになります。コーナーでは斜めに流れ、曲がった跡を残します。雨粒が当たる位置は毎回変わります。",
+    "Las gotas que golpean la lente cambian de forma y se unen al tocarse. En las curvas resbalan en diagonal y dejan rastros curvos. La lluvia cae cada vez en puntos distintos.",
+    "As gotas mudam de forma ao atingir a lente e se juntam ao se tocar. Nas curvas, escorrem na diagonal e deixam marcas curvas. A chuva atinge pontos diferentes a cada vez.",
+    "Les gouttes se déforment en frappant l’objectif et fusionnent au contact. Dans les virages, elles glissent en biais et laissent des traces courbes. La pluie frappe à des endroits différents à chaque fois.",
+    "Wassertropfen verformen sich beim Aufprall auf die Linse und fließen bei Berührung zusammen. In Kurven rinnen sie schräg hinab und hinterlassen gebogene Spuren. Regentropfen treffen immer wieder andere Stellen.",
+    "Tetes air berubah bentuk saat mengenai lensa dan menyatu saat bersentuhan. Di tikungan, air mengalir miring dan meninggalkan jejak melengkung. Tetes hujan selalu jatuh di titik yang berbeda.",
+    "Giọt nước biến dạng khi đập vào ống kính và hợp lại khi chạm nhau. Khi vào cua, nước chảy xiên và để lại những vệt cong. Mưa rơi vào các vị trí khác nhau mỗi lần.",
+    "Matone hubadilika umbo yanapogonga lenzi na huungana yanapogusana. Kwenye kona, maji hutiririka kwa mshazari na kuacha mistari iliyopinda. Matone ya mvua hugonga sehemu tofauti kila mara.",
+    "Ɗigon ruwa suna sauya siffa da zarar sun bugi gilashin kyamara kuma suna haɗuwa idan sun taɓa juna. A kwana, ruwan yana zuba a karkace yana barin layuka masu lanƙwasa. Ruwan sama yana sauka a wurare dabam-dabam kowane lokaci.",
+    "تتغير أشكال القطرات عند ارتطامها بالعدسة وتندمج عندما تتلامس. في المنعطفات ينساب الماء بشكل مائل ويترك آثارًا منحنية. تسقط قطرات المطر في أماكن مختلفة كل مرة.",
+    "قطرات الميّه بتغيّر شكلها لما تخبط في العدسة وبتندمج لما تلمس بعضها. في الملفات الميّه بتسيل بالميل وبتسيب آثار منحنية. المطر بينزل في أماكن مختلفة كل مرة.",
+    "قطرے عدسے سے ٹکراتے ہی شکل بدلتے ہیں اور چھونے پر مل جاتے ہیں۔ موڑ پر پانی ترچھا بہتا ہے اور خم دار لکیریں چھوڑتا ہے۔ بارش کی بوندیں ہر بار الگ جگہ گرتی ہیں۔",
+    "लेंस से टकराते ही बूँदों का आकार बदलता है और छूने पर वे मिल जाती हैं। मोड़ पर पानी तिरछा बहता है और घुमावदार निशान छोड़ता है। बारिश की बूँदें हर बार अलग जगह गिरती हैं।",
+    "भिंगावर आदळताच थेंबांचा आकार बदलतो आणि एकमेकांना स्पर्श झाल्यावर ते एकत्र येतात. वळणावर पाणी तिरपे वाहते आणि वक्र रेषा उमटतात. पावसाचे थेंब प्रत्येक वेळी वेगवेगळ्या ठिकाणी पडतात.",
+    "লেন্সে আঘাত করলে জলের ফোঁটার আকার বদলে যায় এবং পরস্পরকে ছুঁলে তারা মিশে যায়। বাঁকে জল তির্যকভাবে গড়িয়ে বক্র দাগ রেখে যায়। বৃষ্টির ফোঁটা প্রতিবার আলাদা জায়গায় পড়ে।",
+    "లెన్స్‌ను తాకినప్పుడు నీటి చుక్కల ఆకారం మారుతుంది. ఒకదానికొకటి తగిలినప్పుడు అవి కలిసిపోతాయి. మలుపుల్లో నీరు ఏటవాలుగా జారి వంకర గీతలను వదులుతుంది. వాన చుక్కలు ప్రతిసారీ వేర్వేరు చోట్ల పడతాయి.",
+    "Water drops dey change shape as dem hit di lens, and dem dey join when dem touch. For bend, water dey flow go one side and leave curved marks. Rain dey hit different spots each time.",
+  ],
+  [
     "Новые турбины, тормоза и охлаждение",
     "New turbos, brakes and cooling",
     "全新涡轮、制动和冷却系统",

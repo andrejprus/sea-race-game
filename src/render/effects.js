@@ -4,7 +4,6 @@ SeaRace.Effects = (() => {
   const { random, clamp, TAU } = SeaRace.math;
   const mix = (a, b, t) => a + (b - a) * t;
   const smooth = (x) => x * x * (3 - 2 * x);
-  const maxDrops = 46, sprayLimit = 18;
   class Effects {
     constructor(canvas) {
       this.canvas = canvas;
@@ -21,8 +20,9 @@ SeaRace.Effects = (() => {
         speed: r(),
         radius: r(),
       }));
-      this.drops = [];
-      this.pool = Array.from({ length: maxDrops }, () => ({}));
+      this.lens = new SeaRace.Lens();
+      this.drops = this.lens.film.drops;
+      this.pool = this.lens.film.pool;
       this.resetSpray();
     }
     resetSpray() {
@@ -36,7 +36,7 @@ SeaRace.Effects = (() => {
     }
     clearLens() {
       this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-      while (this.drops.length) this.pool.push(this.drops.pop());
+      this.lens.film.reset();
       this.resetSpray();
       this.active = false;
     }
@@ -46,54 +46,8 @@ SeaRace.Effects = (() => {
       const gain = s.race?.water?.config.wave_spray_intensity ?? 1;
       this.addDrops(s.clock, Math.sqrt(impact) * gain, (m?.starboardWet || 0) - (m?.portWet || 0));
     }
-    releaseDrop(i) {
-      this.pool.push(this.drops[i]);
-      this.drops[i] = this.drops[this.drops.length - 1];
-      this.drops.pop();
-    }
-    addDrops(time, impact, side = 0, source = "impact") {
-      if (!(impact > 0)) return;
-      const r = this.rnd;
-      const mist = source === "mist", turn = source === "turn", brake = source === "brake";
-      const wanted = Math.ceil(maxDrops * impact);
-      // Continuous spray leaves room for a landing. A new fan or impact
-      // can displace fine beads, without wiping out running drops.
-      const limit = source === "impact" ? maxDrops : Math.max(sprayLimit, this.drops.length);
-      const reserve = mist ? 0 : Math.min(wanted, 8);
-      for (let i = this.drops.length - 1; i >= 0 && limit - this.drops.length < reserve; i--) {
-        const d = this.drops[i];
-        if (d.r < .01 && time - d.t > .08) this.releaseDrop(i);
-      }
-      const count = Math.min(wanted, limit - this.drops.length);
-      if (!count) return;
-      const group = brake ? Math.ceil(count / 2) : 4;
-      let x, y, direction;
-      for (let i = 0; i < count; i++) {
-        // A splash breaks into a heavy bead and a fan of finer droplets.
-        const head = i % group === 0;
-        if (head) {
-          if (turn) direction = side;
-          else if (brake) direction = i ? 1 : -1;
-          else if (i === 4 && Math.abs(side) < .3) direction = -direction;
-          else direction = r() < .5 - .36 * side ? -1 : 1;
-          // Keep the new lateral fans clear of the rider and the racing line.
-          const center = mist ? r() < .4 : !turn && !brake && (i % 12 === 8 || (count < 9 && i === 0));
-          x = .5 + direction * (center ? r() * .145 : .15 + r() * .28);
-          y = center ? .31 + r() * .23 : .16 + r() * .5;
-        }
-        const d = this.pool.pop();
-        const weight = head ? .38 + .42 * clamp(impact) + .2 * r() : .32 * r() ** 2;
-        d.r = .003 + .024 * weight;
-        d.x = head ? x : x + (r() - .5) * .10;
-        d.y = head ? y : y + (r() - .6) * .19;
-        d.kick = direction * (.4 + r());
-        d.hold = .32 + r() * .68;
-        d.life = 2.8 + 1.65 * weight + 1.55 * r();
-        d.slide = .06 + .2 * weight + .045 * r();
-        d.bend = (r() - .5) * 1.5;
-        d.t = time;
-        this.drops.push(d);
-      }
+    addDrops(time, impact, side, source) {
+      this.lens.film.emit(time, impact, side, source);
     }
     contactSpray(b, frame) {
       const m = b?.body, t = frame.t;
@@ -133,37 +87,6 @@ SeaRace.Effects = (() => {
           this.nextSpray = t + .78 - .38 * Math.max(spray, dip);
         }
       }
-    }
-    drawDrops(ctx, t, W, H) {
-      const size = clamp(Math.min(H, W), 390, 1100);
-      const compact = H < 520 && W > H;
-      for (let i = this.drops.length - 1; i >= 0; i--) {
-        const d = this.drops[i],
-          age = t - d.t;
-        if (age >= d.life || age < -.09) {
-          this.releaseDrop(i);
-          continue;
-        }
-        // Evaluate from race time so pauses and changes in FPS cannot move the film.
-        const kick = clamp(1 - age / .16) ** 3;
-        const run = clamp((age - d.hold) / (d.life - d.hold));
-        const travel = run * run * (2 - run);
-        const fade = smooth(clamp((1 - age / d.life) / .52));
-        const radius = d.r * size * (.64 + .36 * fade);
-        // On short landscape screens the map and speedometer occupy both edges.
-        const u = compact ? mix(.5, d.x, .68) : d.x;
-        const x = u * W + radius * (d.bend * travel - d.kick * kick);
-        const y = (d.y + travel * d.slide) * H + kick * radius * 2;
-        const stretch = 1 + .68 * kick + .42 * smooth(clamp(run * 5)) * fade;
-        ctx.globalAlpha = clamp(age * 22) * fade;
-        if (d.r > .01 && travel > 0) {
-          const neck = radius * stretch * .83;
-          const length = Math.min(travel * d.slide * H - neck, 5 * radius);
-          this.precipitation.trail(ctx, x, y - neck, radius, length, d.bend);
-        }
-        this.precipitation.bead(ctx, x, y, radius, stretch);
-      }
-      ctx.globalAlpha = 1;
     }
     // One transfer from the game surface. Successive doubling blends an
     // exposure of 16–64 radial samples in four to six passes. Accumulate
@@ -241,8 +164,7 @@ SeaRace.Effects = (() => {
       if (this.active) ctx.clearRect(0, 0, W, H);
       this.active = true;
       if (blur > .003) this.sideBlur(scene, W, H, blur, frame.quality);
-      this.canvasRefraction.scene = scene;
-      this.precipitation.refraction = lite ? null : refraction;
+      this.canvasRefraction.scene = lite ? null : scene;
       if (w.rain || w.snow) this.precipitation.draw(ctx, frame, camera);
       if (boost >= 0.17) {
         ctx.lineWidth = 1.6;
@@ -262,8 +184,7 @@ SeaRace.Effects = (() => {
         }
         ctx.stroke();
       }
-      this.drawDrops(ctx, t, W, H);
-      if (!lite) refraction.paint();
+      if (this.drops.length || w.rain) this.lens.paint(ctx, frame, camera, lite ? this.canvasRefraction : refraction);
       if (celebrate > 0 && celebrate < 4) {
         const colors = ["#ffbc32", "#10ebde", "#ffffff", "#ff6409", "#4286ee"];
         ctx.globalAlpha = clamp(4 - celebrate);

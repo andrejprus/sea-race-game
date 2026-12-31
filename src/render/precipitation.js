@@ -1,7 +1,7 @@
 "use strict";
 
 SeaRace.Precipitation = (() => {
-  const { random, view, clamp, TAU } = SeaRace.math;
+  const { random, view, clamp } = SeaRace.math;
   const wrap = (x, cell) => x - cell * Math.floor(x / cell + 0.5);
   const layers = 4;
   // Share the same near particles on every quality setting. Bands are
@@ -86,10 +86,13 @@ SeaRace.Precipitation = (() => {
         band[j + 1] = py;
         const sy = -vy - vertical;
         const vz = forward[0] * speedX + forward[1] * sy + forward[2] * speedZ;
-        const exposure = (focal * (rain ? .021 + .002 * squall : .0046)) / d;
+        // Fine drops leave a short, faint exposure. Let the closest heavy
+        // streaks catch more light without turning the whole sky into lines.
+        const shutter = rain ? (.008 + .0085 * q + .0013 * squall) * (.8 + .4 * points[i]) : .0046;
+        const exposure = focal * shutter / d;
         const du = exposure * (side[0] * speedX + side[1] * sy + side[2] * speedZ - vz * u);
         const dv = exposure * (up[0] * speedX + up[1] * sy + up[2] * speedZ - vz * v);
-        const scale = Math.min(1, ((rain ? .091 : .012) * H) / Math.sqrt(du * du + dv * dv + 0.001));
+        const scale = Math.min(1, ((rain ? .029 + .046 * q : .012) * H) / Math.sqrt(du * du + dv * dv + 0.001));
         band[j + 2] = px - du * scale;
         band[j + 3] = py + dv * scale;
       }
@@ -104,8 +107,8 @@ SeaRace.Precipitation = (() => {
         const band = this.bands[k],
           end = this.counts[k];
         if (!end) continue;
-        ctx.globalAlpha = distant ? .215 + .05 * k : rain ? .28 + .086 * k + .042 * squall : .42 + .134 * k;
-        ctx.lineWidth = size * (distant ? .89 : rain ? .98 + .29 * k : 1.87 + 1.1 * k);
+        ctx.globalAlpha = distant ? .135 + .045 * k : rain ? .18 + .082 * k + .04 * squall : .42 + .134 * k;
+        ctx.lineWidth = size * (distant ? .78 : rain ? .8 + .31 * k : 1.87 + 1.1 * k);
         ctx.beginPath();
         for (let i = 0; i < end; i += 4) {
           ctx.moveTo(band[i], band[i + 1]);
@@ -113,119 +116,7 @@ SeaRace.Precipitation = (() => {
         }
         ctx.stroke();
       }
-      if (rain && !distant) this.lens(ctx, t, size, intensity);
       ctx.restore();
-    }
-
-    // Rain and spray share one translucent lens bead. Cache its meniscus,
-    // reflected sky and lower caustic instead of building gradients per drop.
-    bead(ctx, x, y, radius, stretch) {
-      if (!this.beadImage) {
-        const image = document.createElement("canvas");
-        image.width = image.height = 64;
-        const g = image.getContext("2d");
-        g.beginPath();
-        g.moveTo(29, 3);
-        g.bezierCurveTo(47, 1, 60, 16, 61, 35);
-        g.bezierCurveTo(62, 51, 49, 61, 31, 61);
-        g.bezierCurveTo(14, 61, 1, 51, 3, 34);
-        g.bezierCurveTo(5, 18, 12, 5, 29, 3);
-        const tint = g.createLinearGradient(36, 3, 29, 61);
-        tint.addColorStop(0, "#eaffffae");
-        tint.addColorStop(.12, "#001a35ab");
-        tint.addColorStop(.34, "#05284365");
-        tint.addColorStop(.57, "#4eb4d623");
-        tint.addColorStop(.83, "#b9fbff85");
-        tint.addColorStop(1, "#002c5278");
-        g.fillStyle = tint;
-        g.fill();
-        g.clip();
-        const edge = g.createRadialGradient(29, 29, 15, 32, 32, 30);
-        edge.addColorStop(0, "#04203800");
-        edge.addColorStop(.75, "#04203846");
-        edge.addColorStop(.91, "#02182b9c");
-        edge.addColorStop(1, "#eaffffbc");
-        g.fillStyle = edge;
-        g.fillRect(0, 0, 64, 64);
-        const light = g.createRadialGradient(38, 51, 1, 37, 51, 17);
-        light.addColorStop(0, "#fffffff2");
-        light.addColorStop(.5, "#d4ffff99");
-        light.addColorStop(1, "#bcfaff00");
-        g.fillStyle = light;
-        g.fillRect(0, 0, 64, 64);
-        g.fillStyle = "#ffffffed";
-        g.beginPath();
-        g.ellipse(21, 14, 8, 3.6, -.57, 0, TAU);
-        g.fill();
-        g.beginPath();
-        g.ellipse(12, 23, 1.8, 2.4, .42, 0, TAU);
-        g.fill();
-        g.strokeStyle = "#edffffc9";
-        g.lineWidth = 2.6;
-        g.lineCap = "round";
-        g.beginPath();
-        g.arc(32, 32, 24, .46, 1.66);
-        g.stroke();
-        this.beadImage = image;
-      }
-      const h = radius * stretch;
-      this.refraction?.drop(ctx, x, y, radius, h);
-      ctx.drawImage(this.beadImage, x - radius, y - h, radius * 2, h * 2);
-    }
-
-    // Narrow film left behind a sliding drop. Fade the older, upper end.
-    trail(ctx, x, y, radius, length, bend) {
-      if (length <= 0) return;
-      if (!this.trailImage) {
-        const image = document.createElement("canvas");
-        image.width = 32;
-        image.height = 128;
-        const g = image.getContext("2d");
-        const film = g.createLinearGradient(0, 0, 0, 128);
-        film.addColorStop(0, "#cffaff00");
-        film.addColorStop(.55, "#bceaff39");
-        film.addColorStop(1, "#c7f5ff80");
-        g.fillStyle = film;
-        g.beginPath();
-        g.moveTo(10, 0);
-        g.bezierCurveTo(3, 36, 19, 57, 10, 94);
-        g.quadraticCurveTo(8, 110, 0, 128);
-        g.lineTo(32, 128);
-        g.bezierCurveTo(12, 85, 32, 67, 10, 0);
-        g.fill();
-        g.clip();
-        const shade = g.createLinearGradient(0, 0, 0, 128);
-        shade.addColorStop(0, "#04254000");
-        shade.addColorStop(1, "#042540ac");
-        g.strokeStyle = shade;
-        g.lineWidth = 5;
-        g.stroke();
-        this.trailImage = image;
-      }
-      ctx.save();
-      ctx.globalAlpha *= clamp(length / radius);
-      ctx.translate(x, y);
-      ctx.scale(bend < 0 ? -1 : 1, 1);
-      ctx.drawImage(this.trailImage, -.52 * radius, -length, 1.04 * radius, length);
-      ctx.restore();
-    }
-
-    // Keep the rain pattern deterministic as the race clock advances.
-    lens(ctx, time, size, density) {
-      const { width, height } = ctx.canvas;
-      for (let n = 0; n < 26 * density; n++) {
-        const i = n * 4;
-        const z = points[i + 2];
-        const phase = (time * (.2 + .22 * z) + points[i + 3]) % 1;
-        const run = clamp((phase - .25) / .75);
-        const x = width * (.02 + .96 * points[i]);
-        const y = height * (points[i + 1] * 0.83 + run * run * 0.206);
-        const r = size * (2.5 + 6.2 * z * z) * (0.72 + 0.5 * phase);
-        ctx.globalAlpha = 0.55 * clamp(26 * density - n) * clamp(phase * 9) * clamp((1 - phase) * 4);
-        if (run > .15 && z > .4)
-          this.trail(ctx, x, y, r * .8, Math.min(7 * r, height * .14 * run * run), points[i] - .5);
-        this.bead(ctx, x, y, r, 1.08 + run * .85);
-      }
     }
   }
   return Precipitation;
