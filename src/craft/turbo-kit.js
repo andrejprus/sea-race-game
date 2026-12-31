@@ -130,10 +130,12 @@
     }
 
     const common = { ...kit, pair, clamp, impeller, compressor, scarlet, mint, orange };
-    return {
-      turbo: tools.turboParts(common),
-      cooling: tools.coolingParts(common),
-      brakes: tools.brakesParts(common),
-    };
+    const fittings = {};
+    for (const key of ["turbo", "cooling", "brakes", "handling", "pump", "engine",
+        "boost", "nose", "spoiler", "vinyl", "neon", "exhaust"]) {
+      const build = tools[key + "Parts"];
+      if (build) fittings[key] = build(common);
+    }
+    return fittings;
   };
 })();

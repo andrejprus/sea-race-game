@@ -2140,26 +2140,28 @@
     const model = Number.isInteger(vehicle) && mounts[vehicle] ? vehicle : 0;
     const mount = mounts[model];
     const mesh = new Mesh();
-    const fit = (slot, operation, limit = 13) => {
+    const trimaran = (modelId >= 21 && modelId <= 23) || modelId === 38 || modelId === 39;
+    const rail = trimaran ? trimaranRails(mount, model).rail : mount.rail;
+    const base = { ...mount, stern: mount.rail[0][0], outerRail: rail };
+    const fit = (slot, original) => {
       const level = tuning?.[slot];
-      if (Number.isInteger(level) && level > 0 && level <= limit) operation(mesh, mount, level, modelId);
+      const build = auxiliary?.[slot];
+      if (!Number.isInteger(level) || level <= 0) return;
+      if (build && level <= 28) build(mesh, base, level, modelId);
+      else if (!build && original && level <= 13) original(mesh, mount, level);
     };
     fit("engine", engine);
     fit("pump", pump);
-    const trimaran = (modelId >= 21 && modelId <= 23) || modelId === 38 || modelId === 39;
-    fit("handling", (batch, base, level) =>
-      handling(batch, trimaran ? trimaranRails(base, model) : base, level));
+    fit("handling", (batch, _, level) => handling(batch, { rail }, level));
     fit("boost", boost);
     fit("nose", nose);
     fit("spoiler", spoiler);
     fit("vinyl", (batch, _, level) => vinyl(batch, model, level));
     fit("neon", neon);
     fit("exhaust", exhaust);
-    if (auxiliary) {
-      fit("turbo", auxiliary.turbo, 28);
-      fit("cooling", auxiliary.cooling, 28);
-      fit("brakes", auxiliary.brakes, 28);
-    }
+    fit("turbo");
+    fit("cooling");
+    fit("brakes");
     if (board) numberBoard(mesh, mount);
     return mesh.finish();
   };

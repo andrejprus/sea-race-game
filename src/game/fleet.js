@@ -161,8 +161,17 @@ SeaRace.fleet = (() => {
         "Тритурбо",
         "Нагнетатель",
         "V12 Океан",
+        "Boxer B14", "Cyclone C15", "Meridian M16",
+        "Deltic D17", "Magnetar M18", "Viper V19",
+        "Anvil A20", "Helios H21", "Typhoon T22",
+        "Pulsar P23", "Sentinel S24", "Talon T25",
+        "Eclipse E26", "Kestrel K27", "Leviathan L28",
       ],
-      prices: [0, 680, 1480, 3190, 4650, 6200, 8190, 10400, 13200, 16800, 19900, 23400, 27900, 32800],
+      prices: [
+        0, 680, 1480, 3190, 4650, 6200, 8190, 10400, 13200, 16800,
+        19900, 23400, 27900, 32800, 37000, 41500, 46250, 51350, 56650, 62300,
+        68200, 74350, 80850, 87600, 94600, 101900, 109500, 117400, 125550,
+      ],
     },
     pump: {
       name: "Водомёт",
@@ -182,8 +191,17 @@ SeaRace.fleet = (() => {
         "Вихрь",
         "Крестовина",
         "Квадроджет",
+        "Harpoon H14", "Hammer H15", "Nautilus N16",
+        "Ray R17", "Lantern L18", "Jackal J19",
+        "Siphon S20", "Matrix M21", "Anvil A22",
+        "Pincer P23", "Gyro G24", "Kestrel K25",
+        "Delta D26", "Leviathan L27", "Crown C28",
       ],
-      prices: [0, 760, 1620, 3180, 4550, 5980, 7870, 9880, 12500, 15900, 18800, 22200, 26400, 31500],
+      prices: [
+        0, 760, 1620, 3180, 4550, 5980, 7870, 9880, 12500, 15900,
+        18800, 22200, 26400, 31500, 35550, 39850, 44450, 49300, 54400, 59800,
+        65500, 71400, 77650, 84100, 90850, 97900, 105150, 112750, 120550,
+      ],
     },
     handling: {
       name: "Управление",
@@ -203,8 +221,17 @@ SeaRace.fleet = (() => {
         "Гребёнка",
         "Тандем-фойл",
         "Активные перья",
+        "Dagger D14", "Halo H15", "Needle N16",
+        "Gimbal G17", "Gecko G18", "Ripple R19",
+        "Torsion T20", "Stingray S21", "Rudder R22",
+        "Spiral S23", "Glider G24", "Sailfish S25",
+        "Compass C26", "Typhoon T27", "Peregrine P28",
       ],
-      prices: [0, 590, 1290, 2680, 3980, 5380, 6750, 8840, 10900, 13650, 16100, 19300, 22700, 26900],
+      prices: [
+        0, 590, 1290, 2680, 3980, 5380, 6750, 8840, 10900, 13650,
+        16100, 19300, 22700, 26900, 30350, 34050, 37950, 42100, 46450, 51100,
+        55900, 61000, 66300, 71800, 77600, 83600, 89800, 96250, 102950,
+      ],
     },
     boost: {
       name: "Ускоритель",
@@ -431,7 +458,8 @@ SeaRace.fleet = (() => {
   function rating(level) {
     if (level <= 5) return level;
     if (level <= 9) return 5 + (level - 5) * 0.625;
-    return 7.5 + (level - 9) * 0.39;
+    if (level <= 13) return 7.5 + (level - 9) * 0.39;
+    return 9.06 + (level - 13) * .16;
   }
 
   function spec(id, tuning = stock) {
@@ -475,6 +503,9 @@ SeaRace.fleet = (() => {
       burn,
       turboPower: installed(tuning, "turbo") / (catalog.turbo.items.length - 1),
       turboGain,
+      // Extra load on the trim tab above the original powertrain range.
+      trimLoad: (Math.max(0, engine - 9.06) + Math.max(0, pump - 9.06) +
+        2 * Math.max(0, boost - 9.06) + Math.max(0, exhaust - 9.06)) / 12,
       coolingGain: gain(tuning, "cooling"),
       brakeGain: gain(tuning, "brakes"),
       power: Math.round((id === 24 ? 74 : 138) + series * 28 + engine * 24 + pump * 6 + type * 4 + exhaust * 5),

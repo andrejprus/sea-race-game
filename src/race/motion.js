@@ -356,10 +356,10 @@ SeaRace.motion = (() => {
       const transfer = wet * b.turbo * thrust * relief * (.42 + .58 * clamp(b.flowSpeed / 14));
       pitch -= .86 * weight * m.arm * transfer;
       // The upgraded nozzle counters a rising bow above the local water slope.
-      if (b.hull.turboPower > 0) {
+      if (b.hull.turboPower > 0 || b.hull.trimLoad > 0) {
         // A more powerful compressor needs the trim tab to engage earlier,
         // before unloading the intake. Retain the old linkage through C14.
-        const pressure = clamp((b.hull.turboGain - 1.7) / .7) * .55;
+        const pressure = clamp((b.hull.turboGain - 1.7) / .7) * .55 + .26 * b.hull.trimLoad;
         const trim = clamp((angle - .17 + .041 * pressure) / .10);
         const lever = (.24 + .18 * pressure) * m.arm;
         pitch += wet * jet.z * lever * b.turbo * trim * trim * (3 - 2 * trim);
