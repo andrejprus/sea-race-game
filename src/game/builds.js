@@ -47,9 +47,14 @@ SeaRace.builds = (() => {
     if (!plan) return false;
     profile.sync();
     const row = slots(profile, id);
+    const before = JSON.stringify(row[index]);
+    const kept = { ...plan.tuning };
     row[index] = plan;
     profile.data.builds[id] = row;
-    profile.save();
+    // Not over a build another tab has put there since.
+    profile.save(() => {
+      if (JSON.stringify(slots(profile, id)[index]) === before) save(profile, id, index, name, kept);
+    });
     return true;
   }
   function remove(profile, id, index) {
@@ -57,9 +62,12 @@ SeaRace.builds = (() => {
     profile.sync();
     const row = slots(profile, id);
     if (!row[index]) return false;
+    const before = JSON.stringify(row[index]);
     row[index] = null;
     if (!row.some(Boolean)) delete profile.data.builds[id];
-    profile.save();
+    profile.save(() => {
+      if (JSON.stringify(slots(profile, id)[index]) === before) remove(profile, id, index);
+    });
     return true;
   }
   // Catalogue actions such as «Снять» describe a button, not an installed part.

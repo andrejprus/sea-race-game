@@ -259,8 +259,11 @@ SeaRace.Session = (() => {
       // sub-threshold motion into the garage on pause or page hide.
       if (this.player.velocity.peak <= this.player.body.inertia_config.idle_speed) return;
       if (this.stats.topSpeed > (records[id] || 0)) {
-        records[id] = this.stats.topSpeed;
-        this.profile.save();
+        const speed = (records[id] = this.stats.topSpeed);
+        this.profile.save(() => {
+          const newest = this.profile.data.speedRecords;
+          if (speed > (newest[id] || 0)) newest[id] = speed;
+        }, "speed." + id);
       }
     }
 
@@ -273,10 +276,12 @@ SeaRace.Session = (() => {
       }
       this.result = this.profile.finish(this.config, this.race, this.stats);
       if (this.result?.best && this.recording) {
-        // A temporary profile does not know the saved record. Its lap must not
-        // replace the saved ghost.
-        this.ghostStored = this.library.save(
-          this.config, this.race.time, this.recording, !this.profile.temporary);
+        const { config, recording, race: { time } } = this;
+        const store = (write) => (this.ghostStored = this.library.save(config, time, recording, write));
+        // A temporary profile may not know the saved record. Its lap must not
+        // replace the saved ghost, unless it proves the best one later.
+        if (this.profile.temporary) this.result.keepGhost = () => store(true);
+        store(!this.profile.temporary);
       }
     }
   }

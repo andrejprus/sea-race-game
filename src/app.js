@@ -533,21 +533,28 @@
           this.last = null;
           this.dirty = true;
           break;
-        case "cameraReset":
+        case "cameraReset": {
           this.profile.sync();
-          Object.assign(this.profile.settings, SeaRace.cameraSettings.defaults, { camera: 0 });
-          this.profile.save();
+          const reset = () => {
+            Object.assign(this.profile.settings, SeaRace.cameraSettings.defaults, { camera: 0 });
+            this.profile.save(reset);
+          };
+          reset();
           this.panels.render("settings", "camera");
           this.panel.querySelector('[data-action="cameraReset"]').focus();
           this.dirty = true;
           break;
+        }
         case "helmReset": {
           this.profile.sync();
           const s=this.profile.settings;
-          for(const [key,value] of Object.entries(SeaRace.steering.settings))if(key.startsWith("helm"))s[key]=value;
-          s.stabilization="balanced";
+          const reset = () => {
+            for(const [key,value] of Object.entries(SeaRace.steering.settings))if(key.startsWith("helm"))s[key]=value;
+            s.stabilization="balanced";
+            this.profile.save(reset);
+          };
+          reset();
           if(this.session)SeaRace.balanceControl.profile(this.session.player,s.stabilization);
-          this.profile.save();
           this.panels.render("settings", "controls");
           this.panel.querySelector('[data-action="helmReset"]').focus();
           this.input.helm.configure(false);

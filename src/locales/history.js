@@ -6727,4 +6727,26 @@ SeaRace.i18n.add(["en","zh","ja","es","pt","fr","de","id","vi","sw","ha","ar","a
     "బిల్డ్‌ల విండో ఇకపై మరో ట్యాబ్‌లో మారిన బిల్డ్‌ను తిరగరాయదు, తొలగించదు; తాజా జాబితాను చూపుతుంది.",
     "Builds window no go write over or delete build wey another tab don change again; e go show di new list."
   ],
+  [
+    "Покупки и результаты, которые не сразу удалось записать, больше не пропадают, когда сохраняется вторая вкладка.",
+    "Purchases and results that could not be written at once are no longer lost when a second tab saves.",
+    "未能立即写入的购买和成绩，不再因另一个标签页保存而丢失。",
+    "すぐに書き込めなかった購入や結果が、別のタブの保存で失われなくなりました。",
+    "Las compras y resultados que no pudieron guardarse al momento ya no se pierden cuando guarda una segunda pestaña.",
+    "Compras e resultados que não puderam ser gravados de imediato já não se perdem quando outro separador guarda.",
+    "Les achats et résultats qui n’ont pas pu être écrits aussitôt ne sont plus perdus quand un second onglet enregistre.",
+    "Käufe und Ergebnisse, die nicht sofort gespeichert werden konnten, gehen nicht mehr verloren, wenn ein zweiter Tab speichert.",
+    "Pembelian dan hasil yang tidak bisa langsung ditulis tidak lagi hilang saat tab kedua menyimpan.",
+    "Giao dịch mua và kết quả chưa ghi được ngay không còn mất khi thẻ thứ hai lưu dữ liệu.",
+    "Ununuzi na matokeo ambayo hayakuandikwa mara moja hayapotei tena kichupo cha pili kinapohifadhi.",
+    "Sayayya da sakamakon da ba a iya rubutawa nan take ba ba sa sake ɓacewa idan wani shafi ya ajiye.",
+    "لم تعد المشتريات والنتائج التي تعذرت كتابتها فورًا تضيع عندما تحفظ علامة تبويب ثانية.",
+    "المشتريات والنتايج اللي ماتكتبتش على طول مبقتش تضيع لما تاب تانية تحفظ.",
+    "جو خریداریاں اور نتائج فوراً محفوظ نہ ہو سکے تھے، وہ دوسرے ٹیب کے محفوظ کرنے پر اب ضائع نہیں ہوتے۔",
+    "जो खरीदारी और नतीजे तुरंत सहेजे नहीं जा सके थे, वे दूसरे टैब के सहेजने पर अब नहीं खोते।",
+    "लगेच लिहिता न आलेली खरेदी आणि निकाल दुसऱ्या टॅबने जतन केल्यावर आता नाहीसे होत नाहीत.",
+    "সঙ্গে সঙ্গে লেখা না যাওয়া কেনাকাটা ও ফলাফল অন্য ট্যাব সংরক্ষণ করলে আর হারায় না।",
+    "వెంటనే రాయలేకపోయిన కొనుగోళ్లు, ఫలితాలు మరో ట్యాబ్ సేవ్ చేసినప్పుడు ఇకపై పోవు.",
+    "Buying and results wey no fit save sharp sharp no go lost again when second tab save."
+  ],
 ]);

@@ -248,6 +248,8 @@ SeaRace.profile = (() => {
     if (Array.isArray(target)) target.length = source.length;
   }
 
+  const copy = (value) => JSON.parse(JSON.stringify(value));
+
   class Profile {
     constructor(storage) {
       this.storage = storage;
@@ -257,6 +259,9 @@ SeaRace.profile = (() => {
       this.stored = undefined;
       // The last read failed. Nothing is written until one succeeds.
       this.temporary = false;
+      // Changes not yet written, kept to repeat on a newer save.
+      this.pending = [];
+      this.replaying = false;
       this.data = clean(null);
       this.recent = new WeakSet();
       this.sync();
@@ -284,7 +289,7 @@ SeaRace.profile = (() => {
     // so it applies to the newest progress and save() cannot undo it. The
     // "storage" event alone is not enough, a game opened from disk may miss it.
     sync() {
-      if (!this.storage) return false;
+      if (!this.storage || this.replaying) return false;
       const before = { ...this.settings };
       let text;
       try {
@@ -301,9 +306,12 @@ SeaRace.profile = (() => {
         this.temporary = false;
         this.persistent = true;
       }
+      // The first save ever read wins over a game played without it.
+      if (this.stored === undefined && text !== null) this.pending = [];
       const adopted = text !== this.stored && this.load(text);
+      if (adopted && this.pending.length) this.replay();
       // Write what was kept in memory while the save could not be read.
-      if (recovered && !adopted) this.save();
+      else if (recovered && !adopted) this.save();
       if (recovered || adopted) this.changed?.(before, adopted);
       return adopted;
     }
@@ -330,17 +338,36 @@ SeaRace.profile = (() => {
       adopt(this.data, data);
       return true;
     }
-    save() {
-      if (!this.storage || this.temporary) return false;
-      try {
-        const text = JSON.stringify(this.data);
-        this.storage.setItem(storageKey, text);
-        this.stored = text;
-        this.persistent = true;
-      } catch {
-        this.persistent = false;
+    // redo makes the change again if this write fails and another tab saves
+    // before the next one succeeds. A later change with the same key replaces it.
+    save(redo, key) {
+      if (!this.storage || this.replaying) return false;
+      if (!this.temporary)
+        try {
+          const text = JSON.stringify(this.data);
+          this.storage.setItem(storageKey, text);
+          this.stored = text;
+          this.pending = [];
+          return (this.persistent = true);
+        } catch {
+          this.persistent = false;
+        }
+      if (redo) {
+        if (key) this.pending = this.pending.filter((change) => change.key !== key);
+        this.pending.push({ redo, key });
       }
-      return this.persistent;
+      return false;
+    }
+    // Each change checks prices, ownership and stages again, so nothing is
+    // paid or awarded twice.
+    replay() {
+      this.replaying = true;
+      try {
+        for (const { redo } of this.pending) redo();
+      } finally {
+        this.replaying = false;
+      }
+      this.save();
     }
     set(key, value) {
       if (!Object.hasOwn(defaultSettings, key) || typeof value !== typeof defaultSettings[key])
@@ -379,7 +406,7 @@ SeaRace.profile = (() => {
         }
       }
       this.settings[key] = value;
-      this.save();
+      this.save(() => this.set(key, value), "set." + key);
     }
     get current() {
       return this.data.garage[this.settings.vehicle];
@@ -438,17 +465,16 @@ SeaRace.profile = (() => {
         this.data.credits -= vehicles[id].price;
       }
       this.settings.vehicle = id;
-      this.save();
+      this.save(() => this.select(id));
       return true;
     }
     quote(key, level, vehicle = this.settings.vehicle) {
       if (!validOption(key, level)) return Infinity;
       return this.data.garage[vehicle].owned[key].includes(level) ? 0 : price(vehicle, key, level);
     }
-    equip(key, level) {
-      // The part belongs to the model on screen, even if another tab has
-      // selected a different one in the meantime.
-      const vehicle = this.settings.vehicle;
+    // The part belongs to the model on screen, even if another tab has
+    // selected a different one in the meantime.
+    equip(key, level, vehicle = this.settings.vehicle) {
       this.sync();
       const car = this.data.garage[vehicle];
       const cost = car ? this.quote(key, level, vehicle) : Infinity;
@@ -457,7 +483,7 @@ SeaRace.profile = (() => {
       this.data.credits -= cost;
       car.tuning[key] = level;
       this.settings.vehicle = vehicle;
-      this.save();
+      this.save(() => this.equip(key, level, vehicle));
       return true;
     }
     gearPrice(key, item) {
@@ -497,7 +523,8 @@ SeaRace.profile = (() => {
       equipped.helmet = id;
       equipped.visor = optic;
       this.data.credits -= cost;
-      this.save();
+      const kept = copy(fit);
+      this.save(() => this.wearHelmet(id, kept));
       return true;
     }
     wear(key, item) {
@@ -532,7 +559,8 @@ SeaRace.profile = (() => {
         this.data.wardrobe.heads[gear.helmet] = this.outfitHelmet(gear);
       }
       this.data.credits -= price;
-      this.save();
+      const kept = copy(gear);
+      this.save(() => this.fitGear(kept, outfit));
       return true;
     }
     outfitHelmet(gear) {
@@ -562,9 +590,11 @@ SeaRace.profile = (() => {
         this.data.ownedStyles.push(id);
         this.data.credits -= price;
       }
+      // The save keeps and later rewrites the object it is given.
+      const kept = copy(final);
       this.data.garage[vehicle].look = final;
       this.settings.vehicle = vehicle;
-      this.save();
+      this.save(() => this.paint(kept, id, vehicle));
       return true;
     }
     storeStyle(slot, look, vehicle = this.settings.vehicle) {
@@ -572,9 +602,10 @@ SeaRace.profile = (() => {
       this.sync();
       const final = appearance(vehicle, look);
       if (!this.canUseLook(final) || !this.data.garage[vehicle]) return false;
+      const kept = copy(final);
       this.data.garage[vehicle].styles[slot] = final;
       this.settings.vehicle = vehicle;
-      this.save();
+      this.save(() => this.storeStyle(slot, kept, vehicle));
       return true;
     }
     configure(config) {
@@ -606,10 +637,11 @@ SeaRace.profile = (() => {
     nextSeason() {
       this.sync();
       if (!this.completed) return false;
+      const season = this.data.season;
       this.data.season++;
       this.data.results = [];
       this.data.titleCredited = false;
-      this.save();
+      this.save(() => this.data.season === season && this.nextSeason());
       return true;
     }
     record(config) {
@@ -676,7 +708,17 @@ SeaRace.profile = (() => {
         }
       }
       this.data.credits = Math.min(maxCredits, this.balance + result.reward);
-      this.save();
+      const done = {
+        finished: true,
+        time: race.time,
+        knockout: race.knockout,
+        order: () => order.map((id) => ({ id })),
+      };
+      const driven = { ...performance };
+      // The session sets keepGhost when it could not store the ghost itself.
+      this.save(() => {
+        if (this.finish(config, { ...done }, driven)?.best) result.keepGhost?.();
+      });
       return result;
     }
   }
