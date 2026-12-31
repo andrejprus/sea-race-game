@@ -109,22 +109,7 @@
     trakai(m, style, world, q) { kit.shore.trakaiFort(m,q); },
     // The solar clock, with a gilded archer at the head of the gnomon.
     siauliai(m) { kit.shore.siauliaiGnomon(m); },
-    zarasai(m) {
-      const n=32;
-      for(let j=0;j<n;j++){
-        const point=(k,r,y)=>[r*Math.sin(k*TAU/n),y,r*Math.cos(k*TAU/n)];
-        for(const r of [10.6,14]){
-          const a=point(j,r,12),b=point(j+1,r,12);
-          m.rod(a,b,.47,.47,0x36665e,M.metal);
-          m.rod(a,point(j,r,14),.12,.12,chalk,M.metal);
-          m.rod(point(j,r,14),point(j+1,r,14),.16,.16,0x97eaff,M.light);
-          if(!(j%4))m.rod(point(j,r-3,0),a,.53,.42,slate,M.metal);
-        }
-        m.quad(point(j,10.6,12),point(j+1,10.6,12),point(j+1,14,12),point(j,14,12),wood,M.wood);
-      }
-      for(let j=0;j<20;j++)m.box(-8+j*.8,1+j*.56,4,1.1,.69,3.1,chalk);
-      banner(m.at(0,12,-12),9,7);
-    },
+    zarasai(m, style, world, q) { kit.shore.zarasaiPlatform(m,q); },
     palanga(m) {
       for (let j=-4;j<=4;j++){
         const x=4*j;
@@ -227,7 +212,7 @@
     druskininkai(m) { kit.shore.gondola(m); },
     trakai(m) { kit.shore.trakaiMark(m); },
     siauliai(m) { kit.shore.siauliaiMark(m); },
-    zarasai(m) { cage(m,3.1,6,0x24b8c6,10); ring(m,0,7,0,2,.41,chalk); },
+    zarasai(m) { kit.shore.zarasaiMark(m); },
     palanga(m) { crag(m,4.6,7.2,0xff8a0a,1.9,M.paint); },
     klaipeda(m) {
       pole(m,9,slate,.62);
@@ -245,11 +230,7 @@
     druskininkai(s) { kit.shore.gondola(s.m); },
     trakai(s) { kit.shore.trakaiMark(s.m); },
     siauliai(s) { kit.shore.siauliaiMark(s.m); },
-    zarasai(s) {
-      s.arc(0,5,4,0x27dbef,.65);
-      s.arc(0,5,2.7,chalk,.32);
-      for(const x of both)s.bar(5*x,0,2*x,8,.35,slate,.22,.85);
-    },
+    zarasai(s) { kit.shore.zarasaiMark(s.m); },
     palanga(s) {
       s.plate(yellow,[-5,6,-3,9,3,9,5,6,0,0]);
       s.plate(0xf8720d,[-2,6,0,9,2,6,0,.4],1);

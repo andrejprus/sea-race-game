@@ -131,7 +131,7 @@
 | 105 | Друскининкай | Канатная дорога через реку и две пары кабинок | Snow Arena, голубая церковь, виллы и фонтан | Кабинка на подвесе |
 | 106 | Тракай | Княжеский дворец и башни на острове | Деревянные мостики, яхты, караимские дома и усадьба Ужутракис | Кирпичная башня с флюгером |
 | 107 | Шяуляй | Площадь Солнечных часов с лучником | Железная лиса, собор, вилла и озеро Талькша | Солнечный диск с двенадцатью лучами |
-| 108 | Зарасай | Кольцевая смотровая площадка | Хвойный лес и лёд | Кольцо на решётчатой опоре |
+| 108 | Зарасай | Кольцевая дорожка над обрывом | Белый костёл, причалы, сцена и вышка | Кольцо с перилами на наклонных стойках |
 | 109 | Паланга | Длинный морской пирс | Камыш и янтарь | Глыба янтаря |
 | 110 | Клайпеда | Трёхмачтовый парусник | Маяки на скалах | Якорь |
 
@@ -152,6 +152,8 @@
 - В [Тракае](src/scenery/shore/trakai.js) берег отступает, открывая залив с тремя островами. У [замка](https://trakaimuziejus.lt/en/apie-mus/salos_pilis/) есть надвратная башня, внутренний двор, оборонительные стены и высокий донжон между крыльями дворца. Для силуэта выбрали вид с воды на [передние башни и мост](https://www.trakai-visit.lt/wp-content/uploads/2020/10/Traku-pilis-2.jpg). Дальше вдоль игрового круга идут [караимские дома](https://www.trakai-visit.lt/en/discover-trakai/attractions/karaim-street) и терраса [усадьбы Ужутракис](https://www.trakai-visit.lt/en/discover-trakai/attractions/uzutrakis-manor-estate). Парусные яхты реагируют на волну.
 
 - В [Шяуляе](src/scenery/shore/siauliai.js) три группы цифр на площади служат часовой разметкой у колонны лучника. Скульптура лисы собрана из отдельных металлических листов. На другом берегу у старой виллы бьют струи фонтана. При выборе трассы камера смотрит на площадь, в заезде на дальнем берегу видна башня собора. Ориентиры для моделей — [площадь со скульптурой](https://www.visitsiauliai.lt/lankytinos-vietos/saules-laikrodzio-aikste-dekoratyvine-skulptura-saulys/), [собор](https://www.visitsiauliai.lt/en/sightseeing-places/st-the-peters-and-paul-department-of-the-apostles/), [Железная лиса](https://www.visitsiauliai.lt/en/sightseeing-places/sculpture-the-iron-fox/) и [вилла Френкеля](https://www.visitsiauliai.lt/en/sightseeing-places/chama-french-village/).
+
+- В [Зарасае](src/scenery/shore/zarasai.js) наклонная кольцевая дорожка опирается на пары стальных стоек. По ней идёт пешеход. Из воды видны причалы и трос вейк-парка. Игровая трасса объединяет берега озера Зарасас и соседнего Зарасайтиса. При моделировании использованы описания [смотровой дорожки](https://english.lithuanianculture.lt/lithuanian-culture-guide/architecture/2018/06/20/observation-walkway-at-lake-zarasai/), [костёла](https://www.zarasuparapija.lt/istorija/istorija/), [Большого острова](https://www.visitzarasai.lt/lt/naujienos/kvieciame-aplankyti-zaraso-ezero-didziaja-sala-zarasu-m) и [пляжа с вышкой](https://riverways.eu/map/lake/332-zarasaicio-ezeras).
 
 - [Литовские города](src/scenery/lithuania.js) задают берег, силуэты, местные символы, здания, препятствия и движущиеся объекты этапов 101–110.
 
