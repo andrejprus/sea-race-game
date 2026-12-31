@@ -440,6 +440,13 @@ html[dir="rtl"] .home-links .text-button {
     bottom: max(4.6vh, var(--bottom));
   }
 }
+/* The shortest portrait windows: keep the title clear of the toolbar. */
+@media (max-aspect-ratio: 4/5) and (max-height: 500px) {
+  .wordmark {
+    width: min(87vw, 33vh);
+    margin-bottom: 1.6vh;
+  }
+}
 @media (max-height: 560px) and (min-aspect-ratio: 4/5) {
   .wordmark {
     width: min(41vw, 46vh);
