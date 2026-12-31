@@ -15003,3 +15003,9 @@ https://searace.prus.dev/downloads/sea-stack-sprint.apk — dev.prus.searace 04.
 Критерии приёмки. Каждое готовое изменение проверено и зафиксировано отдельным коммитом. История в игре и CHANGELOG.md синхронны. Запуск index.html без сборки и сети, старые сохранения и управление на телефоне работают. Четыре дефекта из PROMPTS.md не воспроизводятся. Итоговый прогон выполнен на одном коммите, все непрошедшие сценарии перечислены с причиной. Недостигнутое и непроверенное названо прямо.
 
 - 31 декабря. Базовый коммит 2759a05 с версией 04.22. Перед ним прошли changelog --check, structure, updates, pacing, cadence, weak-pc, weak-pc-controls, wave-field, hydro-stream, rider-motion.
+
+### Только main
+
+> rabotu vedi tolko v branch main, ne delaj dopolnitelnye branchi nikogda, vsiu rabotu tolko v main branche, a tak ze ne delaj dopolnitelnyx workflow ili worktree
+
+Рабочую ветку перемотали в main и удалили, запущенный workflow остановили до первых изменений. Коммиты идут прямо в main, правило добавлено в AGENTS.md.
