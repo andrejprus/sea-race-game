@@ -23,6 +23,7 @@ SeaRace.replay = (() => {
   const low = [-65000, -65000, -20000000, 0, -150, 0, -4500, 0, -15000, -2500000];
   const high = [65000, 65000, 20000000, 15000, 150, 2000, 4500, 100, 15000, 2500000];
   const maxBytes = maxFrames * stride * 11 + 96;
+  const maxGhosts = 16;
   function validKey(k) {
     if (typeof k !== "string" || k.length >= 96) return false;
     // Older ghosts can have an earlier distance suffix or no suffix at all.
@@ -86,6 +87,27 @@ SeaRace.replay = (() => {
     constructor(storage) {
       this.storage = storage;
       this.cache = new Map();
+      // Ghosts written in this session, newest last.
+      this.written = [];
+    }
+    // The ghosts really in storage, oldest first. The index only remembers
+    // their age. It can be damaged, missing or behind the stored ghosts.
+    ghosts() {
+      const found = new Set();
+      for (let i = 0; i < this.storage.length; i++) {
+        const name = this.storage.key(i);
+        if (name?.startsWith(prefix) && validKey(name.slice(prefix.length)))
+          found.add(name.slice(prefix.length));
+      }
+      let index = [];
+      try {
+        const text = this.storage.getItem(prefix + "index");
+        if (text && text.length < 4096) index = JSON.parse(text);
+      } catch {}
+      const order = new Set(Array.isArray(index) ? index : []);
+      for (const key of this.written) order.add(key);
+      // A ghost of unknown age goes first.
+      return [...[...found].filter((k) => !order.has(k)), ...[...order].filter((k) => found.has(k))];
     }
     get(config, time) {
       if (!time) return null;
@@ -111,31 +133,29 @@ SeaRace.replay = (() => {
       if (this.cache.size > 12) this.cache.delete(this.cache.keys().next().value);
       if (!this.storage) return false;
       try {
-        const text = this.storage.getItem(prefix + "index");
-        let entries = [];
-        if (text && text.length < 4096) {
-          try {
-            entries = JSON.parse(text);
-          } catch {
-            entries = [];
-          }
-        }
-        const keys = Array.isArray(entries)
-          ? [...new Set(entries.filter((k) => validKey(k) && k !== key))]
-          : [];
+        const keys = this.ghosts().filter((k) => k !== key);
         // Evict old ghosts, never personal records or career progress.
-        while (keys.length >= 16) this.storage.removeItem(prefix + keys.shift());
-        const data = JSON.stringify({ time, frames: tape.values });
-        for (;;) {
-          try {
-            this.storage.setItem(prefix + key, data);
-            break;
-          } catch (error) {
-            if (error?.name !== "QuotaExceededError" || !keys.length) throw error;
-            this.storage.removeItem(prefix + keys.shift());
+        const evict = () => this.storage.removeItem(prefix + keys.shift());
+        const write = (name, value) => {
+          for (;;) {
+            try {
+              this.storage.setItem(prefix + name, value());
+              return;
+            } catch (error) {
+              if (error?.name !== "QuotaExceededError" || !keys.length) throw error;
+              evict();
+            }
           }
-        }
-        this.storage.setItem(prefix + "index", JSON.stringify([...keys, key]));
+        };
+        while (keys.length >= maxGhosts) evict();
+        const data = JSON.stringify({ time, frames: tape.values });
+        write(key, () => data);
+        this.written = [...this.written.filter((k) => k !== key), key];
+        // The ghost is stored even if its age cannot be noted. get() reads it
+        // directly and the next save finds it among the storage keys.
+        try {
+          write("index", () => JSON.stringify([...keys, key]));
+        } catch {}
         return true;
       } catch {
         return false;
