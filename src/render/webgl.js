@@ -69,7 +69,7 @@ SeaRace.WebGLRenderer = (() => {
       this.field = new Target(this.gl, 4, q.wake, q.wake, false);
     }
 
-    resize(resolution = 1, capture = false) {
+    resize(resolution = 1, capture = false, fitting = false) {
       const { canvas: c, q } = this;
       // The game fills the viewport. Reading clientWidth after updating
       // the HUD forces synchronous layout on every frame in Chromium.
@@ -77,11 +77,15 @@ SeaRace.WebGLRenderer = (() => {
       const height = c.id === "game" ? innerHeight : c.clientHeight;
       // Lift only the image budget for a still. Keep the existing water, shadows and textures.
       const pixels = capture ? Math.max(q.maxPixels, qualityOptions.high.maxPixels) : q.maxPixels;
+      // The fitting view has fine edges much smaller than one CSS pixel.
+      // Sample above native density on a desktop, within this tier's limit.
+      const density = devicePixelRatio || 1;
+      const extra = fitting && !capture ? .6 * q.detail : 0;
       const ratio =
         resolution *
         Math.min(
-          devicePixelRatio || 1,
-          capture ? qualityOptions.ultra.ratio : q.ratio,
+          extra ? Math.max(1 + extra, density) : density,
+          capture ? qualityOptions.ultra.ratio : Math.min(qualityOptions.ultra.ratio, q.ratio + extra),
           Math.sqrt(pixels / Math.max(1, width * height)),
         );
       const w = Math.max(1, Math.round(width * ratio));
@@ -437,8 +441,12 @@ SeaRace.WebGLRenderer = (() => {
       const { gl, canvas, programs, wake } = this;
       if (gl.isContextLost()) return;
       this.quality(frame.quality);
-      this.resize(frame.resolution, frame.capture);
       const garage = frame.mode === "garage";
+      const fitting = garage && frame.rider;
+      // Keep the governor's last race scale for the next start. A close
+      // player replay and the fitting use the full budget of the current tier.
+      const close = frame.mode === "reel" && !frame.follow && frame.orbit?.distance < 4;
+      this.resize(fitting || close ? 1 : frame.resolution, frame.capture, fitting);
       if (garage && frame.cut) {
         this.render({ ...frame, orbit: frame.cut.from, cut: null, swap: null }, 0);
         this.swap.store();

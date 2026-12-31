@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "В гараже и на ближнем плане повтора лучше видны лицо гонщицы, швы костюма и перчатки, даже если игра снижала разрешение во время гонки.",
+    "In the garage and replay close-ups, the rider’s face, suit seams and gloves stay clearer even after a drop in race resolution.",
+    "即使比赛时降低了分辨率，在车库和回放特写中也能更清楚地看到车手的面部、赛车服的缝线和手套。",
+    "レース中に解像度が下がっても、ガレージやリプレイのアップで選手の顔やスーツの縫い目、グローブがくっきりと見えます。",
+    "En el garaje y en los primeros planos de la repetición se ven mejor la cara de la piloto, las costuras del traje y los guantes, aunque haya bajado la resolución en carrera.",
+    "Na garagem e nos closes do replay, o rosto da piloto, as costuras do traje e as luvas ficam mais nítidos mesmo após uma queda na resolução da corrida.",
+    "Dans le garage et en gros plan dans le ralenti, le visage de la pilote, les coutures et les gants sont plus nets, même si la résolution a baissé en course.",
+    "In der Garage und in Nahaufnahmen der Wiederholung sind Gesicht, Anzugnähte und Handschuhe auch nach einer niedrigeren Rennauflösung klarer zu sehen.",
+    "Wajah pembalap, jahitan baju dan sarung tangan terlihat lebih jelas di garasi dan tayangan ulang jarak dekat, meskipun resolusi turun saat balapan.",
+    "Trong gara và cảnh cận khi xem lại, gương mặt tay đua, đường may và găng tay rõ hơn ngay cả khi độ phân giải đã giảm trong cuộc đua.",
+    "Uso wa mshindani, mishono ya suti na glavu huonekana wazi zaidi gerejini na katika marudio ya karibu hata kama ubora wa picha ulishuka wakati wa mbio.",
+    "Fuskar mai tseren, ɗinkin sutura da safar hannu sun fi fitowa fili a gareji da kallon maimaitawa na kusa ko bayan an rage kaifin hoto a tseren.",
+    "تظهر ملامح المتسابقة ودرزات البذلة والقفازات بوضوح أكبر في المرآب واللقطات القريبة للإعادة حتى لو انخفضت دقة الصورة أثناء السباق.",
+    "وش المتسابقة وخياطة البدلة والجوانتي بقوا أوضح في الجراج واللقطات القريبة في الإعادة، حتى لو دقة الصورة قلّت وقت السباق.",
+    "ریس کے دوران ریزولیوشن کم ہونے کے بعد بھی گیراج اور ری پلے کے کلوز اپ میں ریسر کا چہرہ، سوٹ کی سلائی اور دستانے زیادہ واضح نظر آتے ہیں۔",
+    "रेस के दौरान रिज़ॉल्यूशन घटने पर भी गैराज और रीप्ले के क्लोज़-अप में रेसर का चेहरा, सूट की सिलाई और दस्ताने ज़्यादा साफ़ दिखते हैं।",
+    "शर्यतीत रिझोल्यूशन कमी झाले तरी गॅरेज आणि रिप्लेच्या जवळच्या दृश्यात रेसरचा चेहरा, पोशाखाची शिवण आणि हातमोजे अधिक स्पष्ट दिसतात.",
+    "রেসে রেজোলিউশন কমলেও গ্যারেজে ও রিপ্লের ক্লোজ-আপে রেসারের মুখ, পোশাকের সেলাই আর গ্লাভস আরও স্পষ্ট দেখা যায়।",
+    "రేసులో రిజల్యూషన్ తగ్గినా గ్యారేజీలో, రీప్లే క్లోజప్‌లో రేసర్ ముఖం, సూట్ కుట్టు, గ్లవ్స్ మరింత స్పష్టంగా కనిపిస్తాయి.",
+    "Even if picture quality drop for race, you go see di rider face, suit stitches and gloves more clearly for garage and close-up replay.",
+  ],
+  [
     "В главном меню теперь 220 снимков. На 20 новых кадрах видны десять городов Литвы. Рядом с фотографией указаны страна, номер трассы и название города или локации.",
     "The main menu now has 220 shots, including 20 new views of ten Lithuanian cities. Each shows the host country, course number and city or location name.",
     "主菜单现有 220 张照片，其中 20 张新照片展示了立陶宛的十座城市。每张照片都标有国家、赛道编号和城市或地点名称。",
