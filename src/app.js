@@ -25,7 +25,7 @@
       this.library = new SeaRace.replay.Library(storage);
       this.wake = new SeaRace.WakeSystem();
       this.audio = new SeaRace.AudioEngine(this.profile.settings);
-      this.governor = new SeaRace.pacing.Governor();
+      this.governor = new SeaRace.pacing.Governor(storage);
       this.effects = new SeaRace.Effects(byId("atmosphere"));
       this.garage = new SeaRace.Garage(this);
       this.hud = new HUD();
@@ -267,6 +267,7 @@
       this.panels.pager.disconnect();
       const previous = this.screen;
       this.screen = screen;
+      if (screen !== "pause") this.offerLite = false;
       this.dirty = true;
       this.input.reset();
       this.preview = null;
@@ -318,6 +319,10 @@
     pause() {
       if (this.screen !== "race" || this.session.finished) return;
       this.session.paused = true;
+      if (!this.offeredLite && this.profile.settings.quality === "auto" &&
+          this.governor.struggling >= 3 && !this.renderer.loss) {
+        this.offeredLite = this.offerLite = true;
+      }
       this.show("pause");
     }
     start(config) {
@@ -336,6 +341,8 @@
         demo ? this.drives : this.library,
         demo ? this.drives.wake : this.wake,
       );
+      this.governor.struggling = 0;
+      SeaRace.pacing.stalls.length = 0;
       this.finishedTime = 0;
       this.show("race");
       this.hud.init(this.session);
@@ -433,6 +440,16 @@
         return;
       }
       switch (action) {
+        case "lite":
+          if (this.screen === "pause" && this.offerLite) {
+            this.option("quality", "lite");
+            this.offerLite = false;
+            const button = this.panel.querySelector('[data-action="lite"]');
+            button.disabled = true;
+            button.querySelector("span").textContent = SeaRace.i18n.t("Графика · Лёгкая");
+            this.panel.querySelector('[data-action="resume"]').focus({ preventScroll: true });
+          }
+          break;
         case "waveDebug":
           this.option("waveDebug",!this.profile.settings.waveDebug);
           break;
@@ -672,6 +689,11 @@
           || ["waveShake", "motionBlur", "camera", "riderMass"].includes(key);
         const val = key === "volume" ? value / 100 : numeric ? Number(value) : value;
         this.profile.set(key, val);
+        if (key === "quality") {
+          this.governor.reset();
+          this.governor.struggling = 0;
+          this.dirty = true;
+        }
         if(key==="helmTilt"||key==="helmStick")this.input.helm.configure(key==="helmTilt");
         if (val && key.endsWith("Debug") && this.screen === "settings") {
           for (const box of this.panel.querySelectorAll('input[type="checkbox"][data-option$="Debug"]'))
@@ -698,7 +720,7 @@
     update(dt, input) {
       const s = this.session;
       if (this.screen === "race" && !this.renderer.loss) {
-        s.advance(dt, input);
+        s.advance(s.frameTime(dt), input);
         for (const e of s.events) {
           if (e.type === "recover") this.renderer.reset();
           if (e.type === "land" || e.type === "waveLand" || e.type === "waveHit") this.effects.spray(s, e.impact);
@@ -763,7 +785,7 @@
         ghost: s.ghost,
       };
     }
-    draw(dt, capture = false) {
+    draw(dt, capture = false, elapsed = dt) {
       const render = this.graphics && !this.renderer.loss;
       const settings = this.profile.settings;
       const paused = !!this.cameraPreview || (this.session?.paused && !this.reel && this.screen !== "garage");
@@ -775,8 +797,12 @@
       }
       // The next animation frame restores the normal size, even for an idle replay.
       this.dirty = capture;
+      const automatic = settings.quality === "auto";
+      if (automatic && !capture)
+        this.governor.configure(this.renderer.name, innerWidth, innerHeight, devicePixelRatio || 1);
       if (capture) this.last = null;
-      else if (!paused) this.governor.sample(dt, settings.quality === "auto");
+      else if (!paused)
+        this.governor.sample(dt, automatic, this.screen === "race" && !this.session.prestart, elapsed);
       const demoDt = this.cameraDemo?.advance(dt) ?? 0;
       const frame = this.compose(paused ? 0 : dt);
       Object.assign(frame, this.governor.read(settings.quality), {
@@ -802,7 +828,7 @@
         return;
       }
       if (frame.mode === "race")
-        this.wake.density = frame.quality === "low" ? .48 : frame.quality === "medium" ? .74 : frame.quality === "ultra" ? 1 : .9;
+        this.wake.density = frame.quality === "lite" ? .28 : frame.quality === "low" ? .48 : frame.quality === "medium" ? .74 : frame.quality === "ultra" ? 1 : .9;
       const diagnostics=this.screen==="race" && !capture ? this.session?.waveLog : null;
       const camera = this.renderer.render(frame, paused ? 0 : (frame.motionDt ?? dt),diagnostics);
       if (!camera) return;
@@ -830,14 +856,21 @@
     tick(t) {
       requestAnimationFrame((next) => this.tick(next));
       if (document.hidden) return;
-      const dt = this.last === null ? 0 : Math.min(0.25, (t - this.last) * 0.001);
+      const elapsed = this.last === null ? 0 : (t - this.last) * 0.001;
+      const dt = Math.min(0.25, elapsed);
       this.last = t;
       const log=this.screen==="race" && this.session?.waveLog;
-      const start=log?performance.now():0;
+      const measure = this.screen === "race" && this.profile.settings.fps;
+      const start = log || measure ? performance.now() : 0;
       const input = this.input.read();
       this.update(dt, input);
-      this.draw(dt);
-      if (log) log.cpuFrameMs=performance.now()-start;
+      const updated = measure ? performance.now() : 0;
+      this.draw(dt, false, elapsed);
+      if (log || measure) {
+        const end = performance.now();
+        if (log) log.cpuFrameMs = end - start;
+        if (measure) SeaRace.pacing.recordFrame(start, updated, end, dt > 0);
+      }
     }
   }
 

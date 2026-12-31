@@ -107,7 +107,7 @@ SeaRace.profile = (() => {
       if (typeof s[key] === "boolean") settings[key] = s[key];
     }
     settings.difficulty = SeaRace.difficulty.get(s.difficulty).id;
-    if (["auto", "low", "medium", "high", "ultra"].includes(s.quality)) settings.quality = s.quality;
+    if (SeaRace.pacing.presets.includes(s.quality)) settings.quality = s.quality;
     if (SeaRace.mass.selectable(s.riderMass)) settings.riderMass = s.riderMass;
     if (Object.hasOwn(SeaRace.balanceControl.profiles, s.stabilization)) settings.stabilization = s.stabilization;
     if (typeof s.balanceDebug === "boolean") settings.balanceDebug = s.balanceDebug;
@@ -289,7 +289,7 @@ SeaRace.profile = (() => {
       if (key === "vehicle" && (!validId(value) || !this.data.garage[value])) return false;
       if (key === "language" && !SeaRace.i18n.valid(value)) return false;
       if (key === "difficulty" && !Object.hasOwn(difficulties, value)) return false;
-      if (key === "quality" && !["auto", "low", "medium", "high", "ultra"].includes(value))
+      if (key === "quality" && !SeaRace.pacing.presets.includes(value))
         return false;
       if (key === "riderMass" && !SeaRace.mass.selectable(value)) return false;
       if (key === "volume" && !(value >= 0 && value <= 1)) return false;

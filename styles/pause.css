@@ -132,6 +132,26 @@
     linear-gradient(#aeffff0c 1px, transparent 1px) center / 34px 34px,
     linear-gradient(90deg, #aeffff0c 1px, transparent 1px) center / 34px 34px;
 }
+.pause-lite {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: var(--gutter) var(--gutter) 0;
+  padding: 8px 12px;
+  color: var(--spray);
+  background: #041b2ce6;
+  border: 1px solid #65ecd988;
+  border-radius: 9px;
+  font: 600 clamp(14px, 1.15vw, 17px)/1.3 var(--body);
+  overflow-wrap: anywhere;
+}
+.pause-lite:enabled:is(:hover, :focus-visible) {
+  background: var(--spray);
+  color: #042037;
+}
 .pause-location {
   padding: var(--gutter) var(--gutter) 0;
 }

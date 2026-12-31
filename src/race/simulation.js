@@ -31,6 +31,14 @@
       id,
       name: names[id],
       vehicle,
+      // Use one stable layout for the player and opponents. Otherwise
+      // the first wake, jump or landing changes it mid-race for each boat.
+      pump: id ? undefined : tuning?.pump || 0,
+      wavePlan: undefined, braidState: undefined,
+      startYaw: yaw, startX: x, startZ: z, startY: undefined,
+      waveEmitTime: undefined, waveEmitX: undefined, waveEmitZ: undefined,
+      waveEmitCurrentX: undefined, waveEmitCurrentZ: undefined, wakeSpeed: undefined,
+      launchY: undefined, apexY: undefined, landingSpeed: undefined, waveFlight: undefined,
       x,
       z,
       vx: 0,
@@ -476,7 +484,6 @@
     const level = mode === "knockout" ? { ...rules, pace: rules.knockoutPace } : rules;
     const fleet = SeaRace.fleet;
     const racers = [spawn(track, 0, vehicle, tuning)];
-    racers[0].pump = tuning?.pump || 0;
     if (mode !== "trial") {
       for (let id = 1; id <= 5; ++id) {
         const model = fleet.opponent(id, track.index, mode, season, level.id, vehicle);

@@ -110,8 +110,8 @@ SeaRace.pacing = (() => {
     }
   }
 
-  // First ease fill pressure, then reduce shadow and reflection cost. Require
-  // sustained headroom to increase quality, so one light bend cannot cause churn.
+  // Cut reflections and shadows before sacrificing the clarity of the scene.
+  // Recovery uses the intermediate resolutions to avoid a big jump in load.
   const steps = [
     ["low", 0.72],
     ["low", 0.86],
@@ -121,23 +121,75 @@ SeaRace.pacing = (() => {
     ["high", 0.85],
     ["high", 1],
   ];
+  const initial = 4;
+  const memoryKey = "sea-stack-sprint.graphics.v1";
+  const presets = ["auto", "lite", "low", "medium", "high", "ultra"];
+
+  // With the FPS overlay enabled, keep just the latest long intervals.
+  // Attribute each gap to the PREVIOUS callback and the wait that followed.
+  // This measures main-thread work, not presentation time on the GPU.
+  const stalls = [];
+  function recordFrame(start, updated, end, continuous) {
+    if (continuous && lastStart != null && start - lastStart >= 100) {
+      if (stalls.length >= 16) stalls.shift();
+      stalls.push({
+        atMs: start, intervalMs: start - lastStart, updateMs: lastUpdated - lastStart,
+        drawMs: lastEnd - lastUpdated, waitMs: start - lastEnd,
+      });
+    }
+    lastStart = start;
+    lastUpdated = updated;
+    lastEnd = end;
+  }
+  let lastStart, lastUpdated, lastEnd;
+
   class Governor {
-    constructor() {
-      this.level = steps.length - 1;
-      this.fps = 0;
+    constructor(storage = null) {
+      this.storage = storage;
+      this.level = initial;
+      this.fresh = true;
+      this.relief = false;
+      this.fps = this.struggling = 0;
       this.target = 60;
       this.reset();
     }
+    // A hint, never a dependency of the player profile. Check only on a
+    // change of viewport/backend, never read storage in the render loop.
+    configure(backend, width, height, dpr) {
+      const area = Math.round(width * height * dpr * dpr);
+      if (this.device?.backend === backend && this.device.dpr === dpr &&
+          Math.abs(area / this.device.area - 1) < .15) return;
+      this.device = { backend, area, dpr };
+      let hint;
+      try {
+        hint = JSON.parse(this.storage?.getItem(memoryKey) ?? "null");
+      } catch { /* No storage or invalid data. Use the normal first run. */ }
+      const match = hint?.backend === backend && hint.dpr === dpr &&
+        Number.isFinite(hint.area) && Math.abs(area / hint.area - 1) < .15 &&
+        Number.isInteger(hint.level) && hint.level >= 0 && hint.level < steps.length;
+      this.level = match ? hint.level : initial;
+      this.fresh = !match;
+      this.relief = !!(match && hint.level === 0 && hint.relief === true);
+      this.saved = match ? (this.relief ? -1 : hint.level) : null;
+      this.struggling = 0;
+      this.reset();
+    }
+    remember() {
+      const code = this.relief ? -1 : this.level;
+      if (!this.device || code === this.saved || this.stable < 3) return;
+      this.saved = code;
+      try {
+        this.storage?.setItem(memoryKey, JSON.stringify({ ...this.device, level: this.level, relief: this.relief }));
+      } catch { /* Stay at the current level even if storage is blocked. */ }
+    }
     reset() {
-      this.streak = 0;
-      this.period = 0;
-      this.cooldown = 0.74;
-      this.count = 0;
-      this.total = 0;
-      this.slow = 0;
-      this.headroom = 0;
+      this.streak = this.period = 0;
+      this.cooldown = .15;
+      this.count = this.total = this.observed = this.slow = 0;
+      this.stable = this.headroom = 0;
     }
     read(setting) {
+      if (setting === "lite" || (setting === "auto" && this.relief)) return { quality: "lite", resolution: .72 };
       const [quality, resolution] = setting === "auto" ? steps[this.level] : [setting, 1];
       return { quality, resolution };
     }
@@ -159,7 +211,7 @@ SeaRace.pacing = (() => {
         this.reset();
       }
     }
-    sample(seconds, automatic) {
+    sample(seconds, automatic, racing = true, elapsed = seconds) {
       if (!(seconds > 0.0001 && seconds <= 0.25)) return;
       if (this.target < 60) this.noteCadence(seconds, false);
       if (this.cooldown > 0) {
@@ -168,29 +220,48 @@ SeaRace.pacing = (() => {
       }
       this.count++;
       this.total += seconds;
-      const minimum = Math.min(47, this.target * 0.88);
+      // The physics cap and quality filter must not hide a long pause
+      // from the FPS display.
+      this.observed += elapsed;
+      const minimum = Math.max(29.5, Math.min(47, this.target * .88));
       this.slow += Number(seconds > 1 / minimum);
-      if (this.total < 1.12) return;
+      if (this.total < .55) return;
       const frequency = this.count / this.total;
-      this.fps = Math.round(frequency);
+      this.fps = Math.round(this.count / this.observed);
       if (automatic) {
-        if (this.slow > 1 && (frequency < minimum || this.slow > this.count * 0.29)) {
-          this.level = Math.max(0, this.level - (frequency < this.target * (32 / 60) ? 2 : 1));
-          this.headroom = 0;
-          this.cooldown = 0.7;
-        } else if (frequency > this.target * 0.95 && this.slow <= this.count * 0.055) {
-          this.headroom += this.total;
-          if (this.headroom > 7 && this.level < steps.length - 1) {
-            this.level++;
-            this.cooldown = 0.7;
-            this.headroom = 0;
-          }
-        } else this.headroom = 0;
+        const overloaded = this.slow > 1 && (frequency < minimum || this.slow > this.count * .29);
+        const spare = frequency > this.target * .95 && this.slow <= this.count * .055;
+        const level = this.level;
+        const relief = this.relief;
+        // Only offer to pin Lite after sustained trouble in a live race.
+        if (racing) this.struggling = level === 0 && frequency < 26 && overloaded
+          ? this.struggling + this.total : 0;
+        this.headroom = spare ? this.headroom + this.total : 0;
+        if (overloaded && frequency < 29.5 && level <= initial) {
+          // A saturated low tier can still be CPU-bound on geometry and
+          // extra passes. Use the same cheap path as Lite without locking it.
+          this.level = 0;
+          this.relief = true;
+        } else if (overloaded && level > 0) {
+          this.level = level > 4 ? 4 : level > 2 ? 2 : frequency < 32 ? 0 : level - 1;
+        } else if (spare && this.fresh && this.headroom >= 1.5) {
+          this.level = steps.length - 1;
+        } else if (this.headroom >= 7 && level < steps.length - 1) {
+          if (this.relief) this.relief = false;
+          else this.level++;
+        }
+        if (this.level !== level || this.relief !== relief) {
+          this.fresh = false;
+          this.reset();
+        } else {
+          this.stable = overloaded && level > 0 ? 0 : this.stable + this.total;
+          this.remember();
+        }
+      } else {
+        this.struggling = this.stable = this.headroom = 0;
       }
-      this.count = 0;
-      this.total = 0;
-      this.slow = 0;
+      this.count = this.total = this.observed = this.slow = 0;
     }
   }
-  return { Poses, Governor, tick, orientation };
+  return { Poses, Governor, tick, orientation, presets, stalls, recordFrame };
 })();

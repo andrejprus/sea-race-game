@@ -5,6 +5,7 @@
 // horizon. All tiers sample the complete spectrum, including local events.
 SeaRace.WaterGrid = (() => {
   const tiers = {
+    lite: [4, 0.43, 1.36],
     low: [8, 0.26, 1.21],
     medium: [10, 0.21, 1.18],
     high: [12, 0.17, 1.155],

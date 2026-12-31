@@ -2,9 +2,33 @@
 
 (() => {
   const W=SeaRace.water, {clamp}=SeaRace.math, {curve}=SeaRace.propulsion;
-  const cell=10, mask=4095;
+  // Finer buckets reduce the number of unrelated wake segments tested
+  // under each hull. Physical limits are in metres, independent of the index.
+  const cell=3, mask=4095;
   const noFaces=new Uint32Array(mask+1);
   const hash=(x,z)=>(x+z*37)&mask;
+  // Build once per packet, not once per index rebuild. A diagonal wake
+  // sweeps a narrow strip through its bounding box. Keep a cell if any
+  // corner can reach the strip at any point in the packet's lifetime.
+  function indexPacket(w,rx,rz) {
+    const dx=w.cx*w.wave_lifetime, dz=w.cz*w.wave_lifetime;
+    const x0=Math.floor((w.x+Math.min(0,dx)-rx)/cell);
+    const z0=Math.floor((w.z+Math.min(0,dz)-rz)/cell);
+    const x1=Math.floor((w.x+Math.max(0,dx)+rx)/cell);
+    const z1=Math.floor((w.z+Math.max(0,dz)+rz)/cell);
+    const capacity=(x1-x0+1)*(z1-z0+1);
+    if(!w.cells || w.cells.length<capacity) w.cells=new Uint16Array(Math.max(32,capacity));
+    const limit=w.half+.5*(Math.abs(dx*w.fx+dz*w.fz)+cell*(Math.abs(w.fx)+Math.abs(w.fz)))+1e-7;
+    let count=0;
+    for(let x=x0;x<=x1;x++) {
+      const along=((x+.5)*cell-w.x-.5*dx)*w.fx;
+      for(let z=z0;z<=z1;z++){
+        if(w.segment && Math.abs(along+((z+.5)*cell-w.z-.5*dz)*w.fz)>limit)continue;
+        w.cells[count++]=hash(x,z);
+      }
+    }
+    w.cellCount=count;
+  }
   // Shared kernel for outward, transverse and stern components. The
   // derivatives include the moving origin, envelope, attack and decay.
   function crest(f,w,distance,nx,nz,envelope,ax,az) {
@@ -178,11 +202,10 @@
       this.field={height:0,dx:0,dz:0,rate:0,wake:0,vx:0,vz:0,turbulence:0,budget:0,bx:0,bz:0,bt:0};
       const n=c.maximum_active_wake_segments+c.maximum_active_impact_waves;
       this.pool=Array.from({length:n},()=>({wave_origin:{}}));
-      this.head=new Uint16Array(mask+1);
-      // Swept radius <= 3 cells: 7 x 7 links maximum per packet,
-      // 1280 packets maximum, all indices fit in an unsigned short.
-      this.links=new Uint16Array(n*49+1);
-      this.index=new Uint16Array(n*49+1);
+      this.head=new Uint32Array(mask+1);
+      // Pack the packet number (at most 1280 entries) and next link.
+      // Even at the 60 m swept diameter, 21 × 21 × 1280 fits in 21 bits.
+      this.links=new Uint32Array(n*32+1);
       this.dirty=false;
       this.refreshFaces();
     }
@@ -251,11 +274,16 @@
       let i=0;
       for(let j=0;j<this.active.length;j++){
         const w=this.active[j];
-        for(let x=w.minX;x<=w.maxX;x++)
-          for(let z=w.minZ;z<=w.maxZ;z++){
-            const h=hash(x,z);
-            this.index[++i]=j; this.links[i]=this.head[h]; this.head[h]=i;
-          }
+        const last=i+w.cellCount;
+        if(last>=this.links.length){
+          const links=new Uint32Array(Math.max(last+1,this.links.length*2));
+          links.set(this.links);
+          this.links=links;
+        }
+        for(let k=0;k<w.cellCount;k++){
+          const h=w.cells[k];
+          this.links[++i]=(this.head[h]<<11)|j; this.head[h]=i;
+        }
       }
       this.dirty=false;
     }
@@ -286,7 +314,11 @@
           out.turbulence+=this.c.reflection_roughness*Math.abs(shear);
         }
       }
-      for(let n=this.head[h];n;n=this.links[n]) packet(f,this.active[this.index[n]],x,z,t);
+      for(let n=this.head[h];n;){
+        const link=this.links[n];
+        packet(f,this.active[link&2047],x,z,t);
+        n=link>>>11;
+      }
       out.turbulence+=f.turbulence;
       out.aeration+=f.aeration;
       out.turbulentX+=f.turbulentX*this.c.turbulence_strength;
@@ -354,18 +386,15 @@
       w.wave_radius=rail+w.wave_speed*Math.max(0,(this.water?.time??t)-t);
       // Keep all non-zero portions inside the spatial index, including
       // at extreme user-supplied lifetimes and wavelengths.
-      w.width=Math.min(w.width,cell);
+      w.width=Math.min(w.width,10);
       const drift=Math.max(Math.abs(cx),Math.abs(cz)),width=Math.max(rail+w.width,w.eddyRadius);
-      w.wave_lifetime=Math.min(w.wave_lifetime,(3*cell-half-width)/(w.wave_speed+.5*drift));
+      w.wave_lifetime=Math.min(w.wave_lifetime,(30-half-width)/(w.wave_speed+.5*drift));
       if(w.wave_lifetime<=delay||w.amplitude<c.minimum_wave_amplitude){this.pool.push(w);return}
       const across=width+w.wave_lifetime*w.wave_speed;
       const rx=segment?Math.abs(w.fx)*half+Math.abs(w.fz)*across:across;
       const rz=segment?Math.abs(w.fz)*half+Math.abs(w.fx)*across:across;
       w.extent=half+across+drift*w.wave_lifetime;
-      w.minX=Math.floor((x+Math.min(0,cx*w.wave_lifetime)-rx)/cell);
-      w.minZ=Math.floor((z+Math.min(0,cz*w.wave_lifetime)-rz)/cell);
-      w.maxX=Math.floor((x+Math.max(0,cx*w.wave_lifetime)+rx)/cell);
-      w.maxZ=Math.floor((z+Math.max(0,cz*w.wave_lifetime)+rz)/cell);
+      indexPacket(w,rx,rz);
       // The eddy budget only governs rotating flow. A wake still carries
       // pump momentum and entrained air when every vortex slot is busy.
       w.plumeLife=Math.min(w.wave_lifetime,c.turbulence_lifetime);

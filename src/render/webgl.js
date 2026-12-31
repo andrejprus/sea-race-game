@@ -6,6 +6,7 @@ SeaRace.WebGLRenderer = (() => {
   const { course, shaders } = SeaRace;
   const WAKE_EXTENT = 100;
   const qualityOptions = {
+    lite: { maxPixels: 780000, ratio: 1, detail: 0, reflect: 256, shadow: 384, wake: 384 },
     low: { maxPixels: 880000, ratio: 1, detail: .25, reflect: 384, shadow: 768, wake: 512 },
     medium: { maxPixels: 1680000, ratio: 1.35, detail: .5, reflect: 640, shadow: 1280, wake: 768 },
     ultra: { maxPixels: 8294400, ratio: 2, detail: 1, reflect: 1440, shadow: 3072, wake: 1536 },
@@ -70,6 +71,10 @@ SeaRace.WebGLRenderer = (() => {
 
     resize(resolution = 1, capture = false) {
       const { canvas: c, q } = this;
+      // The game fills the viewport. Reading clientWidth after updating
+      // the HUD forces synchronous layout on every frame in Chromium.
+      const width = c.id === "game" ? innerWidth : c.clientWidth;
+      const height = c.id === "game" ? innerHeight : c.clientHeight;
       // Lift only the image budget for a still. Keep the existing water, shadows and textures.
       const pixels = capture ? Math.max(q.maxPixels, qualityOptions.high.maxPixels) : q.maxPixels;
       const ratio =
@@ -77,10 +82,10 @@ SeaRace.WebGLRenderer = (() => {
         Math.min(
           devicePixelRatio || 1,
           capture ? qualityOptions.ultra.ratio : q.ratio,
-          Math.sqrt(pixels / Math.max(1, c.clientWidth * c.clientHeight)),
+          Math.sqrt(pixels / Math.max(1, width * height)),
         );
-      const w = Math.max(1, Math.round(c.clientWidth * ratio));
-      const h = Math.max(1, Math.round(c.clientHeight * ratio));
+      const w = Math.max(1, Math.round(width * ratio));
+      const h = Math.max(1, Math.round(height * ratio));
       if (c.width !== w || c.height !== h) {
         c.width = w;
         c.height = h;
@@ -160,14 +165,29 @@ SeaRace.WebGLRenderer = (() => {
     objects(frame, camera) {
       const { t, racers, vehicle, colors } = frame;
       const { batches } = this.scene;
-      const list = batches.map((b) => ({ mesh: b.mesh, model: b.matrix ? b.matrix(t, frame.water) : identity }));
+      const list = [];
+      for (const batch of batches) {
+        const model = batch.matrix ? batch.matrix(t, frame.water) : identity;
+        // Only animated scenery. Course markers and obstacles are placed below.
+        if (batch.matrix && frame.quality === "lite" &&
+            (model[12]-camera.eye[0])**2 + (model[14]-camera.eye[2])**2 > 110**2) continue;
+        list.push({mesh: batch.mesh, model});
+      }
       const near = (p, r) => (p.x - camera.eye[0]) ** 2 + (p.z - camera.eye[2]) ** 2 < r * r;
       course.place(frame, camera, this.scene, this, list);
+      // Lite has no mirror or shadow pass that could see a boat behind
+      // the camera. Test the entire range of the rider and hull together.
+      const dx = camera.aim[0] - camera.eye[0], dy = camera.aim[1] - camera.eye[1];
+      const dz = camera.aim[2] - camera.eye[2], back = -5 * Math.hypot(dx, dy, dz);
       for (const b of racers) {
         if (!near(b, 152) || (b.id && b.finishTime !== null)) continue;
+        if (frame.quality === "lite" && b.id && !b.fallen && b.id !== frame.follow &&
+            (b.x-camera.eye[0])*dx + (b.hullY-camera.eye[1])*dy + (b.z-camera.eye[2])*dz < back) continue;
         const parts = this.models.parts(b, b.id ? b.vehicle : vehicle, colors[b.id], frame);
-        const level = SeaRace.weather.height(b.x, b.z, t, frame.water ?? frame.weather.wave);
-        for (const part of parts) part.waterline = level;
+        if (frame.quality !== "lite") {
+          const level = SeaRace.weather.height(b.x, b.z, t, frame.water ?? frame.weather.wave);
+          for (const part of parts) part.waterline = level;
+        }
         list.push(...parts);
       }
       return list;
@@ -393,7 +413,7 @@ SeaRace.WebGLRenderer = (() => {
       gl.clearColor(0.027, 0.053, 0.099, 1);
       this.harbourVP = null;
       // The room occludes the water on the far half of the orbit.
-      if (camera.eye[2] > camera.aim[2] - 0.1) {
+      if (frame.quality !== "lite" && camera.eye[2] > camera.aim[2] - 0.1) {
         this.harbourSurface ??= new Target(gl, 15, 640, 384);
         this.harbourSurface.bind();
         this.harbourVP = this.drawScene(
@@ -448,9 +468,16 @@ SeaRace.WebGLRenderer = (() => {
       const focus = frame.racers[frame.follow ?? 0];
       const center = [Math.round(focus.x * 10) / 10, Math.round(focus.z * 10) / 10, 1 / WAKE_EXTENT];
       this.drawWake(center, frame.t, objects);
-      this.drawShadow(objects, frame, focus);
-      this.reflection.bind();
-      const reflected = this.drawScene(frame, objects, camera, projection, true);
+      // Lite keeps the foam and contact silhouettes but needs no second
+      // scene or depth pass. Never sample a previous garage reflection.
+      let reflected = identity;
+      if (frame.quality === "lite") {
+        this.lightVP = identity;
+      } else {
+        this.drawShadow(objects, frame, focus);
+        this.reflection.bind();
+        reflected = this.drawScene(frame, objects, camera, projection, true);
+      }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, w, h);
       const vp = this.drawScene(frame, objects, camera, projection);
@@ -510,7 +537,7 @@ SeaRace.WebGLRenderer = (() => {
         gl.disable(gl.CULL_FACE);
       }
       if (wake.count) {
-        const n = this.sheets.update(wake, frame.t, frame.weather, frame.water);
+        const n = frame.quality === "lite" ? 0 : this.sheets.update(wake, frame.t, frame.weather, frame.water);
         if (n) {
           const material = programs.veil.use();
           material.matrix("VP", vp);
@@ -536,7 +563,7 @@ SeaRace.WebGLRenderer = (() => {
       gl.depthMask(true);
       gl.disable(gl.BLEND);
       this.glow.run(frame);
-      this.sunFlare.paint(frame, camera, projection, this.glow.frame);
+      if (frame.quality !== "lite") this.sunFlare.paint(frame, camera, projection, this.glow.frame);
       return camera;
     }
   }

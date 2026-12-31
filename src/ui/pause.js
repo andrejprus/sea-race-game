@@ -106,7 +106,7 @@ SeaRace.pauseView = (() => {
       ${icon(glyph, 22)}<span>${label}</span>${hint}${next}</button>`;
   }
 
-  function render(s, goals) {
+  function render(s, goals, offerLite) {
     const [glyph, mode] = modes[s.config.mode];
     const knockout = s.race.knockout && SeaRace.knockoutView.pause(s);
     const sky = knockout?.sky ?? s.weather.id;
@@ -124,6 +124,9 @@ SeaRace.pauseView = (() => {
         ${s.demo ? command("bench", "В гараж", "garage") : command("home", "В меню", "back")}
       </div>
       <section class="pause-info" aria-labelledby="pause-location">
+        ${offerLite ? `<button class="pause-lite" data-action="lite">
+          ${icon("settings", 18)}<span>Оставить лёгкую графику</span>
+        </button>` : ""}
         <div class="pause-location">
           <div class="pause-mode">
             <span>${icon(glyph, 18)}${knockout?.label ?? mode}</span>${reverse}

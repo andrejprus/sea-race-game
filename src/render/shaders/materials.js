@@ -445,7 +445,7 @@ SeaRace.shaders.solidFragment =
 
     float lambert=max(0.,dot(N,sun));
     float spec=max(0.,dot(N,normalize(sun+V)));
-    float visible=visibility(p,.00038+.00068*(1.-lambert));
+    float visible=detailTier==0. && !studio ? 1. : visibility(p,.00038+.00068*(1.-lambert));
     float sunStrength=1.-.5*RAIN-.35*SNOW-.43*NIGHT;
     vec3 diffuse=mix(vec3(.53,.635,.743),vec3(.34,.44,.67),NIGHT);
     diffuse*=.92+.19*N.y;

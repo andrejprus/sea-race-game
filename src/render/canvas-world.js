@@ -4,7 +4,7 @@ SeaRace.CanvasWorld = (() => {
   const { multiply, transform, identity } = SeaRace.math;
   const { Raster, Surface } = SeaRace.Raster;
   const { course } = SeaRace;
-  const budgets = { low: 73000, medium: 119000, high: 179000, ultra: 288000 };
+  const budgets = { lite: 64000, low: 73000, medium: 119000, high: 179000, ultra: 288000 };
 
   class CanvasWorld {
     constructor() {
@@ -75,7 +75,10 @@ SeaRace.CanvasWorld = (() => {
       const base = frame.water?.config.base_water_height ?? 0;
       for (const site of this.scene.sites) {
         const m=site.matrix?.(frame.t, frame.water) || identity;
+        if (frame.quality === "lite" && site.matrix &&
+            (m[12]-cam.eye[0])**2 + (m[14]-cam.eye[2])**2 > 110**2) continue;
         target.draw(site,m);
+        if (frame.quality === "lite") continue;
         // The gantry can hide the shore in the direct view, but not in
         // its reflection. Test the coast and floating objects together.
         if (!site.matrix || (Math.abs(m[13]-base)<6 &&
@@ -90,7 +93,7 @@ SeaRace.CanvasWorld = (() => {
       course.place(frame, cam, this.scene, this.scene.props, markers);
       for (const {mesh,model,paint,waterline} of markers) {
         target.draw(mesh,model,paint);
-        if ((model[12]-cam.eye[0])**2+(model[14]-cam.eye[2])**2 > 65**2) continue;
+        if (frame.quality === "lite" || (model[12]-cam.eye[0])**2+(model[14]-cam.eye[2])**2 > 65**2) continue;
         this.plane(waterline ?? base);
         mirror.draw(mesh,model,paint);
       }
@@ -104,7 +107,7 @@ SeaRace.CanvasWorld = (() => {
         if (!b || (b.id && b.finishTime != null)) continue;
         const distance = Math.hypot(b.x - cam.eye[0], b.z - cam.eye[2]);
         const ghost = b === frame.ghost;
-        const reflect = !ghost && distance < 40;
+        const reflect = frame.quality !== "lite" && !ghost && distance < 40;
         // The player and selected rival have a detailed separate pass.
         const draw = ghost || (b.id && b.id !== frame.follow);
         if (distance > 148 || (!draw && !reflect)) continue;
@@ -170,12 +173,13 @@ SeaRace.CanvasWorld = (() => {
         sun,power:night ? 12 : 103*(1-clouds*.69),forward:basis.forward,
         right:basis.side.map(x=>x/projection[0]),up:basis.up.map(x=>x/projection[5]),
       };
-      this.prepareReflection(frame);
+      const reflect = frame.quality !== "lite";
+      if (reflect) this.prepareReflection(frame);
       this.scenery(frame, cam);
       this.props(frame, cam);
       this.pack(frame, cam);
       this.water.trails(wake, frame);
-      this.water.paint(this.target, frame, cam, basis, projection, this.mirror);
+      this.water.paint(this.target, frame, cam, basis, projection, reflect ? this.mirror : null);
       if (wake.air?.count) this.water.bubbles(this.target, frame, projection, wake.air);
       this.target.present(ctx);
     }

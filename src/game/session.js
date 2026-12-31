@@ -66,6 +66,7 @@ SeaRace.Session = (() => {
       this.clock = 0;
       this.prestart = 3;
       this.carry = 0;
+      this.deferred = 0;
       this.paused = false;
       this.finished = false;
       this.events = [];
@@ -116,6 +117,19 @@ SeaRace.Session = (() => {
       }
     }
 
+    // Only the live browser loop needs to spread recovery over multiple
+    // paints. Replays and deterministic simulations advance exactly as asked.
+    // Keep at most 200 ms outstanding; sustained slow delivery cannot turn
+    // into an ever-growing queue or slow-motion racing.
+    frameTime(dt) {
+      if (!(dt > 0) || this.paused || this.finished) return 0;
+      const elapsed = Math.min(dt, .25);
+      const due = this.deferred + elapsed;
+      const step = Math.min(due, Math.max(due - .2, Math.min(6 * DT, elapsed + 2 * DT)));
+      this.deferred = due - step;
+      return step;
+    }
+
     advance(dt, input = {}) {
       this.events.length = 0;
       if (this.paused || this.finished) return;
@@ -145,7 +159,7 @@ SeaRace.Session = (() => {
         this.clock += DT;
         const physicsStart=log?performance.now():0;
         if (this.prestart > 0) {
-          this.poses.capture();
+          if (this.carry + 1e-10 < DT) this.poses.capture();
           SeaRace.waveRace.update(this.race, this.track, this.clock, DT, this.weather);
           for (const b of this.race.racers) {
             SeaRace.motion.step(b, this.clock, this.weather.wave, DT);
@@ -168,7 +182,9 @@ SeaRace.Session = (() => {
           continue;
         }
         this.weather = SeaRace.forecast.at(this.climate, this.race.time);
-        this.poses.capture();
+        // Interpolation reads just the last pair of poses. Recording and
+        // contact history still receive every individual physics tick.
+        if (this.carry + 1e-10 < DT) this.poses.capture();
         const tick = this.tickInput;
         tick.throttle = input.throttle;
         tick.steer = input.steer;

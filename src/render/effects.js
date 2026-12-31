@@ -173,7 +173,7 @@ SeaRace.Effects = (() => {
       const b = frame.mode === "race" ? frame.racers[0] : null;
       const fast = b ? clamp((b.speed - 18) / 24) : 0;
       const boost = b ? fast * (.28 + .72 * b.turbo) : 0;
-      const blur = scene && motion ? fast * (frame.motionBlur || 0) : 0;
+      const blur = scene && motion && frame.quality !== "lite" ? fast * (frame.motionBlur || 0) : 0;
       const burst = this.hullSplash.sample(b, frame);
       if (burst > 0) {
         this.addDrops(t - .05, burst, this.hullSplash.side);
@@ -188,9 +188,13 @@ SeaRace.Effects = (() => {
         if (this.active || this.drops.length) this.clearLens();
         return;
       }
+      // Keep the HUD at native resolution. Only the translucent weather
+      // layer shrinks, and its droplets need no second copy of the scene.
+      const lite = frame.quality === "lite";
+      const ratio = lite ? Math.min(1, Math.sqrt(320000 / (innerWidth * innerHeight))) : 1;
       const c = this.canvas,
-        W = innerWidth,
-        H = innerHeight;
+        W = Math.max(1, Math.round(innerWidth * ratio)),
+        H = Math.max(1, Math.round(innerHeight * ratio));
       if (c.width !== W || c.height !== H) {
         c.width = W;
         c.height = H;
@@ -214,7 +218,7 @@ SeaRace.Effects = (() => {
         ctx.restore();
       }
       this.canvasRefraction.scene = scene;
-      this.precipitation.refraction = refraction;
+      this.precipitation.refraction = lite ? null : refraction;
       if (w.rain || w.snow) this.precipitation.draw(ctx, frame, camera);
       if (boost >= 0.17) {
         ctx.lineWidth = 1.6;
@@ -234,7 +238,7 @@ SeaRace.Effects = (() => {
         ctx.stroke();
       }
       this.drawDrops(ctx, t, W, H);
-      refraction.paint();
+      if (!lite) refraction.paint();
       if (celebrate > 0 && celebrate < 4) {
         const colors = ["#ffbc32", "#10ebde", "#ffffff", "#ff6409", "#4286ee"];
         ctx.globalAlpha = clamp(4 - celebrate);

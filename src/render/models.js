@@ -28,9 +28,9 @@ SeaRace.Models = (() => {
     reset() {
       this.braid?.reset();
     }
-    load(id, rider, gear, jersey, fit, detached) {
+    load(id, rider, gear, jersey, fit, detached, detail = true) {
       const key =
-        (detached ? "fall-" : "") +
+        (detail ? "" : "lite-") + (detached ? "fall-" : "") +
         [id, Number(rider), gear?.suit, gear?.helmet, gear?.visor, gear?.gloves, gear?.boots ?? 0].join(
           "-",
         ) +
@@ -42,7 +42,7 @@ SeaRace.Models = (() => {
         this.cache.set(key, model);
         return model;
       }
-      const craft = SeaRace.createCraft(id % 3, rider, jersey, fit ? gear : null, true, detached);
+      const craft = SeaRace.createCraft(id % 3, rider, jersey, fit ? gear : null, detail, detached);
       const parts = !fit && rider && gear ? SeaRace.dress(craft.parts, gear, jersey) : craft.parts;
       const skin = craft.skin;
       if (id > 2) parts[0] = SeaRace.familyShape(id, parts[0]);
@@ -172,7 +172,12 @@ SeaRace.Models = (() => {
       const number = SeaRace.fleet.jerseyNumber(b.id, frame);
       const gear = own && rider ? frame.gear : null;
       const fit = gear ? (frame.helmetFit ?? SeaRace.wardrobe.factory(gear.helmet, gear.visor)) : null;
-      const model = this.load(id, rider, gear, number, fit, SeaRace.createCraft.separateParts(b));
+      // Share one racing rig from Auto's initial tier down to Lite.
+      // Rebuilding it during a slowdown would stall the first lighter frame.
+      const adaptive = frame.cameraSettings?.quality === "auto" &&
+        (frame.quality === "medium" || frame.quality === "low");
+      const detail = !fit || garage || (!adaptive && frame.quality !== "lite");
+      const model = this.load(id, rider, gear, number, fit, SeaRace.createCraft.separateParts(b), detail);
       const { y, roll, pitch } = garage
         ? { y: 0.65, roll: 0, pitch: 0 }
         : SeaRace.weather.pose(b, frame.t, frame.water ?? frame.weather.wave);

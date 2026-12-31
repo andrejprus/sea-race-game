@@ -72,15 +72,50 @@ SeaRace.Raster = (() => {
     surface.positions = compact.slice(0, cursor);
   }
 
-  // One colour per triangle. Alternate skies share all positions, indices,
-  // culling groups and projection buffers with the first sky.
-  function lighting(v, faces, weather) {
-    const colours = new Uint32Array(faces.length / 3);
+  // Flat triangles with identical normal, RGB and material always receive
+  // the same light. Share their palette slot across all weather presets.
+  // Positions, UVs and reflection normals remain indexed by the original face.
+  function shadeSlots(surface, v, faces) {
+    const count = faces.length / 3;
+    if (count < 96 || !(v instanceof Float32Array)) return null;
+    const bits = new Uint32Array(v.buffer, v.byteOffset, v.length);
+    const limit = Math.min(65536, Math.floor(count / 2));
+    const keys = new Uint32Array(limit);
+    const table = new Uint32Array(2 ** Math.ceil(Math.log2(2 * limit)));
+    const mask = table.length - 1;
+    const index = limit <= 256 ? new Uint8Array(count) : new Uint16Array(count);
+    let size = 0;
+    for (let i = 0; i < count; i++) {
+      const vertex = faces[i * 3], k = vertex * 10;
+      let hash = 0;
+      for (let j = 3; j < 10; j++) hash = Math.imul(hash ^ bits[k + j], 16777619);
+      let slot = (hash ^ (hash >>> 16)) & mask;
+      while (table[slot]) {
+        const other = keys[table[slot] - 1] * 10;
+        let j = 3;
+        while (j < 10 && bits[k + j] === bits[other + j]) j++;
+        if (j === 10) break;
+        slot = (slot + 1) & mask;
+      }
+      if (!table[slot]) {
+        // Keep the dense format if even a single sky would use more memory.
+        if (size === limit) return null;
+        keys[size++] = vertex;
+        table[slot] = size;
+      }
+      index[i] = table[slot] - 1;
+    }
+    surface.shadeIndex = index;
+    return keys.subarray(0, size);
+  }
+
+  function lighting(v, faces, weather, slots) {
+    const colours = new Uint32Array(slots ? slots.length : faces.length / 3);
     const sun = weather.sun;
     const light = weather.palette[3];
     const dim = weather.night ? 0.24 : 1 - weather.clouds * 0.28;
     for (let i = 0; i < colours.length; i++) {
-      const k = faces[i * 3] * 10;
+      const k = (slots ? slots[i] : faces[i * 3]) * 10;
       const mat = v[k + 9];
       const incidence = Math.max(0, v[k + 3] * sun[0] + v[k + 4] * sun[1] + v[k + 5] * sun[2]);
       const ambient = (0.52 + 0.17 * v[k + 4]) * (weather.night ? 0.47 : 1);
@@ -144,11 +179,12 @@ SeaRace.Raster = (() => {
         xyz[i * 3 + 2] = v[k + 2];
       }
       const ids = preview ? Object.keys(SeaRace.weather.presets) : weather.front?.plan.ids;
+      const slots = shadeSlots(this, v, f);
       if (ids) {
         this.skies = new Map();
-        for (const id of new Set(ids)) this.skies.set(id, lighting(v, f, SeaRace.weather.presets[id]));
+        for (const id of new Set(ids)) this.skies.set(id, lighting(v, f, SeaRace.weather.presets[id], slots));
         this.select(weather, preview);
-      } else this.shades = lighting(v, f, weather);
+      } else this.shades = lighting(v, f, weather, slots);
       // Four bytes per face, only for the race environment. Keep normals
       // separate from the shared palettes so the reflected sky can move.
       if (marine) {
@@ -194,7 +230,7 @@ SeaRace.Raster = (() => {
       this.depth.fill(0);
     }
     draw(surface, model = identity, paint = null, ghost = false, screens = null) {
-      const { positions: p, offsets, indices: f, palettes, groups } = surface;
+      const { positions: p, offsets, indices: f, palettes, groups, shadeIndex } = surface;
       const front = palettes && this.front;
       const shades = front ? palettes[front.k === 1 ? front.to : front.from] : surface.shades;
       const next = front && front.k > 0 && front.k < 1 && palettes[front.to];
@@ -254,9 +290,10 @@ SeaRace.Raster = (() => {
             dyA = (cx - bx) / det,
             dxB = (cy - ay) / det,
             dyB = (ax - cx) / det;
-          let rgb = shades[i / 3] || tint;
+          const shade = shadeIndex ? shadeIndex[i / 3] : i / 3;
+          let rgb = shades[shade] || tint;
           if (next && next !== shades) {
-            const to = next[i / 3] || tint;
+            const to = next[shade] || tint;
             if (rgb !== to)
               rgb = pack(
                 mix(rgb & 255, to & 255, front.k) + 0.5,

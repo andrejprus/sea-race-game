@@ -28,7 +28,7 @@ SeaRace.Choices = (() => {
     helmCurve: {model:"По модели",linear:"Линейный",exponential:"Степенной",s:"S-образный"},
     stabilization: { arcade: "Arcade", balanced: "Balanced", simulation: "Simulation" },
     laps: { 1: "1", 2: "2", 3: "3", 4: "4", 5: "5", 7: "7" },
-    quality: { auto: "Авто", low: "Экономная", medium: "Средняя", high: "Высокая", ultra: "Ультра" },
+    quality: { auto: "Авто", lite: "Лёгкая", low: "Экономная", medium: "Средняя", high: "Высокая", ultra: "Ультра" },
     camera: ["Обычная", "Ближняя", "Дальняя"],
   };
   const subtitles = {
@@ -45,7 +45,8 @@ SeaRace.Choices = (() => {
     camera: ["За гидроциклом", "Ближе к гонщице", "Широкий обзор"],
     quality: {
       auto: "Подстраивается под частоту кадров",
-      low: "Минимальная нагрузка",
+      lite: "Минимальная нагрузка",
+      low: "Упрощённые тени и отражения",
       medium: "Баланс качества и скорости",
       high: "Подробные тени и отражения",
       ultra: "Максимальная детализация",
@@ -102,7 +103,7 @@ SeaRace.Choices = (() => {
     if (key === "difficulty" || key === "quality") {
       const keys = Object.keys(names[key]);
       if (id === "auto") return icon("settings", 18);
-      const n = key === "difficulty" ? keys.length : 4;
+      const n = key === "difficulty" ? keys.length : keys.length - 1;
       const active = keys.indexOf(id) + (key === "difficulty" ? 1 : 0);
       const step = 20 / n;
       return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">${Array.from({ length: n }, (_, i) =>

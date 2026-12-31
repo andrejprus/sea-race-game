@@ -443,7 +443,7 @@ SeaRace.Panels = (() => {
 
     pause() {
       const s = this.app.session;
-      return SeaRace.pauseView.render(s, tasks(this.p, s.config, s));
+      return SeaRace.pauseView.render(s, tasks(this.p, s.config, s), this.app.offerLite);
     }
     settings() {
       return SeaRace.Settings.render(this.app, check, pick, notice(this.p));

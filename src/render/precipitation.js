@@ -43,7 +43,7 @@ SeaRace.Precipitation = (() => {
       const focal = (0.5 * H) / Math.tan(camera.fov * 0.5);
       const cx = W * (0.5 + 0.5 * (frame.shift?.[0] || 0)),
         cy = H * (0.5 - 0.5 * (frame.shift?.[1] || 0));
-      const count = Math.floor(seeds * (rain ? w.rain : 0.87 * w.snow));
+      const count = Math.floor((frame.quality === "lite" ? 1450 : seeds) * (rain ? w.rain : 0.87 * w.snow));
       this.counts.fill(0);
       for (let i = 0; i < 4 * count; i += 4) {
         const q = points[i + 3];

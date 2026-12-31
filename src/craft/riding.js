@@ -27,10 +27,12 @@ SeaRace.riding = (() => {
       this.reset(b, 0, weather);
     }
     reset(b, t, weather) {
-      for (const field of fields) {
-        b[field] = 0;
-        b[field + "Rate"] = 0;
-      }
+      // Adding computed keys to an already large racer record can turn
+      // every subsequent physics lookup into a dictionary access in V8.
+      b.rise = b.riseRate = b.fold = b.foldRate = 0;
+      b.shoulder = b.shoulderRate = b.reach = b.reachRate = 0;
+      b.lookTilt = b.lookTiltRate = b.nod = b.nodRate = 0;
+      b.unload = b.unloadRate = 0;
       this.previousY = b.heave;
       this.previousSpeed = b.speed;
       if (this.braid) {
