@@ -153,7 +153,10 @@ SeaRace.Session = (() => {
       // A bad frame timestamp must not poison the accumulator or discard
       // a short button press. After a stall run at most 30 fixed ticks.
       if (Number.isFinite(dt) && dt > 0) this.carry += Math.min(0.25, dt);
-      for (const action of ["jump", "recover"]) if (input[action]) this.queued[action] = true;
+      // A tap during the countdown is stale by the signal, so only presses made
+      // once the race runs are kept. Held controls are read on every tick.
+      if (!(this.prestart > 0))
+        for (const action of ["jump", "recover"]) if (input[action]) this.queued[action] = true;
       while (this.carry + 1e-10 >= DT && !this.finished) {
         this.carry = Math.max(0, this.carry - DT);
         this.clock += DT;
