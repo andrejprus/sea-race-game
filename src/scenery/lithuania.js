@@ -1,10 +1,10 @@
 (() => {
   "use strict";
   const kit = SeaRace.sceneryKit;
-  const { TAU, M, pine, forms: { radial, ring, orb, ray }, buildings: { hall, frame, clock },
+  const { TAU, M, pine, forms: { radial, ring, orb, ray }, buildings: { hall, clock },
     botany: { grove, tree, reeds, bloom, crag }, fittings: { pole, cage } } = kit;
   const both = [-1, 1], yellow = 0xffc42c, green = 0x006947, red = 0xc12738;
-  const chalk = 0xfff7de, brick = 0xb34227, slate = 0x21394b, wood = 0x854529, glass = 0x156988;
+  const chalk = 0xfff7de, slate = 0x21394b, wood = 0x854529;
 
   // Shoreline, landmark colours, obstacle envelope and the five sightings
   // along each lap. Signed stations select opposite banks in both directions.
@@ -83,13 +83,6 @@
     }
   }
 
-  function turret(m, r, h, color) {
-    m.turn([[0,r,brick],[h-1,r,brick],[h,r+.4,color],[h+.25,r+.65,color],
-      [h+r*1.65,.18,color]], 10, M.paint, false);
-    radial(m, 10, f => f.box(0, h - 2.8, r - .06, .52, 1.88, .22, slate));
-    pole(m.at(0,h+r*1.65,0), 1.4, yellow, .16);
-  }
-
   function pavilion(m, roof) {
     for (const x of both) for (const z of both) pole(m.at(x*2.8,0,z*2.8), 5, chalk, .23);
     m.turn([[4.8,4.7,roof],[5.3,4.7,roof],[8.6,.19,roof]], 4, M.paint, false, true, TAU / 8);
@@ -113,18 +106,7 @@
     },
     alytus(m, style, world, q) { kit.shore.roseBridge(world,m,q); },
     druskininkai(m, style, world) { kit.shore.ropeway(world,m); },
-    trakai(m, { roof }) {
-      hall(m.at(0,0,-3),22,12,12,brick,roof,3);
-      m.box(0,3.4,6,25,6.8,2,brick);
-      for (const s of both) {
-        turret(m.at(12*s,0,6),4.6,12,roof);
-        turret(m.at(11*s,0,-9),3.7,15,roof);
-        for(let i=0;i<4;i++) m.box(s*(2.5+i*2),7.1,6,1.2,1.5,2,brick);
-      }
-      turret(m.at(0,0,1),5.2,21,roof);
-      m.box(0,2.3,7,4.1,4.6,.4,wood,M.wood);
-      banner(m.at(0,29.4,1),6,5.5);
-    },
+    trakai(m, style, world, q) { kit.shore.trakaiFort(m,q); },
     // The solar clock, with a gilded archer at the head of the gnomon.
     siauliai(m) {
       m.turn([[0,15,0xc6aa72],[1,15,0xe8c891],[1.3,13,0xe8c891]], 24, M.rock);
@@ -233,7 +215,7 @@
     },
     trakai(m,s,q,i) {
       reeds(m,q,17,3.4,0xc58339);
-      if (i%2) turret(m,3.4,6,s.roof);
+      if (i%2) kit.shore.trakaiMark(m);
       else grove(m,q,4,f=>tree(f,6,3.5,0x69a236,q));
     },
     siauliai(m,s,q) {
@@ -260,7 +242,7 @@
     panevezys(m) { kit.shore.railWheel(m); },
     alytus(m) { kit.shore.roseCrest(m); },
     druskininkai(m) { kit.shore.gondola(m); },
-    trakai(m,s) { turret(m,3.6,5,s.roof); },
+    trakai(m) { kit.shore.trakaiMark(m); },
     siauliai(m) { pole(m,5,slate); dial(m.at(0,5,0),3); },
     zarasai(m) { cage(m,3.1,6,0x24b8c6,10); ring(m,0,7,0,2,.41,chalk); },
     palanga(m) { crag(m,4.6,7.2,0xff8a0a,1.9,M.paint); },
@@ -278,15 +260,7 @@
     panevezys(s) { kit.shore.railWheel(s.m); },
     alytus(s) { kit.shore.roseCrest(s.m); },
     druskininkai(s) { kit.shore.gondola(s.m); },
-    trakai(s) {
-      s.block(0,2,9,4,brick);
-      for(const x of [-4,0,4]){
-        const h=x?5:7;
-        s.block(x,h/2,3,h,brick);
-        s.plate(red,[x-2,h,x,h+3.4,x+2,h]);
-        s.block(x,h-1.6,.9,1.8,chalk,.7);
-      }
-    },
+    trakai(s) { kit.shore.trakaiMark(s.m); },
     siauliai(s) {
       for(let i=0;i<12;i++){
         const a=TAU*i/12;

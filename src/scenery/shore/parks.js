@@ -99,6 +99,12 @@
     for(const side of both){
       const outer=side>0,count=outer?181:88,q=stream(world.seed+52171*side);
       const points=bank(world,side,count);
+      // Widen a sheltered bay without changing the course, the buoys or
+      // the opposite bank. The path and every tree follow the new contour.
+      if(outer && options.bay)points.forEach((at,i)=>{
+        const [x,,z]=at(0,0),d=options.bay(x,z);
+        if(d>0)points[i]=(offset,y)=>at(offset+d,y);
+      });
       const station=(i,d,y)=>points[(i+count)%count](d,y);
       const base=points.map((at,i)=>{
         const angle=i*TAU/count;
