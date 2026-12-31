@@ -246,7 +246,7 @@ SeaRace.ui = (() => {
       this.currentMeter.hidden = true;
       this.heading = null;
       this.timerLabel.textContent = this.ko ? "Вылет" : this.trial ? "Секундомер" : "Время";
-      text(this.trackName, s.track.name);
+      this.trackName.innerHTML = SeaRace.atlas.inline(s.track);
       this.toast.textContent = "";
       this.lastOrder = "";
       this.countdown.textContent = "";

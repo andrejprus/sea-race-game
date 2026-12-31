@@ -357,8 +357,9 @@
     const { ground, stations } = style;
     const stone = mix(ground, 0x403843, 0.52);
     reserve(world, Math.min(length * 0.16, 156), world.outside, 22, (m, q) => {
-      landing(world, m, q, style);
-      kit.architecture[id](m.at(0, 3.6, 0), style, world, q);
+      // A ship, pier or open span stands in the water itself.
+      if (style.waterLevel == null) landing(world, m, q, style);
+      kit.architecture[id](m.at(0, style.waterLevel ?? 3.6, 0), style, world, q);
     });
     const patches = [0.075, 0.27, 0.46, 0.68, 0.88];
     patches.forEach((f, i) => {

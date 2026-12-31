@@ -126,6 +126,17 @@ SeaRace.challenges = (() => {
     ["topSpeed", 120, "gates", "podium"],
     ["clean", 1, "air", "boostTime"],
     ["win", 1, "gates", "jumps"],
+    // 101–110
+    ["gates", 3],
+    ["air", 2],
+    ["drift", 3],
+    ["clean", 1],
+    ["podium", 1],
+    ["jumps", 3],
+    ["boostTime", 5],
+    ["topSpeed", 114],
+    ["gates", 4],
+    ["win", 1],
   ];
   const aliases = new Map();
   const all = objectives.map(([key, target, ...retired], index) => {

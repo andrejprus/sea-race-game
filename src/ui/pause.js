@@ -133,7 +133,7 @@ SeaRace.pauseView = (() => {
             ${SeaRace.Choices.difficultyLabel(s)}
             <span>${SeaRace.Choices.weatherIcon(sky, 18)}${SeaRace.weather.presets[sky].name}</span>
           </div>
-          <h3 id="pause-location">${s.track.name}</h3>
+          <h3 id="pause-location">${SeaRace.atlas.inline(s.track)}</h3>
         </div>
         <div class="pause-chart">${chart(s)}</div>
         <dl class="pause-metrics">${metrics(s, knockout)}</dl>

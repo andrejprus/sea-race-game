@@ -56,10 +56,13 @@ SeaRace.Panels = (() => {
         `<i data-sky="${id}" role="img" aria-label="${SeaRace.weather.presets[id].name}">${SeaRace.Choices.weatherIcon(id, 17)}</i>`
       ).join(" → ")
       : `${w.name} · ${Math.round(w.wind)} м/с`;
-    return `<div class="location">
-      <div><span class="eyebrow">${hydro?"Полигон · 40 зон":two(config.index + 1)+" / "+SeaRace.tracks.length}</span>
-      <h3>${hydro?"Гидрополигон":tr.name}</h3>
-      <p class="small">${conditions}${config.reverse ? " · Реверс" : ""}</p>
+    const career = config.mode === "career";
+    return `<div class="location course-chart">
+      <div><span class="eyebrow">${hydro ? "Полигон · 40 зон" : career
+        ? two(config.index + 1) + " / " + SeaRace.tracks.length : cups[tr.cup]}</span>
+      ${hydro ? "<h3>Гидрополигон</h3>" : career ? `<h3>${SeaRace.atlas.name(tr)}</h3>`
+        : `<h3>${SeaRace.forecast.variable(config) ? "" : SeaRace.Choices.weatherIcon(config.weather,18)} ${conditions}${config.reverse ? " · Реверс" : ""}</h3>`}
+      ${hydro || career ? `<p class="small">${conditions}${config.reverse ? " · Реверс" : ""}</p>` : ""}
       <p class="small route-distance">Круг · <b id="routeLength"></b></p>
       ${config.laps > 1 ? `<p class="small route-distance">${config.laps} ${config.laps > 4 ? "кругов" : "круга"} · <b id="raceDistance"></b></p>` : ""}</div>
       <canvas id="route" width="310" height="236" aria-label="Маршрут"></canvas></div>`;
@@ -183,7 +186,7 @@ SeaRace.Panels = (() => {
         .map((s, i) => {
           const result = results[s.index],
             active = index === s.index;
-          return `<li class="row ${active ? "current" : ""}"><small>${two(i + 1)}</small><b>${s.name}</b>
+          return `<li class="row ${active ? "current" : ""}"><small>${two(i + 1)}</small>${SeaRace.atlas.name(s)}
           ${result ? `<span>${result.order.indexOf(0) + 1} место</span>` : active ? icon("flag", 19) : icon("lock", 17)}</li>`;
         })
         .join("");
@@ -221,7 +224,7 @@ SeaRace.Panels = (() => {
       const history = p.data.results.slice(start, end).map(
         (r, i) => {
           const track = SeaRace.tracks[start + i];
-          return `<li class="row"><b>${track.name}</b>${seconds(r.time)} · ${r.order.indexOf(0) + 1} место</li>`;
+          return `<li class="row">${SeaRace.atlas.name(track,true)}${seconds(r.time)} · ${r.order.indexOf(0) + 1} место</li>`;
         },
       );
       return frame(
@@ -358,7 +361,7 @@ SeaRace.Panels = (() => {
           SeaRace.DriveReview.trigger(s) +
           note +
           "<p class='small'>Пробный круг. Баланс и прогресс сохранены.</p>",
-        "Тест-драйв · " + s.track.name + SeaRace.Choices.difficultyLabel(s),
+        "Тест-драйв · " + SeaRace.atlas.inline(s.track) + SeaRace.Choices.difficultyLabel(s),
         actions("bench", "В гараж", "garage", true) +
           `<div class="link-row">${sub("restart", "Ещё круг", "replay")}${sub("reel", "Повтор", "camera")}</div>`,
         "drive-result",
@@ -383,7 +386,7 @@ SeaRace.Panels = (() => {
         return frame(
           r.place === 1 ? "Победа!" : r.place + " место",
           ko.finish(s, credits) + stuntResult(s) + ko.recordButton(p) + equipment(p) + notice(p),
-          '<span class="ko-prefix">На вылет · </span>' + s.track.name + difficulty,
+          '<span class="ko-prefix">На вылет · </span>' + SeaRace.atlas.inline(s.track) + difficulty,
           main +
             `<div class="link-row">${sub("knockout", "Трасса", "pin")}${sub("reel", "Повтор", "camera")}${sub("home", "В меню", "back")}</div>`,
           "ko-result",
@@ -443,7 +446,7 @@ SeaRace.Panels = (() => {
       return frame(
         label,
         body,
-        `${s.track.name} · ${SeaRace.forecast.variable(c) ? "Переменная погода" : SeaRace.weather.presets[c.weather].name}${difficulty}`,
+        `${SeaRace.atlas.inline(s.track)} · ${SeaRace.forecast.variable(c) ? "Переменная погода" : SeaRace.weather.presets[c.weather].name}${difficulty}`,
         main +
           `<div class="link-row">${career ? sub("standings", "Зачёт", "stats") : sub(c.mode, "Маршрут", "pin")}${sub("reel", "Повтор", "camera")}${sub("home", "В меню", "back")}</div>`,
       );

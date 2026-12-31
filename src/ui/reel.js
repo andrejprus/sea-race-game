@@ -73,7 +73,7 @@ SeaRace.Reel = (() => {
       el.className = this.mark ? "cinema ko-cinema" : "cinema";
       const title = this.mark
         ? "Раунд " + this.mark.number + " · " + SeaRace.knockoutView.gapText(this.mark.gap)
-        : this.session.track.name;
+        : SeaRace.atlas.inline(this.session.track);
       const caption = !this.mark
         ? "Повтор"
         : this.mark.out === 0
@@ -82,7 +82,7 @@ SeaRace.Reel = (() => {
       el.innerHTML = `<div id="viewfinder" aria-label="Вращение камеры"></div>
         <header class="reel-header">
           ${tool("back", "Назад", icon("back", 20))}
-          <div><span class="eyebrow">${caption}</span><h2 id="heading">${title}</h2></div>
+          <div><span class="eyebrow">${caption}${this.mark ? " · " + SeaRace.atlas.inline(this.session.track) : ""}</span><h2 id="heading">${title}</h2></div>
           <button data-action="photo" aria-label="Снимок" class="action primary">${icon("camera", 20)} Снимок</button>
         </header>
         ${this.subjects()}

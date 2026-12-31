@@ -715,6 +715,48 @@
       [-150,0],[-150,106],[-71,128],[-8,82],[67,140],[167,88],
       [122,4],[179,-115],[88,-152],[21,-182],[-41,-99],[-150,-100],
     ], "stadium"],
+    // Реки Литвы
+    ["Вильнюс", "vilnius", "sunset", 16, [
+      [150,0],[150,90],[96,134],[33,136],[-51,56],[-149,75],
+      [-173,-6],[-118,-106],[-64,-146],[13,-96],[96,-156],[150,-95],
+    ], "harbor"],
+    ["Каунас", "kaunas", "clear", 15.5, [
+      [-132,0],[-132,125],[-39,186],[24,126],[33,40],[174,71],
+      [182,-37],[126,-125],[26,-118],[-13,-185],[-132,-111],
+    ], "harbor"],
+    ["Паневежис", "panevezys", "rain", 15, [
+      [125,0],[125,110],[35,124],[-40,77],[-133,121],[-173,44],
+      [-104,-27],[-159,-103],[-55,-167],[-1,-112],[125,-127],
+    ], "industrial"],
+    ["Алитус", "alytus", "breeze", 15, [
+      [-145,0],[-145,110],[-53,169],[56,188],[115,109],[50,54],
+      [153,-38],[118,-135],[48,-157],[-18,-90],[-145,-105],
+    ], "pine"],
+    ["Друскининкай", "druskininkai", "fog", 14.5, [
+      [151,0],[151,106],[86,182],[-8,143],[-79,148],[-137,80],
+      [-67,-12],[-179,-75],[-116,-172],[-33,-124],[31,-113],[151,-134],
+    ], "pine"],
+    // Озёра и Балтика
+    ["Тракай", "trakai", "clear", 16, [
+      [-121,0],[-121,114],[-49,177],[25,96],[113,138],[162,45],
+      [100,-7],[160,-128],[57,-166],[17,-88],[-121,-101],
+    ], "pine"],
+    ["Шяуляй", "siauliai", "sunset", 15.5, [
+      [163,0],[163,117],[58,112],[-33,196],[-138,124],[-68,30],
+      [-157,-29],[-156,-123],[-34,-151],[55,-94],[163,-94],
+    ], "stadium"],
+    ["Зарасай", "zarasai", "snow", 15, [
+      [-120,0],[-120,82],[-16,86],[56,150],[151,110],[162,25],
+      [45,-9],[101,-146],[10,-189],[-98,-143],[-120,-95],
+    ], "pine"],
+    ["Паланга", "palanga", "wind", 14.5, [
+      [90,0],[90,125],[28,188],[-63,175],[-137,124],[-125,43],
+      [-57,-26],[-147,-118],[-71,-186],[62,-184],[90,-112],
+    ], "harbor"],
+    ["Клайпеда", "klaipeda", "night", 14, [
+      [-172,0],[-172,96],[-87,177],[-20,103],[20,43],[100,87],
+      [175,78],[179,-44],[74,-100],[15,-181],[-82,-150],[-172,-109],
+    ], "harbor"],
   ];
 
   // Cup boundaries are shared by scoring, navigation and rival selection.
@@ -742,6 +784,8 @@
     ["Патагония", 5, 7],
     ["Индийский океан", 5, 7],
     ["Кубок столиц", 5, 7],
+    ["Реки Литвы", 5, 7],
+    ["Озёра и Балтика", 5, 7],
   ];
   let next = 0;
   const calendar = schedule.map(([name, count, series]) => {
@@ -750,11 +794,40 @@
     return { name, start, end: next, series };
   });
   if (next !== courses.length) throw new Error("Season and course list disagree");
+
+  // Race hosts for the fictional circuits (1–50), then the location's
+  // country or territory. Use permanent IDs, never translated labels.
+  const hosts = {
+    karst: "vn", coral: "au", harbor: "fr", mangrove: "br", canyon: "us",
+    dunes: "ae", pine: "fi", fjord: "no", ice: "is", whaling: "ca",
+    volcano: "id", aurora: "no", marina: "es", industrial: "de", neon: "jp",
+    stadium: "au", pearl: "mv", spinnaker: "nz", delta: "vn", fan: "cn",
+    cedar: "ca", copper: "mx", backwater: "in", gust: "nz", terraces: "tr",
+    salt: "eg", beacons: "pt", amber: "pl", glacier: "is", bear: "ca",
+    breaker: "fi", polaris: "no", bridges: "it", docklands: "gb", carnival: "br",
+    laser: "sg", obsidian: "is", ash: "it", caldera: "gr", thunder: "id",
+    orchid: "th", roots: "id", gulls: "gb", mills: "nl", moon: "mv",
+    regatta: "fr", fiesta: "tr", watch: "se", express: "jp", crown: "mc",
+
+    santorini: "gr", naxos: "gr", rhodes: "gr", mykonos: "gr", crete: "gr",
+    bergen: "no", geiranger: "no", tromso: "no", lofoten: "no", stavanger: "no",
+    antigua: "ag", barbados: "bb", jamaica: "jm", lucia: "lc", curacao: "cw",
+    como: "it", lugano: "ch", bled: "si", garda: "it", leman: "ch",
+    borabora: "fr", tahiti: "fr", fiji: "fj", samoa: "ws", vanuatu: "vu",
+    hakone: "jp", okinawa: "jp", kobe: "jp", yokohama: "jp", tokyo: "jp",
+    aqaba: "jo", dahab: "eg", hurghada: "eg", jeddah: "sa", suez: "eg",
+    bariloche: "ar", valdes: "ar", chiloe: "cl", arenas: "cl", ushuaia: "ar",
+    maldives: "mv", zanzibar: "tz", seychelles: "sc", mauritius: "mu", reunion: "fr",
+    lisbon: "pt", stockholm: "se", singapore: "sg", reykjavik: "is", monaco: "mc",
+    vilnius: "lt", kaunas: "lt", panevezys: "lt", alytus: "lt", druskininkai: "lt",
+    trakai: "lt", siauliai: "lt", zarasai: "lt", palanga: "lt", klaipeda: "lt",
+  };
   const tracks = courses.map(([name, id, weather, , , biome = id], index) => ({
     index,
     id,
     name,
     biome,
+    country: hosts[id],
     weather,
     cup: calendar.findIndex((entry) => index < entry.end),
   }));
@@ -880,7 +953,8 @@
       ...tracks[index], reverse, difficulty: id, width, runoff, waterWidth: width + runoff,
       length, extent: extent * scale, path,
     };
-    track.fresh = ["pine", "canyon"].includes(track.biome) || track.id === "glacier";
+    track.fresh = ["pine", "canyon"].includes(track.biome) || track.id === "glacier" ||
+      (track.country === "lt" && !["palanga", "klaipeda"].includes(track.id));
     track.currentX = track.biome === "mangrove" ? 0.54 : 0;
     track.currentZ = track.biome === "canyon" ? 0.72 : 0;
     // Keep the opening deck within reach across both approach lines,

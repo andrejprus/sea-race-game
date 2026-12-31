@@ -60,10 +60,6 @@ SeaRace.Choices = (() => {
       const heading = SeaRace.ui.windHeading(SeaRace.weather.at(id, 0), startYaw);
       return `Старт · ${heading} · ${String(w.wind).replace(".", ",")} м/с`;
     }
-    if (key === "index") {
-      const track = SeaRace.tracks[id];
-      return SeaRace.weather.presets[track.weather].name + " · " + SeaRace.calendar[track.cup].name;
-    }
     if (key === "laps") return "";
     return subtitles[key]?.[id] || "";
   };
@@ -122,13 +118,15 @@ SeaRace.Choices = (() => {
      <bdi translate="no" lang="${code}" dir="auto">${names.language[code]}</bdi>`;
   function content(key, value) {
     if (key === "language") return languageName(value) + chevron;
+    if (key === "index") return SeaRace.atlas.name(SeaRace.tracks[value],true) + chevron;
     return `<i>${glyph(key, value)}</i><span>${names[key][value]}</span>${chevron}`;
   }
+  const caption = (key,id) => key === "index" ? SeaRace.atlas.label(id) : names[key][id];
   function trigger(key, value, label = null) {
     const aria =
       key === "language"
         ? 'id="language-value" aria-labelledby="language-label language-value"'
-        : `aria-label="${labels[key]} · ${names[key][value]}"`;
+        : `aria-label="${labels[key]} · ${caption(key,value)}"`;
     const button = `<button type="button" class="setting-choice" value="${value}" data-option="${key}" data-action="choose" data-value="${key}"
        ${aria} aria-haspopup="dialog" aria-expanded="false">${content(key, String(value))}</button>`;
     if (key === "index") return button;
@@ -253,7 +251,7 @@ SeaRace.Choices = (() => {
       if (el.value === id) return;
       el.value = id;
       el.innerHTML = content(key, id);
-      if (key !== "language") el.setAttribute("aria-label", labels[key] + " · " + names[key][id]);
+      if (key !== "language") el.setAttribute("aria-label", labels[key] + " · " + caption(key,id));
       this.app.audio.play("select");
       this.app.option(key, id);
       if (key === "camera")
@@ -303,6 +301,7 @@ SeaRace.Choices = (() => {
       const anchor = this.app.panel.querySelector(`[data-option="${key}"]`);
       if (!anchor) return;
       this.anchor = anchor;
+      if (key === "index") return SeaRace.atlas.open(this,anchor);
       this.search = "";
       const d = document.createElement("dialog");
       this.dialog = d;
@@ -315,7 +314,7 @@ SeaRace.Choices = (() => {
       const entries = optionIds(key, this.app.screen).map(id=>[id,names[key][id]]);
       const rows = entries.map(([value, name]) => {
         const note = info(key, value, startYaw);
-        const symbol = languages ? "" : key === "index" ? silhouette(+value) : `<i>${glyph(key, value)}</i>`;
+        const symbol = languages ? "" : `<i>${glyph(key, value)}</i>`;
         const body = key === "difficulty" ? symbol + difficultyRow(value, this.app.preview, this.app.profile.settings.helmAssist)
           : key === "laps" ? symbol + lapRow(Number(value), this.app.preview.track) : languages
           ? languageName(value)
@@ -332,16 +331,12 @@ SeaRace.Choices = (() => {
       if ((key === "difficulty" || key === "laps") &&
           ["single", "career", "trial", "knockout"].includes(this.app.screen))
         this.comparePrizes(key, buttons);
-      if (key === "index" || key === "waveCourse") {
+      if (key === "waveCourse") {
         const {circuit,firstHeight}=SeaRace.waveLab;
-        const courses = key === "index";
-        const links = courses
-          ? entries.filter((_, i) => i % 10 === 0).map(([id]) =>
-              [id, SeaRace.ui.two(+id + 1) + "–" + Math.min(+id + 10, entries.length)])
-          : [[circuit,"Полигон"],[circuit+20,"Следы"],[circuit+29,"Трамплины"],[1,"Волны"],[firstHeight,"Высота"]];
-        d.classList.add(courses ? "track-picker" : "wave-picker");
+        const links = [[circuit,"Полигон"],[circuit+20,"Следы"],[circuit+29,"Трамплины"],[1,"Волны"],[firstHeight,"Высота"]];
+        d.classList.add("wave-picker");
         const jumps=document.createElement("nav");
-        jumps.setAttribute("aria-label", courses ? "Трасса" : "К разделу стенда");
+        jumps.setAttribute("aria-label", "К разделу стенда");
         for(const [id,title] of links){
           const button=document.createElement("button");
           button.type="button"; button.textContent=title;
@@ -353,23 +348,6 @@ SeaRace.Choices = (() => {
           jumps.append(button);
         }
         d.querySelector("header").after(jumps);
-        if (courses) {
-          const list = d.querySelector(".choice-list");
-          // Follow the middle visible row even after a swipe or End/Home.
-          const markGroup = () => {
-            const middle = list.scrollTop + list.clientHeight / 2;
-            let group = 0;
-            while (group + 1 < links.length && buttons[links[group + 1][0]].offsetTop - list.offsetTop <= middle)
-              group++;
-            const current = jumps.querySelector("[aria-current]");
-            const visible = jumps.children[group];
-            if (visible === current) return;
-            current?.removeAttribute("aria-current");
-            visible.setAttribute("aria-current", "true");
-          };
-          list.addEventListener("scroll", markGroup);
-          requestAnimationFrame(markGroup);
-        }
       }
       const half = Math.ceil(buttons.length / 2);
       if (languages) {
@@ -459,7 +437,7 @@ SeaRace.Choices = (() => {
       window.addEventListener("resize", this.place);
       const selected = d.querySelector('[aria-selected="true"]');
       selected.focus({ preventScroll: true });
-      selected.scrollIntoView({ block: key === "index" ? "center" : "nearest" });
+      selected.scrollIntoView({ block: "nearest" });
     }
     close() {
       if (!this.dialog) return;

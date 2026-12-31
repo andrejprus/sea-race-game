@@ -37,7 +37,8 @@ SeaRace.knockoutView = (() => {
             place = data.best[i];
           return `<button data-cmd="route" data-arg="${i}" ${i === data.options.index ? 'aria-current="true"' : ""}>
           ${SeaRace.Choices.silhouette(i)}
-          <span><b>${t.name}</b>${medal(place)}</span>${icon("right", 16)}</button>`;
+          <span class="course-id"><bdi class="course-no" dir="ltr">${two(i + 1)}</bdi>
+            ${SeaRace.atlas.flag(t)}<span class="course-copy"><b>${t.name}</b>${SeaRace.atlas.host(t)}${medal(place)}</span></span>${icon("right", 16)}</button>`;
         });
       this.el.innerHTML =
         this.header("Зачёт трасс", "На вылет · " + number(received) + " CR за медали") +
@@ -100,7 +101,7 @@ SeaRace.knockoutView = (() => {
         </tr>`,
       );
       this.el.innerHTML =
-        this.header("Призовые", tracks[c.index].name) +
+        this.header("Призовые", SeaRace.atlas.inline(tracks[c.index])) +
         `<div class="ko-prize-body">
         <p>${SeaRace.profile.difficulties[c.difficulty]} · 5 раундов по ${c.period} с</p>
         <table aria-label="Призовые за место в кредитах">
@@ -137,7 +138,7 @@ SeaRace.knockoutView = (() => {
         `<button data-action="koPeriod" data-value="${t}" aria-pressed="${c.period === t}">${t} с</button>`,
     );
     const weather = SeaRace.weather.presets[c.forecast?.[0] ?? c.weather];
-    return `<div class="location">
+    return `<div class="location course-chart">
       <div>
         <div class="ko-best"><span>Лучший результат</span>${medal(p.data.knockout.best[c.index])}</div>
         <p class="small">${c.forecast ? "Старт · " : ""}${weather.name} · ${String(weather.wind).replace(".", ",")} м/с${c.reverse ? " · Реверс" : ""}</p>

@@ -643,7 +643,8 @@
 
     horizon() {
       const biome = this.destination?.[1] ?? this.track.biome;
-      const [, , , , shape, heights] = biomes[biome];
+      const horizonStyle = game.coasts?.styles[this.track.id]?.skyline;
+      const [shape, heights] = horizonStyle ?? biomes[biome].slice(4);
       const q = stream(this.seed + 97);
       const open = ["karst", "marina", "coral", "dunes", "aurora", "ice", "stadium"].includes(biome);
       for (let i = 0; i < 34; i++) {
