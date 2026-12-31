@@ -2,7 +2,8 @@
   "use strict";
 
   const game = globalThis.SeaRace;
-  const { TAU, M, stream, mix } = game.sceneryKit;
+  const kit = game.sceneryKit;
+  const { TAU, M, stream, mix } = kit;
   const { sin, cos, hypot, PI } = Math;
   const sides = [-1, 1];
   const white = 0xfffcf2,
@@ -99,17 +100,17 @@
 
   // Hull sections are generated independently from the deckhouses. The
   // broad transom and the narrowing forefoot meet at a flared, raised stem.
-  function hull(m, length, beam, deck, paint, stripe, fast = false) {
+  function hull(m, length, beam, deck, paint, stripe, fast = false, lines) {
     const outline = [
-      [-1, 0.79],
+      [-1, lines?.stern ?? 0.79],
       [-0.96, 0.955],
       [-0.81, 1],
       [-0.42, 1],
       [0.28, 1],
       [0.49, 0.946],
-      [0.66, 0.787],
-      [0.81, 0.562],
-      [0.916, 0.323],
+      [0.66, lines?.shoulder ?? 0.787],
+      [0.81, lines?.bow ?? 0.562],
+      [0.916, lines?.stem ?? 0.323],
       [1, 0.037],
     ];
     const shape = [
@@ -132,7 +133,9 @@
     ];
     const edges = heights.map(([e, scale, stretch, col]) =>
       shape.map(([w, z]) => {
-        const rise = (fast ? 0.19 : 0.315) * Math.max(0, z - 0.28) ** 2 + 0.043 * z * z;
+        const flare = lines?.flare ?? (fast ? 0.19 : 0.315);
+        const rise = flare * Math.max(0, z - 0.28) ** 2 + 0.043 * z * z
+          + (lines?.poop ?? 0) * Math.max(0, -z - 0.64) ** 2;
         return [
           beam * 0.5 * w * scale,
           deck * (e + rise * Math.max(e, 0)),
@@ -237,6 +240,12 @@
     }
   }
 
+  const balconies = [
+    [-21.96, 16.137, 4.013], [-19.728, 15.674, 4.166],
+    [-17.628, 14.313, 4.116], [-15.473, 13.114, 3.922],
+  ];
+  const cabinCount = (rear, bow) => Math.floor((bow - rear - 2.41) / 1.52);
+
   function gallery(m, level, rear, bow, width, shade, random) {
     const y = 3.68 + level * 2.08;
     const overhang = level === 0 ? 0.37 : 0.52;
@@ -245,7 +254,7 @@
     cabin(m, y, 0.23, floor, rear - 0.53, bow + 0.49, 0.96, white);
     cabin(m, y + 0.22, 1.9, width, rear, bow, 0.93, pearl);
     for (const s of sides) {
-      const rows = Math.floor((bow - rear - 2.41) / 1.52);
+      const rows = cabinCount(rear, bow);
       const pitch = (bow - rear - 2.41) / rows;
       const span = rows * pitch;
       const center = (rear + bow) / 2;
@@ -418,7 +427,17 @@
     radome(m.at(0, 2, 10.7), 0.67);
   }
 
-  function liner(m, accent, random, moored) {
+  function liner(m, accent, random, moored, track) {
+    const yard = kit.shore?.shipyard;
+    if (yard?.build(m, track, accent, moored, { hull, rails, cabin, antenna, ensign, radome, lifeboat, skipper })) {
+      // Preserve the phase and wash of each later boat. The original liner
+      // samples two colours per cabin on each side and seven lights per end.
+      for (const [rear, bow] of balconies) {
+        const draws = 4 * cabinCount(rear, bow) + 14;
+        for (let j = 0; j < draws; j++) random();
+      }
+      return;
+    }
     const deck = hull(m, 50, 10.16, 3.71, moored ? navy : 0x164460, accent);
     rails(m, deck, 0.8, 0.046, (a, b) => a[2] < 16.2 && b[2] < 16.2 && a[2] > -21 && b[2] > -21);
     for (const s of sides) {
@@ -452,10 +471,9 @@
         M.metal,
       );
     }
-    gallery(m, 0, -21.96, 16.137, 4.013, accent, random);
-    gallery(m, 1, -19.728, 15.674, 4.166, navy, random);
-    gallery(m, 2, -17.628, 14.313, 4.116, glass, random);
-    gallery(m, 3, -15.473, 13.114, 3.922, accent, random);
+    const trim = [accent, navy, glass, accent];
+    for (const [level, row] of balconies.entries())
+      gallery(m, level, ...row, trim[level], random);
     const edge = cabin(m, 11.99, 0.284, 4.481, -15.807, 13.718, 1.142, white);
     rails(m, edge, 0.66, 0.048);
     for (const s of sides) {
@@ -852,7 +870,7 @@
     const berth = world.berths?.[0];
     if (berth) {
       const anchored = world.move(berth, () => [0,0,0], {length:50,beam:10.16,draft:3});
-      liner(anchored, routes[tone], random, true);
+      liner(anchored, routes[tone], random, true, world.track);
       moorings(berth);
     }
     const traffic = [
@@ -923,7 +941,7 @@
       const route = lane(world, spec);
       if (!route) continue;
       const { ship, wake } = sailing(world, route, spec.speed * Math.sqrt(route.scale), random(0, TAU));
-      spec.build(ship, i === 3 ? orange : routes[(tone + 2 + i) % routes.length], random, false);
+      spec.build(ship, i === 3 ? orange : routes[(tone + 2 + i) % routes.length], random, false, world.track);
       if (route.scale !== 1) {
         const { verts, count } = ship.batch;
         for (let n = 0; n < count * 10; n += 10) {
