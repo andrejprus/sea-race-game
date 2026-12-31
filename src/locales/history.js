@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "На сгибах локтей и коленей складки ткани стали мягче. Линия от колена к икре стала плавнее.",
+    "Fabric folds more softly around the elbows and knees. The contour from knee to calf is smoother.",
+    "肘部和膝盖处的衣料褶皱更加柔和，膝盖到小腿的线条也更流畅。",
+    "ひじやひざを曲げたときの生地のしわが柔らかくなり、ひざからふくらはぎにかけてのラインが滑らかになりました。",
+    "Los pliegues de la tela en codos y rodillas son más suaves. El contorno de la rodilla a la pantorrilla es más fluido.",
+    "As dobras do tecido nos cotovelos e joelhos ficaram mais suaves. A linha do joelho à panturrilha ficou mais natural.",
+    "Les plis du tissu sont plus souples aux coudes et aux genoux. La courbe du genou au mollet est plus fluide.",
+    "An Ellbogen und Knien fällt der Stoff weicher. Die Kontur vom Knie zur Wade verläuft gleichmäßiger.",
+    "Lipatan kain di siku dan lutut terlihat lebih lembut. Kontur dari lutut ke betis juga lebih halus.",
+    "Các nếp gấp của vải ở khuỷu tay và đầu gối trông mềm mại hơn. Đường nét từ đầu gối đến bắp chân cũng mượt hơn.",
+    "Mikunjo ya kitambaa kwenye viwiko na magoti imekuwa laini zaidi. Umbo la mguu kutoka gotini hadi kwenye shavu la mguu linaonekana la asili zaidi.",
+    "Ninkewar yadi a gwiwar hannu da ta ƙafa ta yi laushi. Siffar ƙafa daga gwiwa zuwa maraƙi ta fi santsi.",
+    "أصبحت طيات القماش أكثر نعومة عند المرفقين والركبتين، وصار انحناء الساق من الركبة إلى بطة الساق أكثر انسيابية.",
+    "تنيات القماش عند الكوع والركبة بقت أنعم، وشكل الرجل من الركبة لحد السمانة بقى أكتر انسيابية.",
+    "کہنیوں اور گھٹنوں پر کپڑے کی سلوٹیں زیادہ نرم نظر آتی ہیں۔ گھٹنے سے پنڈلی تک کا خم بھی زیادہ ہموار ہے۔",
+    "कोहनी और घुटने पर कपड़े की सिलवटें अब ज़्यादा स्वाभाविक दिखती हैं। घुटने से पिंडली तक का घुमाव भी ज़्यादा सहज है।",
+    "कोपर आणि गुडघ्यांवरील कपड्यांच्या घड्या अधिक नैसर्गिक दिसतात. गुडघ्यापासून पोटरीपर्यंतचा वळणदार भाग अधिक गुळगुळीत दिसतो।",
+    "কনুই ও হাঁটুর কাছে কাপড়ের ভাঁজ আরও নরম দেখায়। হাঁটু থেকে পায়ের পেশি পর্যন্ত বাঁকও আরও মসৃণ হয়েছে।",
+    "మోచేతులు, మోకాళ్ల దగ్గర దుస్తుల మడతలు మరింత సహజంగా కనిపిస్తాయి. మోకాలి నుంచి పిక్క వరకు వంపు మరింత మృదువుగా ఉంటుంది.",
+    "Di cloth fold for elbow and knee don soft. Di curve from knee reach calf don smooth too."
+  ],
+  [
     "Турбо и прыжки",
     "Turbo and jumps",
     "涡轮加速与跳跃",

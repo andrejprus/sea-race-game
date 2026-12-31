@@ -113,7 +113,7 @@
       proximal = arm ? upperArm : thigh;
     const top = arm ? 393 : suit === 8 ? 203 : tailored ? 258 : 367;
     const covered = suit < (arm ? 7 : 8);
-    const rows = [];
+    const rows = [], pleats = new Float64Array(last + 1), binding = new Float64Array(last + 1);
     for (let j = 0; j <= last; j++) {
       if (j <= lower) rows.push(sample(distal, distal.at(-1)[0] * (1 - j / lower)));
       else if (j < lower + bend) rows.push(null);
@@ -149,10 +149,38 @@
         if (!covered) continue;
         const cuff = upper ? 1 : 1 - smooth(arm ? 0.254 : 0.314, arm ? 0.34 : 0.408, d);
         const outer = arm ? 0.0058 + 0.0034 * (upper ? smooth(0.205, 0.31, d) : 0) : 0.005;
-        const pleat =
-          0.0018 * Math.cos(188 * d) * smooth(0.012, 0.065, d) * (1 - smooth(0.071, 0.125, d));
-        const bulk = (outer + pleat) * cuff * (upper && arm ? 1 - smooth(0.359, 0.399, d) : 1);
+        // A broad fold has enough samples even on the more widely spaced
+        // shin rings. Its height depends on the inside of the posed bend.
+        pleats[j] = 0.0011 * Math.cos(78 * (d - 0.071)) *
+          smooth(0.014, 0.057, d) * (1 - smooth(0.084, 0.143, d));
+        const bulk = outer * cuff * (upper && arm ? 1 - smooth(0.359, 0.399, d) : 1);
         for (let l = 1; l < 4; l++) row[l] += bulk;
+      }
+      if (!arm) {
+        // Ease the change from the tibial plateau into the calf. Keep
+        // the attachment at the boot and the knee section fixed.
+        for (let pass = 0; pass < 2; pass++) {
+          for (let k = 1; k < 6; k++) {
+            let prev = rows[0][k];
+            for (let j = 1; j < lower; j++) {
+              const r = rows[j], value = r[k];
+              const w = 0.30 * smooth(0.012, 0.05, r[0]) * (1 - smooth(0.157, 0.247, r[0]));
+              r[k] += w * (prev + rows[j + 1][k] - 2 * value);
+              prev = value;
+            }
+          }
+        }
+      }
+    }
+    // Ease into the upper-thigh ring over a longer arc, meeting the
+    // original binding with equal value and slope at 90% of the length.
+    // These weights depend only on the cut, not the pose.
+    if (!arm) {
+      for (let j = lower + bend + 1; j <= last; j++) {
+        const u = Math.min(1, rows[j][0] / (top * 0.001));
+        const reach = tailored && u < 0.90
+          ? 0.66 + Math.max(0, u - 0.42) ** 2 / 0.96 : u;
+        binding[j] = smooth(0.66, 1, reach);
       }
     }
     const spokes = Array.from({ length: ring }, (_, i) => {
@@ -200,6 +228,8 @@
       lower,
       bend,
       rows,
+      pleats,
+      binding,
       blend,
       spokes,
       band,
@@ -390,6 +420,11 @@
           q += shape * (upper ? -1.32 * medial * medial - 0.42 * cap :
             1.24 * calf * flexor - 0.89 * extensor ** 8);
         }
+        if (chain.pleats[j]) {
+          const ridge = chain.pleats[j] * (0.18 + sin * (0.24 + 0.89 * fold));
+          x += n * ridge;
+          q += m * ridge;
+        }
         q *= mix(compression, 1, smooth(0.06, 0.73, u));
         let offset = r[4];
         // Fit to the *posed* strap height. Account for the arm rotating
@@ -422,7 +457,7 @@
         x = mix(x, n * radius, contact);
         q = mix(q, m * radius, contact);
         offset = mix(offset, shift, contact);
-        const binding = upper && !arm ? smooth(0.66, 1, u) : 0;
+        const binding = chain.binding[j];
         const k = (start + j * ring + i) * 10;
         for (let l = 0; l < 3; l++) {
           const value =
