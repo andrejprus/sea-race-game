@@ -70,9 +70,10 @@ SeaRace.covers = (() => {
     return [];
   }
 
-  function pick() {
+  function pick(current) {
     const shown = history();
-    const previous = course(shown[shown.length - 1]);
+    // The visible photograph is still known when storage is disabled.
+    const previous = course(shown[shown.length - 1] ?? current);
     if (shown.length === count) shown.length = 0;
     const first = shown.length < courses;
     const used = new Set(first ? shown.map(course) : shown);

@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "Фотография меняется при возврате в главное меню и каждые 12 секунд, пока оно открыто. В режиме «Меньше движения» таймер выключен.",
+    "The photo changes when you return to the main menu and every 12 seconds while it is open. Reduce Motion turns the timer off.",
+    "回到主菜单时会更换照片，停留在主菜单时每 12 秒更换一次。开启“减少动态效果”后会停用计时器。",
+    "メインメニューに戻ったときと、表示中の12秒ごとに写真が変わります。動きを減らす設定ではタイマーが停止します。",
+    "La foto cambia al volver al menú principal y cada 12 segundos mientras esté abierto. Reducir movimiento desactiva el temporizador.",
+    "A foto muda ao voltar ao menu principal e a cada 12 segundos enquanto ele estiver aberto. Reduzir movimento desativa o temporizador.",
+    "La photo change au retour au menu principal puis toutes les 12 secondes tant qu’il reste ouvert. Le mode de réduction des animations désactive le minuteur.",
+    "Das Foto wechselt bei der Rückkehr ins Hauptmenü und dann alle 12 Sekunden, solange es geöffnet ist. Bei reduzierter Bewegung ist der Timer aus.",
+    "Foto berganti saat kamu kembali ke menu utama dan setiap 12 detik selama menu terbuka. Kurangi gerakan menonaktifkan pengatur waktu.",
+    "Ảnh thay đổi khi bạn trở lại menu chính và cứ 12 giây một lần khi menu mở. Bật Giảm chuyển động sẽ tắt bộ hẹn giờ.",
+    "Picha hubadilika unaporudi kwenye menyu kuu na kila baada ya sekunde 12 ikiwa bado imefunguliwa. Kupunguza mwendo huzima kipima muda.",
+    "Hoton yana canzawa idan ka koma babban menu da kuma kowane daƙiƙa 12 idan menu yana buɗe. Rage motsi yana kashe agogon lokaci.",
+    "تتغير الصورة عند العودة إلى القائمة الرئيسية وكل 12 ثانية ما دامت مفتوحة. يوقف خيار تقليل الحركة المؤقت.",
+    "الصورة بتتغيّر لما ترجع للقائمة الرئيسية وكل 12 ثانية طول ما هي مفتوحة. تقليل الحركة بيوقّف المؤقت.",
+    "مرکزی مینو میں واپس آنے پر تصویر بدلتی ہے اور مینو کھلا ہو تو ہر 12 سیکنڈ بعد بدلتی ہے۔ حرکت کم کرنے سے ٹائمر بند ہو جاتا ہے۔",
+    "मुख्य मेन्यू पर लौटने पर और उसके खुले रहने पर हर 12 सेकंड में तस्वीर बदलती है। गति कम करने पर टाइमर बंद हो जाता है।",
+    "मुख्य मेनूवर परतल्यावर आणि मेनू उघडा असेपर्यंत दर 12 सेकंदांनी फोटो बदलतो. हालचाल कमी केल्यास टाइमर बंद होतो.",
+    "মূল মেনুতে ফিরে এলে এবং মেনু খোলা থাকলে প্রতি ১২ সেকেন্ডে ছবি বদলায়। গতি কমানোর বিকল্প চালু করলে টাইমার বন্ধ থাকে।",
+    "ప్రధాన మెనూకు తిరిగి వచ్చినప్పుడు, అలాగే అది తెరిచి ఉన్నంతసేపు ప్రతి 12 సెకన్లకు ఫోటో మారుతుంది. కదలికను తగ్గిస్తే టైమర్ ఆగుతుంది.",
+    "Di foto dey change wen you come back to di main menu and every 12 seconds as di menu dey open. Reduce Motion dey turn di timer off.",
+  ],
+  [
     "Звук гонки и музыка",
     "Race audio and music",
     "比赛音效与音乐",

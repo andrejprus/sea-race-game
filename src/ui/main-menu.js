@@ -3,62 +3,145 @@
 // Keep the real menu mounted. Opacity can reverse mid-fade, the old controls
 // leave the tab order immediately, and no timer can close a newly opened page.
 SeaRace.MainMenu = class MainMenu {
-  // Start decoding as soon as the document is parsed, while the rest of the game loads.
+  static async decode(image) {
+    if (image.decode) return image.decode();
+    if (image.complete) return;
+    await new Promise(resolve => {
+      image.addEventListener("load", resolve, { once: true });
+      image.addEventListener("error", resolve, { once: true });
+    });
+  }
+
+  // Decode the next image away from the screen. One URL serves the loader,
+  // the home screen and the APK preview, also on servers that send no-store.
+  static async photograph(id, signal, priority) {
+    const url = id ? "assets/art/covers/" + String(id).padStart(3, "0") + ".avif"
+      : document.getElementById("coverArt").dataset.fallback;
+    let blob;
+    try {
+      if (location.protocol === "https:" || location.protocol === "http:") {
+        const response = await fetch(url, { signal, priority });
+        if (!response.ok) return null;
+        const bytes = await response.blob();
+        // Some offline WebViews do not identify AVIF from the extension.
+        const type = id ? "image/avif" : "image/webp";
+        blob = URL.createObjectURL(bytes.type === type ? bytes : bytes.slice(0, bytes.size, type));
+      }
+      const image = new Image();
+      image.src = blob || url;
+      await MainMenu.decode(image);
+      if (image.naturalWidth && !signal.aborted) return image;
+    } catch {
+      // Keep the displayed frame when a transfer or a decode fails.
+    }
+    if (blob) URL.revokeObjectURL(blob);
+    return null;
+  }
+
+  static showPhoto(id, image) {
+    const cover = document.getElementById("coverArt");
+    cover.src = image.src;
+    cover.dataset.frame = String(id);
+    const style = document.documentElement.style;
+    style.setProperty("--hull-left", SeaRace.covers.wake[id][4]);
+    style.setProperty("--cover-art", 'url("' + image.src + '")');
+    document.getElementById("cover").classList.remove("no-photo");
+  }
+
   static prepareArt() {
     const cover = document.getElementById("coverArt");
     const logo = document.querySelector(".wordmark img");
-    const decode = async (image) => {
-      if (image.decode) return image.decode();
-      if (image.complete) return;
-      await new Promise(resolve => {
-        image.addEventListener("load", resolve, { once: true });
-        image.addEventListener("error", resolve, { once: true });
-      });
-    };
     const controller = new AbortController();
     const photo = async () => {
-      const id = SeaRace.covers.pick();
-      const path = "assets/art/covers/" + String(id).padStart(3, "0") + ".avif";
-      for (const url of [path, cover.dataset.fallback]) {
+      for (const id of [SeaRace.covers.pick(), 0]) {
         if (controller.signal.aborted) break;
-        let blob;
-        try {
-          // One download for the loader, menu and APK page, even with no-store.
-          // Local files must go straight to the decoder without a network API.
-          if (location.protocol === "https:" || location.protocol === "http:") {
-            const response = await fetch(url, { signal: controller.signal, priority: "high" });
-            if (!response.ok) continue;
-            const bytes = await response.blob();
-            // Some offline WebViews do not identify AVIF from the extension.
-            const type = url.endsWith(".avif") ? "image/avif" : "image/webp";
-            blob = URL.createObjectURL(bytes.type === type ? bytes : bytes.slice(0, bytes.size, type));
-          }
-          cover.src = blob || url;
-          await decode(cover);
-        } catch {
-          if (blob) URL.revokeObjectURL(blob);
-          continue;
+        const image = await MainMenu.photograph(id, controller.signal, "high");
+        if (image) {
+          MainMenu.showPhoto(id, image);
+          return;
         }
-        if (!cover.naturalWidth || controller.signal.aborted) {
-          if (blob) URL.revokeObjectURL(blob);
-          continue;
-        }
-        const frame = url === path ? id : 0;
-        const left = SeaRace.covers.wake[frame][4];
-        cover.dataset.frame = String(frame);
-        // Let the menu use the space before the first part of the hull.
-        const style = document.documentElement.style;
-        style.setProperty("--hull-left", left);
-        style.setProperty("--cover-art", 'url("' + cover.src + '")');
-        return;
       }
     };
-    const picture = photo();
-    return { cover, logo, picture, controller, ready: Promise.allSettled([picture, decode(logo)]) };
+    // The deferred game modules can take several seconds on their own.
+    // Bound a stalled network request from its actual start.
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    const picture = photo().finally(() => clearTimeout(timeout));
+    const ready = Promise.allSettled([picture, MainMenu.decode(logo)]);
+    return { cover, logo, picture, controller, ready };
+  }
+
+  motionAllowed() {
+    return !this.reduced.matches && !document.body.classList.contains("reduced");
+  }
+
+  schedulePhoto(returning = false) {
+    clearTimeout(this.photoTimer);
+    this.photoRequest?.abort();
+    this.photoRequest = null;
+    if (this.loading || document.hidden || document.body.dataset.screen !== "home") return;
+    if (navigator.connection?.saveData || (!returning && !this.motionAllowed())) return;
+    // Leave the initial cover in place through the loading spray. Let quick
+    // trips across several panels settle before starting another download.
+    this.photoTimer = setTimeout(() => this.rotatePhoto(), returning ? 650 : 12000);
+  }
+
+  async rotatePhoto() {
+    const request = new AbortController();
+    this.photoRequest = request;
+    const timeout = setTimeout(() => request.abort(), 8000);
+    const current = Number(document.getElementById("coverArt").dataset.frame);
+    const id = this.pendingPhoto ?? SeaRace.covers.pick(current);
+    this.pendingPhoto = id;
+    const image = await MainMenu.photograph(id, request.signal, "low");
+    clearTimeout(timeout);
+    if (this.photoRequest !== request) {
+      if (image?.src.startsWith("blob:")) URL.revokeObjectURL(image.src);
+      return;
+    }
+    this.pendingPhoto = null;
+    if (image) this.replacePhoto(id, image);
+    this.schedulePhoto();
+  }
+
+  replacePhoto(id, image) {
+    const cover = document.getElementById("cover");
+    const previous = document.getElementById("coverArt").src;
+    const release = () => {
+      if (previous.startsWith("blob:")) URL.revokeObjectURL(previous);
+    };
+    if (previous && this.motionAllowed() && cover.animate) {
+      // Keep the outgoing crop and halo together. Different hulls do not
+      // occupy exactly the same part of their photographs.
+      const old = document.createElement("div");
+      old.className = "cover-prior";
+      const halo = document.createElement("div");
+      halo.className = "cover-halo";
+      old.append(halo);
+      const crop = getComputedStyle(cover, "::before");
+      for (const key of ["width", "height", "top", "right"]) {
+        old.style.setProperty("--frame-" + key, crop[key]);
+      }
+      for (const key of ["--cover-art", "--hull-left"]) {
+        old.style.setProperty(key, document.documentElement.style.getPropertyValue(key));
+      }
+      cover.append(old);
+      const fade = old.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 780, easing: "ease-in-out", fill: "forwards",
+      });
+      fade.onfinish = fade.oncancel = () => {
+        old.remove();
+        release();
+      };
+    } else release();
+    MainMenu.showPhoto(id, image);
   }
 
   constructor(home, panel) {
     this.home = home;
+    this.reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const reset = () => this.schedulePhoto();
+    document.addEventListener("visibilitychange", reset);
+    this.reduced.addEventListener?.("change", reset);
     for (const button of home.querySelectorAll(".modes button")) {
       const surface = document.createElement("span");
       surface.className = "mode-surface";
@@ -102,6 +185,7 @@ SeaRace.MainMenu = class MainMenu {
     SeaRace.loading?.finish();
     const loader = this.loading;
     this.loading = null;
+    this.schedulePhoto();
     this.home.inert = this.toolbar.inert = false;
     loader.inert = true;
     if (document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches || !loader.animate) {
@@ -123,6 +207,7 @@ SeaRace.MainMenu = class MainMenu {
   transition(from, to, reduced) {
     const { home, panel } = this;
     const back = to === "home";
+    this.schedulePhoto(back && from !== to);
     home.inert = !back || !!this.loading;
     panel.inert = back;
     this.toolbar.inert = !!this.loading || (!back && to !== "race");

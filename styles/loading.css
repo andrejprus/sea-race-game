@@ -10,10 +10,16 @@
   --frame-top: calc((100vh - var(--frame-height)) * .45);
   --frame-right: 0px;
 }
-#loading, #cover {
+#loading, #cover, .cover-prior {
   background: radial-gradient(ellipse at 75% 30%, #16517b, #041b36 65%, #020d20);
   overflow: hidden;
   isolation: isolate;
+}
+.cover-prior {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
 }
 /* Extend the colours around the photograph without cropping the craft.
    The blur runs on a small surface, below both the picture and the spray. */
@@ -29,7 +35,7 @@
   opacity: .91;
   background: var(--cover-art) 58% center / cover no-repeat;
 }
-#loading::before, #cover::before, .load-sea {
+#loading::before, #cover::before, .cover-prior::before, .load-sea {
   position: absolute;
   top: var(--frame-top);
   right: var(--frame-right);
@@ -37,7 +43,7 @@
   height: var(--frame-height);
   pointer-events: none;
 }
-#loading::before, #cover::before {
+#loading::before, #cover::before, .cover-prior::before {
   content: "";
   background: var(--cover-art) center / cover no-repeat;
   mask-image: linear-gradient(90deg, transparent, #000 min(14%, var(--hull-left) * 1%)),
@@ -159,7 +165,7 @@
     --frame-top: max(12vh, env(safe-area-inset-top));
     --frame-right: calc((100vw - var(--frame-width)) * .5);
   }
-  #cover::before, #loading::before {
+  #cover::before, #loading::before, .cover-prior::before {
     mask-image: linear-gradient(90deg, transparent, #000 2%, #000 98%, transparent),
                 linear-gradient(0deg, transparent, #000 12%, #000 95%, transparent);
   }
