@@ -113,6 +113,7 @@
     shaders.lighting +
     wakeSampling +
     `
+    ${shaders.waterDetail?.uniforms ?? ""}
     uniform sampler2D mirrored,coast;
     uniform sampler2D limitMap;
     uniform vec4 limitInfo;
@@ -222,6 +223,7 @@
       float footprint=length(fwidth(x));
       float detail=1.-smoothstep(.026,.15+.14*detailTier,footprint);
       vec2 ripple=(fine*(.65+.37*close)+.43*catspaw*detail)*rough;
+      ${shaders.waterDetail?.normals ?? ""}
       vec3 N=normalize(vec3(-slope.x+ripple.x,1.,-slope.y+ripple.y));
       float nv=max(dot(N,V),0.);
       float fresnel=.021+.979*pow(1.-nv,5.);
@@ -235,6 +237,7 @@
         float distance2=side*side+.26*along*along;
         occlusion=max(occlusion,1.-smoothstep(.15,2.4,distance2));
         hullWater=max(hullWater,1.-smoothstep(1.,9.,distance2));
+        ${shaders.waterDetail?.contact ?? ""}
       }
       vec4 rp=reflected*vec4(p.x,seaLevel,p.z,1.);
       vec2 projected=rp.xy/max(.01,rp.w)*.5+.5;
@@ -245,6 +248,7 @@
       vec2 smear=tilt*vec2(.071,.139)*(.28+.71*close);
       float calm=hullWater*(1.-wake.b)*close;
       vec2 mirrorUV=projected+smear*(1.-.67*calm);
+      ${shaders.waterDetail?.mirror ?? ""}
       vec3 reflection=detailTier==0. ? skyGradient(R) : texture(mirrored,clamp(mirrorUV,.002,.998)).rgb;
       if (detailTier>.25) {
         vec2 spread=vec2(.00067,.0029)*(.39+rough*3.+wake.b);
@@ -272,11 +276,13 @@
       float caustic=(1.-smoothstep(.008,.066,band))*detail*lit*shoal;
       sea+=vec3(.09,.19,.16)*caustic*(1.-NIGHT)*(1.-wake.b);
       sea+=vec3(.018,.138,.121)*wake.r*(.64+.36*small.g);
+      ${shaders.waterDetail?.body ?? ""}
       vec3 col=mix(sea,reflection,clamp(fresnel+(.16*calm+.063*(1.-wake.b))*(1.-fresnel),.021,.95));
 
       float glare=max(dot(R,sun),0.);
       float glints=.18*pow(glare,31.)+.78*pow(glare,247.)+
         (1.62+1.76*detail)*pow(glare,650.+470.*detail);
+      ${shaders.waterDetail?.sun ?? ""}
       col+=sunColor*glints*lit*(1.-.84*RAIN)*(1.-.8*SNOW)*(1.-.6*NIGHT)*(1.-smoothstep(.007,.021,FOG));
       if(RAIN>.0 && dist<30. && footprint<.11){
         float rings=rainRings(x*1.54,footprint*1.54);
@@ -303,6 +309,7 @@
       whiteWater*=(.8+.2*lit)*(.78+.18*d.r+.2*small.r)*(1.-occlusion*.28);
       whiteWater*=mix(vec3(1.),sunColor,.13*(1.-NIGHT));
       whiteWater*=mix(vec3(1.),vec3(.49,.69,.88),NIGHT);
+      ${shaders.waterDetail?.foam ?? ""}
       col=mix(col,whiteWater,foam);
       if(hullCount>0){
         vec2 d=x-hulls[0].xy;
@@ -313,6 +320,7 @@
       // Transmission is strongest in clear shallows at normal incidence.
       float transmission=(.018+.19*shoal+.12*occlusion+.28*wake.r+.09*wake.b)
         *(1.-foam)*(1.-fresnel)*close;
+      ${shaders.waterDetail?.through ?? ""}
       result=vec4(haze(col,p),1.-transmission);
     }
   `;

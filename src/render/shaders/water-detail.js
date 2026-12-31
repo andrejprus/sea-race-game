@@ -1,0 +1,294 @@
+"use strict";
+
+SeaRace.shaders.waterDetail = (() => {
+  // One periodic texture for all wavelengths. Integer wave numbers give
+  // seamless derivatives at the wrap. RG are two slopes, B is elevation
+  // and A is distance to the edges of a patch of bubbles.
+  function spectrum() {
+    const random = SeaRace.math.random(47221);
+    const size = 256, count = size * size;
+    const pixels = new Uint8ClampedArray(4 * count);
+    const height = new Float32Array(count);
+    const sin = Float32Array.from({ length: size }, (_, i) => Math.sin(2 * Math.PI * i / size));
+    for (let i = 0; i < 40; ++i) {
+      const angle = random() * Math.PI;
+      const k = 7 * 4 ** random();
+      const dx = Math.round(k * Math.cos(angle));
+      const dz = Math.round(k * Math.sin(angle));
+      const strength = 15 / k;
+      let phase = Math.floor(random() * size);
+      for (let z = 0; z < size; ++z) {
+        for (let x = 0; x < size; ++x)
+          height[z * size + x] += sin[(phase + x * dx) & 255] * strength;
+        phase += dz;
+      }
+    }
+    const cells = Float32Array.from({ length: 32 * 32 * 2 }, random);
+    for (let z = 0; z < size; ++z) {
+      for (let x = 0; x < size; ++x) {
+        const i = z * size + x;
+        const u = x / 8, v = z / 8;
+        let first = 8, second = 8;
+        for (let y = (v | 0) - 1; y <= (v | 0) + 1; y++) {
+          for (let j = (u | 0) - 1; j <= (u | 0) + 1; j++) {
+            const c = 2 * ((y & 31) * 32 + (j & 31));
+            const dx = j - u + cells[c], dz = y - v + cells[c + 1];
+            const d = dx * dx + dz * dz;
+            second = Math.min(second, Math.max(first, d));
+            first = Math.min(first, d);
+          }
+        }
+        const dx = height[((x + 1) & 255) + z * size] - height[((x - 1) & 255) + z * size];
+        const dz = height[x + ((z + 1) & 255) * size] - height[x + ((z - 1) & 255) * size];
+        pixels[4 * i] = 128 - dx * 21;
+        pixels[4 * i + 1] = 128 - dz * 21;
+        pixels[4 * i + 2] = 128 + height[i] * 8;
+        pixels[4 * i + 3] = 355 * (Math.sqrt(second) - Math.sqrt(first));
+      }
+    }
+    return new Uint8Array(pixels.buffer);
+  }
+
+  // Keep the sand fixed in the world. The waves change the point at
+  // which a ray meets the bed, never the position of a shell or ridge.
+  function sand(gl) {
+    const image = SeaRace.sandMap;
+    const target = gl.TEXTURE_2D;
+    const texture = SeaRace.device.texture(gl, 17, 1, 1, new Uint8Array([184, 170, 147, 255]), true);
+    if (!image) return;
+    const upload = () => {
+      if (!gl.isTexture(texture) || !image.naturalWidth) return;
+      const active = gl.getParameter(gl.ACTIVE_TEXTURE);
+      gl.activeTexture(gl.TEXTURE0 + 17);
+      gl.bindTexture(target, texture);
+      gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      gl.generateMipmap(target);
+      gl.activeTexture(active);
+    };
+    if (image.complete) upload();
+    else image.addEventListener("load", upload, { once: true });
+  }
+
+  function initialize(gl, sea) {
+    // The first sixteen units are shared by the scene and workshop.
+    // This immutable tile lives with the context, like the noise map.
+    const unit = 16;
+    SeaRace.device.texture(gl, unit, 256, 256, spectrum(), true);
+    // At low camera angles a texel can stretch far along the view ray.
+    const filter = gl.getExtension("EXT_texture_filter_anisotropic");
+    if (filter) gl.texParameterf(gl.TEXTURE_2D, filter.TEXTURE_MAX_ANISOTROPY_EXT, 2);
+    sand(gl);
+    gl.activeTexture(gl.TEXTURE0);
+    sea.use().int("ripples", unit);
+  }
+
+  // Canvas lacks mipmaps. Prepack two different scales and bearings in
+  // one texel so its innermost loop can read both with a single lookup.
+  function canvasSpectrum() {
+    const tile = spectrum();
+    const table = new Uint32Array(256 * 256);
+    for (let z = 0; z < 256; z++) {
+      for (let x = 0; x < 256; x++) {
+        const k = x + z * 256;
+        const u = (3 * x - 2 * z) & 255, v = (2 * x + 3 * z) & 255;
+        const j = (u + v * 256) * 4;
+        table[k] = tile[4 * k] | (tile[4 * k + 1] << 8) | (tile[j + 2] << 16) | (tile[j + 3] << 24);
+      }
+    }
+    return table;
+  }
+
+  // The opaque scene is still in the back buffer. Reuse the RGB texture
+  // owned by the glow pass, which resolves it again after the water.
+  function prepare(sea, glow, tier, shadows, trails) {
+    // Reuse the last recorded wet contact. The two sides can carry very
+    // different loads in a turn, including when seeking through a replay.
+    for (let i = 0; i < shadows.length; i++) {
+      const hull = shadows[i];
+      const point = trails[hull.id]?.head;
+      const key = "railLoad[" + i + "]";
+      if (!point?.froth || hull.jump > 0) {
+        sea.vec4(key, 0, 0, 0, 0);
+      } else {
+        const power = Math.min(1.4, 2 * point.froth);
+        sea.vec4(key, power * point.port.load, power * point.starboard.load, point.arm, point.radius);
+      }
+    }
+    const high = tier > .5;
+    if (high) {
+      const gl = sea.gl, { width, height } = gl.canvas;
+      glow.allocate(width, height);
+      gl.activeTexture(gl.TEXTURE6);
+      gl.bindTexture(gl.TEXTURE_2D, glow.frame);
+      gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+    }
+    sea.int("throughWater", high ? 6 : 0);
+    sea.int("sediment", 17);
+  }
+
+  const uniforms = `
+    uniform sampler2D ripples, throughWater, sediment;
+    uniform mat4 VP;
+    uniform vec4 railLoad[6];
+  `;
+  const normals = `
+      // Directional wavelets travel over the displaced surface at different
+      // speeds. A narrow, steep crest and broad trough avoid a sine-wave look.
+      const mat2 turn=mat2(.8,.6,-.6,.8);
+      vec2 u=x-.14*transport+vec2(.21,-.57)*t;
+      vec3 longWave=texture(ripples,u*.046).rgb-.5;
+      // Follow each crest along the line of sight. Confine parallax to the
+      // short layers so that the physical waterline stays on the mesh.
+      vec2 incidence=V.xz/max(.24,V.y);
+      vec2 facetsAt=x+incidence*(.056+.028*min(WAVE,2.))*longWave.z;
+      vec2 v=facetsAt-.081*transport-vec2(.4,.13)*t+.19*longWave.xy;
+      vec3 chop=texture(ripples,turn*v*.143).rgb-.5;
+      chop.xy=chop.xy*turn;
+      vec2 shortWave=vec2(0.);
+      if(detailTier>0.) {
+        facetsAt+=incidence*.033*chop.z;
+        vec2 w=facetsAt-.039*transport+vec2(.14,.19)*t+.059*chop.xy;
+        shortWave=texture(ripples,w.yx*.384).gr-.5;
+        if(detailTier>.25)
+          shortWave+=.73*(texture(ripples,turn*(facetsAt-.023*transport-.24*t)*.93).rg-.5)*turn;
+      }
+      vec2 facets=longWave.xy*(.26+.48*longWave.z)+chop.xy*(.29+.6*chop.z)+.281*shortWave;
+      facets+=.43*breeze*dot(breeze,facets);
+      float chopScale=(.47+.4*min(WAVE,1.7)+.09*RAIN+.66*wake.b+.21*seaState.z)*(.58+.84*a.r);
+      ripple=ripple*.75+facets*chopScale;
+      float pressure=0.;
+  `;
+  const contact = `
+        // Thin bow lines curl out along each real hull before the persistent
+        // wake takes over. A craft at rest or in the air leaves no such line.
+        if(distance2<6. && railLoad[i].z>0.) {
+          vec4 rail=railLoad[i];
+          float stern=clamp(1.-along/rail.z,0.,4.);
+          float foamLine=abs(side)+.16*chop.x+.2*longWave.z;
+          float ram=1.-smoothstep(.04,.23+.08*stern,abs(foamLine-.58*rail.w-.26*stern));
+          float jet=1.-smoothstep(.12,max(.2,.1+rail.w),foamLine);
+          float sheet=ram*smoothstep(0.,.68,stern)+jet*smoothstep(2.,2.52,stern);
+          float power=min(1.36,mix(rail.x,rail.y,smoothstep(-.2,.2,side)));
+          pressure=max(pressure,sheet*power*(1.-smoothstep(2.6,3.8,stern)));
+        }
+  `;
+  const mirror = `
+      // Increase the angular reach of the reflected scenery behind steep
+      // wave faces. Preserve as much of the hull's reflection as possible.
+      mirrorUV+=tilt*vec2(.046,.127)*(.17+.83*close)*(1.-.87*calm);
+      float spark=pow(sat(1.11-nv),3.)*sat(.47+1.61*dot(-ripple,ahead));
+      fresnel+=.21*close*(1.-fresnel)*spark;
+  `;
+  const body = `
+      // Follow Snell's law into the water (air / water = 1 / 1.333).
+      // Project light arriving from the sun through a second wave layer.
+      vec3 ray=refract(-V,N,.7502);
+      float run=min(5.,max(.01,seaState.x))/max(.35,-ray.y);
+      float caustics=0.;
+      if(detailTier>.0) {
+        vec2 bottom=x+ray.xz*run;
+        float shift=.7502*min(seaState.x,4.)*inversesqrt(.4372+.5628*sun.y*sun.y);
+        vec2 rayMap=(bottom+sun.xz*shift-transport*.11)*.151;
+        vec4 beams=texture(ripples,rayMap+longWave.xy*.043);
+        vec4 lens=texture(ripples,turn*rayMap*.64-beams.xy*.084+vec2(.013,-.012)*t);
+        caustics=.54*square(1.-smoothstep(.0,.44,beams.a))+
+                 .38*square(1.-smoothstep(.0,.38,lens.a));
+      }
+      float lightFace=dot(N.xz,sun.xz)+.52*longWave.z+.37*chop.z;
+      float waveShade=sat(.53+1.54*lightFace+.4*(crest-.5));
+      sea*=mix(vec3(.48,.53,.62),vec3(1.,1.02,1.04),waveShade);
+      // Less red light survives the longer path through a trough.
+      float shade=sat(.89-waveShade+.44*occlusion+.26*(1.-lit))*(1.-.63*shoal);
+      sea*=mix(vec3(1.),vec3(.6,.81,1.23),shade);
+      sea+=vec3(.0,.003,.022)*shade*(1.-NIGHT*.64);
+      sea+=lit*(1.-NIGHT)*(.23+.56*forwardScatter)*shallow*
+        smoothstep(.11,.64,lightFace)*(.44+.58*crest);
+      sea+=caustics*shoal*lit*(1.-CLOUDS*.93)*(1.-wake.b)*(1.-NIGHT)*vec3(.11,.29,.21);
+  `;
+  const sun = `
+      // Concentrated sun glints gather along individual sun-facing facets.
+      // Broaden the lobe as details become subpixel.
+      float sharp=smoothstep(.04,.57,detailTier)*detail;
+      float core=pow(glare,440.+1300.*sharp);
+      glints=.047*pow(glare,21.)+.37*pow(glare,93.)+(1.14+3.46*sharp)*core;
+      float polish=sat(spark*(.91+1.4*chop.z+1.23*shortWave.x)-.27);
+      float pin=smoothstep(.56,.94,spark+.34*(b.g-.5)+.39*shortWave.y+.61*chop.z);
+      vec3 catchLight=mix(horizon,sunColor,.12+.4*glare);
+      col+=(.37*polish*polish+.28*pin*(.59+.87*a.g))*lit*close*catchLight*(1.-wake.b);
+  `;
+  const foam = `
+      // Cellular foam in two scales. Vary their size, advection and breakup
+      // so that quiet sides of the wake open into dark, clear-water pockets.
+      vec2 eddy=facetsAt-.021*transport+longWave.xy*.28+chop.xy*.071+drift*.67;
+      vec4 bubbles0=texture(ripples,eddy*.351+vec2(.028,-.013)*t);
+      vec4 bubbles1=detailTier==0.?small:texture(ripples,turn*eddy*.931+vec2(.017,.046)*t);
+      float lace=1.-smoothstep(.034,.32,bubbles0.a);
+      float fizzing=1.-smoothstep(.016,.58,bubbles1.a);
+      float lather=sat(.65*lace+.59*fizzing);
+      float rush=sat(max(pressure, .89*wake.b+.36*wake.g));
+      float breath=sat(max(froth,.93*foamGain*pressure)+foamGain*(.44*wake.b+.2*whiteCap));
+      float breakup=.61*gaps+.76*(bubbles0.z-.5)+.56*(bubbles1.z-.5);
+      float tips=smoothstep(.22,.89,breath+breakup+.31*(lather-.37));
+      float cover=smoothstep(.055,.37,breath);
+      foam=sat(.24*foam+cover*(.32*lather+.61*tips+.22*breath));
+      float billow=.78+.21*bubbles1.z+.1*lace+.14*tips+.12*lightFace;
+      whiteWater=min(vec3(.995,1.,1.),whiteWater*vec3(1.104,.982,.987)*billow);
+      whiteWater+=.06*lit*sunColor*fizzing*sat(shortWave.x+chop.z+.27)*(1.-NIGHT);
+      col+=foamGain*rush*vec3(.044,.109,.115)*(1.-.68*NIGHT);
+  `;
+  const through = `
+      // Locate the bed along the refracted view ray. Bound the displacement
+      // and reject foreground discontinuities when only screen colour exists.
+      if(detailTier>.5 && transmission>.005) {
+        vec2 at=gl_FragCoord.xy/vec2(textureSize(throughWater,0));
+        vec4 clip=VP*vec4(p+ray*min(2.8,run),1.);
+        vec2 offset=clip.xy/max(.01,clip.w)*.5+.5-at;
+        offset=offset/(1.+10.*length(offset));
+        offset*=smoothstep(.0,.105,min(at.x,1.-at.x))*smoothstep(.0,.105,min(at.y,1.-at.y));
+        vec3 base=textureLod(throughWater,at,0.).rgb;
+        vec3 sampleBed=textureLod(throughWater,at+offset,0.).rgb;
+        vec3 delta=sampleBed-base;
+        float valid=1.-smoothstep(.08,.52,dot(delta,delta));
+        vec3 behind=base+delta*valid;
+        // The procedural banks do not always have a bottom mesh. Limit
+        // sand to charted shallows, letting boats and opaque banks occlude it.
+        float clearPath=shoal*(1.-occlusion)*(1.-wake.b)*(1.-.86*shore.b);
+        if(clearPath>.002) {
+          vec2 bank=x+ray.xz*run;
+          float lod=max(0.,log2(max(.001,footprint)*119.));
+          vec3 grain=textureLod(sediment,turn*bank*.305,lod).rgb;
+          float rippleBed=textureLod(sediment,bank.yx*.106,max(0.,lod-1.5)).g;
+          grain=clamp(2.4*grain+vec3(rippleBed)-vec3(1.69,1.58,1.43),.12,1.);
+          vec3 bed=grain*mix(vec3(.86,.95,1.),sunColor,.43);
+          bed*=mix(vec3(1.),vec3(.21,.32,.54),NIGHT);
+          bed*=mix(.48,1.,lit)*(.83+.73*caustics*(1.-CLOUDS));
+          vec3 filterWater=exp(-vec3(.42,.12,.17)*run);
+          behind=mix(behind,mix(shallow,bed,filterWater),clearPath*.85);
+        }
+        result=vec4(mix(haze(col,p),behind,transmission),1.);
+        return;
+      }
+  `;
+  const sheet = `
+    // Break the raised film along the direction of travel. Small knots of
+    // water reflect the sky until the sheet tears at the trailing edge.
+    if(abs(source.z)<1.5) {
+      vec4 beads=texture(noiseMap,p.xz*.31+vec2(source.y*.22,p.y*.73));
+      vec4 tears=texture(noiseMap,st*vec2(5.1,1.75)+.04*beads.ba);
+      vec4 drops=texture(noiseMap,vec2(p.x+p.z,p.y)*.129+st*.021);
+      vec3 face=cross(dFdx(p),dFdy(p));
+      float facing=abs(dot(face,eye-p))/max(.000001,near*length(face));
+      float rim=1.-clamp(facing,0.,1.);
+      float light=smoothstep(.25,.78,.47*trace.r+.53*beads.r+.48*(beads.g-.5)+.16*rim);
+      float sprayEnergy=clamp(2.2*source.x-.21,0.,1.);
+      float tear=.47*tears.r+.24*trace.r+.29*beads.r+.32*(drops.g-.5);
+      float clots=smoothstep(.11+.83*uv.y,.47+.91*uv.y,tear);
+      float knots=smoothstep(.63+.14*rise,.95,beads.g*.41+drops.g*.67);
+      float veil=fall*edge*sprayEnergy*smoothstep(.8,2.4,near)*(1.-smoothstep(31.,65.,near));
+      alpha=mix(alpha,veil*(clots*(.33+1.28*light)+.76*knots),.83);
+      vec3 foamLight=mix(vec3(.57,.74,.79),vec3(.97,.994,1.),light)+.17*knots;
+      surface=mix(surface,foamLight*mix(vec3(1.),skyLight,.15),.79);
+    }
+  `;
+  return { initialize, prepare, canvasSpectrum, uniforms, normals, contact, mirror, body, sun, foam, through, sheet };
+})();

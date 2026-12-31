@@ -125,6 +125,7 @@ SeaRace.CanvasSea = (() => {
   class CanvasSea {
     constructor() {
       this.field = spectrum();
+      this.ripples = SeaRace.shaders?.waterDetail?.canvasSpectrum();
       this.fog = new Float32Array(512);
       this.heat = new Float32Array(256 * 256);
     }
@@ -381,6 +382,9 @@ SeaRace.CanvasSea = (() => {
         }
       }
       const ux = path[0] * 0.37, uz = path[1] * 0.37;
+      const tile = this.ripples;
+      const shiftU = t * 3 - path[0] * 1.1;
+      const shiftV = t * 5 - path[1] * 1.1;
       const hInv = 1 / Math.max(0.001, up[1] * dy);
       const top = this.surface(target, frame);
       const gain = frame.water?.config.wave_foam_intensity ?? 1;
@@ -404,9 +408,21 @@ SeaRace.CanvasSea = (() => {
             wz = z0 + rz * d;
           const scale = w.wave / (1 + 0.012 * d);
           const ridge = sample(field, wx * 3.9 - ux, wz * 4.05 - uz + t * 4);
-          const ripple = sample(field, wx * 14 + wz * 7 + t * 11, wz * 15 - wx * 5 - drift * 2);
+          let ripple = 0, facet = 0, nearDetail = 0, lace = 0;
+          if (!tile) {
+            ripple = sample(field, wx * 14 + wz * 7 + t * 11, wz * 15 - wx * 5 - drift * 2);
+          } else if (d < 26) {
+            // Fade out the smaller scales before they become subpixel.
+            const u = Math.floor(wx * 23 + wz * 7 + shiftU + ridge * 5);
+            const v = Math.floor(wz * 28 - wx * 8 + shiftV - ridge * 6);
+            const texel = tile[(u & 255) + ((v & 255) << 8)];
+            nearDetail = Math.min(1, (26 - d) * .054);
+            ripple = (((texel >> 16) & 255) - 128) * nearDetail / 141;
+            facet = (((texel & 255) - 128) * rx + (((texel >> 8) & 255) - 128) * rz) * nearDetail / 191;
+            lace = 1 - (texel >>> 24) / 255;
+          }
           const slopeX = buf[k + 1], slopeZ = buf[k + 2];
-          const n = (ridge * 0.68 + ripple * 0.31) * scale + 2 * (slopeX * rx + slopeZ * rz);
+          const n = .43 * facet + (ridge * 0.68 + ripple * 0.31) * scale + 2 * (slopeX * rx + slopeZ * rz);
           const b = (ridge - ripple) * scale + 2 * (slopeX * rz - slopeZ * rx);
           const horizonY = row + ny * hInv;
           const shiftX = clamp((col + b * W * 0.018) | 0, 0, W - 1);
@@ -431,7 +447,7 @@ SeaRace.CanvasSea = (() => {
           }
           const visibility = 1 - fog[Math.min(511, d | 0)] * 0.72;
           const shoal = buf[k] ? clamp(1 - buf[k + 3] * .125) : 0;
-          const water = clamp(0.54 + n * 0.28 + 0.058 * b + 0.25 * grazing + .29 * shoal, 0.14, 0.97);
+          const water = clamp(0.54 - .28 * nearDetail + n * 0.28 + 0.058 * b + 0.25 * grazing + .29 * shoal, 0.14, 0.97);
           const inv = 1 / Math.sqrt(1 + x * x + y * y);
           const incidence = (rx * sx + rz * sz - ny * sy) * inv;
           const spec = Math.max(0, (incidence - 0.955) * 20 + n * 0.25 + b * 0.14);
@@ -447,8 +463,14 @@ SeaRace.CanvasSea = (() => {
           // Break up the bright centre of a braking wake without extra
           // wave samples. The pores stay in world space as the camera moves.
           const pores = clamp(1.38 * Math.abs(ripple - .47 * ridge));
-          const foam = clamp((gain * wake + whitecap) * (0.72 + 0.57 * ripple + 0.33 * n + 0.39 * Math.abs(b)))
+          let foam = clamp((gain * wake + whitecap) * (0.72 + 0.57 * ripple + 0.33 * n + 0.39 * Math.abs(b)))
             * (.72 + .28 * pores);
+          if (nearDetail > 0) {
+            const foamPower = Math.min(1, 4.61 * gain * wake);
+            foam = clamp(foam + nearDetail * foamPower * (.29 + .34 * lace + .29 * facet + .31 * ripple));
+            const glint = clamp(facet + .58 * ripple + .21 * ridge - .18);
+            reflection += (1 - reflection) * nearDetail * glint * (.39 + .47 * glint);
+          }
           const sparkle = clamp((b + 0.41 * n - 1.42) * 2) * day * 0.42;
           const caustic = clamp(1 - 9 * Math.abs(ridge - ripple)) * shoal *
             clamp(2 - d / 12) * day * (1 - foam);
@@ -457,7 +479,7 @@ SeaRace.CanvasSea = (() => {
             (0.27 + 0.77 * day) *
             (1 - w.clouds * 0.76);
           const wet = visibility * (1 - foam);
-          const l = (1 - reflection) * wet;
+          const l = (1 - reflection) * wet * (1 - .17 * nearDetail + .22 * facet);
           const a = (1 - water) * l,
             f = water * l,
             c = reflection * wet,

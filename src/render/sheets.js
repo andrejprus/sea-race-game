@@ -163,6 +163,7 @@ SeaRace.shaders.sheetsFragment = `
     float froth=clamp(.09+rise*.34+.58*bubbles,0.,1.);
     vec3 surface=mix(mix(vec3(.03,.54,.67),shallow,.56),vec3(.93,.994,1.),froth);
     surface*=mix(vec3(1.),skyLight,.19);
+    ${SeaRace.shaders.waterDetail?.sheet ?? ""}
     result=vec4(surface*mix(vec3(1.),vec3(.47,.68,.91),night),clamp(alpha*.82,.0,.88));
   }
 `;

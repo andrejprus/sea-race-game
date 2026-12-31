@@ -32,6 +32,7 @@ SeaRace.WebGLRenderer = (() => {
         bubbles: new Program(gl, "bubbles", shaders.bubbleVertex, shaders.bubbleFragment),
       };
       this.noise = noise(gl);
+      shaders.waterDetail?.initialize(gl, this.programs.sea);
       // An explicit triangle keeps attribute 0 active on desktop GL drivers.
       this.screen = new Mesh(gl, { vertices: new Float32Array([-1, -1, 3, -1, -1, 3]) }, [2]);
       this.glow = new SeaRace.Glow(gl, this.screen);
@@ -535,6 +536,7 @@ SeaRace.WebGLRenderer = (() => {
       for (const b of shadows) {
         sea.vec4("hulls[" + shadows.indexOf(b) + "]", b.x, b.z, Math.sin(b.yaw), Math.cos(b.yaw));
       }
+      shaders.waterDetail?.prepare(sea, this.glow, this.q.detail, shadows, wake.trails);
       this.sheet.draw();
       gl.depthMask(false);
       if (frame.ghost) {
