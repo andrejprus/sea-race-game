@@ -33,9 +33,12 @@ SeaRace.Panels = (() => {
       <div class="sheet-main">${body}</div>
       ${buttons ? `<footer>${buttons}</footer>` : ""}</div>`;
   }
+  const storageWarning = (p) => p.temporary
+    ? SeaRace.profile.temporaryNotice
+    : "Хранилище недоступно. Изменения действуют до перезагрузки или закрытия страницы.";
   function notice(p, live = false) {
     if (p.persistent && !live) return "";
-    return `<p class="warning"${p.persistent ? " hidden" : ""}>Хранилище недоступно. Изменения действуют до перезагрузки или закрытия страницы.</p>`;
+    return `<p class="warning" data-storage${p.persistent ? " hidden" : ""}>${storageWarning(p)}</p>`;
   }
   const knockoutStatus = (p) => (p.persistent ? "Шесть гонщиков" : "Без сохранения");
   const stat = (label, value) =>
@@ -236,6 +239,7 @@ SeaRace.Panels = (() => {
       const warning = this.panel.querySelector(".ko-setup .warning");
       if (warning.hidden === this.p.persistent) return;
       warning.hidden = this.p.persistent;
+      if (!this.p.persistent) SeaRace.ui.text(warning, storageWarning(this.p));
       SeaRace.ui.text(this.panel.querySelector(".ko-status"), knockoutStatus(this.p));
       this.pager.refresh();
       this.app.align();

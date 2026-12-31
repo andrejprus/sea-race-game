@@ -2,7 +2,7 @@
 
 (() => {
   const { byId, HUD } = SeaRace.ui;
-  const { Profile, rivals } = SeaRace.profile;
+  const { Profile, rivals, temporaryNotice } = SeaRace.profile;
   const { rgb } = SeaRace.fleet;
   const { icon } = SeaRace;
   const storageNotice = "Изменения действуют до перезагрузки или закрытия страницы";
@@ -119,7 +119,14 @@
     // Another tab saves to the same profile. Every change re-reads it, these
     // events only bring the screen up to date sooner.
     watchProfile() {
-      this.profile.changed = (before) => {
+      let temporary = this.profile.temporary;
+      this.profile.changed = (before, adopted) => {
+        if (temporary !== this.profile.temporary) {
+          temporary = this.profile.temporary;
+          // After the message of the action that found this out.
+          queueMicrotask(() => this.storageStatus());
+        }
+        if (!adopted) return;
         const settings = this.profile.settings;
         if (settings.language !== before.language) SeaRace.i18n.use(settings.language);
         if (settings.helmTilt !== before.helmTilt || settings.helmStick !== before.helmStick)
@@ -133,6 +140,15 @@
       };
       window.addEventListener("storage", () => this.profile.sync());
       window.addEventListener("focus", () => this.profile.sync());
+    }
+    storageStatus() {
+      const { temporary, persistent } = this.profile;
+      this.notify(temporary ? temporaryNotice : "Сохранение снова доступно.", 4000);
+      if (this.screen === "knockout") this.panels.refreshKnockout();
+      else for (const warning of this.panel.querySelectorAll(".warning[data-storage]")) {
+        warning.hidden = persistent;
+        if (temporary) SeaRace.ui.text(warning, temporaryNotice);
+      }
     }
     redraw(vehicle) {
       this.toolbar();
@@ -326,7 +342,8 @@
       if (screen === "garage" || screen === "knockout") {
         // These screens keep the storage warning visible next to the controls.
         const notice = byId("notice");
-        if (notice.textContent === SeaRace.i18n.t(storageNotice)) notice.hidden = true;
+        const warnings = [storageNotice, temporaryNotice].map(SeaRace.i18n.t);
+        if (warnings.includes(notice.textContent)) notice.hidden = true;
       }
       if (screen === "garage") {
         if (benchPosition) this.garage.restore(benchPosition);
@@ -337,7 +354,8 @@
         document.activeElement?.blur();
         this.session.paused = false;
       }
-      if (screen === "home" && !this.profile.persistent) this.notify(storageNotice, 4000);
+      if (screen === "home" && !this.profile.persistent)
+        this.notify(this.profile.temporary ? temporaryNotice : storageNotice, this.profile.temporary ? 10000 : 4000);
       this.align();
       this.governor.reset();
       this.last = null;

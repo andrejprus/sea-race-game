@@ -15,6 +15,7 @@ SeaRace.profile = (() => {
   const { paints } = SeaRace.styleCatalog;
 
   const storageKey = "sea-stack-sprint.profile.v1";
+  const temporaryNotice = "Сохранение пока не читается. Временный режим: изменения не записываются.";
   const otherInstruments = ["waveDebug", "balanceDebug", "speedDebug", "inertiaDebug", "brakingDebug", "accelerationDebug"];
   const defaultSettings = {
     ...SeaRace.steering.settings,
@@ -251,17 +252,14 @@ SeaRace.profile = (() => {
     constructor(storage) {
       this.storage = storage;
       this.persistent = !!storage;
-      // The text last read from or written to storage.
-      this.stored = null;
-      let raw;
-      try {
-        this.stored = storage?.getItem(storageKey) ?? null;
-        raw = JSON.parse(this.stored || "null");
-      } catch {
-        this.persistent = false;
-      }
-      this.data = clean(raw);
+      // The text last read from or written to storage. Undefined until a read
+      // succeeds: a failed read says nothing about what has been saved.
+      this.stored = undefined;
+      // The last read failed. Nothing is written until one succeeds.
+      this.temporary = false;
+      this.data = clean(null);
       this.recent = new WeakSet();
+      this.sync();
     }
     get settings() {
       return this.data.settings;
@@ -286,27 +284,54 @@ SeaRace.profile = (() => {
     // so it applies to the newest progress and save() cannot undo it. The
     // "storage" event alone is not enough, a game opened from disk may miss it.
     sync() {
-      let text, raw;
+      if (!this.storage) return false;
+      const before = { ...this.settings };
+      let text;
       try {
-        text = this.storage?.getItem(storageKey);
-        if (!text || text === this.stored) return false;
-        raw = JSON.parse(text);
+        text = this.storage.getItem(storageKey);
       } catch {
+        const entered = !this.temporary;
+        this.temporary = true;
+        this.persistent = false;
+        if (entered) this.changed?.(before, false);
         return false;
       }
-      if (!raw || typeof raw !== "object") return false;
+      const recovered = this.temporary;
+      if (recovered) {
+        this.temporary = false;
+        this.persistent = true;
+      }
+      const adopted = text !== this.stored && this.load(text);
+      // Write what was kept in memory while the save could not be read.
+      if (recovered && !adopted) this.save();
+      if (recovered || adopted) this.changed?.(before, adopted);
+      return adopted;
+    }
+    load(text) {
+      const first = this.stored === undefined;
       this.stored = text;
+      // No save yet. What is in memory becomes the first one.
+      if (text === null) return false;
+      let raw;
+      try {
+        raw = JSON.parse(text);
+      } catch {}
+      // Unreadable contents cannot be recovered. The next change replaces them.
+      if (!raw || typeof raw !== "object") {
+        this.persistent = false;
+        return false;
+      }
       const data = clean(raw);
-      // Each tab keeps the route it is showing.
-      data.event = this.data.event;
-      data.knockout.options = this.data.knockout.options;
-      const before = { ...this.settings };
+      // Once loaded, each tab keeps the route it is showing.
+      if (!first) {
+        data.event = this.data.event;
+        data.knockout.options = this.data.knockout.options;
+      }
       adopt(this.data, data);
-      this.changed?.(before);
       return true;
     }
     save() {
-      if (!this.storage) return false;
+      if (!this.storage || this.temporary) return false;
       try {
         const text = JSON.stringify(this.data);
         this.storage.setItem(storageKey, text);
@@ -658,6 +683,7 @@ SeaRace.profile = (() => {
   }
   return {
     Profile,
+    temporaryNotice,
     encodeKey,
     standings,
     cups,
