@@ -6639,4 +6639,26 @@ SeaRace.i18n.add(["en","zh","ja","es","pt","fr","de","id","vi","sw","ha","ar","a
     "కొత్త అత్యుత్తమ ల్యాప్ సేవ్ కాకపోతే, పాత ఘోస్ట్‌లు ఇకపై తొలగించబడవు.",
     "If new best lap no fit save, di old ghosts no go comot again."
   ],
+  [
+    "Прыжок и возврат, нажатые перед самой паузой, больше не срабатывают после её окончания.",
+    "Jump and return presses made right before a pause no longer fire when the race resumes.",
+    "暂停前一瞬间按下的跳跃和返回，在继续比赛后不再触发。",
+    "ポーズ直前に押したジャンプと復帰は、再開後に実行されなくなりました。",
+    "El salto y el regreso pulsados justo antes de la pausa ya no se activan al reanudar.",
+    "O salto e o retorno acionados logo antes da pausa já não são executados ao retomar.",
+    "Le saut et le retour enclenchés juste avant la pause ne s’exécutent plus à la reprise.",
+    "Sprung und Rückkehr, die unmittelbar vor der Pause gedrückt wurden, werden beim Fortsetzen nicht mehr ausgeführt.",
+    "Tombol lompat dan kembali yang ditekan tepat sebelum jeda tidak lagi aktif saat balapan dilanjutkan.",
+    "Lệnh nhảy và quay lại bấm ngay trước khi tạm dừng không còn kích hoạt khi tiếp tục.",
+    "Kuruka na kurudi zikibonyezwa punde kabla ya kusitisha, hazitendeki tena mbio zinapoendelea.",
+    "Danna tsalle ko komawa daf da dakatarwa ba ya sake aiki idan an ci gaba.",
+    "لم يعد القفز أو العودة المضغوطان قبيل الإيقاف المؤقت يُنفَّذان عند استئناف السباق.",
+    "لو دست نط أو رجوع قبل الإيقاف المؤقت على طول، مبقوش يتنفذوا لما السباق يكمل.",
+    "وقفے سے ذرا پہلے دبائی گئی چھلانگ اور واپسی اب دوڑ جاری ہونے پر نہیں چلتیں۔",
+    "पॉज़ से ठीक पहले दबाई गई छलांग और वापसी अब रेस जारी होने पर नहीं चलतीं।",
+    "विरामाच्या अगदी आधी दाबलेली उडी आणि परतणे आता शर्यत पुन्हा सुरू झाल्यावर लागू होत नाही.",
+    "বিরতির ঠিক আগে চাপা লাফ ও ফেরা আর রেস আবার শুরু হলে কার্যকর হয় না।",
+    "పాజ్‌కు కొద్ది ముందు నొక్కిన జంప్, తిరిగి రావడం ఇక రేసు కొనసాగినప్పుడు అమలు కావు.",
+    "Jump and return wey you press just before pause no go work again when race continue."
+  ],
 ]);

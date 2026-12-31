@@ -90,6 +90,14 @@ SeaRace.Session = (() => {
       this.laps = [];
       this.lastLap = 0;
     }
+    get paused() {
+      return this.held;
+    }
+    // A press still waiting for a physics tick is stale after a pause.
+    set paused(value) {
+      this.held = value;
+      if (value) this.queued = {};
+    }
 
     get renderTime() {
       return this.finished ? this.clock : Math.max(0, this.clock - DT + this.carry);
