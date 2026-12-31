@@ -22,6 +22,8 @@ SeaRace.Input = (() => {
     Space: "jump",
     ShiftLeft: "boost",
     ShiftRight: "boost",
+    KeyE: "handPush",
+    KeyZ: "footPush",
     KeyX: "recover",
     KeyQ: "recover",
   };
@@ -58,7 +60,8 @@ SeaRace.Input = (() => {
     KeyF: "full",
     KeyV: "reel",
   };
-  const edge = (name) => name === "jump" || name === "recover";
+  const edge = (name) => name === "jump" || name === "recover" ||
+    name === "handPush" || name === "footPush";
   const editable = (el) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
   class Input {
     constructor(action, active, unlock, settings) {
@@ -245,6 +248,8 @@ SeaRace.Input = (() => {
       else if (this.active()) {
         if (hit(0)) this.edges.jump = true;
         if (hit(2)) this.edges.recover = true;
+        if (hit(4)) this.edges.handPush = true;
+        if (hit(11)) this.edges.footPush = true;
         if (hit(3)) this.action("camera");
         if (hit(8)) this.action("restart");
         if (hit(1)) this.action("pause");
@@ -268,6 +273,10 @@ SeaRace.Input = (() => {
     }
     read() {
       const pad = this.pad();
+      if (this.hasPad !== !!pad) {
+        this.hasPad = !!pad;
+        SeaRace.ContestView?.controller(this.hasPad);
+      }
       const p = pad?.buttons || [];
       const on = {};
       // The right thumb can move up to turbo without a third finger on gas.
@@ -288,6 +297,8 @@ SeaRace.Input = (() => {
         steer: this.helm.read(pad,digital),
         jump: !!this.edges.jump,
         recover: !!this.edges.recover,
+        handPush: !!this.edges.handPush,
+        footPush: !!this.edges.footPush,
         boost: !!(on.boost || p[5]?.pressed),
       };
       for (const digit of trickKeys) {

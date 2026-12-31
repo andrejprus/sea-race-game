@@ -39,6 +39,7 @@ SeaRace.pacing = (() => {
     "lane",
     "progress",
     ...(SeaRace.motion?.fields || []),
+    ...(SeaRace.contest?.channels || []),
     ...(SeaRace.motion?.live || []),
   ];
   const riderFields = SeaRace.riding?.fields ?? [];

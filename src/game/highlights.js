@@ -26,6 +26,7 @@ SeaRace.highlights = (() => {
   const bankIndex = fields.indexOf("bank"), trimIndex = fields.indexOf("trim");
   const stride = fields.length + mounted.length + 2;
   // Normalized visual channels share the existing per-racer byte buffer.
+  const gestures = SeaRace.contest?.channels ?? [];
   const fractions = ["impact", "turbo", "drift", "boost", "freeFeet", "freeLeft", "freeRight"];
   const jetStride = 11 + fractions.length;
   // Four signed water heights in metres. Swell alone cannot reproduce
@@ -86,6 +87,11 @@ SeaRace.highlights = (() => {
           const v = this.pitch[b / stride] * Math.PI / 32767;
           racer.fallTrim = u + weight * deltaAngle(u,v);
         } else racer.fallTrim = 0;
+        // A sparse channel keeps the original sample/jet layout intact.
+        // Old recordings and frames before the first push read as neutral.
+        const first = this.pushes?.[a/stride], nextPush = this.pushes?.[b/stride];
+        for (let i=0;i<gestures.length;i++)
+          racer[gestures[i]] = mix(first?.[i] ?? 0,nextPush?.[i] ?? 0,weight);
         const frame = this.joints?.[a/stride];
         if (frame) {
           const next = this.joints[b/stride] ?? frame;
@@ -219,6 +225,10 @@ SeaRace.highlights = (() => {
         this.jets[jet++] = Math.round(128 + 127 * clamp(b.steer || 0, -1, 1));
         for (let i = 0; i < fractions.length; i++)
           this.jets[jet++] = Math.round(255 * clamp(b[fractions[i]] || 0));
+        if (b.pushX || b.recoil) {
+          this.pushes ??= new Array(this.size * racers.length);
+          this.pushes[slot/stride] = gestures.map(key => b[key] ?? 0);
+        } else if (this.pushes) this.pushes[slot/stride] = null;
         if (b.fallen && b.jointPose) {
           this.joints ??= new Array(this.size * racers.length);
           const pose = new Int16Array(b.jointPose.length);
@@ -261,6 +271,11 @@ SeaRace.highlights = (() => {
       };
       clip.jets = extract(this.jets, this.source.length * jetStride);
       if (this.pitch) clip.pitch = extract(this.pitch,this.source.length);
+      if (this.pushes) {
+        const count = this.source.length;
+        clip.pushes = Array.from({length:clip.size*count},
+          (_,i) => this.pushes[(first*count+i)%(capacity*count)]);
+      }
       if (this.joints) {
         const count=this.source.length;
         clip.joints=Array.from({length:clip.size*count},

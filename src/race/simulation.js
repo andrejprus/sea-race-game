@@ -30,6 +30,8 @@
     return {
       id,
       name: names[id],
+      handPush: 0, footPush: 0, pushX: 0, pushY: 0, pushZ: 0,
+      pushedAt: 0, shakenUntil: 0, pushSide: 0, recoil: 0,
       vehicle,
       // Use one stable layout for the player and opponents. Otherwise
       // the first wake, jump or landing changes it mid-race for each boat.
@@ -280,6 +282,8 @@
     const speed = r.speed;
     let steer = Number.isFinite(input.steer) ? clamp(input.steer,-1,1) : 0;
     if (assisted) steer = assistTurn(r, steer, race.time, track, level, input.jump);
+    // A shoved rider briefly loses the clean line, then regains the helm.
+    if (r.id && r.recoil) steer = clamp(steer * (1 - Math.abs(r.recoil)) - .83*r.recoil,-1,1);
     r.body.trick = input.trick;
     const canBoost = hydro.controls(r, throttle, brake, steer, dt, sea);
     r.impact *= Math.exp(-7 * dt);
@@ -527,6 +531,7 @@
     const sea = {};
     const knockout = mode === "knockout" ? new SeaRace.Knockout(period) : null;
     const race = {
+      contest: SeaRace.contest.create(mode,racers,track),
       knockout,
       track,
       sea,
@@ -579,6 +584,7 @@
             );
           }
         }
+        if (race.contest) SeaRace.contest.update(race,input);
         SeaRace.impacts.update(race, dt);
         SeaRace.buoys.update(race, dt);
         // All hulls and floats now have endpoints for this tick. A rider

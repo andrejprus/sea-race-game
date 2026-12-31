@@ -1,0 +1,124 @@
+#pushPrompt {
+  position: absolute;
+  bottom: calc(var(--bottom) + 10px);
+  inset-inline: 0;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: 46%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 17px;
+  border-radius: 9px;
+  border: 1px solid #90defab0;
+  background: #041a30db;
+  color: #d3ecfb;
+  font: 600 14px/1.2 var(--body);
+}
+#pushPrompt span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#pushPrompt kbd {
+  background: #144664;
+  color: #d3ecfb;
+  padding: 5px 8px;
+  border: 1px solid #9ed1fc88;
+  border-radius: 5px;
+  text-shadow: none;
+  font: 400 14px/1 var(--display);
+}
+#pushPrompt.near { color: white; border-color: #ffb765 }
+#pushPrompt.near kbd { color: var(--ink); background: #ffb765; border-color: #ffdc97 }
+#touch #pushActions {
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--pedal) * 1.15 + var(--aux) * .28 + 7px);
+  height: clamp(44px, var(--aux), 56px);
+  grid-template-columns: repeat(2,1fr);
+}
+#touch #pushActions button {
+  --tilt: 0deg;
+  --radius: 10px;
+  --face: linear-gradient(160deg,#15415ee6,#061d32ef);
+  --rim: #b7dbed99;
+  color: #cae5ee;
+}
+#touch #pushActions.near button {
+  --face: linear-gradient(145deg,#ffa934,#ff701c);
+  --rim: #ffe69f;
+  color: #09233a;
+}
+#pushActions svg {
+  width: 25px;
+  height: 25px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 1.95;
+}
+#touch #pushActions .pressed {
+  --face: var(--spray);
+  --rim: #ffffff;
+  color: var(--ink);
+}
+#touch #pushActions.cooling button:not(.pressed) { color: #84a1b7 }
+#touch #pushActions.cooling::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  inset-inline: 5px;
+  height: 3px;
+  background: var(--spray);
+  transform-origin: left;
+  transform: scaleX(var(--ready));
+  border-radius: 3px;
+}
+#pushActions:is([data-side="right"],[data-side="left"])::before,
+#pushPrompt::before {
+  content: "";
+  width: 13px;
+  height: 20px;
+  background: #9af4ff;
+  position: absolute;
+  right: -14px;
+  bottom: calc(50% - 10px);
+  clip-path: polygon(0 0,100% 50%,0 100%,0 72%,45% 50%,0 28%);
+  filter: drop-shadow(0 2px 2px #00132e);
+}
+#pushActions[data-side="left"]::before, #pushPrompt[data-side="left"]::before {
+  right: auto;
+  left: -14px;
+  transform: rotate(180deg);
+}
+#touch #pushActions.near::before, #pushPrompt.near::before { background: #ffb765 }
+@media (any-pointer: coarse), (max-width: 760px), (max-height: 510px) {
+  #pushPrompt { display: none }
+  #pushActions[data-side="left"]::before { left: -10px; width: 10px }
+  #hud:has(#pushActions.racing) #mapBox {
+    bottom: calc(var(--base) + var(--pedal) * 1.15 + var(--aux) * .28 + clamp(44px,var(--aux),56px) + 16px);
+  }
+  #hud:has(#pushActions.racing) #touch .steering { margin-top: 0 }
+}
+@media (max-height: 460px) and (min-width: 540px) {
+  #touch #pushActions {
+    right: calc(var(--hand) + 7px);
+    left: auto;
+    bottom: 0;
+    height: calc(var(--pedal) + var(--aux));
+    width: clamp(46px,var(--aux),62px);
+    grid-template-columns: 1fr;
+    grid-template-rows: var(--aux) var(--pedal);
+  }
+  #hud:has(#pushActions.racing) #mapBox {
+    bottom: calc(var(--base) + var(--pedal) * 1.15 + var(--aux) * .28 + 12px);
+  }
+  #pushActions[data-side="right"]::before { bottom: 100%; right: 12px }
+  #pushActions[data-side="left"]::before { bottom: 100%; left: 12px }
+}
+@media (max-height: 415px) and (max-width: 539px) {
+  #hud:has(#pushActions.racing) #mapBox { width: 76px }
+}

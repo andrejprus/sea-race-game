@@ -30,6 +30,7 @@ SeaRace.Session = (() => {
       const { track, race, water } = Session.prepare(config);
       this.track = track;
       this.race = race;
+      if (this.demo) race.contest = null;
       this.waterOptions = water;
       if (!config.physics?.stabilization && !config.physics?.cornering_physics_profile && profile.settings.stabilization)
         SeaRace.balanceControl.profile(this.player, profile.settings.stabilization, config.physics);
@@ -164,7 +165,7 @@ SeaRace.Session = (() => {
       // A tap during the countdown is stale by the signal, so only presses made
       // once the race runs are kept. Held controls are read on every tick.
       if (!(this.prestart > 0))
-        for (const action of ["jump", "recover"]) if (input[action]) this.queued[action] = true;
+        for (const action of ["jump", "recover", "handPush", "footPush"]) if (input[action]) this.queued[action] = true;
       while (this.carry + 1e-10 >= DT && !this.finished) {
         this.carry = Math.max(0, this.carry - DT);
         this.clock += DT;
@@ -204,6 +205,8 @@ SeaRace.Session = (() => {
         tick.trick = input.trick;
         tick.jump = !!this.queued.jump;
         tick.recover = !!this.queued.recover;
+        tick.handPush = !!this.queued.handPush;
+        tick.footPush = !!this.queued.footPush;
         // Use the very same sum as race.step. Accumulating the countdown
         // separately can put a packet a few ulps ahead of the field clock.
         if (this.waterOptions?.source)
@@ -216,6 +219,7 @@ SeaRace.Session = (() => {
         this.accelerationLog?.sample(this.player, this.race.time, DT);
         this.queued.jump = false;
         this.queued.recover = false;
+        this.queued.handPush = this.queued.footPush = false;
         this.circuit?.advance(this.race, this.stats, DT, this.events);
         this.stepRiders();
         this.history.push(this.race.racers);

@@ -33,6 +33,12 @@ SeaRace.riderLoad = (() => {
     p.freeLeft = b.freeLeft;
     p.freeRight = b.freeRight;
     p.freeFeet = b.freeFeet;
+    p.handPush = b.handPush;
+    p.footPush = b.footPush;
+    p.pushX = b.pushX;
+    p.pushY = b.pushY;
+    p.pushZ = b.pushZ;
+    p.recoil = b.recoil;
   }
 
   function release(b, time) {

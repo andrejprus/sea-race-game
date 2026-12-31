@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="styles/menu.css">
 <link rel="stylesheet" href="styles/hud.css">
 <link rel="stylesheet" href="styles/tricks.css">
+<link rel="stylesheet" href="styles/contest.css">
 <link rel="stylesheet" href="styles/speed.css">
 <link rel="stylesheet" href="styles/panels.css">
 <link rel="stylesheet" href="styles/apk.css">
@@ -58,6 +59,7 @@
 <script defer src="src/race/tricks.js"></script>
 <script defer src="src/race/balance-control.js"></script>
 <script defer src="src/race/balance-contact.js"></script>
+<script defer src="src/race/contest.js"></script>
 <script defer src="src/game/difficulty.js"></script>
 <script defer src="src/race/tracks.js"></script>
 <script defer src="src/race/ramps.js"></script>
@@ -209,6 +211,7 @@
 <script defer src="src/ui/balance.js"></script>
 <script defer src="src/ui/speed.js"></script>
 <script defer src="src/ui/tricks.js"></script>
+<script defer src="src/ui/contest.js"></script>
 <script defer src="src/ui/hud.js"></script>
 <script defer src="src/ui/atlas.js"></script>
 <script defer src="src/ui/choices.js"></script>
@@ -381,16 +384,14 @@
 		</div>
 		<div class="drift" id="drift"></div>
 	</div>
+	<div id="pushPrompt" dir="ltr" hidden></div>
 	<div id="touch" dir="ltr">
 		<div class="steering">
 			<button data-control="left" data-icon="steer" aria-label="Руль влево"></button>
 			<button data-control="right" data-icon="steer" aria-label="Руль вправо"></button>
 		</div>
-		<div id="airPoses" hidden>
-			<button data-control="superman" aria-label="Superman">7<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="8" r="2"/><path d="M2 14l7-1 6-2 6 5M9 13l-6-2"/></svg></button>
-			<button data-control="noHands" aria-label="No Hands">8<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M3 5l5 4h8l5-4M12 9v6l-5 5M12 15l5 5"/></svg></button>
-			<button data-control="oneHand" aria-label="One Hand">9<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M3 5l5 4h8l4 4M12 9v6l-5 5M12 15l5 5"/></svg></button>
-		</div>
+		<div id="pushActions" hidden></div>
+		<div id="airPoses" hidden></div>
 		<div class="pedals">
 			<button data-control="jump" data-icon="launch" aria-label="Прыжок"></button>
 			<button data-control="boost" aria-label="Ускорение">

@@ -184,7 +184,7 @@ SeaRace.challenges = (() => {
       const b = race.racers[0];
       if (b.boosting) stats.boostTime += dt;
       if (b.jump > 0.05) stats.air += dt;
-      if (b.outside || race.events.some((e) => ["collision", "offcourse", "recover"].includes(e.type)))
+      if (b.outside || race.events.some((e) => ["collision", "pushHit", "offcourse", "recover"].includes(e.type)))
         this.clean = false;
       const lap = race.events.find((e) => e.type === "lap");
       // A timed race has no final arch. Keep the next lap visible ahead,

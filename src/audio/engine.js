@@ -167,6 +167,14 @@ SeaRace.AudioEngine = class AudioEngine {
         this.note(730, 65, 0.4, 0.7, "noise");
         this.note(95, 40, 0.21, 0.23, "triangle");
         break;
+      case "pushStart":
+        this.note(710, 3300, event.limb === "foot" ? .216 : .14, .13, "noise");
+        break;
+      case "pushHit":
+        this.note(2300, 184, .115, .29, "noise");
+        this.note(event.limb === "foot" ? 114 : 158, 53, .16, .19);
+        if (event.ejected) this.note(3150, 224, .66, .32, "noise", .19);
+        break;
       case "boost":
         this.note(220, 990, 0.76, 0.14, "triangle");
         this.note(310, 2700, 1.22, 0.42, "noise");

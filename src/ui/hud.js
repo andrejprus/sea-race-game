@@ -173,6 +173,7 @@ SeaRace.ui = (() => {
   }
   class HUD {
     constructor() {
+      this.contestView = new SeaRace.ContestView();
       for (const id of [
         "hud",
         "massPanel",
@@ -282,6 +283,8 @@ SeaRace.ui = (() => {
       this.toastTime = s.clock + duration;
     }
     event(s, event) {
+      const feedback = this.contestView.message(event);
+      if (feedback && s.race.time >= .72) this.message(s,feedback,event.ejected ? 1.55 : .85);
       if (event.type === "trick") this.tricks.result(s, event);
       if (event.type === "recover") this.tricks.until = 0;
       if (this.ko) {
@@ -361,6 +364,7 @@ SeaRace.ui = (() => {
       }
       if (s.clock >= this.toastTime) text(this.toast, "");
       this.tricks.update(s);
+      this.contestView.update(s);
       const mph = s.profile.settings.mph || r.speedConfig.speedometer_unit === "mph";
       text(this.speed, Math.round(r.velocity.dial * (mph ? 2.23693629 : 3.6)));
       text(this.speedUnit, mph ? "mph" : "км/ч");
