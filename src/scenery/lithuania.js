@@ -1,10 +1,8 @@
 (() => {
   "use strict";
   const kit = SeaRace.sceneryKit;
-  const { TAU, M, pine, forms: { radial, ring, orb, ray }, buildings: { hall, clock },
-    botany: { grove, tree, reeds, bloom, crag }, fittings: { pole, cage } } = kit;
-  const both = [-1, 1], yellow = 0xffc42c, green = 0x006947, red = 0xc12738;
-  const chalk = 0xfff7de, slate = 0x21394b, wood = 0x854529;
+  const { M, pine, botany: { grove, tree, reeds, bloom, crag } } = kit;
+  const yellow = 0xffc42c, chalk = 0xfff7de;
 
   // Shoreline, landmark colours, obstacle envelope and the five sightings
   // along each lap. Signed stations select opposite banks in both directions.
@@ -73,27 +71,6 @@
   SeaRace.places.sites.alytus.waterLevel = 0;
   SeaRace.places.sites.klaipeda.waterLevel = -.92;
 
-  function banner(m, h, width) {
-    pole(m, h + .4, slate, .14);
-    for (const [i, color] of [yellow, green, red].entries()) {
-      const y = h - i * width / 5, low = y - width / 5;
-      const panel = [[0,y,0], [0,low,0], [width,low,.1], [width,y,.1]];
-      m.quad(...panel, color, M.flag);
-      m.quad(...panel.reverse(), color, M.flag);
-    }
-  }
-
-  function pavilion(m, roof) {
-    for (const x of both) for (const z of both) pole(m.at(x*2.8,0,z*2.8), 5, chalk, .23);
-    m.turn([[4.8,4.7,roof],[5.3,4.7,roof],[8.6,.19,roof]], 4, M.paint, false, true, TAU / 8);
-  }
-
-  function dial(m, r) {
-    ring(m, 0, 0, 0, r, .14 * r, yellow);
-    ray(m, 0, 0, .1, r*.8, r*1.6, yellow, M.light, 12);
-    orb(m, 0, 0, .2, r*.55, r*.55, 0xff7c14);
-  }
-
   Object.assign(kit.architecture, {
     vilnius(m, style, world, q) {
       kit.shore.gediminas(m, q);
@@ -111,35 +88,7 @@
     siauliai(m) { kit.shore.siauliaiGnomon(m); },
     zarasai(m, style, world, q) { kit.shore.zarasaiPlatform(m,q); },
     palanga(m, style, world, q) { kit.shore.palangaPier(world,m,q); },
-    klaipeda(anchor, style, world) {
-      const m = world.move(anchor, t => [0, .28*Math.sin(t*.85), 0, 0, .026*Math.sin(t*.65), .02*Math.cos(t*.65)]);
-      // Three masts, horizontal yards, bowed canvas and a long bowsprit.
-      const keel=[[-17,4],[-14,1],[-9,0],[11,0],[18,6]];
-      for (const side of both) {
-        for(let i=0;i<keel.length-1;i++){
-          const [a,y]=keel[i],[b,z]=keel[i+1];
-          m.quad([a,y,2*side],[b,z,2*side],[b,7,4.1*side],[a,7,4.1*side],chalk,M.paint);
-          m.box((a+b)*.5,6.5,4.1*side,b-a,.68,.24,slate);
-        }
-        for(let i=-6;i<=6;i++)orb(m,2*i,5.6,3.95*side,.36,.36,yellow,M.light);
-      }
-      m.quad([-17,4,-2],[-17,4,2],[-17,7,4.1],[-17,7,-4.1],chalk,M.paint);
-      m.quad([18,6,-2],[18,6,2],[18,7,4.1],[18,7,-4.1],chalk,M.paint);
-      m.box(0,7,0,34,.52,8.2,wood,M.wood);
-      m.rod([11,6,0],[22,10,0],.46,.21,wood,M.wood);
-      for (let i=-1;i<=1;i++) {
-        const mast=m.at(i*10,7,0),h=i===0?27:i>0?22:19;
-        mast.rod([0,0,0],[0,h,0],.39,.17,slate,M.metal);
-        for (const s of both) mast.rod([0,h-.6,0],[s*7,0,s*3.7],.08,.08,wood,M.wood);
-        for(let j=0;j<3;j++){
-          const y=h-3-j*(h-5)/3,w=3.1+j*.55,low=y-(h-6)/3;
-          mast.rod([-w-.4,y,0],[w+.4,y,0],.17,.17,wood,M.wood);
-          for(const s of both)
-            mast.quad([s*w,y,0],[s*(w-.4),low,.3],[0,low,1.7],[0,y,.7],chalk,M.fabric);
-        }
-      }
-      banner(m.at(-14,7,0),8,5.2);
-    },
+    klaipeda(m, style, world) { kit.shore.meridianas(world,m); },
   });
 
   // Shorter silhouettes at the water's edge keep the route readable.
@@ -178,8 +127,7 @@
     },
     klaipeda(m,s,q) {
       grove(m,q,6,f=>crag(f,3,q(3,5),0x756964));
-      m.turn([[0,2.3,chalk],[5,2,red],[9,1.75,chalk],[13,1.6,red],
-        [13.5,2.2,slate],[15.4,1.8,yellow],[16,2.2,slate],[18,.2,red]],10,M.paint,false);
+      kit.shore.beacon(m);
     },
   });
 
@@ -193,12 +141,7 @@
     siauliai(m) { kit.shore.siauliaiMark(m); },
     zarasai(m) { kit.shore.zarasaiMark(m); },
     palanga(m) { kit.shore.palangaMark(m); },
-    klaipeda(m) {
-      pole(m,9,slate,.62);
-      m.box(0,6,0,7,1,.8,slate);
-      ring(m,0,9,0,1.5,.44,yellow);
-      ring(m,0,5,0,4,.63,slate,M.metal,Math.PI,TAU);
-    },
+    klaipeda(m) { kit.shore.anchorMark(m); },
   });
 
   Object.assign(kit.emblems.models, {
@@ -211,11 +154,6 @@
     siauliai(s) { kit.shore.siauliaiMark(s.m); },
     zarasai(s) { kit.shore.zarasaiMark(s.m); },
     palanga(s) { kit.shore.palangaMark(s.m); },
-    klaipeda(s) {
-      s.bar(0,2,0,10,.35,yellow);
-      s.plate(chalk,[-.6,3,-.6,9,-4.7,3]);
-      s.plate(0x20c7ff,[.6,3,.6,8,4.7,3]);
-      s.plate(red,[-5.7,2.5,5.7,2.5,3.9,0,-3.9,0]);
-    },
+    klaipeda(s) { kit.shore.sailMark(s.m); },
   });
 })();

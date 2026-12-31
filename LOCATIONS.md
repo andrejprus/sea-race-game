@@ -133,7 +133,7 @@
 | 107 | Шяуляй | Площадь Солнечных часов с лучником | Железная лиса, собор, вилла и озеро Талькша | Солнечный диск с двенадцатью лучами |
 | 108 | Зарасай | Кольцевая дорожка над обрывом | Белый костёл, причалы, сцена и вышка | Кольцо с перилами на наклонных стойках |
 | 109 | Паланга | Морской пирс и колесо обозрения | Дюны, виллы, костёл и Музей янтаря | Гранёный янтарь на оправе |
-| 110 | Клайпеда | Трёхмачтовый парусник | Маяки на скалах | Якорь |
+| 110 | Клайпеда | Парусник «Меридианас» у старых складов | Башни K и D, яхты, цепной мост, портовые краны и паром | Якорь с изогнутыми лапами |
 
 ## Как устроено окружение
 
@@ -156,6 +156,8 @@
 - В [Зарасае](src/scenery/shore/zarasai.js) наклонная кольцевая дорожка опирается на пары стальных стоек. По ней идёт пешеход. Из воды видны причалы и трос вейк-парка. Игровая трасса объединяет берега озера Зарасас и соседнего Зарасайтиса. При моделировании использованы описания [смотровой дорожки](https://english.lithuanianculture.lt/lithuanian-culture-guide/architecture/2018/06/20/observation-walkway-at-lake-zarasai/), [костёла](https://www.zarasuparapija.lt/istorija/istorija/), [Большого острова](https://www.visitzarasai.lt/lt/naujienos/kvieciame-aplankyti-zaraso-ezero-didziaja-sala-zarasu-m) и [пляжа с вышкой](https://riverways.eu/map/lake/332-zarasaicio-ezeras).
 
 - В [Паланге](src/scenery/shore/palanga.js) доски, раскосы, ряды бетонных опор и расставленные вдоль настила фонари повторяют изгиб пирса. В игре он короче, чем [реальный морской пирс](https://www.visit-palanga.lt/en/sightseeing-places/sea-pier/), и уходит вдоль маршрута. На берегу расположены [дворец с Музеем янтаря](https://www.visit-palanga.lt/en/sightseeing-places/palanga-amber-museum/), [костёл со шпилем](https://www.visit-palanga.lt/en/sightseeing-places/the-most-holy-virgin-marys-ascension-church-in-palanga-and-observation-platform/) и [колесо обозрения](https://www.visit-palanga.lt/lankytinos-vietos/apzvalgos-ratas-palangoje/). Шестнадцать кабин сохраняют вертикальное положение при вращении обода.
+
+- В [Клайпеде](src/scenery/shore/klaipeda.js) парусник [«Меридианас»](https://restoranasmeridianas.lt/en/apie-mus-2/) стоит бортом к трассе, а под сходни, стоянку яхт и паром выделены отдельные участки набережной. Мачты, разное парусное вооружение, ванты, шлюпки и палубы с людьми качаются вместе с корпусом. Фасады [двух башен K и D](https://arches.lt/en/kd/) меняют наклон посередине. Рыбацкий двор с сетями и лодкой сделан по мотивам [экспозиции морского музея](https://old.muziejus.lt/en/paslaugos/ethnographic-fishermans-farmstead), а пролёт [цепного моста](https://klaipedatravel.lt/en/place/swing-bridge-also-known-as-the-chain-bridge/) находится в боковой гавани. Для игры эти места собраны вдоль одного замкнутого маршрута.
 
 - [Литовские города](src/scenery/lithuania.js) задают берег, силуэты, местные символы, здания, препятствия и движущиеся объекты этапов 101–110.
 
