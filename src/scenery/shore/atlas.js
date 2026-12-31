@@ -24,6 +24,9 @@
     site.z+=z*m.c-x*m.s;
     site.width=width;
     site.height=height;
+    // A headland can screen one wing on the return course. Change the
+    // preferred viewing direction without moving the site or the start.
+    if(options.angle)site.yaw+=options.angle;
     if(distance!==undefined)site.distance=distance;
   }
 

@@ -494,7 +494,7 @@
   }
 
   atlas.add("volcano", {
-    main:temple, shore:lavaShore, emblem:phoenix, view:{distance:68,x:3.7},
+    main:temple, shore:lavaShore, emblem:phoenix, view:{distance:64,x:3.7,angle:.2},
     barrier(m) {
       vent(m,stream(781),4.99,5.26,21);
       flame(m.at(0,4.339,0),3.7,6);
