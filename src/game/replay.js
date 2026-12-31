@@ -104,13 +104,17 @@ SeaRace.replay = (() => {
         const text = this.storage.getItem(prefix + "index");
         if (text && text.length < 4096) index = JSON.parse(text);
       } catch {}
-      const order = new Set(Array.isArray(index) ? index : []);
-      for (const key of this.unlisted) {
-        order.delete(key);
-        order.add(key);
-      }
-      // A ghost of unknown age goes first.
-      return [...[...found].filter((k) => !order.has(k)), ...[...order].filter((k) => found.has(k))];
+      const order = new Set(Array.isArray(index) ? index.filter(validKey) : []);
+      // An index that names at least half as many ghosts as are stored is only
+      // behind: what it misses was written after it. Without such an index a
+      // ghost's age is unknown, and it goes first.
+      const behind = order.size * 2 >= found.size;
+      const known = [...order].filter((k) => found.has(k));
+      const unknown = [...found].filter((k) => !order.has(k));
+      const sorted = new Set(behind ? [...known, ...unknown] : [...unknown, ...known]);
+      for (const key of this.unlisted)
+        if (sorted.delete(key)) sorted.add(key);
+      return [...sorted];
     }
     get(config, time) {
       if (!time) return null;
