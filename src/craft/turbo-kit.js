@@ -131,8 +131,8 @@
 
     const common = { ...kit, pair, clamp, impeller, compressor, scarlet, mint, orange };
     const fittings = {};
-    for (const key of ["turbo", "cooling", "brakes", "handling", "pump", "engine",
-        "boost", "nose", "spoiler", "vinyl", "neon", "exhaust"]) {
+    for (const key of ["engine", "pump", "handling", "boost", "nose", "spoiler",
+        "vinyl", "neon", "exhaust", "turbo", "cooling", "brakes"]) {
       const build = tools[key + "Parts"];
       if (build) fittings[key] = build(common);
     }
