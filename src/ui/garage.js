@@ -104,6 +104,7 @@ SeaRace.Garage = (() => {
       this.designs = new SeaRace.Designs(this.p, this.orbit);
       this.time = 0;
       this.confirm = null;
+      this.missed = undefined;
       this.weather = {
         ...SeaRace.weather.at("clear", 0),
         sun: SeaRace.math.normalize([-0.33, 1, 0.25]),
@@ -116,6 +117,7 @@ SeaRace.Garage = (() => {
     restore(position) {
       this.el.className = "workshop";
       this.render(false, position);
+      this.catchUp();
     }
     close() {
       this.decalScroll.disconnect();
@@ -126,11 +128,19 @@ SeaRace.Garage = (() => {
       this.orbit.close();
     }
     // Another tab saved. Show its purchases, and its model if the bench still
-    // shows the one that was selected before.
+    // shows the one that was selected before. While the bench is covered the
+    // first missed selection waits for catchUp().
     follow(previous) {
-      if (this.viewer || this.pickers.dialog) return;
+      previous = this.missed ?? previous;
+      this.missed = undefined;
+      if (this.viewer || this.pickers.dialog) {
+        this.missed = previous;
+        return;
+      }
       const vehicle = this.p.settings.vehicle;
-      const moved = vehicle !== previous && this.id === previous;
+      // An unsaved draft stays on its model until it is applied or dropped.
+      const draft = !this.designs.untouched && this.designs.dirty;
+      const moved = !draft && vehicle !== previous && this.id === previous;
       if (moved) {
         this.id = vehicle;
         this.trialParts = {};
@@ -139,6 +149,13 @@ SeaRace.Garage = (() => {
       if (moved || this.designs.untouched) this.designs.reset();
       if (this.tab === "parts") this.level = this.trialParts[this.slot] ?? this.installed[this.slot];
       this.render(true);
+    }
+    catchUp() {
+      // Loading a build closes its window before it has finished.
+      queueMicrotask(() => {
+        if (this.missed !== undefined && this.app.screen === "garage" && !this.app.sheet)
+          this.follow(this.missed);
+      });
     }
     rotationControl() {
       const button = this.el.querySelector('[data-action="rotate"]');
@@ -219,6 +236,8 @@ SeaRace.Garage = (() => {
       };
     }
     sync() {
+      // The design bench shows the model the draft belongs to.
+      if (this.designing) this.id = this.designs.vehicle;
       const car = this.p.data.garage[this.id] || customize.setup(this.id);
       this.tuning = { ...car.tuning };
       this.gear = { ...this.equipped };
@@ -308,7 +327,10 @@ SeaRace.Garage = (() => {
         if (action === "back") action = "stay";
         if (!["keep", "discard", "stay"].includes(action)) return;
         if (action === "keep" && !this.designs.set("apply")) return;
-        if (action === "discard") this.designs.reset();
+        if (action === "discard") {
+          this.designs.reset();
+          this.id = this.designs.vehicle;
+        }
         const dest = this.confirm;
         this.confirm = null;
         if (action === "stay") this.render(true);

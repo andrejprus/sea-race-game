@@ -151,6 +151,7 @@ SeaRace.Pickers = (() => {
       if (confirm) g.render(true);
       this.anchor = null;
       g.el.querySelector(`[data-action="picker"][data-value="${key}"]`)?.focus({ preventScroll: true });
+      g.catchUp();
     }
     accept() {
       if (!this.dialog) return;

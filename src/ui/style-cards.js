@@ -55,11 +55,11 @@ SeaRace.StyleCards = (() => {
     if (!custom) images.set(id, c);
     return c;
   }
-  function tabs(profile, section) {
+  function tabs(profile, section, saved) {
     const counts = {
       all: paints.length,
       owned: profile.data.ownedStyles.length,
-      saved: profile.current.styles.filter(Boolean).length,
+      saved: saved.filter(Boolean).length,
     };
     const labels = { all: "Все", owned: "Куплено", saved: "Свои" };
     return `<div class="style-tabs" role="group" aria-label="Готовые стили и сохранённые варианты">${Object.keys(

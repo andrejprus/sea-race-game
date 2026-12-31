@@ -6683,4 +6683,26 @@ SeaRace.i18n.add(["en","zh","ja","es","pt","fr","de","id","vi","sw","ha","ar","a
     "తాత్కాలిక మోడ్‌లో నెమ్మదైన ల్యాప్ ఇకపై సేవ్ చేసిన అత్యుత్తమ ల్యాప్ ఘోస్ట్‌ను భర్తీ చేయదు.",
     "For temporary mode, slower lap no dey replace di saved best-lap ghost again."
   ],
+  [
+    "Незаконченная окраска, наклейки и примерка стиля остаются на своей модели, даже если в другой вкладке выбрали другую.",
+    "Unsaved paint, decals and style previews stay on their own model, even if another one is chosen in a second tab.",
+    "即使在另一个标签页中选择了其他车型，未保存的涂装、贴花和样式预览仍留在原车型上。",
+    "別のタブで他のモデルを選んでも、未保存の塗装、デカール、スタイルの試着は元のモデルに残ります。",
+    "La pintura, las pegatinas y los estilos sin guardar permanecen en su modelo, aunque en otra pestaña se elija otro.",
+    "A pintura, os adesivos e os estilos por guardar ficam no respetivo modelo, mesmo que noutro separador se escolha outro.",
+    "La peinture, les autocollants et les styles non enregistrés restent sur leur modèle, même si un autre est choisi dans un second onglet.",
+    "Nicht gespeicherte Lackierungen, Aufkleber und Stilvorschauen bleiben bei ihrem Modell, auch wenn in einem anderen Tab ein anderes gewählt wird.",
+    "Cat, stiker, dan pratinjau gaya yang belum disimpan tetap pada modelnya, walaupun model lain dipilih di tab kedua.",
+    "Màu sơn, hình dán và kiểu đang thử chưa lưu vẫn nằm trên đúng mẫu của nó, dù thẻ khác đã chọn mẫu khác.",
+    "Rangi, vibandiko na majaribio ya mtindo ambayo hayajahifadhiwa hubaki kwenye modeli yake, hata kama kichupo kingine kimechagua modeli nyingine.",
+    "Fenti, lambobi da gwajin salo da ba a ajiye ba suna nan a kan samfurinsu, ko da an zaɓi wani a wani shafin.",
+    "يبقى الطلاء والملصقات ومعاينة الأنماط غير المحفوظة على طرازها، حتى لو اختير طراز آخر في علامة تبويب ثانية.",
+    "الدهان والملصقات وتجربة الأشكال اللي ماتحفظتش بتفضل على الموديل بتاعها، حتى لو اتختار موديل تاني في تاب تانية.",
+    "غیر محفوظ پینٹ، اسٹیکر اور اسٹائل کی آزمائش اپنے ہی ماڈل پر رہتی ہے، چاہے دوسرے ٹیب میں کوئی اور ماڈل چنا جائے۔",
+    "बिना सहेजा पेंट, स्टिकर और स्टाइल का ट्रायल अपने ही मॉडल पर रहता है, भले ही दूसरे टैब में कोई और मॉडल चुना जाए।",
+    "जतन न केलेले रंगकाम, स्टिकर आणि शैलीची चाचणी आपल्या मॉडेलवरच राहते, दुसऱ्या टॅबमध्ये वेगळे मॉडेल निवडले तरी.",
+    "অসংরক্ষিত রং, স্টিকার ও স্টাইলের ট্রায়াল নিজের মডেলেই থাকে, অন্য ট্যাবে আলাদা মডেল বেছে নিলেও।",
+    "సేవ్ చేయని పెయింట్, స్టిక్కర్లు, స్టైల్ ట్రయల్ వాటి మోడల్‌పైనే ఉంటాయి, మరో ట్యాబ్‌లో వేరే మోడల్ ఎంచుకున్నా సరే.",
+    "Paint, sticker and style wey you never save go stay for their own model, even if another tab don choose different one."
+  ],
 ]);

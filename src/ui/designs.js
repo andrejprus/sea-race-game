@@ -47,9 +47,14 @@ SeaRace.Designs = (() => {
     }
     reset() {
       this.previewId = null;
-      this.look = appearance(this.p.settings.vehicle, this.p.current.look);
+      // The draft belongs to this model, whatever another tab selects next.
+      this.vehicle = this.p.settings.vehicle;
+      this.look = appearance(this.vehicle, this.car.look);
       this.index = Math.max(0, this.look.decals.length - 1);
       this.base = JSON.stringify(this.look);
+    }
+    get car() {
+      return this.p.data.garage[this.vehicle] || SeaRace.customize.setup(this.vehicle);
     }
     get untouched() {
       return this.previewId === null && JSON.stringify(this.look) === this.base;
@@ -59,13 +64,13 @@ SeaRace.Designs = (() => {
     }
     get selectedStyle() {
       if (this.previewId !== null) return this.previewId;
-      return SeaRace.styleCatalog.identify(this.p.settings.vehicle, this.look);
+      return SeaRace.styleCatalog.identify(this.vehicle, this.look);
     }
     get cost() {
       return this.previewId === null ? 0 : this.p.stylePrice(this.previewId);
     }
     get dirty() {
-      return this.cost > 0 || JSON.stringify(this.p.current.look) !== JSON.stringify(this.look);
+      return this.cost > 0 || JSON.stringify(this.car.look) !== JSON.stringify(this.look);
     }
     get withRider() {
       return ["suit", "helmet", "glass"].includes(this.zone);
@@ -164,7 +169,7 @@ SeaRace.Designs = (() => {
         }`;
     }
     icons(panel) {
-      SeaRace.StyleCards.mount(panel, this.p.current.styles);
+      SeaRace.StyleCards.mount(panel, this.car.styles);
       for (const canvas of panel.querySelectorAll("[data-mark]")) {
         const ctx = canvas.getContext("2d");
         ctx.translate(68, 33);
@@ -174,7 +179,7 @@ SeaRace.Designs = (() => {
       }
     }
     styles() {
-      const header = SeaRace.StyleCards.tabs(this.p, this.styleGroup);
+      const header = SeaRace.StyleCards.tabs(this.p, this.styleGroup, this.car.styles);
       if (this.styleGroup !== "saved") {
         const owned = this.styleGroup === "owned";
         const presets = SeaRace.StyleCards.cards(this.p, this.selectedStyle, owned);
@@ -186,7 +191,7 @@ SeaRace.Designs = (() => {
             : `<p class="small">Каждый кубок первого сезона даёт скидку 20% на один из четырёх стилей. Если стиль уже куплен, часть цены вернётся в призовых.</p>`)
         );
       }
-      const slots = this.p.current.styles
+      const slots = this.car.styles
         .map(
           (item, i) => `<div class="row saved-look"><b>${i + 1}</b>
        ${item ? `<span data-saved="${i}" aria-label="Слоёв наклеек — ${item.decals.length}"></span>` : "<span>Пусто</span>"}
@@ -214,7 +219,7 @@ SeaRace.Designs = (() => {
           this.zone = value;
           break;
         case "factory":
-          this.look.colors = appearance(this.p.settings.vehicle).colors;
+          this.look.colors = appearance(this.vehicle).colors;
           break;
         case "layer":
           this.index = i;
@@ -250,12 +255,12 @@ SeaRace.Designs = (() => {
           this.index = Math.max(0, this.index - 1);
           break;
         case "store":
-          if (this.cost || !this.p.storeStyle(i, this.look)) return false;
+          if (this.cost || !this.p.storeStyle(i, this.look, this.vehicle)) return false;
           break;
         case "load":
-          if (!this.p.current.styles[i]) return false;
+          if (!this.car.styles[i]) return false;
           this.previewId = null;
-          this.look = appearance(this.p.settings.vehicle, this.p.current.styles[i]);
+          this.look = appearance(this.vehicle, this.car.styles[i]);
           this.index = 0;
           break;
         case "styleGroup":
@@ -265,12 +270,12 @@ SeaRace.Designs = (() => {
         case "preset": {
           if (!Number.isInteger(i) || !paints[i]) return false;
           this.previewId = i;
-          this.look = SeaRace.styleCatalog.preview(i, this.p.settings.vehicle, this.look.jersey);
+          this.look = SeaRace.styleCatalog.preview(i, this.vehicle, this.look.jersey);
           this.index = 0;
           break;
         }
         case "apply":
-          if (!this.p.paint(this.look, this.previewId)) return false;
+          if (!this.p.paint(this.look, this.previewId, this.vehicle)) return false;
           this.reset();
           break;
         case "cancel":

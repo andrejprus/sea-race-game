@@ -551,8 +551,8 @@ SeaRace.profile = (() => {
       const { price, stages } = paints[id];
       return stages && this.unlockedStages >= stages ? Math.round(price * 0.8) : price;
     }
-    paint(look, id = null) {
-      const vehicle = this.settings.vehicle;
+    // A draft names the model it was made on.
+    paint(look, id = null, vehicle = this.settings.vehicle) {
       this.sync();
       const price = id === null ? 0 : this.stylePrice(id);
       if (!look || !Number.isFinite(price) || price > this.balance) return false;
@@ -567,9 +567,8 @@ SeaRace.profile = (() => {
       this.save();
       return true;
     }
-    storeStyle(slot, look) {
+    storeStyle(slot, look, vehicle = this.settings.vehicle) {
       if (!ordinal(slot, 3)) return false;
-      const vehicle = this.settings.vehicle;
       this.sync();
       const final = appearance(vehicle, look);
       if (!this.canUseLook(final) || !this.data.garage[vehicle]) return false;

@@ -152,7 +152,10 @@
     }
     redraw(vehicle) {
       this.toolbar();
-      if (this.menu.loading || this.choices.dialog || this.sheet) return;
+      const busy = this.menu.loading || this.choices.dialog || this.sheet;
+      // The bench catches up once its window closes or it is restored.
+      if (busy || this.screen !== "garage") this.garage.missed ??= vehicle;
+      if (busy) return;
       if (this.screen === "garage") this.garage.follow(vehicle);
       else if (choose.includes(this.screen)) this.show(this.screen);
       else if (this.screen === "stats" || this.screen === "standings") this.panels.render(this.screen);

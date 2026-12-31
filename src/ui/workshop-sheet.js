@@ -129,6 +129,7 @@ SeaRace.WorkshopSheet = class WorkshopSheet extends SeaRace.SheetScroll {
     this.el.close();
     this.el.remove();
     this.app.sheet = null;
+    this.app.garage?.catchUp();
     if (this.anchor?.isConnected) {
       this.anchor.setAttribute("aria-expanded", "false");
       this.anchor.focus({ preventScroll: true });
