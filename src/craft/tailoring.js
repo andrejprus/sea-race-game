@@ -118,25 +118,57 @@
           s = Math.sin(a);
         const back = Math.max(0, -c);
         const y = 0.058 + t * 0.035 + (style === 8 ? 0.022 : 0) + 0.004 * back - 0.003 * s * s;
-        const rx = 0.186 - 0.024 * t + lift,
-          rz = 0.14 + 0.019 * back - 0.009 * t - 0.012 * t * back + lift;
-        return [s * rx, y, rz * c];
+        const flare = (style === 8 ? 0.006 : 0.017) * s * s * (1 - t);
+        const rx = 0.186 - 0.024 * t + lift + flare,
+          rz = 0.14 + 0.019 * back - 0.009 * t - 0.012 * t * back + lift + flare * back;
+        // The lower edge covers the pinned trouser panels. Roll the top
+        // directly into the body contour, especially in the small of the
+        // back where a circular band would leave a crescent of daylight.
+        const u = Math.min(1, Math.max(0, (t - 0.54) / 0.45));
+        if (!u) return [s * rx, y, rz * c];
+        const w = u * u * u * (4 - 3 * u);
+        const [x, , z] = contour.point(contour.station(y), a, 0.005 + lift);
+        return [s * rx * (1 - w) + w * x, y, rz * c * (1 - w) + w * z];
       });
-    const layers = [
-      seam(-0.03, -0.009),
-      seam(0.03),
-      seam(0.23),
-      seam(0.36),
-      seam(0.84),
-      seam(0.97, -0.001),
-      seam(1, -0.016),
-    ];
-    for (let i = 1; i < layers.length; i++) {
-      const ink = i === 3 ? colors[1] : i === 5 ? main : colors[0];
-      m.grid([layers[i - 1], layers[i]], [ink[0], ink[1], ink[2], 21], null, true);
-    }
+    const band = (rows, ink) => m.grid(rows, [ink[0], ink[1], ink[2], 21], null, true);
+    const stripe = seam(0.23), edge = seam(0.36), lip = seam(0.93);
+    band([seam(-0.025, -0.026), seam(-0.018, -0.004), seam(0.043), stripe], colors[0]);
+    band([stripe, edge], colors[1]);
+    band([edge, seam(0.5), seam(0.6), seam(0.69), seam(0.78), seam(0.86), lip], colors[0]);
+    band([lip, seam(0.975, -0.0007), seam(1, -0.0026), seam(1, -0.01)], main);
     return m;
   }
+  // Fit the lumbar hollow and obliques to the same sections as the
+  // flexible panels. The cut is fixed once, before the moving spine.
+  // At both ends displacement, slope and curvature return to zero.
+  function waist(v, give) {
+    for (let i = 0; i < v.length; i += 10) {
+      const x = v[i], y = v[i + 1], z = v[i + 2];
+      const t = (y - 0.09) / 0.178;
+      if (t <= 0 || t >= 1) continue;
+      const arc = 4 * t * (1 - t);
+      const w = give * arc ** 3;
+      const dy = 12 * give * arc * arc * (1 - 2 * t) / 0.178;
+      // Paired ridges either side of the spine fade towards the flanks.
+      const u = x / 0.043, a = u * u, ridge = 0.024 * Math.exp(-a);
+      const depth = 0.052 + (1 - 2 * a) * ridge;
+      const slope = u * (4 * a - 6) * ridge / 0.043;
+      const offset = 0.0057 + 0.109 * (0.179 - y) - depth * z;
+      const width = 1 - 0.044 * w;
+      v[i] = x * width;
+      v[i + 2] = z + w * offset;
+      // Inverse transpose of this section's shear and taper. This also
+      // carries the normals on the sewn edges and their duplicate UVs.
+      const nz = v[i + 5] / (1 - w * depth);
+      const nx = (v[i + 3] + nz * w * z * slope) / width;
+      const ny = v[i + 4] + nx * x * 0.044 * dy - nz * (dy * offset - 0.109 * w);
+      const length = Math.sqrt(nx * nx + ny * ny + nz * nz);
+      v[i + 3] = nx / length;
+      v[i + 4] = ny / length;
+      v[i + 5] = nz / length;
+    }
+  }
+
   function torso(style, jersey, detail, id) {
     const mesh =
       id === 10
@@ -161,8 +193,12 @@
         if (v[i + 1] < 0) v[i + 1] *= 0.45;
       }
     }
+    waist(v, style < 6 ? 0.46 : style === 6 ? 0.72 : 1);
     const top = contour.shade(detail && style >= 6 ? soften(mesh) : mesh);
-    return style >= 8 ? extend(top, waistband(style, detail, id)) : top;
+    if (style < 8) return top;
+    const belt = waistband(style, detail, id);
+    waist(belt.vertices, 1);
+    return extend(top, belt);
   }
   class Layout {
     constructor() {

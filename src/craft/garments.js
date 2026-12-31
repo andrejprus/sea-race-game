@@ -74,6 +74,38 @@
     return mesh;
   }
 
+  // Two eyelets and a tied drawcord. Sweep each strand along its own
+  // tangent so the highlights continue smoothly round the bend.
+  function drawcord(m, detail) {
+    const { unit, sub, cross } = tools;
+    const n = detail ? 10 : 6, steps = detail ? 12 : 6;
+    const knot = [0, 0.091, 0.144];
+    for (const s of sides) {
+      const x = s * 0.014;
+      const eye = [x, 0.096, 0.138];
+      m.tube([x, 0.096, 0.133], eye, 0.0058, p.metal, n, 0.0051);
+      m.tube(eye, [x, 0.096, 0.1386], 0.0038, p.inset, n);
+      m.tube(eye, [0, 0.091 + s * 0.0016, 0.144], 0.0024, p.chalk, n);
+      const path = (t) => [
+        s * (0.002 + 0.029 * t - 0.011 * t * t),
+        knot[1] - (0.029 + s * 0.004) * t * (0.54 + 0.46 * t),
+        knot[2] + t * (0.013 - 0.01 * t),
+      ];
+      const rings = Array.from({ length: steps + 1 }, (_, i) => {
+        const t = i / steps, centre = path(t);
+        const tangent = unit(sub(path(t + 0.001), path(t - 0.001)));
+        const u = unit(cross(tangent, [0, 0, 1])), v = cross(tangent, u);
+        return Array.from({ length: n }, (_, j) => {
+          const a = 2 * pi * j / n;
+          return centre.map((c, k) => c + 0.0023 * (Math.cos(a) * u[k] + Math.sin(a) * v[k]));
+        });
+      });
+      m.grid(rings, p.chalk, null, true);
+      m.tube(path(0.98), path(1.13), 0.00265, p.metal, n, 0.0023);
+    }
+    m.blob(knot, [0.006, 0.0046, 0.004], p.chalk, n, 5);
+  }
+
   // The three cuts share every body station with the original sprint
   // garment. Adjacent fabric and skin patches meet on the very same curve.
   // This avoids intersections through a second, coincident body mesh.
@@ -127,8 +159,11 @@
       const step = fitted ? (sweep ? 0.25 : 0.5) : 1;
       // Use identical samples on both sides of each material boundary.
       // Cluster them at the lower turn where the arc is almost horizontal.
-      const stride = (i) =>
-        fitted && !sweep && i >= 7 && i < 13 ? (i < 8 ? 0.125 : 0.25) : step;
+      const stride = (i) => {
+        if (fitted && i < 4) return 0.25;
+        if (fitted && !sweep && i >= 7 && i < 13) return i < 8 ? 0.125 : 0.25;
+        return step;
+      };
       for (let i = start; i <= end; i += stride(i)) {
         const ring = fit
           ? fit.rings[2 * i] ?? (sweep
@@ -346,9 +381,8 @@
         });
         m.grid(sweep, light, aft);
       }
-      if (kind === 1)
-        m.tube([s * 0.009, 0.095, 0.138], [s * 0.04, 0.049, 0.153], 0.004, p.chalk, 5);
     }
+    if (kind === 1) drawcord(m, detail);
     if (kind === 0) {
       m.tube([0, 0.462, 0.171], [0, 0.442, 0.19], 0.008, p.metal, 7);
     } else {
@@ -451,7 +485,7 @@
       );
       // A wrist-mounted lap timer sits above the glove closure.
       if (index === 5) {
-        const fit = tailored ? 0.0071 : 0;
+        const fit = tailored ? 0.0108 : 0;
         band(
           m,
           [

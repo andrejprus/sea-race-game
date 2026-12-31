@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "При наклоне гонщицы лучше виден изгиб поясницы. Предплечья плавнее сужаются к запястьям, а на согнутых ногах заметнее контуры коленных чашечек.",
+    "As the rider leans forward, the curve of her lower back is clearer. Her forearms taper more smoothly towards the wrists, and her kneecaps are more defined when she bends her legs.",
+    "车手前倾时，腰背的曲线更清晰。前臂向手腕自然收细，屈膝时膝盖的轮廓也更分明。",
+    "前傾姿勢で腰のカーブがよく見えるようになりました。前腕から手首にかけて自然に細くなり、膝を曲げると膝頭の輪郭もはっきりします。",
+    "Al inclinarse la piloto se aprecia mejor la curva lumbar. Los antebrazos se estrechan suavemente hacia las muñecas y, al doblar las piernas, se distingue mejor la forma de las rótulas.",
+    "Quando a piloto se inclina, a curva lombar fica mais nítida. Os antebraços se afinam suavemente até os pulsos e as rótulas ficam mais definidas quando ela dobra as pernas.",
+    "Quand la pilote se penche, le creux des reins se dessine mieux. Les avant-bras s’affinent progressivement vers les poignets et les rotules se distinguent davantage quand elle plie les jambes.",
+    "Wenn sich die Fahrerin vorbeugt, ist die Krümmung des unteren Rückens besser zu sehen. Die Unterarme verjüngen sich sanft zum Handgelenk. Bei gebeugten Beinen zeichnen sich die Kniescheiben deutlicher ab.",
+    "Lekuk punggung bawah pembalap makin terlihat saat ia membungkuk. Lengan bawah meramping secara alami ke arah pergelangan tangan dan tempurung lutut lebih jelas saat kaki ditekuk.",
+    "Đường cong thắt lưng hiện rõ hơn khi tay đua nghiêng người. Cẳng tay thon dần về phía cổ tay và đường nét xương bánh chè rõ hơn khi gập gối.",
+    "Mshindani anapoinama, mpindo wa sehemu ya chini ya mgongo unaonekana vizuri zaidi. Mikono inakuwa myembamba taratibu kuelekea vifundoni mwa mikono, na vifuniko vya magoti vinaonekana zaidi anapopinda miguu.",
+    "Yayin da mai tseren ta sunkuya, lanƙwasar ƙasan bayanta ta fi fitowa fili. Hannuwanta suna sirancewa a hankali zuwa wuyan hannu, kuma ƙasusuwan gwiwoyi sun fi bayyana idan ta lanƙwasa ƙafafunta.",
+    "يظهر انحناء أسفل ظهر المتسابقة بوضوح أكبر حين تميل إلى الأمام. يضيق الساعدان تدريجيًا عند الرسغين ويبرز شكل الرضفتين عند ثني الركبتين.",
+    "لما المتسابقة بتميل لقدام، انحناءة أسفل ضهرها بتبان أوضح. الساعدين بيضيقوا بالتدريج ناحية الرسغين وشكل صابونة الركبة بيبان أكتر لما بتتني رجليها.",
+    "ریسر کے آگے جھکنے پر کمر کا خم زیادہ صاف نظر آتا ہے۔ بازو کہنی سے کلائی تک بتدریج پتلے ہوتے ہیں اور ٹانگیں موڑنے پر گھٹنوں کی ہڈی کا ابھار زیادہ واضح ہے۔",
+    "रेसर के झुकने पर कमर का घुमाव साफ़ दिखता है। कोहनी से कलाई तक बाँहें धीरे-धीरे पतली होती हैं और पैर मोड़ने पर घुटनों की कटोरियों का आकार बेहतर दिखता है।",
+    "रेसर पुढे झुकली की कमरेचा बाक अधिक स्पष्ट दिसतो. कोपरापासून मनगटापर्यंत हात हळूहळू निमुळते होतात आणि पाय दुमडल्यावर गुडघ्यांच्या वाट्यांचा आकार स्पष्ट दिसतो.",
+    "রেসার সামনের দিকে ঝুঁকলে কোমরের বাঁক স্পষ্ট দেখা যায়। কনুই থেকে কবজি পর্যন্ত হাত ধীরে ধীরে সরু হয় আর পা ভাঁজ করলে হাঁটুর মালাইচাকির গড়ন আরও স্পষ্ট বোঝা যায়।",
+    "రేసర్ ముందుకు వంగినప్పుడు నడుము వంపు మరింత స్పష్టంగా కనిపిస్తుంది. మోచేతి నుంచి మణికట్టు వరకు చేతులు క్రమంగా సన్నబడతాయి. కాళ్లు వంచినప్పుడు మోకాలి చిప్పల ఆకారం స్పష్టంగా కనిపిస్తుంది.",
+    "Wen di rider bend go front, di curve for down part of her back dey show well. Her arm slim down small small from elbow reach wrist, and you fit see di shape of her kneecap well wen she bend her leg.",
+  ],
+  [
     "Вода и пена",
     "Water and foam",
     "水面与泡沫",

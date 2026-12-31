@@ -139,12 +139,31 @@
           row[1] *= width;
           row[2] *= width + 0.039 * (1 - cap);
           row[3] *= width + (upper ? 0.075 : 0.051) * belly * (1 - cap);
+          if (!upper) {
+            // The broad forearm belly runs into a flatter section over
+            // the two wrist bones. Set the extensor taper slightly higher
+            // than the flexor so the two silhouettes do not run parallel.
+            const taper = smooth(0.048, 0.223, d) * (1 - smooth(0.24, 0.304, d));
+            const flat = smooth(0.025, 0.193, d) * (1 - smooth(0.234, 0.3, d));
+            row[1] *= 1 - 0.056 * taper;
+            row[2] *= 1 - 0.138 * flat;
+            row[3] *= 1 - 0.107 * taper;
+            row[4] -= 0.0016 * flat;
+          }
         } else {
           const volume = upper ? smooth(0.015, 0.244, d) : smooth(0.048, 0.154, d);
           const ankle = upper ? 0 : smooth(0.28, 0.37, d);
           row[1] *= 0.835 + (upper ? 0.132 : 0.052) * volume + 0.088 * ankle;
           row[2] *= 0.89 + (upper ? 0.108 : 0.022) * volume + 0.064 * ankle;
           row[3] *= 0.876 + (upper ? 0.109 : 0.041) * volume + 0.057 * ankle;
+          if (!upper) {
+            // The shin narrows under the tibial plateau before widening
+            // into the two heads of the calf. Leave the boot seal intact.
+            const taper = smooth(0.018, 0.083, d) * (1 - smooth(0.083, 0.192, d));
+            row[1] -= 0.0038 * taper;
+            row[2] -= 0.0016 * taper;
+            row[3] -= 0.0034 * taper;
+          }
         }
         if (!covered) continue;
         const cuff = upper ? 1 : 1 - smooth(arm ? 0.254 : 0.314, arm ? 0.34 : 0.408, d);
@@ -156,18 +175,16 @@
         const bulk = outer * cuff * (upper && arm ? 1 - smooth(0.359, 0.399, d) : 1);
         for (let l = 1; l < 4; l++) row[l] += bulk;
       }
-      if (!arm) {
-        // Ease the change from the tibial plateau into the calf. Keep
-        // the attachment at the boot and the knee section fixed.
-        for (let pass = 0; pass < 2; pass++) {
-          for (let k = 1; k < 6; k++) {
-            let prev = rows[0][k];
-            for (let j = 1; j < lower; j++) {
-              const r = rows[j], value = r[k];
-              const w = 0.30 * smooth(0.012, 0.05, r[0]) * (1 - smooth(0.157, 0.247, r[0]));
-              r[k] += w * (prev + rows[j + 1][k] - 2 * value);
-              prev = value;
-            }
+      // Ease the paired muscle bellies into the elbow and the calf
+      // into the knee. Keep the sections at the hinges and cuffs fixed.
+      for (let pass = 0; pass < (arm ? 3 : 5); pass++) {
+        for (let k = 1; k < 6; k++) {
+          let prev = rows[0][k];
+          for (let j = 1; j < lower; j++) {
+            const r = rows[j], value = r[k];
+            const w = 0.31 * smooth(0.013, 0.046, r[0]) * (1 - smooth(0.165, 0.247, r[0]));
+            r[k] += w * (prev + rows[j + 1][k] - 2 * value);
+            prev = value;
           }
         }
       }
@@ -208,8 +225,14 @@
     // Keep the armband, the elbow fold and the deltoid cap pinned.
     // The falloff is constant in the rig's local frame.
     const blend = new Float64Array(last + 1);
-    for (let j = lower - 2; j <= lower + bend + 2; j++)
-      blend[j] = j < lower || j > lower + bend ? 0.27 : 0.46;
+    const bendEnd = lower + bend + (arm ? 2 : 8);
+    for (let j = lower - 2; j <= bendEnd; j++) {
+      const step = j - lower - bend;
+      // Distribute the turn into the quadriceps instead of leaving a
+      // secondary ridge where the joint smoothing abruptly stops.
+      if (!arm && step > 0) blend[j] = 0.46 * smooth(9, 2, step);
+      else blend[j] = j < lower || step > 0 ? 0.27 : 0.46;
+    }
     if (arm) {
       const anchor = band ? band + 0.046 : 0.092;
       for (let j = lower + bend + 4; j < last; j++) {
@@ -231,6 +254,7 @@
       pleats,
       binding,
       blend,
+      bendEnd,
       spokes,
       band,
       top: top * 0.001,
@@ -359,6 +383,11 @@
         flexor = Math.max(0, m);
       const cap = extensor ** 4,
         fold = flexor ** 3;
+      // Round the lateral margins of the patella into shallow recesses
+      // on either side of the tendon. All terms follow the bend plane.
+      const knee = !arm && chain.tailored;
+      const patella = knee ? cap * extensor * (1 - 3.8 * lateral * lateral) : 0;
+      const hollow = knee ? cap * lateral * lateral : 0;
       // The bony tip keeps its prominence as the joint closes. Restore
       // the part of its silhouette lost to the curved cutback.
       const tip = (extensor * extensor * cut * sin) / (1 + cos) + cap * (arm ? 0.003 : 0.005) * sin;
@@ -371,14 +400,17 @@
         // A flatter kneecap rides a little above the centre of rotation.
         // The elbow has a smaller, distinctly off-centre bony prominence.
         const prominence = arm ? cap * (0.0017 - 0.0025 * t) :
-          extensor ** 6 * (0.0027 + 0.0048 * t) - 0.0022 * lateral * lateral * extensor;
+          extensor ** 6 * ((knee ? 0.0022 : 0.0027) + 0.0048 * t) - 0.0022 * lateral * lateral * extensor +
+          0.0033 * patella - 0.0098 * hollow;
         const q = depth + extent * arc[2 * j + 1] - rise * (tip + prominence * sin)
           - Math.min(0.00165, 0.09 * extent) * crease;
-        const x = width * (1 + ((arm ? 0.034 : 0.057) - 0.018 * lateral) * rise * sin);
+        const breadth = arm ? 0.034 : knee ? 0.052 + 0.065 * t : 0.057;
+        const x = width * (1 + (breadth - 0.018 * lateral) * rise * sin);
         v[k] = hi[12] + across[0] * x + inside[0] * q + up[0] * along;
         v[k + 1] = y0 + across[1] * x + inside[1] * q + up[1] * along;
         v[k + 2] = hi[14] + across[2] * x + inside[2] * q + up[2] * along;
-        color(v, k, (0.44 + 0.29 * cap) * rise, 0.999 - 0.074 * fold * rise * sin - 0.082 * crease);
+        color(v, k, (0.44 + 0.29 * cap + 0.30 * patella * sin) * rise,
+          0.999 - (0.074 * fold + 0.235 * hollow) * rise * sin - 0.082 * crease);
       }
 
       // Each half uses its posed bone as a local frame. A monotone spacing
@@ -444,10 +476,10 @@
           radius = (chain.tailored ? 0.0558 : 0.0694) + 0.00194 * progress +
             0.00097 * topZ * (1 - 2 * progress);
           shift = -0.006 + 0.001 * progress;
-        } else if (!upper && arm && side === 1) {
+        } else if (!upper && arm && side === 1 && !chain.covered) {
           contact = smooth(0.061, 0.092, y) * (1 - smooth(0.123, 0.167, y));
           const progress = Math.min(1, Math.max(0, (y - 0.092) / 0.031));
-          radius = (chain.tailored ? 0.0388 : 0.0459) + 0.00295 * progress +
+          radius = (chain.tailored ? 0.0351 : 0.0459) + 0.00295 * progress +
             (0.00196 - 0.00098 * progress) * bottomZ;
         } else if (!upper && !arm) {
           contact = smooth(0.017, 0.051, y) * (1 - smooth(0.081, 0.159, y));
@@ -508,10 +540,10 @@
   // The inside and outside of a bent limb have very different arc lengths.
   // Fair the join in proportion to chord length. This leaves a straight
   // meridian unchanged even if the two adjacent edges differ by 10x.
-  function fairProfile(v, { start, lower, bend, ring, last, blend }, upper = false) {
+  function fairProfile(v, { start, lower, bend, ring, last, blend, bendEnd }, upper = false) {
     const stride = 10 * ring;
     const first = upper ? lower + bend + 4 : lower - 2;
-    const end = upper ? last - 2 : lower + bend + 2;
+    const end = upper ? last - 2 : bendEnd;
     for (let i = 0; i < ring; i++) {
       let k = 10 * (start + first * ring + i);
       let x = v[k - stride],
@@ -621,7 +653,12 @@
       for (let i = 0; i < this.chains.length; i++) {
         const chain = this.chains[i];
         deform(this.mesh.vertices, chain, poses[5 + i * 2], poses[4 + i * 2]);
-        if (chain.tailored) fairProfile(this.mesh.vertices, chain);
+        if (chain.tailored) {
+          // A second pass across the bend carries the tangent over both
+          // sides of the short inner fold before its normals are built.
+          fairProfile(this.mesh.vertices, chain);
+          fairProfile(this.mesh.vertices, chain);
+        }
         if (chain.tailored && !chain.arm && poses.offSeat)
           innerThigh(this.mesh.vertices, chain, poses[2]);
         if (chain.arm && fitShoulder) {
