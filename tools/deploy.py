@@ -2,8 +2,9 @@
 """Rebuild the APK and replace the whole public site with the game, over FTPS, without questions.
 
 Without flags the working directory is deployed (deploy.command). The git
-post-commit hook runs --hook, which starts --auto in the background once
-EVERY commits have piled up since the last successful deploy; --auto ships HEAD.
+post-commit hook runs --hook, which starts --auto in the background after every
+commit; --auto pushes main to origin and ships HEAD, then repeats while newer
+commits have arrived.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -30,7 +31,7 @@ from urllib.request import Request, urlopen
 import android
 from android_publish import SITE, TARGET, connect, release, upload
 
-EVERY = 5
+EVERY = 1
 REPO = Path(__file__).resolve().parents[1]
 STATE_DIR = android.PRIVATE
 # Last versionCode published before this program existed.
@@ -111,6 +112,19 @@ def due():
     except subprocess.CalledProcessError:
         return True  # The deployed commit was rewritten and is gone.
     return int(count) >= EVERY
+
+
+def push():
+    """Send main to origin. A failure is reported but never stops the deploy."""
+    if git("rev-parse", "--abbrev-ref", "HEAD").decode().strip() != "main" or \
+            "origin" not in git("remote").decode().split():
+        return
+    done = subprocess.run(["git", "-C", str(REPO), "push", "origin", "main"],
+                          env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+                          stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    print(done.stderr.strip())
+    if done.returncode:
+        notify("git push не удался: " + done.stderr.strip()[-160:])
 
 
 @contextmanager
@@ -367,7 +381,7 @@ def start_background():
         subprocess.Popen([sys.executable, "-u", str(Path(__file__).resolve()), "--auto"],
                          cwd=str(REPO), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                          start_new_session=True)
-    print("Накопилось", EVERY, "коммитов: публикация идёт в фоне, журнал", STATE_DIR / "deploy.log")
+    print("Коммит отправляется в GitHub и на сайт в фоне, журнал", STATE_DIR / "deploy.log")
 
 
 def main(argv=None):
@@ -381,27 +395,34 @@ def main(argv=None):
     for name in subprocess.check_output(["git", "rev-parse", "--local-env-vars"]).decode().split():
         os.environ.pop(name, None)
     if args.hook:
-        if due():
-            start_background()
+        start_background()  # It pushes, then deploys if there is anything new.
         return 0
     setup_path()
-    with lock() as free:
-        if not free:
-            print("Публикация уже выполняется.")
-            return 0 if args.auto else 1
-        if args.auto and not due():
+    if args.auto:
+        push()
+    while True:
+        with lock() as free:
+            if not free:
+                # The running deploy checks for newer commits after it finishes.
+                print("Публикация уже выполняется.")
+                return 0 if args.auto else 1
+            if args.auto and not due():
+                return 0
+            print(time.strftime("=== %Y-%m-%d %H:%M:%S"), "HEAD" if args.auto else "рабочая папка")
+            try:
+                deploy(args.auto)
+            except (Exception, SystemExit, KeyboardInterrupt) as error:
+                if not isinstance(error, Refused):
+                    traceback.print_exc()
+                print("ОШИБКА:", error, file=sys.stderr)
+                if args.auto:
+                    notify("Публикация не удалась: " + str(error)[:180])
+                return 1
+        # Checked again after the lock is released: a commit made meanwhile saw it taken.
+        if not due():
             return 0
-        print(time.strftime("=== %Y-%m-%d %H:%M:%S"), "HEAD" if args.auto else "рабочая папка")
-        try:
-            deploy(args.auto)
-        except (Exception, SystemExit, KeyboardInterrupt) as error:
-            if not isinstance(error, Refused):
-                traceback.print_exc()
-            print("ОШИБКА:", error, file=sys.stderr)
-            if args.auto:
-                notify("Публикация не удалась: " + str(error)[:180])
-            return 1
-    return 0
+        args.auto = True
+        push()
 
 
 if __name__ == "__main__":
