@@ -310,8 +310,9 @@ SeaRace.profile = (() => {
       if (this.stored === undefined && text !== null) this.pending = [];
       const adopted = text !== this.stored && this.load(text);
       if (adopted && this.pending.length) this.replay();
-      // Write what was kept in memory while the save could not be read.
-      else if (recovered && !adopted) this.save();
+      // Write what was kept in memory while the save could not be read. Only
+      // a write that works shows that saving does again.
+      else if (recovered) this.save();
       if (recovered || adopted) this.changed?.(before, adopted);
       return adopted;
     }

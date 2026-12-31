@@ -143,11 +143,15 @@
     }
     storageStatus() {
       const { temporary, persistent } = this.profile;
-      this.notify(temporary ? temporaryNotice : "Сохранение снова доступно.", 4000);
+      const problem = temporary ? temporaryNotice : persistent ? "" : storageNotice;
+      this.notify(problem || "Сохранение снова доступно.", 4000);
       if (this.screen === "knockout") this.panels.refreshKnockout();
+      // The bench has no warning to show or hide until it is drawn again.
+      else if (this.screen === "garage" && !this.garage.viewer && !this.garage.pickers.dialog && !this.sheet)
+        this.garage.render(true);
       else for (const warning of this.panel.querySelectorAll(".warning[data-storage]")) {
         warning.hidden = persistent;
-        if (temporary) SeaRace.ui.text(warning, temporaryNotice);
+        if (problem) SeaRace.ui.text(warning, problem);
       }
     }
     redraw(vehicle) {

@@ -6749,4 +6749,26 @@ SeaRace.i18n.add(["en","zh","ja","es","pt","fr","de","id","vi","sw","ha","ar","a
     "వెంటనే రాయలేకపోయిన కొనుగోళ్లు, ఫలితాలు మరో ట్యాబ్ సేవ్ చేసినప్పుడు ఇకపై పోవు.",
     "Buying and results wey no fit save sharp sharp no go lost again when second tab save."
   ],
+  [
+    "Игра сообщает, что сохранение снова доступно, только когда запись действительно получилась; предупреждение в гараже обновляется сразу.",
+    "The game says saving is available again only after a write has actually succeeded, and the garage warning updates at once.",
+    "只有在写入确实成功后，游戏才提示保存已恢复，车库中的警告也会立即更新。",
+    "書き込みが実際に成功した場合にのみ保存の再開を知らせ、ガレージの警告もすぐに更新されます。",
+    "El juego solo avisa de que se puede volver a guardar cuando la escritura ha funcionado de verdad, y la advertencia del garaje se actualiza al instante.",
+    "O jogo só informa que voltou a ser possível guardar depois de uma gravação bem-sucedida, e o aviso na garagem atualiza-se de imediato.",
+    "Le jeu n’annonce le retour de la sauvegarde qu’après une écriture réussie, et l’avertissement du garage se met à jour aussitôt.",
+    "Das Spiel meldet erst nach einem tatsächlich gelungenen Schreibvorgang, dass Speichern wieder möglich ist; der Hinweis in der Garage wird sofort aktualisiert.",
+    "Game baru menyatakan penyimpanan tersedia lagi setelah penulisan benar-benar berhasil, dan peringatan di garasi langsung diperbarui.",
+    "Trò chơi chỉ báo đã lưu lại được khi việc ghi thực sự thành công, và cảnh báo trong gara được cập nhật ngay.",
+    "Mchezo husema uhifadhi unapatikana tena baada tu ya kuandika kufaulu kweli, na onyo la gereji husasishwa mara moja.",
+    "Wasan yana cewa an sake samun damar ajiyewa ne kawai idan rubutu ya yi nasara, kuma gargaɗin gareji yana sabuntawa nan take.",
+    "لا تعلن اللعبة عودة الحفظ إلا بعد نجاح الكتابة فعلًا، ويتحدث التحذير في المرآب فورًا.",
+    "اللعبة مبتقولش إن الحفظ رجع إلا لما الكتابة تنجح فعلًا، والتحذير في الجراج بيتحدث على طول.",
+    "گیم اب تب ہی بتاتی ہے کہ محفوظ کرنا دوبارہ دستیاب ہے جب لکھنا واقعی کامیاب ہو، اور گیراج کی تنبیہ فوراً تازہ ہوتی ہے۔",
+    "गेम अब तभी बताता है कि सहेजना फिर उपलब्ध है जब लिखना सचमुच सफल हो, और गैराज की चेतावनी तुरंत अपडेट होती है।",
+    "लेखन खरोखर यशस्वी झाल्यावरच गेम जतन पुन्हा उपलब्ध असल्याचे सांगतो आणि गॅरेजमधील इशारा लगेच अद्ययावत होतो.",
+    "লেখা সত্যিই সফল হলে তবেই গেম জানায় যে সংরক্ষণ আবার চালু হয়েছে, আর গ্যারেজের সতর্কবার্তা সঙ্গে সঙ্গে হালনাগাদ হয়।",
+    "రాయడం నిజంగా విజయవంతమైనప్పుడే సేవ్ మళ్లీ అందుబాటులో ఉందని ఆట చెబుతుంది, గ్యారేజ్ హెచ్చరిక వెంటనే నవీకరించబడుతుంది.",
+    "Game go talk say saving don return only when writing really work, and di garage warning go update sharp sharp."
+  ],
 ]);

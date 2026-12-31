@@ -720,8 +720,9 @@ SeaRace.Garage = (() => {
           gear ? 0 : price - this.p.balance,
         );
       }
+      const short = price > this.p.balance && this.tab !== "parts";
       const warning =
-        price > this.p.balance && this.tab !== "parts"
+        short
           ? "Не хватает " +
             number(price - this.p.balance) +
             ' CR.<span class="earn-note"> Заработай в гонках.</span>'
@@ -731,7 +732,7 @@ SeaRace.Garage = (() => {
       const drive = `<button class="drive" data-action="testDrive" aria-label="Тест-драйв" data-hint="Бесплатный тест-драйв">${icon("flag", 18)}<span>Тест-драйв</span></button>`;
       return (
         (this.fittingHead ? this.studio.quote() : "") +
-        (warning ? `<p class="warning">${warning}</p>` : "") +
+        (warning ? `<p class="warning"${short ? "" : " data-storage"}>${warning}</p>` : "") +
         `<div class="buybar">${drive}${main}</div>`
       );
     }
