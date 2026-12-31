@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const game = SeaRace;
-  const { Mesh, palette: p, suitFabrics, extend, claspGloves, oval } = game.craftTools;
+  const { Mesh, palette: p, suitFabrics, extend, claspGloves, glovePatch, oval } = game.craftTools;
   const paint = (hex, material = 21) => [
     Number.parseInt(hex.slice(1, 3), 16) / 255,
     Number.parseInt(hex.slice(3, 5), 16) / 255,
@@ -41,16 +41,16 @@
   function gloves(parts, id, detail) {
     const row = game.wardrobe.series(id);
     if (!row) {
-      claspGloves(parts, id, true);
+      claspGloves(parts, id, true, null, detail);
       return;
     }
     const inks = row.palette.map((hex, j) => paint(hex, j === 0 ? 21 : 2));
-    claspGloves(parts, row.cuff, true, inks);
+    claspGloves(parts, row.cuff, true, inks, detail);
     const m = new Mesh();
     for (const s of [-1, 1]) {
       const wrist = new Mesh(),
         z = 0.005 + (id % 4) * 0.005;
-      const n = detail ? 22 : 14;
+      const n = detail ? 36 : 20;
       const seam = (h, r = 0.069) => [h, r, r];
       wrist.skin(
         [seam(z - 0.001, 0.063), seam(z), seam(z + 0.006), seam(z + 0.008, 0.063)],
@@ -82,24 +82,11 @@
       parts[slot] = extend(parts[slot], wrist);
       const full = id % 4;
       for (let j = 0; j < 4; j++) {
-        const x = s * (0.329 + j * 0.029);
-        const y = 0.111 - 0.0024 * Math.abs(j - 1.3);
-        // Hardshell pads on the first knuckles or stitched chevrons. The
-        // four fingers have separate caps and follow the steering assembly.
-        if (full >= 2) m.blob([x, y + 0.006, -0.047], [0.012, 0.011, 0.022], inks[1], n / 2, 5);
+        if (full >= 2) glovePatch(m, s, j, 0.143, 0.251, inks[1], 0.0051);
         for (let l = 0; l <= full % 2; l++) {
-          const h = y + 0.007 + 0.007 * l;
-          const d = -0.042 - 0.01 * l;
-          m.pipe(
-            [
-              [x - 0.009, h - 0.002, d],
-              [x, h + 0.003, d + 0.005],
-              [x + 0.009, h - 0.002, d],
-            ],
-            0.0024,
-            j % 2 ? inks[3] : inks[2],
-            5,
-          );
+          const t = 0.162 + 0.043 * l;
+          glovePatch(m, s, j, t, t + 0.017, j % 2 ? inks[3] : inks[2],
+            full >= 2 ? 0.0061 : 0.0044, 0.024);
         }
       }
     }

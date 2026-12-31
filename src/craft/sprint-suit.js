@@ -135,7 +135,7 @@
     ]) {
       for (let i = 0; i < n; i++) angles.push(a + ((b - a) * i) / n);
     }
-    const rings = tools.contour.neck(angles);
+    const rings = tools.contour.neck(angles, detail);
     m.grid([angles.map((a) => point(top, a, 0)), ...rings], skin, null, true);
     m.face(rings.at(-1), p.rubber, [0, 1, 0]);
     strip(
@@ -145,7 +145,7 @@
       (r) => r[6],
       (r) => 2 * Math.PI - r[6],
       0.015,
-      detail ? 42 : 27,
+      detail ? 42 : 18,
     );
     tools.contour.bib(m, jersey, detail, -1, p.carbon, p.jacket, p.jacket);
 
@@ -158,7 +158,7 @@
           (r) => s * (s > 0 ? left : right)(r),
           (r) => s * (s > 0 ? right : left)(r),
           offset,
-          n,
+          detail ? n : Math.ceil(n / 2),
         );
       arc(
         collar,
@@ -172,7 +172,7 @@
         collar.map((r) => point(r, s * (r[5] + 0.048), 0.0062)),
         0.0016,
         seam,
-        5,
+        detail ? 5 : 4,
       );
       arc(
         rows,
@@ -194,7 +194,7 @@
         rows.map((r) => point(r, s * r[6], 0.011)),
         0.008,
         p.rubber,
-        5,
+        detail ? 5 : 4,
       );
       // Shoulder piping, safety reflectors, side lacing and release tabs.
       arc(

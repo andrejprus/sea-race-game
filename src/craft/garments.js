@@ -138,8 +138,8 @@
       };
       base(0, neck, 4, neckStart);
       base(neck, arm, detail ? 15 : 10, 15);
-      base(arm, back, detail ? 9 : 6, 7, 13);
-      base(back, pi, detail ? 11 : 7, 15);
+      base(arm, back, detail ? 9 : 4, 7, 13);
+      base(back, pi, detail ? 11 : 6, 15);
       // Bound edges keep the shoulder straps taut. The same side seam
       // continues behind the arm and into the bib on the back.
       cut(s, neckStart, 15, dark, neck, (i) => neck(i) + 0.074, 2, 0.0038);
@@ -333,7 +333,7 @@
     // The top ring joins the same neck, helmet socket and braid as Laguna.
     neckline.sort((a, b) => a - b);
     const throat = neckline.map((a) => point(rows[15], a, 0));
-    const rings = tools.contour.neck(neckline);
+    const rings = tools.contour.neck(neckline, detail);
     m.grid([throat, ...rings], skin, null, true);
     m.face(rings.at(-1), p.rubber, up);
     return smoothSkin(m.finish());
@@ -570,30 +570,35 @@
     [0xc6ced4, 0x28384c, 0xffad2a],
   ].map(([base, pad, edge]) => [tone(base, 0), tone(pad, 2), tone(edge, 2)]);
 
-  function glove(hand, s, style, custom) {
+  function glove(hand, s, style, custom, detail) {
     const [fabric, plate, trim] = custom ?? gloves[style];
-    const cuff = new Mesh();
+    const cuff = new Mesh(), n = detail ? 36 : 12;
     const h = [0.081, 0.056, 0.065, 0.077, 0.069, 0.073][style];
     band(
       cuff,
       [
         [0.002, 0.056, 0.055],
+        [0.009, 0.064, 0.063],
         [0.017, 0.067, 0.065],
-        [h, 0.061, 0.061],
+        [h - 0.012, 0.064, 0.064],
+        [h - 0.003, 0.063, 0.063],
+        [h, 0.059, 0.059],
         [h + 0.002, 0.039, 0.038],
       ],
       fabric,
-      12,
+      n,
     );
     const line = (y, width, c) =>
       band(
         cuff,
         [
-          [y, 0.068, 0.068],
-          [y + width, 0.068, 0.068],
+          [y, 0.062, 0.062],
+          [y + 0.0015, 0.068, 0.068],
+          [y + width - 0.0015, 0.068, 0.068],
+          [y + width, 0.062, 0.062],
         ],
         c,
-        12,
+        n,
       );
     line(h - 0.016, 0.012, trim);
     if (style === 0 || style === 2 || style === 5) line(0.013, 0.009, plate);
@@ -608,16 +613,7 @@
       [0.56, 0.81],
       6,
     );
-    // Convex plates sit flush on the knuckles instead of on a flat plane.
-    const wrap = ([x, z, d = 0]) => [
-      s * x,
-      0.137 - 3.78 * (x - 0.375) ** 2 - 5.8 * (z + 0.096) ** 2 + d,
-      z,
-    ];
-    const shield = (points, paint, depth = 0.005) => {
-      hand.extrude(points.map(wrap), [0, depth, 0], paint, fabric);
-    };
-    const inset = (pts, paint) => hand.face(pts.map(wrap), paint, up);
+    const { shield, knuckles } = tools.gloveForms(hand, s, detail);
     const pad = [
       [0.325, -0.103],
       [0.343, -0.131],
@@ -627,95 +623,48 @@
       [0.34, -0.063],
     ];
     if (style === 0) {
-      // Storm. Three overlapping transverse ridges deflect spray.
+      // Storm. Three curved, transverse ribs.
       shield(pad, plate);
       for (let j = 0; j < 3; j++) {
-        const z = -0.12 + 0.021 * j;
-        hand.pipe(
-          [
-            [0.344, z, 0.006],
-            [0.376, z + 0.004, 0.009],
-            [0.412, z, 0.005],
-          ].map(wrap),
-          0.004,
-          trim,
-          5,
-        );
+        const z = -0.116 + 0.018 * j;
+        shield([
+          [0.344, z], [0.376, z + 0.001], [0.408, z + 0.006],
+          [0.407, z + 0.012], [0.376, z + 0.011], [0.344, z + 0.006],
+        ], trim, 0.002, 0.0044);
       }
     } else if (style === 1) {
-      // Volt. Two skewed high-visibility panels meet at a lightning seam.
-      shield(
-        [
-          [0.331, -0.11],
-          [0.357, -0.132],
-          [0.395, -0.132],
-          [0.376, -0.103],
-          [0.339, -0.068],
-        ],
-        plate,
-      );
-      shield(
-        [
-          [0.362, -0.092],
-          [0.408, -0.123],
-          [0.424, -0.081],
-          [0.405, -0.062],
-          [0.342, -0.063],
-        ],
-        plate,
-      );
-      inset(
-        [
-          [0.374, -0.132, 0.009],
-          [0.39, -0.132, 0.009],
-          [0.36, -0.093, 0.011],
-          [0.351, -0.095, 0.009],
-        ],
-        fabric,
-      );
-      inset(
-        [
-          [0.352, -0.099, 0.011],
-          [0.398, -0.108, 0.011],
-          [0.365, -0.064, 0.009],
-          [0.376, -0.092, 0.011],
-        ],
-        fabric,
-      );
+      // Volt. Overlapping skewed panels and a dark diagonal dart.
+      shield([
+        [0.331, -0.11], [0.357, -0.132], [0.395, -0.132],
+        [0.376, -0.103], [0.339, -0.068],
+      ], plate);
+      shield([
+        [0.362, -0.092], [0.408, -0.123], [0.424, -0.081],
+        [0.405, -0.062], [0.342, -0.063],
+      ], plate, 0.0044);
+      shield([
+        [0.374, -0.126], [0.385, -0.126], [0.358, -0.094], [0.353, -0.096],
+      ], fabric, 0.0012, 0.0045);
+      shield([
+        [0.363, -0.088], [0.397, -0.105], [0.372, -0.071], [0.364, -0.081],
+      ], fabric, 0.0012, 0.004);
     } else if (style === 2) {
-      // Reef. Four separate soft metacarpal pads and a contrast thumb.
-      shield(pad, fabric, 0.003);
-      for (let j = 0; j < 4; j++) {
-        const x = 0.335 + j * 0.026,
-          z = -0.101 - 0.01 * Math.cos(j * 2.08);
-        hand.blob(wrap([x, z]), [0.012, 0.011, 0.029], plate, 6, 3);
-        inset(
-          [
-            [x - 0.006, z, 0.012],
-            [x + 0.006, z, 0.012],
-            [x + 0.005, z + 0.009, 0.012],
-            [x - 0.005, z + 0.009, 0.012],
-          ],
-          trim,
-        );
-      }
-      hand.tube([s * 0.303, 0.039, -0.118], [s * 0.308, 0.061, -0.092], 0.007, plate, 6);
+      // Reef. Four separate soft metacarpal pads.
+      shield(pad, fabric, 0.002);
+      knuckles(plate, trim, 0.005, 0.0013);
     } else if (style === 3) {
-      // Spectrum. A concentric low-profile wrist sensor on a split shield.
+      // Spectrum. A low-profile sensor embedded in the shield.
       shield(pad, plate);
       const disk = (bottom, top, r, color) =>
-        hand.tube([s * 0.375, bottom, -0.096], [s * 0.375, top, -0.096], r, color, 10);
-      disk(0.134, 0.144, 0.029, fabric);
-      disk(0.144, 0.147, 0.023, trim);
-      disk(0.147, 0.149, 0.017, plate);
-      inset(
-        [
-          [0.368, -0.094, 0.013],
-          [0.383, -0.104, 0.013],
-          [0.382, -0.092, 0.013],
-        ],
-        trim,
-      );
+        hand.tube([s * 0.374, bottom, -0.1], [s * 0.374, top, -0.1], r, color, n);
+      disk(0.113, 0.132, 0.022, fabric);
+      disk(0.132, 0.134, 0.018, trim);
+      disk(0.134, 0.135, 0.014, plate);
+      hand.face([
+        [s * 0.368, 0.1353, -0.099],
+        [s * 0.38, 0.1353, -0.107],
+        [s * 0.379, 0.1353, -0.097],
+      ], trim, up);
     } else if (style === 4) {
       // Magma. Staggered armour has hot contrast piping on its leading edge.
       for (let j = 0; j < 3; j++) {
@@ -731,40 +680,22 @@
           plate,
           0.008,
         );
-        inset(
-          [
-            [x - 0.001, -0.09, 0.009],
-            [x + 0.013, -0.118, 0.01],
-            [x + 0.012, -0.071, 0.009],
-          ],
-          trim,
-        );
+        shield([
+          [x, -0.09], [x + 0.012, -0.114], [x + 0.012, -0.077],
+        ], trim, 0.0011, 0.0075);
       }
     } else {
       // Titan. Chamfered metal knuckle guard and recessed slotted vents.
       shield(pad, plate);
-      shield(
-        [
-          [0.343, -0.102, 0.006],
-          [0.36, -0.123, 0.006],
-          [0.407, -0.118, 0.006],
-          [0.417, -0.086, 0.006],
-          [0.391, -0.068, 0.006],
-          [0.35, -0.082, 0.006],
-        ],
-        p.bright,
-      );
+      shield([
+        [0.343, -0.102], [0.36, -0.123], [0.407, -0.118],
+        [0.417, -0.086], [0.391, -0.068], [0.35, -0.082],
+      ], p.bright, 0.003, 0.004);
       for (let j = 0; j < 3; j++) {
-        const x = 0.357 + j * 0.016;
-        inset(
-          [
-            [x, -0.087, 0.012],
-            [x + 0.008, -0.11, 0.013],
-            [x + 0.016, -0.11, 0.013],
-            [x + 0.008, -0.087, 0.012],
-          ],
-          j === 1 ? trim : plate,
-        );
+        const x = 0.357 + j * 0.015;
+        shield([
+          [x, -0.087], [x + 0.008, -0.11], [x + 0.016, -0.11], [x + 0.008, -0.087],
+        ], j === 1 ? trim : plate, 0.0009, 0.0069);
       }
       cuff.panel(
         [

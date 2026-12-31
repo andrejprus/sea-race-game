@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "Пальцы плотнее обхватывают руль. Накладки перчаток повторяют форму кисти, а шнурки лежат по изгибу ботинка.",
+    "Fingers wrap more closely around the grips. Glove pads follow the shape of the hand, and laces curve over each boot.",
+    "手指更贴合车把。手套护垫顺着手背的弧度，鞋带也更贴合靴面。",
+    "指がグリップをしっかり包みます。グローブのパッドは手の形に、靴ひもはブーツの曲面に沿うようになりました。",
+    "Los dedos rodean mejor los puños del manillar. Los protectores se ajustan a la mano y los cordones siguen la curva de la bota.",
+    "Os dedos envolvem melhor as manoplas. As proteções das luvas acompanham o formato da mão e os cadarços seguem a curva das botas.",
+    "Les doigts épousent mieux les poignées. Les renforts des gants suivent la forme des mains et les lacets la courbe des bottes.",
+    "Die Finger umschließen die Griffe enger. Die Handschuhpolster folgen der Handform und die Schnürsenkel der Wölbung der Stiefel.",
+    "Jari menggenggam setang lebih erat. Bantalan sarung tangan mengikuti bentuk tangan dan tali sepatu melengkung mengikuti permukaan sepatu bot.",
+    "Các ngón tay ôm sát tay lái hơn. Miếng đệm găng tay ôm theo bàn tay và dây giày uốn theo mu bàn chân.",
+    "Vidole vinazunguka vishikio vya usukani kwa karibu zaidi. Pedi za glavu zinafuata umbo la mkono na kamba zinafuata mpindo wa buti.",
+    "Yatsu suna kama hannayen sitiyari sosai. Abubuwan kariya na safar hannu sun bi siffar hannu, igiyoyin takalmi kuma sun bi lanƙwasar takalmi.",
+    "تلتف الأصابع حول المقبضين بإحكام أكبر. تتبع بطانات القفازات شكل اليدين وتنحني الأربطة مع سطح الحذاء.",
+    "الصوابع بتمسك المقابض بإحكام أكتر. بطانة الجوانتي بتاخد شكل الإيد والرباط بيتني مع وش الجزمة.",
+    "انگلیاں ہینڈل کے گرد زیادہ مضبوطی سے لپٹتی ہیں۔ دستانوں کے پیڈ ہاتھ کی شکل کے مطابق ہیں اور فیتے بوٹ کے خم پر بیٹھتے ہیں۔",
+    "उँगलियाँ अब हैंडल को और कसकर थामती हैं। दस्तानों के पैड हाथ के आकार में ढलते हैं और फीते बूट के घुमाव के साथ मुड़ते हैं।",
+    "बोटांची हँडलवरील पकड अधिक घट्ट झाली आहे. हातमोज्यांचे पॅड हाताचा आकार घेतात आणि लेस बुटाच्या वळणानुसार बसतात।",
+    "আঙুলগুলো এখন আরও শক্ত করে হ্যান্ডেল ধরে। গ্লাভসের প্যাড হাতের গড়ন মেনে বসে আর ফিতে বুটের বাঁক অনুসরণ করে।",
+    "వేళ్లు హ్యాండిల్‌ను మరింత గట్టిగా పట్టుకుంటాయి. గ్లవ్స్ ప్యాడ్లు చేతి ఆకారానికి సరిపోతాయి. లేసులు బూట్ల వంపు వెంట సాగుతాయి.",
+    "Fingers hold di handlebar tighter. Di glove pads follow di shape of di hand and di laces bend follow di boots."
+  ],
+  [
     "Спина мягко сгибается в поворотах и при приземлении. Переход от плеча к руке стал плавнее.",
     "The rider’s back flexes through turns and landings. The shoulder flows more smoothly into the upper arm.",
     "转弯和落地时，车手的背部会自然弯曲。肩膀到上臂的线条也更加流畅。",

@@ -4,7 +4,8 @@
   // Garments stay in the local space of the existing twelve-part rig. Build
   // them at fitting time so the race can keep using its normal pose matrices.
   const race = globalThis.SeaRace;
-  const { Mesh, oval, palette: p, sprintSuit, garments } = race.craftTools;
+  const tools = race.craftTools;
+  const { Mesh, oval, palette: p, sprintSuit, garments } = tools;
   const sides = [-1, 1],
     pi = Math.PI;
   const up = [0, 1, 0],
@@ -561,7 +562,7 @@
     }
   }
 
-  function gloves(parts, style, bareArm, custom) {
+  function gloves(parts, style, bareArm, custom, detail = false) {
     const [fabric, plate, trim] =
       custom ??
       (style >= 4
@@ -583,36 +584,28 @@
       if (k === swatch.rubber) return finger;
       return null;
     });
-    if (!style) return;
-    const hand = new Mesh();
+    if (!detail && !style) return;
+    const hand = new Mesh(), n = detail ? 36 : 12;
     for (const s of sides) {
       if (style >= 4) {
         const index = s > 0 ? 5 : 7;
-        parts[index] = extend(parts[index], garments.glove(hand, s, style - 4, custom));
+        parts[index] = extend(parts[index], garments.glove(hand, s, style - 4, custom, detail));
         continue;
       }
-      const mirror = ([x, y, z]) => [s * x, y, z];
-      if (style === 2) {
-        for (let j = 0; j < 4; ++j) {
-          const x = 0.334 + j * 0.027,
-            y = 0.125 - 0.007 * Math.abs(j - 1.5);
-          hand.blob([s * x, y, -0.088], [0.014, 0.016, 0.032], plate, 7, 3);
-          hand.tube([s * x, y + 0.014, -0.094], [s * x, y + 0.014, -0.083], 0.005, trim, 5);
-        }
+      const { shield, knuckles } = tools.gloveForms(hand, s, detail);
+      if (!style || style === 2) {
+        knuckles(plate, style ? trim : fabric, style ? 0.006 : 0.0035);
+        if (!style) continue;
       } else {
-        hand.blob([s * 0.377, 0.125, -0.099], [0.055, 0.016, 0.038], plate, 10, 4);
+        shield([
+          [0.326, -0.101], [0.348, -0.131], [0.403, -0.129],
+          [0.426, -0.096], [0.409, -0.069], [0.339, -0.071],
+        ], plate);
         for (let j = 0; j < (style === 1 ? 2 : 3); ++j) {
-          const z = -0.127 + 0.017 * j;
-          hand.pipe(
-            [
-              [0.344, 0.129, z],
-              [0.373, 0.144, z + 0.005],
-              [0.411, 0.131, z + 0.013],
-            ].map(mirror),
-            0.004,
-            trim,
-            5,
-          );
+          const z = -0.12 + 0.014 * j;
+          shield([
+            [0.348, z], [0.406, z + 0.01], [0.399, z + 0.016], [0.344, z + 0.006],
+          ], trim, 0.0018, 0.0046);
         }
       }
       const cuff = new Mesh();
@@ -624,7 +617,7 @@
             [height + 0.003, 0.04, 0.038],
           ],
           fabric,
-          12,
+          n,
           1,
           false,
         );
@@ -633,10 +626,11 @@
         [
           [0.004, 0.059, 0.059],
           [0.014, 0.067, 0.067],
+          [height - 0.003, 0.065, 0.065],
           [height, 0.064, 0.064],
         ],
         fabric,
-        12,
+        n,
         1,
         false,
       );
@@ -646,7 +640,7 @@
           [height - 0.006, 0.066, 0.066],
         ],
         trim,
-        12,
+        n,
         1,
         false,
       );

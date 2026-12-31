@@ -115,8 +115,9 @@
     [.622,.06, .068,.051], [.632,.065,.071,.052], [.641,.072,.073,.051],
     [.65, .079,.075,.05 ],
   ];
-  function neck(angles) {
-    return neckRows.map((row) =>
+  function neck(angles, detail = true) {
+    const stations = detail ? neckRows : neckRows.filter((_, i) => i % 2 || !i);
+    return stations.map((row) =>
       angles.map((angle) => {
         const [x, y, z] = oval(row, angle);
         const t = (y - 0.563) / 0.087;
@@ -160,7 +161,7 @@
   // A folded edge follows the actual torso at every height. Rolling the
   // ends into the cloth avoids a floating ring in side and rear views.
   function binding(m, detail, start, end, paint, stripe, padding = 0) {
-    const n = detail ? 56 : 32;
+    const n = detail ? 56 : 20;
     const ring = (t, lift) => {
       const row = station(start + t * (end - start));
       return Array.from({ length: n }, (_, j) => point(row, (2 * Math.PI * j) / n, padding + lift));
@@ -175,9 +176,9 @@
       ring(0.962, 0.0032),
       ring(1, -0.002),
     ];
-    m.grid(loops.slice(0, 4), paint, null, true);
+    m.grid(detail ? loops.slice(0, 4) : [loops[0], loops[2], loops[3]], paint, null, true);
     m.grid(loops.slice(3, 5), stripe, null, true);
-    m.grid(loops.slice(4), paint, null, true);
+    m.grid(detail ? loops.slice(4) : [loops[4], loops[5], loops[7]], paint, null, true);
   }
 
   // Invert the oval at a fixed horizontal coordinate. Use the same rings
@@ -199,12 +200,12 @@
       return back(x, y, jacket ? 0.015 : 0) - 0.0034 - relief;
     };
     const row = (n, fn) => Array.from({ length: n + 1 }, (_, i) => fn(i / n));
-    const panel = row(detail ? 24 : 14, (v) => {
+    const panel = row(detail ? 24 : 9, (v) => {
       const y = bottom + smooth(v) * (top - bottom);
       const edge = Math.min(y - bottom, top - y);
       const radius = 0.022;
       const half = 0.111 + Math.sqrt(radius ** 2 - Math.max(0, radius - edge) ** 2);
-      return row(detail ? 22 : 14, (u) => {
+      return row(detail ? 22 : 10, (u) => {
         const x = (2 * smooth(u) - 1) * half;
         const rim = Math.min(edge, half - Math.abs(x));
         const rolled = 1 - smooth(Math.min(1, rim / 0.008));
@@ -215,7 +216,7 @@
     m.grid(panel, cloth, aft);
     const inset = kind === 2 || jacket;
     const scale = inset ? 0.88 : 0.96;
-    tools.printNumber(m, jersey, detail ? 5 : 4, tools.palette.chalk, ink, scale, inset ? 0.37 : 0.348);
+    tools.printNumber(m, jersey, detail ? 5 : 2, tools.palette.chalk, ink, scale, inset ? 0.37 : 0.348);
     for (const s of [-1, 1]) {
       const at = (x, y) => [s * x, y, ink(x, y) - 0.0016];
       const stripe = (y, lift, color) =>
