@@ -45,7 +45,7 @@ SeaRace.scenicView = (() => {
     for (const p of track.ramps) if (!p.hidden) add(p, 8.5);
     for (const p of track.hazards?.fixed ?? []) add(p, (p.radius || 2.5) + 1);
     for (const p of track.hazards?.cargo ?? []) add(p, 3.2);
-    const preferred = clamp(Math.max(site.height * 2.56, site.width * 1.8) - 7, 39, 93);
+    const preferred = site.distance ?? clamp(Math.max(site.height * 2.56, site.width * 1.8) - 7, 39, 93);
     const along = track.reverse ? -.19 : .19;
     let best = Infinity, shot;
     for (let step = 0; step < length; step += 3) {

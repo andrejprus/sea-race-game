@@ -2,6 +2,7 @@
   "use strict";
   const game = globalThis.SeaRace;
   const {
+    shore,
     destinations: expeditions,
     TAU,
     M,
@@ -667,16 +668,21 @@
     }
 
     build() {
-      this.landmarks();
-      game.settlements?.(this);
-      game.traffic?.(this);
-      game.places?.build(this);
-      const coast = game.coasts?.styles[this.track.id];
-      game.coasts?.headland(this);
-      const start = this.base.batch.count;
-      this.banks();
-      this.horizon();
-      game.coasts?.grade(coast, this.base.batch, start);
+      const city = shore?.cities[this.track.id];
+      if (city) {
+        city(this);
+      } else {
+        this.landmarks();
+        game.settlements?.(this);
+        game.traffic?.(this);
+        game.places?.build(this);
+        const coast = game.coasts?.styles[this.track.id];
+        game.coasts?.headland(this);
+        const start = this.base.batch.count;
+        this.banks();
+        this.horizon();
+        game.coasts?.grade(coast, this.base.batch, start);
+      }
       const { biome, length } = this.track;
       const tropical = biome === "mangrove" || biome === "coral";
       if (tropical || ["karst", "harbor", "fjord", "pine", "whaling", "marina"].includes(biome)) {

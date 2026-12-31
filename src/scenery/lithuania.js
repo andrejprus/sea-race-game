@@ -113,22 +113,8 @@
   }
 
   Object.assign(kit.architecture, {
-    // Gediminas' octagonal tower, its tricolour and the remains of the wall.
-    vilnius(m) {
-      m.turn([[0,17,0x596e35],[5,14,0x8db23a],[8,10,0x97be4c]], 12, M.rock, false);
-      const tower = m.at(-2,8,1);
-      tower.turn([[0,8,0x946d53],[3,7.6,brick],[15,7.4,brick],[15.4,7.8,slate],
-        [16.4,7.8,brick]], 8, M.matte, false, true, TAU/16);
-      radial(tower, 8, face => {
-        for (const y of [3.2,8.2,14.4]) face.box(0,y,7.09,5.87,.32,.38,0xe29c63);
-        for (const y of [5,10.6]) {
-          face.box(0,y,7.08,1.75,2.9,.26,slate);
-          face.rod([0,y+1.4,6.9],[0,y+1.4,7.22],.87,.87,slate,M.paint,10,true);
-        }
-        face.box(0,17,7.1,5.9,1.1,.38,brick);
-      });
-      banner(tower.at(0,16,0), 10, 7.5);
-      for (let i=0;i<5;i++) m.box(9+i,5,6-3*i,2,5+i,3.2,i&1?brick:0x9b4432);
+    vilnius(m, style, world, q) {
+      kit.shore.gediminas(m, q);
     },
     // The white town hall spire at the confluence.
     kaunas(m, style, world, q) {
@@ -333,11 +319,7 @@
   });
 
   Object.assign(kit.fittings.barriers, {
-    vilnius(m) {
-      m.turn([[0,3.2,brick],[5,3.2,brick],[5.3,3.7,slate],[6.2,3.7,brick]],8,M.paint,false);
-      radial(m,8,f=>f.box(0,3.3,3.05,.73,1.9,.38,slate));
-      banner(m.at(0,6,0),4,4);
-    },
+    vilnius(m) { kit.shore.towerMark(m); },
     kaunas(m) {
       m.box(0,3,0,6,7,3,chalk);
       clock(m.at(0,4,1.55),2.65);
@@ -366,11 +348,7 @@
   });
 
   Object.assign(kit.emblems.models, {
-    vilnius(s) {
-      s.block(0,3.8,7.8,7.6,brick);
-      for(const x of [-2,0,2]) s.block(x,4.6,1,2.4,slate,.6);
-      for(const [i,c] of [yellow,green,red].entries())s.block(0,10-i,8,1,c);
-    },
+    vilnius(s) { kit.shore.towerMark(s.m); },
     kaunas(s) {
       s.block(0,3,5,6,chalk);
       s.plate(green,[-3,6,0,11,3,6]);

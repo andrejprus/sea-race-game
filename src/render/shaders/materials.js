@@ -477,6 +477,92 @@ SeaRace.shaders.solidFragment =
     } else if(material==10) {
       c*=.79+.44*noise2d(vec2(dot(p.xz,vec2(.05,.073)),p.y*.87));
       gloss=.1+.15*RAIN;
+    } else if(material==51) {
+      // Recessed residential glazing. Lights in occupied rooms come on
+      // gradually after dark and the reflections respond to the view.
+      vec2 axis=normalize(vec2(N.z,-N.x));
+      vec2 bay=vec2(dot(p.xz,axis),p.y);
+      float room=noise2d(floor(bay*vec2(.085,.18))*.741);
+      float blinds=smoothstep(.42,.51,room);
+      float indoor=smoothstep(.36,.6,room)*NIGHT;
+      c=mix(c,vec3(.99,.713,.394),indoor);
+      emission=indoor*(.46+.47*blinds);
+      gloss=.37;
+      exponent=87.;
+    } else if(material==50) {
+      // Break the silhouette into sprays of backlit leaves. Anchor them to
+      // the crown so steering past a tree does not move the dappled light.
+      vec2 uv=vec2(p.x+.69*p.z,p.y+.29*p.z-.17*p.x);
+      float group=noise2d(uv*.74);
+      vec4 leaves=texture(noiseMap,uv*.15);
+      float tips=noise2d(uv*5.2);
+      float outline=abs(dot(N,V));
+      if(group*.49+tips*.38+leaves.r*.13<.53-.48*outline) discard;
+      float diffuseLeaf=group*.36+leaves.g*.33+tips*.31;
+      c*=.47+diffuseLeaf*1.08;
+      c+=vec3(.132,.157,.028)*smoothstep(.525,.754,diffuseLeaf);
+      c+=vec3(.064,.094,.014)*max(0.,dot(-N,sun));
+      N=normalize(N+.61*(leaves.rgb-.5));
+      gloss=.061;
+    } else if(material>=44 && material<=49) {
+      // Masonry and roofing follow the face, so courses meet on sloping
+      // eaves and octagonal towers. Filter narrow seams before they shimmer.
+      vec2 axis=length(N.xz)>.07 ? normalize(vec2(N.z,-N.x)) : vec2(1.,0.);
+      vec2 uv=vec2(dot(p.xz,axis),abs(N.y)>.94?p.z:p.y/max(.31,length(N.xz)));
+      vec4 grain=texture(noiseMap,uv*.19);
+      float stain=noise2d(uv*.117+grain.r*.11);
+      float chalk=smoothstep(.57,.84,stain);
+      float wet=1.-waveLine;
+      if(material==48) {
+        vec4 blades=texture(noiseMap,p.xz*.54);
+        float swath=noise2d(p.xz*vec2(.042,.27)+grain.r*.07);
+        c*=.64+.35*blades.r+.32*swath+.12*grain.b;
+        c+=vec3(.078,.06,.008)*smoothstep(.52,.79,swath);
+        c*=.62+.38*waveLine;
+        N=normalize(N+.19*(blades.rgb-.5));
+      } else if(material==47) {
+        // Lime plaster, rainfall traces under sills and oxidised trim.
+        float run=noise2d(uv*vec2(.93,.05));
+        c*=.91+.073*grain.g+.105*stain-.163*smoothstep(.64,.82,run);
+      } else {
+        bool tile=material==46;
+        vec2 size=material==44?vec2(.46,.20):tile?vec2(.43,.39):
+          material==49?vec2(1.48,.76):vec2(.78,.44);
+        vec2 block=uv/size;
+        vec2 px=min(fwidth(block),vec2(2.));
+        if(material==45)block+=.24*(grain.br-.5);
+        float row=floor(block.y);
+        block.x+=tile?0.:.5*mod(row,2.);
+        vec2 k=fract(block);
+        vec2 edge=min(k,1.-k);
+        vec2 inset=vec2(.032,.065);
+        vec2 coverage=smoothstep(inset-.55*px,inset+.55*px+.003,edge);
+        float detail=1.-smoothstep(.32,.94,max(px.x,px.y));
+        float joint=(1.-coverage.x*coverage.y)*detail;
+        float unitTone=fract(52.982*fract(dot(floor(block),vec2(.06711056,.00583715))))-.5;
+        float tone=.84+.19*grain.g+.14*stain+.32*unitTone*detail;
+        if(tile){
+          float ridge=cos(6.283185*k.x);
+          tone+=detail*(.106*ridge-.23*(1.-k.y)*(1.-k.y));
+          N=normalize(N+detail*vec3(axis.x,0.,axis.y)*.19*sin(6.283185*k.x));
+          tone-=.23*joint;
+        }else if(material==44) {
+          c=mix(c,vec3(.88,.717,.57),joint*.55);
+          tone+=.15*chalk;
+        }else{
+          tone-=joint*.34;
+          tone+=.07*chalk;
+        }
+        c*=tone*(1.-.33*wet);
+        if(material==44) c*=vec3(1.14,1.016,.93);
+        // Warm masonry reflects a fraction of the open sky even on
+        // the shaded side of the hill. Narrow upward lights ring the base.
+        float upLight=smoothstep(.4,.68,noise2d(vec2(uv.x*.096,0.)));
+        emission=.19*(1.-max(0.,dot(N,sun)))*(1.-NIGHT)
+          +.55*NIGHT*upLight*(1.-smoothstep(20.,51.,p.y));
+      }
+      gloss=.052+.25*wet+.16*RAIN;
+      exponent=38.;
     } else if(material==12) {
       float spray=noise2d(vec2(dot(p.xz,vec2(.35,.68)),(p.y+t*12.)*.045));
       c=mix(c,vec3(.88,.985,1.),smoothstep(.32,.68,spray));
@@ -601,6 +687,7 @@ SeaRace.shaders.solidFragment =
     float baseReflect=material==4?.61:(material==8?.42:.038);
     if(scenery) {
       if(material==8) baseReflect=.58;
+      else if(material==51) baseReflect=.26*(1.-NIGHT);
       else if(material==7) baseReflect=.21;
       else if(material!=4) baseReflect+=.103*(1.-waveLine)+.049*RAIN;
     }
