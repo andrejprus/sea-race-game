@@ -51,26 +51,15 @@ SeaRace.SoftwareModel = (() => {
         SeaRace.headgear.key(fit),
       ]);
       if (this.key !== key) {
-        const { parts, pose, skin } = SeaRace.createCraft(
-          vehicle % 3,
-          riding,
-          look.jersey,
-          fit ? gear : null,
-          false,
-          detached,
+        const { parts, pose, skin, head, eyelids } = SeaRace.createCraft.forDisplay(
+          vehicle, riding, SeaRace.fleet.jerseyNumber(0, frame), gear, fit, detached,
         );
         this.skin = skin;
-        this.head = null;
-        if (fit) {
-          this.cloth = SeaRace.textiles.fabric(gear.suit);
-          this.head = SeaRace.headgear.build(gear, fit, false);
-          parts[3] = this.head.shell;
-          this.eyelids ??= new SeaRace.headgear.Eyelids(this.head.shell);
-        }
-        SeaRace.familyShape(vehicle, parts[0]);
+        this.head = head;
+        this.eyelids = eyelids;
+        if (fit) this.cloth = SeaRace.textiles.fabric(gear.suit);
         const extra = SeaRace.fittings(vehicle, tuning, board);
         this.parts = parts;
-        this.racingParts = null;
         this.pose = pose;
         this.addons = [extra, SeaRace.familyKit(vehicle)];
         this.key = key;
@@ -142,15 +131,8 @@ SeaRace.SoftwareModel = (() => {
       this.swimmer(frame, b);
       const riderBase = SeaRace.createCraft.riderFrame(b, model);
       const poses = this.pose(b, frame.t);
-      const racing = frame.mode === "race" && !frame.view && this.parts.length > 3;
-      if (racing && !this.racingParts) {
-        this.racingParts = this.parts.map((p, i) =>
-          i === 1 || i === 3 ? SeaRace.softwareDetail.coarse(p, 0.0088) : p,
-        );
-      }
-      const parts = racing ? this.racingParts : this.parts;
       for (let i = 0; i < poses.length; i++) {
-        this.raster(parts[i], multiply(i < 2 ? model : riderBase, poses[i]), vp, i);
+        this.raster(this.parts[i], multiply(i < 2 ? model : riderBase, poses[i]), vp, i);
       }
       if (this.skin) this.raster(this.skin.update(poses), riderBase, vp, 2);
       if (this.head) {

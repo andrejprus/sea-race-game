@@ -372,7 +372,20 @@
     for (const s of leftAndRight) parts.push(...legs(s));
     return finish(parts.map((mesh) => mesh.finish()));
   };
-  Object.assign(race.createCraft, {rig, point, riderFrame});
+  // Both renderers build the player's entire outfit in one pass. Graphics
+  // settings can change at any frame without replacing the body or refitting
+  // the eyelids. A bare craft, an opponent or a ghost has no player fitting.
+  function forDisplay(id, rider, jersey, gear, fit, detached) {
+    const craft = race.createCraft(id % 3, rider, jersey, fit ? gear : null, true, detached);
+    if (id > 2) race.familyShape(id, craft.parts[0]);
+    if (fit) {
+      craft.head = race.headgear.build(gear, fit, true);
+      craft.parts[3] = craft.head.shell;
+      craft.eyelids = new race.headgear.Eyelids(craft.head.shell);
+    }
+    return craft;
+  }
+  Object.assign(race.createCraft, {rig, point, riderFrame, forDisplay});
   race.createCraft.hullCenters = buildHull.centers;
   race.createCraft.separateParts = (b) => b?.fallen > 0.5 || b?.freeFeet > 0.001 ||
     b?.freeLeft > 0.001 || b?.freeRight > 0.001;

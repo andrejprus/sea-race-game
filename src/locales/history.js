@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "В гонке и повторе шлем, перчатки и костюм сохраняют такую же детализацию, как в гараже, даже на лёгкой графике.",
+    "In races and replays, the helmet, gloves and suit keep their garage detail even on Lite graphics.",
+    "即使使用轻量画质，比赛和回放中的头盔、手套和赛车服也和车库中一样精细。",
+    "軽量設定でも、レースとリプレイではヘルメット、グローブ、スーツがガレージと同じ精細さで表示されます。",
+    "Incluso con gráficos ligeros, el casco, los guantes y el traje conservan en carrera y en las repeticiones el mismo detalle que en el garaje.",
+    "Mesmo com gráficos leves, o capacete, as luvas e o traje mantêm nas corridas e nos replays os mesmos detalhes da garagem.",
+    "Même en mode léger, le casque, les gants et la tenue gardent en course et en replay le même niveau de détail que dans le garage.",
+    "Helm, Handschuhe und Anzug bleiben im Rennen und in der Wiederholung selbst mit der niedrigsten Grafikeinstellung so detailliert wie in der Garage.",
+    "Saat balapan dan tayangan ulang, detail helm, sarung tangan, dan baju balap sama seperti di garasi, bahkan pada grafis ringan.",
+    "Mũ bảo hiểm, găng tay và bộ đồ trong cuộc đua và bản phát lại vẫn chi tiết như trong gara, kể cả khi dùng đồ họa nhẹ.",
+    "Hata ukitumia michoro mepesi, kofia, glavu na vazi huonekana kwa undani sawa kwenye mbio, marudio na gereji.",
+    "Ko da an zaɓi zane mai sauƙi, kwalkwali, safar hannu da rigar tsere suna nuna cikakkun bayanai a tseren da maimaitawarsa kamar a gareji.",
+    "تظهر الخوذة والقفازات والبدلة في السباق والإعادة بنفس تفاصيلها في المرآب حتى مع إعداد الرسومات الخفيفة.",
+    "الخوذة والجوانتي والبدلة بيظهروا في السباق والإعادة بنفس تفاصيل الجراج حتى مع الجرافيكس الخفيف.",
+    "ہلکی گرافکس پر بھی ریس اور ری پلے میں ہیلمٹ، دستانے اور سوٹ گیراج جتنی ہی تفصیل سے نظر آتے ہیں۔",
+    "हल्के ग्राफ़िक्स में भी रेस और रीप्ले में हेलमेट, दस्ताने और सूट उतने ही बारीक दिखते हैं जितने गैराज में।",
+    "हलक्या ग्राफिक्सवरही शर्यत आणि रिप्लेमध्ये हेल्मेट, हातमोजे आणि पोशाख गॅरेजइतक्याच तपशिलात दिसतात.",
+    "হালকা গ্রাফিক্সেও রেস ও রিপ্লেতে হেলমেট, গ্লাভস ও পোশাক গ্যারেজের মতোই নিখুঁত দেখায়।",
+    "తేలికపాటి గ్రాఫిక్స్‌లో కూడా రేసులో, రీప్లేలో హెల్మెట్, గ్లౌజులు, సూట్ గ్యారేజీలో ఉన్నంత వివరంగా కనిపిస్తాయి.",
+    "Even with light graphics, helmet, gloves and suit still show all the details for race and replay just like for garage."
+  ],
+  [
     "При переходе со средней графики на лёгкую «Авто» больше не пересобирает модель пилота.",
     "Auto now reuses the rider model when switching from Medium to Lite graphics.",
     "自动模式从中等画质切换到轻量画质时，不再重新构建骑手模型。",

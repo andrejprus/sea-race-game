@@ -28,9 +28,9 @@ SeaRace.Models = (() => {
     reset() {
       this.braid?.reset();
     }
-    load(id, rider, gear, jersey, fit, detached, detail = true) {
+    load(id, rider, gear, jersey, fit, detached) {
       const key =
-        (detail ? "" : "lite-") + (detached ? "fall-" : "") +
+        (detached ? "fall-" : "") +
         [id, Number(rider), gear?.suit, gear?.helmet, gear?.visor, gear?.gloves, gear?.boots ?? 0].join(
           "-",
         ) +
@@ -42,19 +42,15 @@ SeaRace.Models = (() => {
         this.cache.set(key, model);
         return model;
       }
-      const craft = SeaRace.createCraft(id % 3, rider, jersey, fit ? gear : null, detail, detached);
-      const parts = !fit && rider && gear ? SeaRace.dress(craft.parts, gear, jersey) : craft.parts;
-      const skin = craft.skin;
-      if (id > 2) parts[0] = SeaRace.familyShape(id, parts[0]);
+      const { parts, pose, skin, head, eyelids } = SeaRace.createCraft.forDisplay(
+        id, rider, jersey, gear, fit, detached,
+      );
       const kit = id > 2 ? SeaRace.familyKit(id) : null;
-      const head = fit ? SeaRace.headgear.build(gear, fit, detail) : null;
-      if (head) parts[3] = head.shell;
       model = {
-        pose: craft.pose,
+        pose,
         skin,
         clear: head?.clear,
-        // The lids are fitted to the face of the shell they lie on.
-        eyelids: head ? new SeaRace.headgear.Eyelids(head.shell) : null,
+        eyelids,
         meshes: parts.map((p) => new Mesh(this.gl, p)),
         kit: kit?.indices.length ? new Mesh(this.gl, kit) : null,
       };
@@ -171,12 +167,7 @@ SeaRace.Models = (() => {
       const number = SeaRace.fleet.jerseyNumber(b.id, frame);
       const gear = own && rider ? frame.gear : null;
       const fit = gear ? (frame.helmetFit ?? SeaRace.wardrobe.factory(gear.helmet, gear.visor)) : null;
-      // Share one racing rig from Auto's initial tier down to Lite.
-      // Rebuilding it during a slowdown would stall the first lighter frame.
-      const adaptive = frame.cameraSettings?.quality === "auto" &&
-        (frame.quality === "medium" || frame.quality === "low");
-      const detail = !fit || garage || (!adaptive && frame.quality !== "lite");
-      const model = this.load(id, rider, gear, number, fit, SeaRace.createCraft.separateParts(b), detail);
+      const model = this.load(id, rider, gear, number, fit, SeaRace.createCraft.separateParts(b));
       const { y, roll, pitch } = garage
         ? { y: 0.65, roll: 0, pitch: 0 }
         : SeaRace.weather.pose(b, frame.t, frame.water ?? frame.weather.wave);
