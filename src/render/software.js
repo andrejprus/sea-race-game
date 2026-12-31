@@ -131,10 +131,11 @@ SeaRace.SoftwareModel = (() => {
       this.swimmer(frame, b);
       const riderBase = SeaRace.createCraft.riderFrame(b, model);
       const poses = this.pose(b, frame.t);
+      const skin = this.skin?.update(poses);
       for (let i = 0; i < poses.length; i++) {
         this.raster(this.parts[i], multiply(i < 2 ? model : riderBase, poses[i]), vp, i);
       }
-      if (this.skin) this.raster(this.skin.update(poses), riderBase, vp, 2);
+      if (skin) this.raster(skin, riderBase, vp, 2);
       if (this.head) {
         const head = multiply(riderBase, poses[3]);
         const closed = frame.reduceMotion ? 0 : SeaRace.headgear.Eyelids.amount(frame.t);

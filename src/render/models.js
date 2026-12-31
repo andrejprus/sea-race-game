@@ -51,7 +51,7 @@ SeaRace.Models = (() => {
         skin,
         clear: head?.clear,
         eyelids,
-        meshes: parts.map((p) => new Mesh(this.gl, p)),
+        meshes: parts.map((p) => new Mesh(this.gl, p, undefined, !!p.rest)),
         kit: kit?.indices.length ? new Mesh(this.gl, kit) : null,
       };
       for (const name of aux) if (head?.[name]) model[name] = new Mesh(this.gl, head[name]);
@@ -185,6 +185,8 @@ SeaRace.Models = (() => {
       }
       if (model.skin) {
         const data = model.skin.update(poses);
+        const torso = model.skin.spine.mesh.vertices;
+        model.meshes[2].update(torso, torso.length / 10);
         if (!model.skinMesh) model.skinMesh = new Mesh(this.gl, data, undefined, true);
         else model.skinMesh.update(data.vertices, data.vertices.length / 10);
         list.push({ mesh: model.skinMesh, model: riderBase, paint, region: 3 });

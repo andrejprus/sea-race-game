@@ -80,10 +80,18 @@
       this.start = layout.count;
       this.rows = detail ? 36 : 18;
       this.hem = short ? (this.rows * 4) / 9 : suit === 9 ? this.rows / 3 : 0;
+      // Some cuts continue the exposed thigh across the rig boundary.
+      // Only the actual fabric edge casts a shadow.
+      chain.bareSeam = this.hem > 0;
+      const skinTone = (t) => {
+        const shade = 0.999 - 0.085 * t ** 4;
+        layout.vertex(0.88 * shade, 0.606 * shade, 0.465 * shade, 20);
+      };
       this.control = new Float32Array(ring * 7 * 3);
       this.rest = new Float32Array(this.control.length);
       this.bind = new Float32Array(ring * 3);
       this.tangent = new Float32Array(ring * 3);
+      this.offset = new Float64Array(3);
       this.cut = suit;
       this.weightsOnLeg = [0, 0.919, 0.579, 0.289, 0.112, 0.025, 0];
       this.joins = [];
@@ -129,7 +137,7 @@
           const seam = u >= 11 && u <= 18;
           if (j === rows && seam) this.joins.push(start + j * width + i);
           const t = (j - hem) / (rows - hem);
-          if (j < hem) layout.vertex(0.88, 0.606, 0.465, 20);
+          if (j < hem) skinTone(j / hem);
           else
             layout.vertex(
               (656 + (864 * i) / ring) / 1536,
@@ -140,7 +148,7 @@
         }
       }
       const edge = layout.count;
-      if (hem) for (let i = 0; i <= ring; i++) layout.vertex(0.88, 0.606, 0.465, 20);
+      if (hem) for (let i = 0; i <= ring; i++) skinTone(1);
       for (let j = 0; j < rows; j++) {
         const b = start + j * width,
           c = j + 1 === hem ? edge : b + width;
@@ -150,7 +158,7 @@
     }
 
     update(v, skin, body, leg, seated = true) {
-      const { chain, control, rest, width, rows, start, weights, hem, tangent } = this;
+      const { chain, control, rest, width, rows, start, weights, hem, tangent, offset } = this;
       const { ring, side } = chain;
       // The leg edge and the waist are pinned. Intermediate rings blend
       // motion into the pelvis rather than revolving the hips with a knee.
@@ -162,21 +170,28 @@
         control[k + 2] = skin[q + 2];
         const bb = i * 3;
         const prev = q - 10 * ring;
-        let before = 0, after = 0;
+        let before = 0, after = 0, travel = 0;
         for (let l = 0; l < 3; l++) {
           const neutral = body[12 + l] + body[l] * this.bind[bb] +
             body[4 + l] * this.bind[bb + 1] + body[8 + l] * this.bind[bb + 2];
           const moving = leg[12 + l] + leg[l] * rest[k + 3] +
             leg[4 + l] * rest[k + 4] + leg[8 + l] * rest[k + 5];
           const delta = moving - neutral;
+          offset[l] = delta;
           control[k + 3 + l] = neutral + delta * this.weightsOnLeg[1];
-          for (let j = 2; j <= 6; j++) {
-            const d = k + 3 * j;
-            control[d + l] = body[12 + l] + body[l] * rest[d] +
-              body[4 + l] * rest[d + 1] + body[8 + l] * rest[d + 2] + delta * this.weightsOnLeg[j];
-          }
+          travel += delta * delta;
           before += (skin[q + l] - skin[prev + l]) ** 2;
           after += (control[k + 3 + l] - skin[q + l]) ** 2;
+        }
+        // A raised thigh can move farther than the available cloth above
+        // it. Limit travel towards the belt smoothly, in all three axes.
+        const give = 1 / Math.sqrt(1 + travel / (0.069 * 0.069));
+        for (let j = 2; j <= 6; j++) {
+          const d = k + 3 * j, weight = give * this.weightsOnLeg[j];
+          for (let l = 0; l < 3; l++) {
+            control[d + l] = body[12 + l] + body[l] * rest[d] +
+              body[4 + l] * rest[d + 1] + body[8 + l] * rest[d + 2] + offset[l] * weight;
+          }
         }
         const scale = Math.sqrt(after / Math.max(before, 1e-12));
         for (let l = 0; l < 3; l++)
@@ -205,8 +220,10 @@
             const dy = pad - v[k + 1];
             if (dy > -0.01 && x < 0.232) {
               const taper = 1 - smooth(Math.min(1, Math.max(0, (x - 0.118) / 0.114)));
-              const lift =
-                taper * (dy > 0.01 ? dy : 25 * (dy + 0.01) ** 2) *
+              // Keep a finite thickness under high compression. Clamping
+              // an entire strip flat against the pad can turn it inside out.
+              const depth = dy > 0.01 ? dy : 25 * (dy + 0.01) ** 2;
+              const lift = taper * depth / (1 + depth / 0.071) *
                 smooth(Math.min(1, j / (rows * 0.34)));
               v[k + 1] += lift;
               v[k + 2] -= lift * 0.24;
@@ -229,6 +246,7 @@
             v[k + 3] = skin[q + 3];
             v[k + 4] = skin[q + 4];
             v[k + 5] = skin[q + 5];
+            if (hem) for (let l = 6; l < 9; l++) v[k + l] = skin[q + l];
             continue;
           }
           const left = off + 10 * ((i + ring - 1) % ring),

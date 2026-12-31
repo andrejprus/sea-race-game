@@ -4,6 +4,7 @@
   const {
     Seat,
     Mesh,
+    Deltoid,
     contour,
     shoulder,
     sprintSuit,
@@ -214,10 +215,81 @@
     }
   }
 
+  // The number, seams and garment panels follow the same cross-section.
+  // The weight and its derivative vanish at both ends, keeping the pelvis
+  // and shoulder girdle anchored to the existing inverse kinematics.
+  class Spine {
+    constructor(mesh) {
+      const v = mesh.vertices, count = v.length / 10;
+      const rest = new Float32Array(3 * count);
+      const data = new Float32Array(5 * count);
+      for (let i = 0, j = 0, k = 0; i < v.length; i += 10, j += 3, k += 5) {
+        rest[j] = v[i];
+        rest[j + 1] = v[i + 1];
+        rest[j + 2] = v[i + 2];
+        const t = (v[i + 1] - 0.116) / 0.328;
+        if (t <= 0 || t >= 1) continue;
+        const arc = 4 * t * (1 - t);
+        data[k] = arc * arc;
+        data[k + 1] = 8 * arc * (1 - 2 * t) / 0.328;
+        data[k + 2] = v[i + 3];
+        data[k + 3] = v[i + 4];
+        data[k + 4] = v[i + 5];
+      }
+      this.data = data;
+      this.rest = mesh.rest = rest;
+      this.mesh = mesh;
+    }
+
+    update(poses) {
+      const { vertices: v } = this.mesh, { data, rest } = this;
+      const m = poses[2];
+      const bend = poses.offSeat ? 0 : Math.atan2(-m[9], m[5]) - 0.213;
+      const lean = 0.034 * m[1];
+      const twist = 0.084 * m[2];
+      const round = Math.max(-0.018, Math.min(0.012, -0.042 * bend));
+      const breath = (poses.breath || 0) * 0.009;
+      for (let i = 0, j = 0, k = 0; i < v.length; i += 10, j += 3, k += 5) {
+        const w = data[k];
+        if (!w) continue;
+        const x = rest[j], z = rest[j + 2];
+        const dx = lean + twist * z + breath * x;
+        const dz = round - twist * x + breath * z;
+        v[i] = x + w * dx;
+        v[i + 2] = z + w * dz;
+        // Inverse transpose of the local deformation. Evaluate the same
+        // gradient at coincident vertices on either side of a colour break.
+        const a = 1 + w * breath, b = w * twist;
+        const nx = a * data[k + 2] + b * data[k + 4];
+        const nz = a * data[k + 4] - b * data[k + 2];
+        const ny = (a * a + b * b) * data[k + 3] - data[k + 1] * (dx * nx + dz * nz);
+        const scale = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
+        v[i + 3] = nx * scale;
+        v[i + 4] = ny * scale;
+        v[i + 5] = nz * scale;
+      }
+    }
+  }
+
+  // The moving limbs are already in the craft frame. Bring the fitted
+  // torso to that same neutral frame so skin grain crosses the shoulder.
+  function skinCoordinates(v, frame) {
+    const rest = new Float32Array((v.length / 10) * 3);
+    for (let i = 0, j = 0; i < v.length; i += 10, j += 3) {
+      for (let k = 0; k < 3; k++) {
+        rest[j + k] = frame && v[i + 9] === 20
+          ? frame[12 + k] + frame[k] * v[i] + frame[4 + k] * v[i + 1] + frame[8 + k] * v[i + 2]
+          : v[i + k];
+      }
+    }
+    return rest;
+  }
+
   class RiderFit {
     constructor(parts, gear, jersey, detail, pose) {
       const suit = game.wardrobe.cut(gear.suit);
       parts[2] = torso(suit, jersey, detail, gear.suit);
+      this.spine = new Spine(parts[2]);
       for (let i = 4; i < 12; i++) {
         parts[i] =
           suit >= 7 && i < 8
@@ -242,6 +314,8 @@
       }
       footwear.cuffs(parts, gear.boots ?? 0, detail);
       this.rig = new game.SkinRig(parts, suit, detail, true);
+      this.deltoids = suit < 7 ? [] :
+        this.rig.chains.slice(0, 2).map((arm) => new Deltoid(this.spine, arm));
       const layout = new Layout(),
         lookup = [];
       for (const chain of this.rig.chains) limb(layout, chain, lookup);
@@ -259,17 +333,15 @@
         // neutral pose so a turn cannot slide it over the elbows or knees.
         // Sewn and UV-split vertices inherit the very same coordinates.
         const { vertices } = this.update(bind);
-        const rest = new Float32Array((vertices.length / 10) * 3);
-        for (let i = 0, j = 0; i < vertices.length; i += 10, j += 3) {
-          rest[j] = vertices[i];
-          rest[j + 1] = vertices[i + 1];
-          rest[j + 2] = vertices[i + 2];
-        }
-        this.mesh.rest = rest;
+        this.mesh.rest = skinCoordinates(vertices);
+        parts[2].rest = skinCoordinates(parts[2].vertices, bind[2]);
       }
     }
     update(poses) {
+      for (const arm of this.deltoids) arm.reset();
+      this.spine.update(poses);
       const skin = this.rig.update(poses, shoulder).vertices;
+      for (const arm of this.deltoids) arm.update(skin, poses[2]);
       const { lookup, mesh, panels } = this,
         v = mesh.vertices;
       for (let i = 0; i < lookup.length; i++) {

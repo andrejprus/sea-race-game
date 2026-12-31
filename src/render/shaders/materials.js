@@ -58,7 +58,7 @@ SeaRace.shaders.solidVertex = `
     material=int(kind+.5);
     albedo=customized(material);
     local=(material>=16&&material<=18)||material==22||material==27?color:position;
-    if(material==20 && dot(rest,rest)>0.)local=rest;
+    if((material==20||material==21) && dot(rest,rest)>0.)local=rest;
     float motion=sin(t*2.7+dot(p.xz,vec2(.6,.32))+p.y*1.13);
     if(material==6) p.xz+=wind*.0038*motion*smoothstep(0.,4.,p.y);
     if(material==14) p.xz+=wind*(.143/max(4.,length(wind)))*motion;

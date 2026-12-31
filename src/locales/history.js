@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "Спина мягко сгибается в поворотах и при приземлении. Переход от плеча к руке стал плавнее.",
+    "The rider’s back flexes through turns and landings. The shoulder flows more smoothly into the upper arm.",
+    "转弯和落地时，车手的背部会自然弯曲。肩膀到上臂的线条也更加流畅。",
+    "コーナーや着地で背中がしなやかに曲がるようになり、肩から腕へのラインも滑らかになりました。",
+    "La espalda de la piloto se flexiona al girar y aterrizar. La línea del hombro al brazo es más suave.",
+    "As costas da piloto se curvam nas curvas e nos pousos. A transição do ombro para o braço ficou mais suave.",
+    "Le dos de la pilote s’infléchit en virage et à la réception des sauts. La courbe de l’épaule se prolonge plus naturellement dans le bras.",
+    "In Kurven und bei Landungen beugt sich der Rücken der Fahrerin leicht. Der Übergang von der Schulter zum Oberarm ist weicher.",
+    "Punggung pembalap melentur saat menikung dan mendarat. Lekuk dari bahu ke lengan atas kini lebih halus.",
+    "Lưng tay đua uốn nhẹ khi vào cua và tiếp nước. Đường cong từ vai đến bắp tay cũng mượt hơn.",
+    "Mgongo wa mkimbiaji unapinda taratibu anapopiga kona na kutua. Mkono unaungana na bega kwa ulaini zaidi.",
+    "Bayan mai tseren yana lanƙwasawa a hankali yayin ɗaukar kwana da sauka. Layin daga kafaɗa zuwa hannu ya fi laushi.",
+    "ينثني ظهر المتسابقة بسلاسة عند الانعطاف والهبوط، وأصبح الانتقال من الكتف إلى أعلى الذراع أكثر انسيابًا.",
+    "ضهر المتسابقة بينحني بنعومة في الملفات ولما بتنزل بعد القفزة. الخط من الكتف للدراع بقى أنعم.",
+    "موڑ کاٹتے اور چھلانگ کے بعد اترتے ہوئے ریسر کی کمر نرمی سے جھکتی ہے۔ کندھے سے بازو تک کا خم زیادہ ہموار ہو گیا ہے۔",
+    "मोड़ पर और छलाँग से उतरते समय रेसर की पीठ हल्की झुकती है। कंधे से बाँह तक का घुमाव और सहज हो गया है।",
+    "वळण घेताना आणि उडीनंतर उतरताना रेसरची पाठ हलकेच वाकते. खांद्यापासून दंडापर्यंतचे वळण अधिक नैसर्गिक दिसते.",
+    "বাঁক নেওয়ার সময় ও লাফের পর নামার সময় রেসারের পিঠ নমনীয়ভাবে বাঁকে। কাঁধ থেকে বাহুর রেখাও আরও মসৃণ হয়েছে।",
+    "మలుపుల్లో, దూకిన తర్వాత దిగేటప్పుడు రేసర్ వీపు మృదువుగా వంగుతుంది. భుజం నుంచి పైచేయి వరకూ వంపు మరింత సహజంగా కనిపిస్తుంది.",
+    "Di rider back dey bend small as she turn or land after jump. Di line from shoulder reach upper arm don smooth more."
+  ],
+  [
     "Свет на лице, шее и руках стал мягче. В движении фактура кожи остаётся на месте, а блики скользят вдоль косы.",
     "Light falls more softly on the face, neck and arms. Skin texture stays in place as the rider moves and highlights travel along her braid.",
     "面部、颈部和手臂的光线更加柔和。车手移动时，皮肤纹理保持稳定，辫子上的高光随之流动。",

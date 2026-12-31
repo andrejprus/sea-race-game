@@ -234,6 +234,9 @@
     );
 
     transforms.push(body, head);
+    // Keep expansion in phase with the rider's existing breathing motion.
+    // Playback can sample any time directly, without accumulating an offset.
+    transforms.breath = breath;
     for (const s of leftAndRight) {
       bend(
         transforms,

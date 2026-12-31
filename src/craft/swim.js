@@ -79,12 +79,8 @@
         );
       }
       m.grid(s < 0 ? strap.map((row) => row.reverse()) : strap, dark);
-      m.pipe(
-        strap.map((row) => row[2]),
-        0.0015,
-        peach,
-        5,
-      );
+      // The centre stripe flexes along the same surface as the tape.
+      seam(3, 9.5, 15, -0.005, 0.018, peach, 0.0037);
       // Bend the tape over the shoulder between the two sewn edges.
       const crest = contour.rings[30];
       const bridge = line(detail ? 12 : 7, (t) => {
