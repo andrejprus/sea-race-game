@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "При движении гонщицы мягкие тени смещаются под шлемом, на руках и на седле. В WebGL 2 вблизи видны переплетение нитей и блики на косе.",
+    "As the rider moves, soft shadows shift under her helmet, along her arms and across the saddle. WebGL 2 close-ups show the fabric weave and highlights on her braid.",
+    "车手移动时，头盔下、手臂和座椅上的柔和阴影会随之变化。使用 WebGL 2 时，特写中还能看到织物纹理和发辫上的光泽。",
+    "選手の動きに合わせてヘルメットの下や腕、シートの柔らかい影が移動します。WebGL 2 のアップでは生地の織り目や三つ編みのつやも見えます。",
+    "Al moverse la piloto, las sombras suaves cambian bajo el casco, en los brazos y en el asiento. Con WebGL 2 se distinguen de cerca la trama del tejido y los reflejos de la trenza.",
+    "Conforme a piloto se move, sombras suaves acompanham o capacete, os braços e o banco. De perto, o WebGL 2 revela a trama do tecido e o brilho da trança.",
+    "Les ombres douces sous le casque, sur les bras et sur la selle suivent les gestes de la pilote. Avec WebGL 2, on distingue de près le tissage du tissu et les reflets sur sa tresse.",
+    "Weiche Schatten unter dem Helm, auf den Armen und auf dem Sitz folgen den Bewegungen der Fahrerin. Mit WebGL 2 zeigen Nahaufnahmen das Gewebe und den Glanz auf dem Zopf.",
+    "Saat pembalap bergerak, bayangan lembut bergeser di bawah helm, di lengan, dan di jok. Dengan WebGL 2, serat kain dan kilau kepang tampak dari dekat.",
+    "Bóng mềm dưới mũ, trên cánh tay và yên xe thay đổi theo chuyển động của tay đua. Với WebGL 2, bạn có thể nhìn rõ đường dệt của vải và ánh sáng trên bím tóc khi nhìn gần.",
+    "Vivuli hafifu chini ya kofia, kwenye mikono na kwenye kiti husogea pamoja na mshindani. Kwa WebGL 2, ukitazama karibu utaona jinsi kitambaa kilivyofumwa na mng’ao wa msuko wa nywele.",
+    "Inuwar da ke ƙarƙashin hular tsaro da kan hannuwa da kujera tana motsawa tare da mai tseren. Da WebGL 2, idan aka matso kusa ana ganin saƙar zane da ƙyallin kitsonta.",
+    "تتحرك الظلال الناعمة تحت الخوذة وعلى الذراعين والمقعد مع حركة المتسابقة. وتظهر في اللقطات القريبة مع WebGL 2 خيوط النسيج ولمعان الضفيرة.",
+    "الضلال الخفيفة تحت الخوذة وعلى الدراعين والكرسي بتتحرك مع المتسابقة. مع WebGL 2 تقدر تشوف نسيج القماش ولمعة الضفيرة من قريب.",
+    "ریسر کی حرکت کے ساتھ ہیلمٹ کے نیچے، بازوؤں اور سیٹ پر ہلکے سائے بدلتے ہیں۔ WebGL 2 میں قریب سے کپڑے کی بُنائی اور چوٹی کی چمک نظر آتی ہے۔",
+    "रेसर के हिलने पर हेलमेट के नीचे, बाँहों और सीट पर हल्की परछाइयाँ भी हिलती हैं। WebGL 2 में पास से कपड़े की बुनाई और चोटी की चमक दिखती है।",
+    "रेसरच्या हालचालींनुसार हेल्मेटखाली, हातांवर आणि सीटवर हलक्या सावल्या सरकतात. WebGL 2 मध्ये जवळून कापडाची वीण आणि वेणीवरील चमक दिसते.",
+    "রেসারের নড়াচড়ার সঙ্গে হেলমেটের নিচে, বাহুতে ও আসনে হালকা ছায়া সরে যায়। WebGL 2-এ কাছ থেকে কাপড়ের বুনন আর বেণীর ঝিলিক দেখা যায়।",
+    "రేసర్ కదిలే కొద్దీ హెల్మెట్ కింద, చేతులపై, సీటుపై మృదువైన నీడలు కదులుతాయి. WebGL 2లో దగ్గరగా చూస్తే బట్ట నేత, జడపై మెరుపు కనిపిస్తాయి.",
+    "As di rider dey move, soft shadow dey follow under her helmet, for her arm and for di seat. With WebGL 2, you fit see how dem weave di cloth and how her braid dey shine when you look am close.",
+  ],
+  [
     "Капли на объективе меняют форму при ударе и сливаются друг с другом. В поворотах вода стекает наискосок, оставляя изогнутые следы. Дождь каждый раз попадает в новые точки.",
     "Droplets on the lens change shape on impact and merge on contact. In turns, water runs sideways in curved trails. Raindrops land in different places each time.",
     "水滴撞上镜头时会变形，碰到一起时会融合。转弯时水滴沿斜线滑动，留下弯曲的水痕。每次雨滴的落点都不同。",

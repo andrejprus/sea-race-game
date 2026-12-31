@@ -52,6 +52,29 @@ SeaRace.shaders.solidVertex = `
     return color;
   }
   flat out int material;
+  out float shelter;
+  uniform vec4 riderVolumes[24];
+
+  // Estimate the fraction of the diffuse hemisphere occupied by nearby
+  // body parts. A capsule below the tangent plane barely affects a point.
+  // Evaluate this low-frequency term on the actual mesh, before projection.
+  float occlusion(vec3 at, vec3 N){
+    float blocked=0.;
+    for(int i=0;i<24;i+=2){
+      vec4 a=riderVolumes[i], b=riderVolumes[i+1];
+      vec3 axis=b.xyz-a.xyz;
+      float u=clamp(dot(at-a.xyz,axis)/max(dot(axis,axis),1.e-6),0.,1.);
+      vec4 cap=mix(a,b,u);
+      vec3 d=cap.xyz-at;
+      float d2=dot(d,d);
+      float inv=inversesqrt(max(d2,cap.w*cap.w));
+      float radius=cap.w*inv;
+      float facing=max(0.,dot(N,d)*inv+.24*radius);
+      float reach=1.-smoothstep(.021,.164,d2);
+      blocked+=radius*radius*facing*reach;
+    }
+    return blocked/(1.37+blocked);
+  }
   void main() {
     p=(model*vec4(position,1.)).xyz;
     n=mat3(model)*normal;
@@ -59,6 +82,11 @@ SeaRace.shaders.solidVertex = `
     albedo=customized(material);
     local=(material>=16&&material<=18)||material==22||material==27?color:position;
     if((material==20||material==21) && dot(rest,rest)>0.)local=rest;
+    shelter=0.;
+    bool rider=region==3||region==4||region==7;
+    bool seat=region==1 && position.y>.34 && position.z<.27 && position.z>-.96;
+    if(riderVolumes[0].w>0. && (rider || seat || region==2))
+      shelter=occlusion(p,n*inversesqrt(max(dot(n,n),1.e-12)));
     float motion=sin(t*2.7+dot(p.xz,vec2(.6,.32))+p.y*1.13);
     if(material==6) p.xz+=wind*.0038*motion*smoothstep(0.,4.,p.y);
     if(material==14) p.xz+=wind*(.143/max(4.,length(wind)))*motion;
@@ -72,6 +100,7 @@ SeaRace.shaders.solidFragment =
   `
   in vec3 p,n,albedo,local;
   flat in int material;
+  in float shelter;
   uniform bool mirror,ghost,studio,graphics;
   uniform vec2 mirrorPlane;
   uniform int region,finish;
@@ -148,30 +177,39 @@ SeaRace.shaders.solidFragment =
   // needs less directional contrast because it already contains shading.
   vec3 skinLight(vec3 pigment,vec3 N,vec3 V,float portrait,float iris,float roughness){
     float nl=dot(N,sun);
-    float vis=detailTier==0. && !studio?1.:visibility(p,.00063+.00048*(1.-sat(nl)));
+    float vis=studio ? 1.-shelter : detailTier==0. ? 1.:visibility(p,.00063+.00048*(1.-sat(nl)));
     float power=1.-.44*RAIN-.32*SNOW-.51*NIGHT;
     float wrap=smoothstep(-.62,.96,nl);
     float up=.5+.5*N.y;
-    vec3 fill=mix(vec3(.606,.516,.488),vec3(.68,.702,.772),up);
+    vec3 fill=mix(vec3(.478,.395,.371),vec3(.684,.709,.784),up);
     fill*=mix(vec3(1.),vec3(.595,.687,.83),NIGHT);
     fill+=studio?vec3(.032,.026,.023):shallow*.075*(1.-up);
     vec3 key=mix(sunColor,vec3(1.,.945,.862),studio?.66:.24);
     // The softboxes in the garage illuminate a wide area around a
     // shadow. The much smaller sun outdoors casts a stronger shadow.
-    float incidence=studio ? .364+.051*vis : .267+.182*vis;
+    float incidence=studio ? .319+.089*vis : .247+.219*vis;
     vec3 light=fill+key*power*wrap*incidence;
     // Warmth around the terminator is broad, the surface highlight is not.
     float soft=1.-smoothstep(.08,.81,abs(nl+.13));
     light+=vec3(.044,.014,.006)*soft*power;
     vec3 bounce=mix(vec3(.93,.917,.905),vec3(.56,.626,.743),NIGHT);
-    light=mix(light,bounce,.47*portrait);
+    light=mix(light,bounce,.43*portrait);
+    // Broad, coloured side lights are visible in the workshop. The
+    // warm side and cool side turn across the limbs as the camera moves.
+    if(studio){
+      float warm=smoothstep(.04,1.,dot(N,vec3(-.801,.092,.591)));
+      float cool=smoothstep(.1,1.,dot(N,vec3(.783,.174,-.597)));
+      light+=(vec3(.117,.067,.041)*warm+vec3(.034,.089,.147)*cool)*(1.-.52*portrait);
+    }
     float rim=pow(1.-sat(dot(V,N)),3.);
     vec3 edge=mix(vec3(.089,.043,.018),vec3(.042,.087,.116),smoothstep(-.64,.72,N.x));
     float spec=sat(dot(N,normalize(V+sun)));
-    float sheen=pow(spec,14.+roughness*8.)*.035+pow(spec,62.)*(.032+.063*RAIN);
+    float sheen=pow(spec,14.+roughness*8.)*.039+pow(spec,51.+roughness*24.)*(.045+.063*RAIN);
     sheen*=1.-.57*portrait;
     sheen+=pow(spec,38.)*iris*.132;
-    return pigment*(light+.43*FLASH)+key*power*sheen*(.58+.42*vis)+edge*rim*(1.-.48*NIGHT);
+    vec3 scatter=1.-shelter*vec3(.71,.81,.86);
+    vec3 specular=key*power*sheen*(.58+.42*vis)+edge*rim*(1.-.48*NIGHT);
+    return pigment*(light+.43*FLASH)*scatter+specular*(1.-shelter);
   }
 
   // Blend orthogonal projections using the original, unposed surface.
@@ -186,6 +224,18 @@ SeaRace.shaders.solidFragment =
     vec2 pigmentUV=vec2(anchor.x+.61*anchor.y,anchor.z-.47*anchor.y);
     float warmth=texture(riderMap,pigmentUV*.33).a-.5;
     return vec2(dot(grain-.5,w),warmth);
+  }
+
+  // Surface gradient of a small height signal in metres. The projected
+  // derivatives carry the actual tangent frame, including mirrored UVs.
+  vec3 microNormal(vec3 N, float height){
+    vec3 dx=dFdx(p),dy=dFdy(p);
+    vec3 tx=cross(dy,N),ty=cross(N,dx);
+    float det=dot(dx,tx);
+    vec3 slope=tx*dFdx(height)+ty*dFdy(height);
+    slope*=sign(det)/max(1.e-11,abs(det));
+    // Bound a texel straddling a seam or a grazing silhouette.
+    return normalize(N-slope*inversesqrt(1.+130.*dot(slope,slope)));
   }
 
   out vec4 result;
@@ -321,12 +371,15 @@ SeaRace.shaders.solidFragment =
         vec3 photo=texture(faceMap,uv).rgb;
         c=mix(vec3(.859,.602,.48)*jaw,photo,portrait);
         c+=iris*eyes*vec3(.023,.037,.019);
-        c*=1.-.069*(1.-smoothstep(.176,.35,uv.y))*portrait;
+        // A broad shadow from the rim of the open helmet fades before
+        // the eyes. It follows the forehead even when the head turns.
+        c*=1.-.235*(1.-smoothstep(.241,.411,uv.y))*portrait;
       }else if(material==28) {
         portrait=1.;
       }else{
         vec2 grain=skinGrain(local);
-        c*=vec3(.965,.986,1.016)+vec3(.181,.267,.301)*grain.x+vec3(.089,.164,.198)*grain.y;
+        c*=vec3(.965,.986,1.016)+vec3(.216,.318,.366)*grain.x+vec3(.114,.205,.251)*grain.y;
+        N=microNormal(N,.000139*grain.x);
         roughness=sat(.5+2.*grain.x);
       }
       vec3 skin=skinLight(c,N,V,portrait,eyes,roughness);
@@ -343,12 +396,14 @@ SeaRace.shaders.solidFragment =
       float soft=smoothstep(-.55,.96,dot(N,sun));
       float rim=pow(1.-sat(dot(N,V)),2.8);
       float along=dot(tangent,H);
-      float silk=pow(sat(1.-along*along),15.)*smoothstep(.08,.93,dot(N,H));
+      float silk=pow(sat(1.-along*along),19.)*smoothstep(.08,.93,dot(N,H));
       float shadow=detailTier==0. && !studio?1.:visibility(p,.00086);
-      vec3 tone=vec3(1.235,1.051,.912)*fiber*local.z;
-      vec3 hair=tone*(.645+.594*soft)*(.81+.19*shadow);
-      hair+=vec3(.127,.072,.036)*silk*shadow+vec3(.144,.063,.022)*rim;
-      hair*=mix(vec3(1.),vec3(.601,.675,.837),NIGHT);
+      vec3 tone=vec3(1.19,1.036,.949)*fiber*local.z;
+      vec3 hair=tone*(.517+.717*soft)*(.81+.19*shadow);
+      float reflected=pow(sat(1.-(along-.225)*(along-.225)),33.)*sat(dot(V,N));
+      hair+=(vec3(.104,.061,.042)*silk+tone*vec3(.197,.149,.112)*reflected)*shadow;
+      hair+=vec3(.119,.061,.027)*rim;
+      hair*=mix(vec3(1.),vec3(.601,.675,.837),NIGHT)*(1.-.79*shelter);
       result=vec4(studio?hair:haze(hair,p),1.);
       return;
     }
@@ -361,14 +416,15 @@ SeaRace.shaders.solidFragment =
       }
       // The weave disappears below its projected sampling limit. Cloth is
       // rough under glancing light, even when the spray makes it glisten.
-      vec2 thread=vec2(uv.x+uv.y,uv.y-uv.x)*1190.;
-      float visible=1.-smoothstep(1.18,3.,max(fwidth(thread.x),fwidth(thread.y)));
+      vec2 thread=vec2(uv.x+uv.y,uv.y-uv.x)*vec2(1640.,1900.);
+      float visible=1.-smoothstep(.84,2.72,max(fwidth(thread.x),fwidth(thread.y)));
       vec3 pile=texture(noiseMap,uv*2.39).rgb-.5;
-      float textile=sin(thread.x)*sin(thread.y)*visible;
-      c*=.991+.064*textile+.101*pile.g;
-      N=normalize(N+.061*pile+textile*vec3(.025,.007,.033));
-      gloss=.043+RAIN*.055;
-      exponent=17.;
+      vec2 twill=sin(thread+.48*pile.xy);
+      float textile=visible*(twill.x*twill.y+.26*twill.y);
+      c*=.986+.077*textile+.146*pile.g;
+      N=microNormal(N,.000041*textile+.000098*pile.r);
+      gloss=.033+RAIN*.055;
+      exponent=13.;
     }else if(material==16) {
       c=vec3(.044,.075,.119);
       emission=.3;
@@ -532,13 +588,15 @@ SeaRace.shaders.solidFragment =
     }
     if(material==21||material==22){
       float wrap=smoothstep(-.48,.93,dot(N,sun));
-      vec3 fill=mix(vec3(.458,.497,.564),vec3(.337,.389,.567),NIGHT);
-      fill*=1.+.179*N.y;
+      vec3 fill=mix(vec3(.434,.47,.544),vec3(.337,.389,.567),NIGHT);
+      fill*=1.+.232*N.y;
       vec3 key=mix(sunColor,vec3(1.,.962,.913),studio?.65:.12);
-      float incidence=studio ? .501+.108*visible : .211+.431*visible;
+      float incidence=studio ? .51+.074*visible : .205+.428*visible;
       vec3 cloth=fill+key*wrap*sunStrength*incidence+.53*FLASH;
-      diffuse=mix(diffuse,cloth,studio?.93:.72)+vec3(.075,.067,.061);
+      diffuse=mix(diffuse,cloth,studio?.88:.76)+vec3(.058,.055,.054);
     }
+    diffuse*=1.-shelter*vec3(.82,.84,.86);
+    gloss*=1.-shelter;
     float fresnel=pow(1.-facing,3.8);
     float baseReflect=material==4?.61:(material==8?.42:.038);
     if(scenery) {
@@ -555,7 +613,7 @@ SeaRace.shaders.solidFragment =
     color+=c*emission;
     if(material==21||material==22) {
       float velvet=pow(1.-facing,2.4);
-      color+=vec3(.089,.105,.129)*velvet*(.71+.29*N.y);
+      color+=vec3(.089,.105,.129)*velvet*(.71+.29*N.y)*(1.-shelter);
     }
     if(region==4&&material==0){
       // Soft warm bounce on the face even when the helmet shades it.

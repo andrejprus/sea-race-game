@@ -6,6 +6,37 @@ SeaRace.Models = (() => {
   const { rgb, neon } = SeaRace.fleet;
   const regions = [1, 2, 3, 4, 3, 3, 3, 3, 3, 3, 3, 3];
   const aux = ["jaw", "visor", "lens"];
+  // Two centres and radii per capsule, in metres. The transforms used
+  // for the drawn parts already include steering, suspension and falls.
+  function centre(out, i, m, x, y, z, radius) {
+    const k = 4 * i;
+    for (let j = 0; j < 3; j++) out[k + j] = m[12 + j] + m[j] * x + m[4 + j] * y + m[8 + j] * z;
+    out[k + 3] = radius;
+  }
+  function poseShadows(out, parts) {
+    const body = parts[2].model, head = parts[3].model;
+    centre(out, 0, head, 0, .046, .059, .075);
+    centre(out, 1, head, 0, .165, .014, .123);
+    centre(out, 2, body, 0, .264, .002, .121);
+    centre(out, 3, body, 0, .449, .024, .142);
+    centre(out, 4, body, 0, .014, -.013, .147);
+    centre(out, 5, body, 0, .214, 0, .119);
+    centre(out, 6, body, -.157, .445, .003, .088);
+    centre(out, 7, body, .157, .445, .003, .088);
+    for (let side = 0; side < 2; side++) {
+      const arm = 4 + 2 * side, leg = arm + 4, a = 8 + 8 * side;
+      // The local +Y axes run up each bone. Trim the ends inside the
+      // joints so the bend catches shade without a band around the limb.
+      centre(out, a, parts[arm].model, 0, .023, 0, .049);
+      centre(out, a + 1, parts[arm].model, 0, .303, -.005, .068);
+      centre(out, a + 2, parts[arm + 1].model, 0, .012, 0, .041);
+      centre(out, a + 3, parts[arm + 1].model, 0, .302, 0, .054);
+      centre(out, a + 4, parts[leg].model, 0, .026, 0, .072);
+      centre(out, a + 5, parts[leg].model, 0, .373, 0, .101);
+      centre(out, a + 6, parts[leg + 1].model, 0, .05, 0, .047);
+      centre(out, a + 7, parts[leg + 1].model, 0, .362, 0, .066);
+    }
+  }
   // Keep the entire turntable, interactive viewer and race on the same asset
   // pipeline. Color edits update uniforms, decal edits update only the atlas,
   // fitting changes rebuild one extra mesh. Bound the hull cache on long visits.
@@ -24,6 +55,7 @@ SeaRace.Models = (() => {
       this.portraitReady = false;
       this.braid = SeaRace.Braid ? new SeaRace.Braid(true) : null;
       this.glow = [0, 0, 0];
+      this.riderVolumes = new Float32Array(24 * 4);
     }
     reset() {
       this.braid?.reset();
@@ -71,6 +103,7 @@ SeaRace.Models = (() => {
     }
 
     prepare(frame) {
+      this.riderVolumes[3] = 0;
       const { vehicle, tuning, look } = frame;
       const image = SeaRace.portrait;
       if (!this.portraitReady && image) {
@@ -145,6 +178,7 @@ SeaRace.Models = (() => {
     }
 
     uniforms(program, frame) {
+      this.gl.uniform4fv(program.location("riderVolumes[0]"), this.riderVolumes);
       program.int("designs", 5);
       program.int("faceMap", 10);
       program.int("clothMap", 12);
@@ -180,6 +214,7 @@ SeaRace.Models = (() => {
         paint,
         region: custom ? (regions[i] ?? 3) : 0,
       }));
+      if (own && model.skin) poseShadows(this.riderVolumes, list);
       for (const mesh of [model.kit, own && this.extras]) {
         if (mesh) list.push({ mesh, model: base, paint, region: custom ? 5 : 0 });
       }
