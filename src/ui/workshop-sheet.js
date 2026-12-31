@@ -6,9 +6,16 @@ SeaRace.SheetScroll = class SheetScroll {
   constructor(app) {
     this.app = app;
     this.refresh = () => this.updateScroll();
-    this.observer = new ResizeObserver(this.refresh);
+    // Showing the arrow can make a header taller and the list under it
+    // shorter. Doing that inside the observer's own pass is a resize loop to
+    // the browser, so answer a resize in the next frame.
+    this.observer = new ResizeObserver(() => {
+      cancelAnimationFrame(this.resized);
+      this.resized = requestAnimationFrame(this.refresh);
+    });
   }
   disconnect() {
+    cancelAnimationFrame(this.resized);
     this.observer.disconnect();
     for (const region of this.regions || []) region.removeEventListener("scroll", this.refresh);
     this.regions = [];
