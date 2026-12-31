@@ -43,17 +43,14 @@
         const a=i*TAU/n+phase+j*1.152;
         tips.push([x+r*Math.cos(a)*q(.84,1.15),y-h*q(.003,.064),r*Math.sin(a)*q(.87,1.13)]);
       }
-      tips[n]=tips[0];
+      // The seam consumes a sample in the shared stream. Retain the
+      // placement of the following trees, boats and houses on this bank.
+      tips.length=n;
+      hub.push(tint(leaf,1.14+f*.23));
       for(let i=0;i<n;i++){
-        const p=tips[i],b=tips[i+1];
-        const c=tint(leaf,q(.63,1.12)+f*.27);
-        if(near){
-          const end=[(p[0]+b[0])*.42,y+.039*h,(p[2]+b[2])*.42];
-          m.tri(p,end,hub,c,50);
-          m.tri(end,b,hub,tint(c,.87),50);
-          if(!(i%2))m.tri(p,b,[x,y+.01*h,0],tint(c,.49),50);
-        }else m.tri(p,b,hub,c,50);
+        tips[i].push(tint(leaf,q(.63,1.12)+f*.27));
       }
+      k.whorl(m,hub,tips,near && !(j%2),50);
     }
   }
 

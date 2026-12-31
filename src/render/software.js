@@ -212,6 +212,13 @@ SeaRace.SoftwareModel = (() => {
       const lx = axis(0),
         ly = axis(4),
         lz = axis(8);
+      // The clip w row contains the camera's forward direction in model
+      // space. Use it once per part, without sampling a cubemap per pixel.
+      const invView = -1 / (Math.hypot(M[3], M[7], M[11]) || 1);
+      const vx = M[3] * invView, vy = M[7] * invView, vz = M[11] * invView;
+      const viewUp = m[1] * vx + m[5] * vy + m[9] * vz;
+      const eyeSun = vx * lx + vy * ly + vz * lz;
+      const studio = this.light === studioLight;
       const finish = paint ? 0 : this.finish;
       const wet = part >= 2 ? this.clipRider : this.wet && part === 0;
       const sea = this.clipRider && part >= 2 ? this.swimmerLine : this.waterline;
@@ -276,26 +283,35 @@ SeaRace.SoftwareModel = (() => {
           else if (kind === 2 && v[i + 6] < 0.18 && v[i + 7] < 0.27 && v[i + 8] < 0.36) c = p.base;
         } else if (part === 1 && kind === 3 && Math.abs(x) > 0.19) c = p.grip;
         else if (part === 3 && kind === 8) c = p.glass;
-        const glossy = (kind === 2 && finish !== 1) || kind === 4 || kind === 8;
-        const highlight = this.light === studioLight ? ny : 0.56 * ny + 0.44 * direct;
-        const glint = glossy
-          ? Math.max(0, 1 - Math.abs(highlight - 0.73) * 7) * (kind === 4 ? 86 : 39)
-          : 0;
+        const lacquer = kind === 2 && (part !== 0 || finish !== 1);
+        const alloy = kind === 4 || (kind === 2 && part === 0 && finish === 5);
+        let glint = 0, sky = 0, reflect = 0;
+        if (lacquer || alloy || kind === 8 || kind === 3) {
+          const facing = clamp(vx * v[i + 3] + vy * v[i + 4] + vz * v[i + 5]);
+          const up = 2 * ny * facing - viewUp;
+          const rim = 1 - facing;
+          const power = alloy ? .51 : kind === 8 ? .39 : lacquer ? .127 : .022;
+          reflect = power + rim * rim * rim * (kind === 3 ? .084 : .39);
+          const sun = clamp((2 * direct * facing - eyeSun - .903) * 10.31);
+          const box = studio ? Math.max(0, 1 - Math.abs(up - .72) * 9) : 0;
+          glint = (sun * sun * 154 + box * 77) * Math.min(.95, power * 5);
+          sky = reflect * (studio ? 31 + 87 * clamp(up) : 59 + 142 * clamp(.5 + 2.67 * up));
+        }
         const opacity = kind === 21 ? light + 0.064 :
-          kind === 5 ? 1.38 : light * (v[i + 6] === -0.5 ? 0.54 : 1);
+          kind === 5 ? 1.38 : (light + .098 * ny) * (1 - .73 * reflect) * (v[i + 6] === -0.5 ? 0.54 : 1);
         if (part === 0 && kind === 2 && finish) {
           for (let k = 0; k < 3; k++) {
             let base = c ? c[k] : 255 * v[i + 6 + k];
-            if (finish === 3) base = base * 0.71 + 77 * Math.sin(2.4 * k + ny * 3) ** 2;
+            if (finish === 3) base = base * 0.71 + 77 * Math.sin(2.4 * k + reflect * 9 + ny) ** 2;
             if (finish === 4) base *= 0.32 + 0.25 * Math.sin((x + y - z) * 65) ** 2;
-            if (finish === 5) base = base * 0.35 + 140 * (0.6 + 0.5 * ny);
+            if (finish === 5) base = base * 0.54 + 74 * (0.6 + 0.5 * ny);
             if (finish === 2) base = base * 0.83 + 24;
-            q[j + 3 + k] = base * opacity + glint;
+            q[j + 3 + k] = base * opacity + glint + sky * (.68 + .18 * k);
           }
         } else {
-          q[j + 3] = (c ? c[0] : 255 * v[i + 6]) * opacity + glint;
-          q[j + 4] = (c ? c[1] : 255 * v[i + 7]) * opacity + glint;
-          q[j + 5] = (c ? c[2] : 255 * v[i + 8]) * opacity + glint;
+          q[j + 3] = (c ? c[0] : 255 * v[i + 6]) * opacity + glint + sky * .68;
+          q[j + 4] = (c ? c[1] : 255 * v[i + 7]) * opacity + glint + sky * .86;
+          q[j + 5] = (c ? c[2] : 255 * v[i + 8]) * opacity + glint + sky * 1.04;
         }
       }
 
@@ -347,10 +363,20 @@ SeaRace.SoftwareModel = (() => {
           rowR = (ax - cx) / det;
         const baseU = du * (minX - cx),
           baseR = dr * (minX - cx);
+        const span = maxX - minX;
+        const skip = SeaRace.Raster?.skip;
         for (let y = minY; y <= maxY; y++) {
           let u = baseU + rowU * (y - cy),
             r = baseR + rowR * (y - cy);
-          for (let x = minX; x <= maxX; x++, u += du, r += dr) {
+          let left = minX, right = maxX;
+          if (span > 16 && skip) {
+            const start = skip(u, r, du, dr);
+            right -= skip(u + span * du, r + span * dr, -du, -dr);
+            left += start;
+            u += start * du;
+            r += start * dr;
+          }
+          for (let x = left; x <= right; x++, u += du, r += dr) {
             if (u < 0) continue;
             const l = 1 - u - r;
             if (l < 0 || r < 0) continue;
@@ -372,7 +398,7 @@ SeaRace.SoftwareModel = (() => {
                 h = (l * q[c + 2]) / z;
               const fx = v[va + 6] * s + v[vb + 6] * t + v[vc + 6] * h;
               const fy = v[va + 7] * s + v[vb + 7] * t + v[vc + 7] * h;
-              const addr = 4 * (((fx * 0.49 * width) | 0) + (((fy * height) | 0) % height) * width);
+              const addr = 4 * ((((fx * width) | 0) % width) + (((fy * height) | 0) % height) * width);
               const amt = (q[a + 3] * u + q[b + 3] * r + q[c + 3] * l) / 255;
               image[4 * off] = (data[addr] * amt * 1.27 + 8) * tint[0];
               image[4 * off + 1] = data[addr + 1] * amt * 1.1 * tint[1];

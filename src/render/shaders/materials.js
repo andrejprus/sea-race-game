@@ -34,12 +34,12 @@ SeaRace.shaders.solidVertex = `
   out vec3 p,n,albedo,local;
   uniform int region;
   uniform vec3 trimColor,baseColor,seatColor,metalColor,gripColor,suitColor,helmetColor,glassColor;
-  // 0 is the scenery or an uncustomized rival. All color-zone classification
+  // 0 is scenery and negative regions have factory colours. Classification
   // is done once per vertex in model space, before the rig is posed.
   vec3 customized(int m){
     vec3 surface=region==4?helmetColor:region==3?suitColor:paint;
     if(color.r<0.)return surface*(-color.r);
-    if(region==0)return color;
+    if(region<=0)return color;
     if((region==4||region==6)&&m==8)return glassColor;
     if(region==1||region==5){
       if(m==2 && color.r>.93&&color.g>.93&&color.b>.91)return trimColor;
@@ -238,6 +238,9 @@ SeaRace.shaders.solidFragment =
     return normalize(N-slope*inversesqrt(1.+130.*dot(slope,slope)));
   }
 
+  ${SeaRace.coastMaterials.fragment}
+  ${SeaRace.finishes.fragment}
+
   out vec4 result;
 
   void main() {
@@ -383,27 +386,12 @@ SeaRace.shaders.solidFragment =
         roughness=sat(.5+2.*grain.x);
       }
       vec3 skin=skinLight(c,N,V,portrait,eyes,roughness);
+      skin=sprayLight(skin,N,V,eyes);
       result=vec4(studio?skin:haze(skin,p),1.);
       return;
     }
     if(material==27){
-      // A plait reflects light along the tangent of each lock, including
-      // when the head turns or the free end swings across the shoulder.
-      vec3 fiber=texture(riderMap,local.xy*vec2(.49,1.)).rgb;
-      vec3 tangent=dFdx(p)*dFdy(local.x)-dFdy(p)*dFdx(local.x);
-      tangent*=inversesqrt(max(dot(tangent,tangent),1.e-20));
-      vec3 H=normalize(V+sun);
-      float soft=smoothstep(-.55,.96,dot(N,sun));
-      float rim=pow(1.-sat(dot(N,V)),2.8);
-      float along=dot(tangent,H);
-      float silk=pow(sat(1.-along*along),19.)*smoothstep(.08,.93,dot(N,H));
-      float shadow=detailTier==0. && !studio?1.:visibility(p,.00086);
-      vec3 tone=vec3(1.19,1.036,.949)*fiber*local.z;
-      vec3 hair=tone*(.517+.717*soft)*(.81+.19*shadow);
-      float reflected=pow(sat(1.-(along-.225)*(along-.225)),33.)*sat(dot(V,N));
-      hair+=(vec3(.104,.061,.042)*silk+tone*vec3(.197,.149,.112)*reflected)*shadow;
-      hair+=vec3(.119,.061,.027)*rim;
-      hair*=mix(vec3(1.),vec3(.601,.675,.837),NIGHT)*(1.-.79*shelter);
+      vec3 hair=copperHair(N,V);
       result=vec4(studio?hair:haze(hair,p),1.);
       return;
     }
@@ -421,44 +409,18 @@ SeaRace.shaders.solidFragment =
       vec3 pile=texture(noiseMap,uv*2.39).rgb-.5;
       vec2 twill=sin(thread+.48*pile.xy);
       float textile=visible*(twill.x*twill.y+.26*twill.y);
-      c*=.986+.077*textile+.146*pile.g;
-      N=microNormal(N,.000041*textile+.000098*pile.r);
-      gloss=.033+RAIN*.055;
-      exponent=13.;
+      float soak=studio?0.:sat(.34+.68*RAIN+.36*pile.r);
+      vec2 knit=weave(uv*1.41);
+      float drop=studio||mirror||detailTier<=.5 ? 0. : beadLayer(uv,73.,soak,.92);
+      c*=.988+.094*textile+.17*pile.g+.149*knit.x+.053*knit.y-.137*soak-.19*drop;
+      N=microNormal(N,.000057*textile+.000133*pile.r+.000136*knit.x+.00061*drop);
+      gloss=.048+.095*soak+.361*drop;
+      exponent=17.+38.*soak+54.*drop;
     }else if(material==16) {
       c=vec3(.044,.075,.119);
       emission=.3;
     }else if(material==1||material==7||material==9||material==11) {
-      vec2 uv=vec2(p.x*.62+p.z*.73,p.y*.8)+p.zx*.14;
-      float large=noise2d(uv*.022);
-      float warp=noise2d(p.xz*.024)*.66+noise2d(uv*.21)*.19;
-      float layer=noise2d(vec2(uv.x*.055,(p.y+warp+p.x*.107-p.z*.05)*.19));
-      vec4 grain=texture(noiseMap,uv*.137);
-      if(material==1) {
-        float seam=(1.-smoothstep(.012,.148,abs(layer-.425)))*.21;
-        vec2 face=mix(p.zy,p.xy,abs(N.z))*.125;
-        float strata=noise2d(face*vec2(.55,3.8)+warp*.11);
-        vec4 grit=texture(noiseMap,face*vec2(.91,.42)+grain.ba*.055);
-        float fissure=1.-smoothstep(.01,.048,abs(grit.r-.47));
-        float ridges=1.-smoothstep(.008,.066,abs(strata-.54));
-        float cavity=fissure*(.34+.66*abs(N.y))+ridges*.63;
-        c*=.38+.51*large+.25*grain.r+.31*layer+.155*(grain.g-.4)+.24*strata-.17*cavity-.81*seam;
-        c*=.96+.34*(noise2d(face*.18)-.45);
-        N=normalize(N+vec3(grit.b-.51,grit.r-.5,grit.a-.48)*.41);
-        c*=.59+.41*waveLine;
-        N=normalize(N+vec3(grain.b-.5,(layer-.5)*.8,grain.a-.5)*.47);
-        gloss=.026+.3*(1.-waveLine)+.16*RAIN;
-        exponent=56.;
-      } else if(material==7){
-        c=mix(c,vec3(.055,.4,.59),sat(.65-N.y*.56-large*.25));
-        c+=.25*smoothstep(.71,.85,grain.r)+.1*pow(1.-abs(layer-.51),49.);
-        gloss=.68;
-        exponent=108.;
-      } else {
-        c*=.83+.18*large+.10*grain.g;
-        gloss=material==11?.22:.06;
-        if(material==9)c*=.69+.31*waveLine;
-      }
+      terrain(c,N,gloss,exponent,waveLine);
     } else if(material==2) {
       gloss=.61; exponent=144.;
     } else if(material==3) {
@@ -469,11 +431,7 @@ SeaRace.shaders.solidFragment =
     } else if(material==5) {
       emission=.71+.9*NIGHT;
     } else if(material==6) {
-      float leaves=noise2d(p.xy*.84+p.z*.3);
-      c*=.64+.41*noise2d(p.xz*.18+p.y*.038)+.29*leaves;
-      c+=vec3(.038,.081,.017)*smoothstep(.44,.67,leaves);
-      c+=vec3(.04,.065,.012)*max(0.,dot(-N,sun));
-      gloss=.073;
+      leaves(c,N,gloss);
     } else if(material==10) {
       c*=.79+.44*noise2d(vec2(dot(p.xz,vec2(.05,.073)),p.y*.87));
       gloss=.1+.15*RAIN;
@@ -490,20 +448,7 @@ SeaRace.shaders.solidFragment =
       gloss=.37;
       exponent=87.;
     } else if(material==50) {
-      // Break the silhouette into sprays of backlit leaves. Anchor them to
-      // the crown so steering past a tree does not move the dappled light.
-      vec2 uv=vec2(p.x+.69*p.z,p.y+.29*p.z-.17*p.x);
-      float group=noise2d(uv*.74);
-      vec4 leaves=texture(noiseMap,uv*.15);
-      float tips=noise2d(uv*5.2);
-      float outline=abs(dot(N,V));
-      if(group*.49+tips*.38+leaves.r*.13<.53-.48*outline) discard;
-      float diffuseLeaf=group*.36+leaves.g*.33+tips*.31;
-      c*=.47+diffuseLeaf*1.08;
-      c+=vec3(.132,.157,.028)*smoothstep(.525,.754,diffuseLeaf);
-      c+=vec3(.064,.094,.014)*max(0.,dot(-N,sun));
-      N=normalize(N+.61*(leaves.rgb-.5));
-      gloss=.061;
+      leaves(c,N,gloss);
     } else if(material>=44 && material<=49) {
       // Masonry and roofing follow the face, so courses meet on sloping
       // eaves and octagonal towers. Filter narrow seams before they shimmer.
@@ -602,30 +547,29 @@ SeaRace.shaders.solidFragment =
       float ripples=dot(p.xz,vec2(4.7,7.3))+4.*noise2d(p.xz*.037);
       c*=1.+.069*cos(ripples)*(1.-smoothstep(.4,2.,fwidth(ripples)));
     }
-    bool enamel=(region==1||region==5)&&material==2;
+    if(scenery)finishCoast(c,N,gloss,exponent,waveLine);
+    int part=abs(region);
+    int style=region==1||region==5 ? finish : 0;
+    bool hard=(part==1||part==2||part==4||part==5) &&
+      (material==2||material==3||material==4||material==8||material==0);
+    float roughness=.35,beads=0.;
+    if(hard)finishPart(c,N,V,part,style,roughness,beads);
     float facing=sat(dot(N,V));
-    if(enamel){
-      if(finish==1){gloss=.055;exponent=10.;c*=.93;}
-      if(finish==2){
-        float speck=texture(noiseMap,local.zx+local.yy).g;
-        c*=.81+speck*.41;gloss=.97;exponent=106.;
-      }
-      if(finish==3){
-        c=mix(c,.5+.48*cos(vec3(.7,3.,5.)+facing*6.),.29+.48*(1.-facing));
-        gloss=.76;
-      }
-      if(finish==4){
-        vec2 weave=vec2(local.z+local.x,local.y-local.x)*86.;
-        float thread=sin(weave.x+weave.y)*cos(weave.x-weave.y);
-        c=mix(vec3(.094,.13,.171),c,.28)*(.94+.3*thread);gloss=.51;
-      }
-      if(finish==5){gloss=1.;exponent=230.;}
-    }
     if(graphics&&(region==1||region==5)&&material!=5&&material!=8&&material!=21)c=decal(c);
 
     float lambert=max(0.,dot(N,sun));
     float spec=max(0.,dot(N,normalize(sun+V)));
     float visible=detailTier==0. && !studio ? 1. : visibility(p,.00038+.00068*(1.-lambert));
+    if(!studio && detailTier>0.){
+      float edge=shadowEdge((lightVP*vec4(p,1.)).xyz*.5+.5);
+      if(edge>.38)visible-=smoothstep(.38,.498,edge)*(1.-coastlineSun(p,N,1.));
+    }
+    if(hard){
+      vec3 finishColor=coated(c,N,V,style,roughness,beads,visible);
+      if(ghost)finishColor=mix(finishColor,vec3(.34,.97,1.),.66);
+      result=vec4(studio?finishColor:haze(finishColor,p),1.);
+      return;
+    }
     float sunStrength=1.-.5*RAIN-.35*SNOW-.43*NIGHT;
     vec3 diffuse=mix(vec3(.53,.635,.743),vec3(.34,.44,.67),NIGHT);
     diffuse*=.92+.19*N.y;
@@ -634,6 +578,7 @@ SeaRace.shaders.solidFragment =
     vec3 R=reflect(-V,N);
     vec3 reflected=mix(shallow*.54,skyGradient(R),smoothstep(-.18,.08,R.y));
     if(scenery) {
+      diffuse=outdoorLight(diffuse,N,visible,waveLine);
       float wet=1.-waveLine;
       if(!mirror && (material==8 || material==4 || material==7 ||
           (gloss>.28 && detailTier>.25 && distance(eye,p)<88.))) {
@@ -656,7 +601,7 @@ SeaRace.shaders.solidFragment =
       vec3 rim=vec3(.06,.64,1.)*max(N.x,0.)+vec3(1.,.34,.08)*max(-N.x,0.);
       diffuse=vec3(.33,.41,.53)*(.75+.25*N.y)+rim*.34+vec3(1.,.975,.91)*lambert*visible*.83;
       diffuse*=.54+.53*onStand;
-      if(material==15){
+      if(material==15&&!workshopCapture){
         vec4 v=reflectionVP*vec4(p,1.);
         vec2 uv=.5+.5*v.xy/v.w;
         vec4 grain=texture(noiseMap,p.xz*.126);
@@ -690,10 +635,6 @@ SeaRace.shaders.solidFragment =
       else if(material==51) baseReflect=.26*(1.-NIGHT);
       else if(material==7) baseReflect=.21;
       else if(material!=4) baseReflect+=.103*(1.-waveLine)+.049*RAIN;
-    }
-    if(enamel){
-      if(finish==2)baseReflect=.24;
-      if(finish==5){baseReflect=.77;reflected*=.69+.45*c;}
     }
     vec3 color=mix(c*diffuse,reflected,gloss*(baseReflect+(1.-baseReflect)*fresnel));
     color+=sunColor*pow(spec,exponent)*gloss*visible*sunStrength*1.2;

@@ -5,7 +5,16 @@ SeaRace.device = (() => {
   const header = "#version 300 es\nprecision highp float;\nprecision highp int;\n";
 
   class Program {
-    constructor(gl, name, vertex, fragment) {
+    // Let the driver start all the compilations before the first blocking
+    // status query. Standalone effects still validate on construction.
+    static batch(gl, sources) {
+      const checks = [], programs = {};
+      for (const [key, args] of Object.entries(sources))
+        programs[key] = new Program(gl, ...args, checks);
+      for (const check of checks) check();
+      return programs;
+    }
+    constructor(gl, name, vertex, fragment, checks = null) {
       this.gl = gl;
       this.locations = new Map();
       const p = gl.createProgram();
@@ -16,15 +25,20 @@ SeaRace.device = (() => {
         const shader = gl.createShader(type);
         gl.shaderSource(shader, header + source);
         gl.compileShader(shader);
-        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-          throw Error(name + " shader " + gl.getShaderInfoLog(shader));
-        }
         gl.attachShader(p, shader);
         gl.deleteShader(shader);
       }
       gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS))
-        throw Error(name + " link " + gl.getProgramInfoLog(p));
+      const check = () => {
+        if (gl.getProgramParameter(p, gl.LINK_STATUS)) return;
+        const logs = [gl.getProgramInfoLog(p)];
+        for (const shader of gl.getAttachedShaders(p) || [])
+          logs.push(gl.getShaderInfoLog(shader));
+        gl.deleteProgram(p);
+        throw Error(name + " shader link " + logs.filter(Boolean).join("\n"));
+      };
+      if (checks) checks.push(check);
+      else check();
       this.program = p;
     }
     use() {

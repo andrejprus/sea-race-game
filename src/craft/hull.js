@@ -2,7 +2,7 @@
   "use strict";
 
   const tools = globalThis.SeaRace.craftTools;
-  const { Mesh, palette: p, sub, add, mix } = tools;
+  const { Mesh, palette: p, sub, add, mix, unit, mul, cross } = tools;
   const right = [-1, 0, 0],
     left = [1, 0, 0];
   const up = [0, 1, 0],
@@ -59,9 +59,36 @@
     ],
   ];
 
+  // Insert a Hermite midpoint between the original mounting stations.
+  // Clamp curvature at hard folds and leave the attachment planes in place
+  // for every family, including those with a separate vinyl surface.
+  function fairCurve(rows, limit = 0.003) {
+    const smooth = [rows[0]];
+    for (let i = 1; i < rows.length; i++) {
+      const current = rows[i], prev = rows[i - 1];
+      const before = rows[i - 2] || prev, after = rows[i + 1] || current;
+      const between = current.map((b, j) => {
+        const a = prev[j], start = before[j], end = after[j];
+        const mid = mix(a, b, 0.5);
+        const dz = b[2] - a[2];
+        if (dz < 0.005) return mid;
+        for (let k = 0; k < 2; k++) {
+          const v = (b[k] - start[k]) / (b[2] - start[2]);
+          const w = (end[k] - a[k]) / (end[2] - a[2]);
+          mid[k] += Math.max(-limit, Math.min(limit, dz * (v - w) * 0.125));
+        }
+        return mid;
+      });
+      smooth.push(between, current);
+    }
+    return smooth;
+  }
+
   // Each cross section runs from bottom centre, around one side, to the
   // top centre. Bands stay smooth along the length but break sharply at chines.
   function loft(mesh, sections, finishes, back = p.hull, front = p.hull) {
+    if (sections.length >= 6)
+      sections = fairCurve(sections, finishes.length > 10 ? 0.006 : 0.003);
     for (const sign of sides) {
       const rows = sections.map((row) => row.map(([x, y, z]) => [sign * x, y, z]));
       for (let j = 0; j < finishes.length; j++) {
@@ -84,6 +111,53 @@
           mesh.face([mid, section[i - 1], section[i]], color, normal);
         }
       }
+    }
+  }
+
+  // Marine fastener with a beveled metal head and an inset hex socket.
+  function fastener(mesh, center, axis, size) {
+    const x = unit(cross(axis, Math.abs(axis[1]) > 0.86 ? fore : up));
+    const y = cross(axis, x);
+    const ring = (radius, offset) =>
+      Array.from({length: 6}, (_, i) => {
+        const a = Math.PI * i / 3;
+        const r = add(mul(x, Math.cos(a)), mul(y, Math.sin(a)));
+        return add(center, add(mul(r, radius * size), mul(axis, size * offset)));
+      });
+    const base = ring(1.09, -.19), edge = ring(.88, .33), opening = ring(.41, .32);
+    mesh.grid([base, edge], p.graphite, null, true);
+    mesh.grid([edge, opening], p.metal, axis, true);
+    mesh.face(opening, p.inset, axis);
+  }
+
+  // A sealed air duct follows the curvature of the fairing. The vanes
+  // point down and aft so spray cannot be driven straight into the intake.
+  function scoop(mesh, rail, sign, variant) {
+    const facing = [sign, .16, .21];
+    const at = (u, v, lift) => {
+      const t = 5.98 + u * 1.37 + v * .183;
+      const i = Math.floor(t);
+      const sample = row => mix(row[3], row[4], .184 + v * (.603 - .096 * u));
+      return add(mix(sample(rail[i]), sample(rail[i + 1]), t - i), [sign * lift, .25 * lift, .22 * lift]);
+    };
+    const shape = [[.0, .32], [.076, .012], [.70, .0], [.944, .134], [1., .49],
+      [.94, .812], [.615, 1.], [.065, .91]];
+    const inset = (x, y, d) => shape.map(([u, v]) => at(.5 + x * (u - .5), .5 + y * (v - .5), d));
+    const frame = inset(1, 1, .014), lip = inset(.953, .827, .015), opening = inset(.94, .78, .008);
+    mesh.grid([inset(1.02, 1.08, -.003), frame], p.rubber, null, true);
+    mesh.grid([frame, lip], p.trim, facing, true);
+    mesh.grid([lip, opening], p.graphite, null, true);
+    // Narrow strips stay aligned with the changing beam of the bow.
+    mesh.grid([[opening[0], opening[7]], [opening[1], opening[6]], [opening[2], opening[5]],
+      [opening[3], opening[4]]], p.inset, facing);
+    const count = 5 + variant;
+    for (let j = 0; j < count; ++j) {
+      const u = .173 + j * (.655 / (count - 1));
+      const line = (dx, lift) => [at(u + dx, .124, lift), at(u + dx - .052, .833, lift)];
+      const tip = line(.0, .02);
+      mesh.grid([line(-.031, .008), tip], p.carbon, facing);
+      mesh.grid([tip, line(.018, .019)], p.metal, facing);
+      mesh.grid([line(.018, .019), line(.059, .008)], p.graphite, facing);
     }
   }
 
@@ -151,6 +225,8 @@
         vehicle === 1 ? p.enamel : p.team,
         vehicle === 2 ? p.enamel : p.team,
       ];
+      // The replaceable side strips are ruled panels, with a planar
+      // printing bed between the same stations as the bumper fasteners.
       for (let j = 0; j < railColors.length; j++) {
         const hint = j === 0 ? [-sign, 0, 0] : j === 3 ? [sign, 0, 0] : up;
         mesh.grid(
@@ -200,9 +276,10 @@
         );
       }
 
+      scoop(mesh, rail, sign, vehicle);
       // Stainless fasteners for the replaceable rail and rear sponsons.
       for (const [z, w, y] of lines.slice(1, 9)) {
-        mesh.tube(mount(w + 0.012, y + 0.009, z), mount(w + 0.021, y + 0.009, z), 0.009, p.graphite, 6);
+        fastener(mesh, mount(w + .018, y + .009, z), [sign, 0, 0], .01);
       }
       for (const z of [-1.12, -0.943]) {
         const seat = add(mix(strake[1], strake[2], (z + 1.299) / 0.489), [0, 0.0145, 0]);
@@ -234,15 +311,16 @@
       );
       for (let i = 0; i < 10; i++) {
         const z = -1.087 + i * 0.109;
-        mesh.face(
+        mesh.extrude(
           [
-            mount(0.248, 0.262, z),
-            mount(0.421, 0.262, z + 0.04),
-            mount(0.421, 0.262, z + 0.065),
-            mount(0.248, 0.262, z + 0.03),
+            mount(0.248, 0.258, z),
+            mount(0.421, 0.258, z + 0.04),
+            mount(0.421, 0.258, z + 0.065),
+            mount(0.248, 0.258, z + 0.03),
           ],
+          [0, .005, 0],
           p.graphite,
-          up,
+          p.rubber,
         );
       }
     }
@@ -475,11 +553,8 @@
           return mirror(add(point, [lift, lift, 0]));
         };
         const rows = sections.slice(start, start + tops.length);
-        mesh.grid(
-          rows.map((section, i) => [sample(section, tops[i]), sample(section, bottoms[i])]),
-          color,
-          [sign, 1, 0],
-        );
+        const path = rows.map((section, i) => [sample(section, tops[i]), sample(section, bottoms[i])]);
+        mesh.grid(fairCurve(path), color, [sign, 1, 0]);
       };
 
       // Paired cutlines and a day running light set deep into the intake.
@@ -591,13 +666,7 @@
       );
       const release = mirror(mix(sections[4][7], sections[4][8], 0.18));
       mesh.tube(release, add(release, [sign * 0.006, 0.012, 0.003]), 0.022, p.rubber, 10, 0.019);
-      mesh.tube(
-        add(release, [sign * 0.006, 0.012, 0.003]),
-        add(release, [sign * 0.008, 0.016, 0.004]),
-        0.013,
-        p.metal,
-        6,
-      );
+      fastener(mesh, add(release, [sign * .006, .012, .003]), unit([sign * .5, 1, .25]), .014);
       mesh.face(
         [
           [0.138, 0.828, 0.552],

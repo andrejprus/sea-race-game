@@ -193,6 +193,55 @@
     "gulls",
     "watch",
   ]);
+  // The garden and its steps stay inside the original island footprint.
+  // A local stream keeps the neighbouring islands and their collisions fixed.
+  function templeBank(m, ground) {
+    const pick = kit.stream(265277), stone = kit.shore?.ashlar ?? M.rock;
+    const salt = 0x756f5d, moss = 0x596143, ledge = 0xa39b8b;
+    m.turn([[-4, 20.72, 0x394135], [.05, 20.38, 0x606151], [.91, 19.13, moss],
+      [1.32, 18.3, salt]], 28, M.rock, false);
+    m.turn([[.71, 18.79, 0x585644], [2.77, 17.45, ledge], [2.84, 17.63, salt],
+      [3, 17.63, ledge]], 32, stone, false);
+    m.turn([[2.97, 17.58, moss], [3.48, 16.75, ground], [3.6, 15.72, 0x758846]],
+      32, kit.shore?.turf ?? M.sand);
+    for (let j = 0; j < 17; j++) {
+      const high = 3.64 - j * .207;
+      m.box(0, high * .5, 16.77 + .244 * j, 4.81, high, .252,
+        tint(ledge, pick(.84, 1.15)), stone);
+    }
+    for (const dir of [-1, 1]) {
+      m.rod([dir * 2.54, 3.72, 16.66], [dir * 2.54, .23, 20.79],
+        .334, .31, salt, stone, 4, true);
+      for (let i = 0; i < 2; i++) {
+        const lamp = m.at(dir * 2.89, 3.48 - i * 2.18, 14.41 + i * 4.27);
+        lamp.turn([[-.87, .56, moss], [.22, .45, ledge], [.33, .29, salt],
+          [1.41, .18, ledge], [1.61, .54, salt]], 6, stone, false);
+        lamp.turn([[1.61, .36, 0xffc073], [2.18, .35, 0xffa140]], 4, M.light, false);
+        lamp.turn([[2.18, .71, salt], [2.46, .22, moss], [2.66, .086, ledge]], 6, stone, false);
+      }
+    }
+    for (let j = 0; j < 72; j++) {
+      const heading = (j + pick(-.24, .24)) * TAU / 72;
+      if (Math.cos(heading) > .979) continue;
+      const edge = m.at(0, 0, 0, heading);
+      const w = pick(.67, 1.71), h = pick(.61, 2.12);
+      const b = edge.at(0, .04, 20.1 - w, pick(-.33, .51));
+      b.turn([[-.76, .9 * w, 0x2d3d36], [.38 * h, w, salt],
+        [.84 * h, .77 * w, tint(ledge, pick(.56, .93)), w * .17],
+        [h, .48 * w, moss, w * .22]], 6, M.rock, false);
+      if (!(j % 2)) {
+        const size = pick(.63, 1.27);
+        kit.canopy(edge.at(0, 3.34, 16.43), size, mix(0x28552e, ground, pick()), pick);
+      }
+      if (j % 3) continue;
+      for (let i = 0; i < 9; i++) {
+        const x = pick(-.79, .79), z = pick(18.5, 19.07), y = pick(1.37, 2.85);
+        edge.tri([x, .73, z], [x + .109, .71, z - .02],
+          [x + pick(-.46, .46), y, z + .18], mix(0x264f21, 0xb8ab42, pick()), M.leaf);
+      }
+    }
+  }
+
   function landing(world, m, q, style) {
     const id = world.track.id;
     const { ground, roof, accent } = style;
@@ -228,7 +277,8 @@
     world.circle(m, 19);
     if (gardens.has(id)) {
       const sand = mix(ground, 0xffdd9d, 0.49);
-      m.turn(
+      if (id === "karst") templeBank(m, ground);
+      else m.turn(
         [
           [-4, 21, stone],
           [0.3, 21, sand],

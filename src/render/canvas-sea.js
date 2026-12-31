@@ -286,6 +286,9 @@ SeaRace.CanvasSea = (() => {
       for (let i = 0; i < 512; i++) fog[i] = 1 - Math.exp(-w.fog * Math.max(0, i - 12) * 0.83);
       const path = SeaRace.forecast.transport(w, t);
       const drift = t * 1.9 + path[2] * 0.19;
+      const location = frame.track.index || 0;
+      const cloudX = (location * 107) % 256 + .029 * x0 - .061 * path[0];
+      const cloudZ = (location * 67) % 256 + .029 * z0 - .061 * path[1];
       const day = 1 - 0.87 * (w.night || 0);
       const obscured = Math.max((w.rain || 0) / 0.85, w.snow || 0, (w.fog - 0.007) / 0.005);
       const transmission = 1 - 0.91 * clamp(obscured);
@@ -324,17 +327,26 @@ SeaRace.CanvasSea = (() => {
             rx = (vx + x * side[0]) * inv,
             rz = (vz + x * side[2]) * inv;
           const alt = ry * inv;
-          const k = Math.min(1, alt * 1.14);
+          const k = alt * 4.12 / (1 + alt * 3.12);
           const align = Math.max(0, rx * sx + alt * sy + rz * sz);
           const cube = align * align * align,
             sixth = cube * cube;
           const glint =
             (sixth * sixth * 0.21 + Math.max(0, align - 0.988) * 15 + (align > 0.99959 ? 1.1 : 0)) *
             transmission;
-          const n = sample(field, rx * 133 + drift, rz * 89 + alt * 163 - drift * 0.4);
-          const clouds = clamp((n * 0.45 + w.clouds - 0.33) * 1.45) * Math.min(1, alt * 6);
-          const a = (1 - clouds) * (1 - k),
-            b = (1 - clouds) * k;
+          // Project two decks onto the dome. The light-facing edge stays
+          // on the same side of each bank as the camera turns.
+          const reach = 39 / (.123 + alt);
+          const cx = cloudX + reach * rx, cz = cloudZ + reach * rz;
+          const mass = sample(field, cx, cz);
+          const curl = sample(field, cx * 2.73, cz * 2.73 + t * .07);
+          const density = clamp(.81 * mass + .38 * curl + 1.59 * w.clouds - .55);
+          const cover = density * density * (3 - 2 * density) * Math.min(1, alt * 7.3);
+          const edge = cover > 0 ? sample(field, cx + sx * 5, cz + sz * 5) : 0;
+          const sunlight = clamp(.54 + .87 * (mass - edge) + .43 * (1 - density));
+          const clouds = cover * (.48 + .49 * sunlight + .17 * sixth);
+          const a = (1 - cover) * (1 - k), b = (1 - cover) * k;
+          const shine = glint * (1 - .85 * cover);
           let glow = 0,
             stars = 0;
           if (w.night) {
@@ -360,21 +372,21 @@ SeaRace.CanvasSea = (() => {
             horizon[0] * a +
               zenith[0] * b +
               cloud[0] * clouds +
-              sun[0] * glint +
+              sun[0] * shine +
               glow * 21 +
               flash + bolt * .71 + heat * 46 +
               stars,
             horizon[1] * a +
               zenith[1] * b +
               cloud[1] * clouds +
-              sun[1] * glint +
+              sun[1] * shine +
               glow * 169 +
               flash + bolt * .86 + heat * 29 +
               stars,
             horizon[2] * a +
               zenith[2] * b +
               cloud[2] * clouds +
-              sun[2] * glint +
+              sun[2] * shine +
               glow * 113 +
               flash + bolt * 1 + heat * 11 +
               stars,

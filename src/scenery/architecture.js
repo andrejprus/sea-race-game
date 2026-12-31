@@ -15,19 +15,150 @@
     wood = 0x8c4c28;
   const both = [-1, 1],
     pi = Math.PI;
+  function panel(m, x, y, z, w, h, color, mat = M.matte) {
+    const l=x-w*.5, r=x+w*.5, b=y-h*.5, t=y+h*.5;
+    m.quad([l,b,z],[r,b,z],[r,t,z],[l,t,z],color,mat);
+  }
   function hall(m, w, h, d, c, cap, floors = 2) {
-    m.box(0, h / 2, 0, w, h, d, c, M.paint);
-    m.box(0, h + 0.25, 0, w + 1, 0.7, d + 1, cap, M.metal);
-    for (let i = 0; i < floors; i++) {
-      const y = (h * (i + 0.58)) / floors;
-      for (const s of both) {
-        m.box(0, y, (s * d) / 2, w * 0.89, (h * 0.47) / floors, 0.16, glass, M.glass);
-        m.box((s * w) / 2, y, 0, 0.16, (h * 0.47) / floors, d * 0.87, glass, M.glass);
-        for (let j = 1; j < 5; j++)
-          m.box(((j - 2.5) * w) / 5, y, s * (d / 2 + 0.1), 0.31, (h * 0.5) / floors, 0.21, c);
+    const trim=kit.mix(c,ivory,.62), dark=tint(c,.6);
+    const storey=h/floors, height=Math.min(3.14,storey*.767);
+    const door=Math.min(w*.41,3.8);
+    const plaster=kit.shore?.stucco ?? M.matte;
+    m.box(0,h*.5,0,w,h,d,c,plaster);
+    m.box(0,.27,0,w+.18,.54,d+.18,dark,kit.shore?.ashlar ?? M.rock);
+    m.box(0,h-.09,0,w+.46,.22,d+.46,tint(iron,.68),M.metal);
+    m.box(0,h+.17,0,w+.87,.35,d+.87,cap,M.metal);
+    m.box(0,h+.39,0,w+.34,.12,d+.34,trim);
+    radial(m,4,(side,index)=>{
+      const span=index%2?d:w, z=(index%2?w:d)*.5;
+      const count=Math.max(2,Math.round((span-.86)/2.52));
+      const pitch=(span-.75)/count, win=pitch*.73, high=Math.min(storey*.56,3.59);
+      side.box(span*.5-.19,h*.5,z+.068,.31,h-.24,.16,trim);
+      for(let i=0;i<floors;i++){
+        const y=storey*(i+.54);
+        for(let j=0;j<count;j++){
+          const x=(j-(count-1)*.5)*pitch;
+          if(!i&&!index&&Math.abs(x)<(door+win)*.5)continue;
+          const value=.73+.46*(.5+.5*Math.sin(13.81*j+i*57.17+index*27));
+          panel(side,x,y,z+.022,win+.22,high+.23,dark);
+          panel(side,x,y,z+.051,win,high,tint(glass,value),51);
+          panel(side,x,y+high*.24,z+.083,win,.086,trim);
+          if(win>1.3)panel(side,x,y,z+.091,.084,high,trim);
+        }
+        if(i||index)side.box(0,y-high*.5-.132,z+.131,span-.42,.145,.29,trim);
       }
+    });
+    m.box(0,height*.5,d*.5+.09,door+.34,height+.26,.25,iron,M.metal);
+    for(const dir of both){
+      panel(m,dir*door*.248,height*.53,d*.5+.227,.438*door,.87*height,0x243b43,M.glass);
+      panel(m,dir*.086,height*.44,d*.5+.27,.061,.55,lamp,M.metal);
     }
-    m.box(0, 1.9, d / 2 + 0.1, Math.min(w * 0.38, 4), 3.8, 0.4, iron);
+    m.box(0,height+.23,d*.5+.36,door+.77,.17,.81,cap,M.metal);
+  }
+
+  // A square timber pavilion. Its four hips meet the same ridge on every
+  // level. The turned-up corners carry a bell and a lantern on a short cord.
+  function pavilion(m, roof, accent) {
+    const jade=kit.mix(roof,0x15353c,.5), red=kit.mix(accent,0x671917,.46);
+    const shadow=0x291e1a, bronze=0xad7337, trim=0xe7bd70, base=0x9f9282;
+    const stone=kit.shore?.ashlar ?? M.rock, tile=kit.shore?.tile ?? M.paint;
+    m.box(0,.49,0,17.4,1.04,17.4,base,stone);
+    m.box(0,1.09,0,17.72,.23,17.72,ivory,stone);
+    radial(m,4,side=>{
+      for(let j=0;j<6;j++){
+        const height=1.2-.2*j;
+        side.box(0,height*.5,9.036+.355*j,4.4,height,.36,base,stone);
+      }
+      for(const s of both) {
+        side.rod([s*2.35,1.17,8.66],[s*2.35,.13,10.94],.25,.25,ivory,stone,4,true);
+        side.box(s*2.35,1.58,8.65,.42,.81,.42,ivory,stone);
+      }
+    });
+    for(let storey=0;storey<4;storey++){
+      const top=storey===3;
+      const level=m.at(0,1.21+storey*6.28,0);
+      const r=6.18-1.11*storey, deck=r+1.49, span=deck+2.03;
+      const high=top?4.03:4.39;
+      level.box(0,high*.5,0,r*2,high,r*2,shadow,M.wood);
+      level.box(0,high-.19,0,deck*2+.44,.39,deck*2+.44,red,M.wood);
+      if(storey){
+        level.box(0,-.17,0,deck*2+.52,.35,deck*2+.52,0x653123,M.wood);
+        level.box(0,-.037,0,deck*2+.647,.092,deck*2+.647,bronze,M.metal);
+      }
+      radial(level,4,side=>{
+        const bays=top?3:5, size=2*r/bays;
+        for(let i=0;i<bays;i++){
+          const x=(i-(bays-1)*.5)*size;
+          const open=i===(bays-1)/2;
+          panel(side,x,1.88,r+.031,size-.21,3.42,open?0x201c19:0xd9b57a,open?M.wood:51);
+          panel(side,x,3.54,r+.044,size-.15,.72,0x2d594a,M.paint);
+          panel(side,x,3.48,r+.06,size-.36,.19,bronze,M.metal);
+          if(!open){
+            panel(side,x,.58,r+.06,size-.19,1.12,red,M.wood);
+            for(let j=-1;j<=1;j++){
+              panel(side,x+size*j*.21,2.1,r+.079,.087,2.18,red,M.wood);
+              panel(side,x,2.16+j*.56,r+.086,size-.16,.091,red,M.wood);
+            }
+          }
+          side.box(x+size*.5,high*.5,r+.126,.24,high,.26,tint(red,.8),M.wood);
+        }
+        for(const y of [1.01,3.2,3.88]){
+          if(!storey&&y<2)continue;
+          side.box(0,y,r+.142,2*r+.22,.126,.22,bronze,M.wood);
+        }
+        const rail=deck-.068;
+        for(const s of both) {
+          const part=storey?deck:deck-1.87;
+          const center=s*(deck-part*.5);
+          for(const y of [.34,.86]){
+            side.box(center,y,rail,part,.122,.17,y<.5?red:bronze,M.wood);
+          }
+          for(let j=0;j<4;j++)side.box(s*(deck-part*j/3),.473,rail,.114,.95,.135,red,M.wood);
+        }
+        const posts=top?4:6;
+        for(let i=0;i<posts-1;i++){
+          const x=(2*i/(posts-1)-1)*(deck-.39);
+          const pillar=side.at(x,0,deck-.39);
+          pillar.turn([[0,.261,base],[.27,.268,base],[.34,.192,bronze],[.46,.17,red],
+            [high-.86,.156,red],[high-.74,.22,bronze],[high-.57,.22,red]],7,M.wood,false,false);
+          pillar.box(0,high-.55,0,.68,.269,.56,0x175c55,M.wood);
+          pillar.box(0,high-.33,.14,1.02,.185,.88,bronze,M.wood);
+        }
+        // Swept tile rows, including a dark underside and brass drip edge.
+        const end=top?.12:r-1.05;
+        const point=(u,v)=>{
+          const w=span+(end-span)*v;
+          const rise=(top?4.25:1.75)*v*v+.47*v;
+          return [u*w,high+rise+.91*u**4*(1-v),w];
+        };
+        for(let col=0;col<10;col++){
+          const a=col*.2-1,b=a+.2;
+          const u=point(a,0),v=point(b,0);
+          const low=(p,y)=>[p[0],p[1]-y,p[2]];
+          side.quad(low(u,.17),low(v,.17),v,u,bronze,M.metal);
+          side.quad(low(u,.17),[a*r,high-.31,r],[b*r,high-.31,r],low(v,.17),shadow,M.wood);
+          for(let row=0;row<4;row++){
+            const s=row*.25,t=s+.25;
+            side.quad(point(a,s),point(b,s),point(b,t),point(a,t),tint(jade,.91+.041*row),tile);
+          }
+        }
+        for(let j=0;j<4;j++)side.rod(point(1,j*.25),point(1,(j+1)*.25),.126,.132,bronze,M.metal);
+        const eave=point(1,0);
+        side.rod(eave,[span+.38,eave[1]+.65,span+.38],.146,.041,trim,M.metal);
+        const lamp=side.at(span-.39,high-.41,span-.39);
+        lamp.rod([0,.66,0],[0,1.12,0],.047,.048,bronze,M.metal,4);
+        lamp.turn([[-.86,.05,bronze],[-.44,.15,gold],[-.27,.34,0xb52114],
+          [.23,.34,0xff6038],[.44,.15,red],[.66,.08,bronze]],8,M.paint);
+        lamp.turn([[-.126,.348,0xff9935],[.068,.348,0xff6234]],8,M.light,false,false);
+      });
+    }
+    const crown=m.at(0,28.76,0);
+    crown.rod([0,-.39,0],[0,3.67,0],.176,.041,bronze,M.metal,8);
+    for(let i=0;i<5;i++){
+      const y=.21+i*.55;
+      crown.turn([[y,.65-.087*i,bronze],[y+.21,.38-.05*i,trim],[y+.33,.09,gold]],10,M.metal);
+    }
+    orb(crown,0,3.47,0,.189,.29,trim,M.metal);
   }
   function drum(m, r, h, c, cap, n = 12) {
     m.turn(
@@ -97,21 +228,7 @@
   kit.buildings = { hall, drum, flag, frame, clock, spin };
   kit.architecture = {
     karst(m, { roof, accent }) {
-      for (let j = 0; j < 4; j++) {
-        const f = m.at(0, j * 7, 0),
-          r = 15 - j * 2.35;
-        hall(f, r * 1.12, 6, r, accent, gold, 1);
-        tent(f, r, 5.6, 5.7, roof, 4);
-        radial(
-          f,
-          4,
-          (g) => {
-            g.rod([0, 6, r * 0.78], [0, 8, r + 0.9], 0.86, 0.13, gold, M.metal);
-            orb(g, 0, 4.7, r, 0.68, 1.24, 0xfa4521, M.light);
-          },
-          pi / 4,
-        );
-      }
+      pavilion(m,roof,accent);
     },
     coral(m, { accent, roof }) {
       drum(m, 12, 10, ivory, roof);

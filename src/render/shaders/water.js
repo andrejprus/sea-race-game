@@ -179,7 +179,8 @@
     float waterLight(vec3 position,vec2 distort){
       vec3 q=(lightVP*vec4(position,1.)).xyz*.5+.5;
       float edge=shadowEdge(q);
-      if(edge>.497)return 1.;
+      float farLight=edge>.36 ? coastlineSun(position,vec3(0.,1.,0.),1.81) : 1.;
+      if(edge>.497)return farLight;
       float grazing=1.-smoothstep(.15,.43,sun.y);
       float radius=max(shadowTexel*1.35,.0026+.011*grazing);
       float sum=0.;
@@ -192,7 +193,7 @@
         sum+=smoothstep(-.00065,.00065,code.x+code.y/255.-q.z+.00038);
       }
       float illumination=sum*.1;
-      return mix(illumination,1.,smoothstep(.36,.497,edge));
+      return mix(illumination,farLight,smoothstep(.36,.497,edge));
     }
 
     void main() {

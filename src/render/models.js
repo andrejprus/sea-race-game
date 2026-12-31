@@ -208,15 +208,18 @@ SeaRace.Models = (() => {
       const base = garage ? transform(0, y, 0) : transform(b.x, y, b.z, b.yaw, roll, pitch);
       const riderBase = SeaRace.createCraft.riderFrame(b, base);
       const poses = model.pose(b, frame.t);
+      // Negative regions use factory paint on rivals and the ghost. They
+      // still need the same response to sun and spray as the player's hull.
+      const owner = custom ? 1 : -1;
       const list = model.meshes.map((mesh, i) => ({
         mesh,
         model: multiply(i < 2 ? base : riderBase, poses[i]),
         paint,
-        region: custom ? (regions[i] ?? 3) : 0,
+        region: owner * (regions[i] ?? 3),
       }));
       if (own && model.skin) poseShadows(this.riderVolumes, list);
       for (const mesh of [model.kit, own && this.extras]) {
-        if (mesh) list.push({ mesh, model: base, paint, region: custom ? 5 : 0 });
+        if (mesh) list.push({ mesh, model: base, paint, region: owner * 5 });
       }
       if (model.skin) {
         const data = model.skin.update(poses);

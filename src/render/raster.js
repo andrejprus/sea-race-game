@@ -166,6 +166,28 @@ SeaRace.Raster = (() => {
   }
   const white = [1, 1, 1];
 
+  // Positive finish codes describe reflections, negative ones select
+  // a material. Reuse the same four bytes per face in software rendering.
+  const layer = new Int8Array(52);
+  layer[1] = -1;
+  layer[6] = layer[50] = -2;
+  layer[44] = layer[45] = layer[49] = -3;
+  layer[10] = -4;
+  layer[0] = layer[46] = layer[47] = -5;
+  layer[48] = -6;
+  layer[9] = layer[11] = layer[41] = -8;
+  const pitch = [0, 9.1, 21, 14, 23, 16, 20, 4, 17];
+
+  // Skip the empty part of a scanline before entering all three edges.
+  // Keep the boundary pixel for the same coverage test as narrow faces.
+  function skip(u, v, du, dv) {
+    let advance = 0;
+    if (u < 0 && du > 0) advance = -u / du;
+    if (v < 0 && dv > 0) advance = Math.max(advance, -v / dv);
+    if (u + v > 1 && du + dv < 0) advance = Math.max(advance, (1 - u - v) / (du + dv));
+    return Math.max(0, Math.floor(advance) - 1);
+  }
+
   class Surface {
     constructor(mesh, weather, coast = false, preview = false, marine = false) {
       const { vertices: v, indices: f } = mesh;
@@ -191,7 +213,11 @@ SeaRace.Raster = (() => {
         const normals = this.finish = new Int8Array(f.length/3*4);
         for (let i=0, j=0; i<f.length; i+=3, j+=4) {
           const k=f[i]*10, type=v[k+9];
-          if (type!==8 && type!==4 && type!==7 && type!==2) continue;
+          if (type!==8 && type!==4 && type!==7 && type!==2) {
+            const green = v[k+7] > v[k+6] + .033;
+            normals[j+3] = green && type===9 ? -6 : green && type===1 ? -7 : layer[type] || 0;
+            continue;
+          }
           normals[j]=Math.round(127*v[k+3]);
           normals[j+1]=Math.round(127*v[k+4]);
           normals[j+2]=Math.round(127*v[k+5]);
@@ -217,6 +243,7 @@ SeaRace.Raster = (() => {
       this.canvas = document.createElement("canvas");
       this.ctx = this.canvas.getContext("2d", { alpha: false });
       this.projected = new Float32Array(groupSize * 3);
+      SeaRace.coastMaterials?.software();
     }
     start(width, height, vp) {
       if (this.canvas.width !== width || this.canvas.height !== height || !this.image) {
@@ -241,6 +268,7 @@ SeaRace.Raster = (() => {
       const q = this.projected;
       const map = screens && surface.monitors;
       const finish = this.sky && surface.finish;
+      const grain = finish && SeaRace.coastMaterials?.grain;
       const sky = this.sky;
       const rx = 1 + Math.hypot(M[0], M[4], M[8]);
       const ry = 1 + Math.hypot(M[1], M[5], M[9]);
@@ -304,7 +332,7 @@ SeaRace.Raster = (() => {
           // One reflection direction per visible triangle. The depth
           // gradients above already give a projected view of each face.
           const k = i/3*4;
-          if (finish && finish[k+3] && Math.abs(det)>.8) {
+          if (finish && finish[k+3]>0 && Math.abs(det)>.8) {
             const nx=finish[k], ny=finish[k+1], nz=finish[k+2];
             const x=(model[0]*nx+model[4]*ny+model[8]*nz)/127;
             const y=(model[1]*nx+model[5]*ny+model[9]*nz)/127;
@@ -327,6 +355,27 @@ SeaRace.Raster = (() => {
             rgb=pack(mix(rgb&255,env[0],gain)+spec,
               mix(rgb>>>8&255,env[1],gain)+spec,mix(rgb>>>16&255,env[2],gain)+spec);
           }
+          const key = grain && -finish[k+3];
+          const sample = key > 0 && Math.abs(det) > 1.6 && grain[key];
+          const density = sample ? az + bz + cz : 0;
+          const coarse = sample && density < .084;
+          const tex = coarse ? SeaRace.coastMaterials.distant[key] : sample;
+          const weight = tex ? clamp(16 * density - .142) / 255 : 0;
+          const mask = coarse ? 63 : 127;
+          // Project the two material axes at the corners once. Interpolate
+          // the depth-weighted coordinates across the face in the same
+          // way as a perspective-correct texture on the GPU.
+          let u0 = 0, v0 = 0, ux = 0, uy = 0, vx = 0, vy = 0;
+          if (weight) {
+            const scale = pitch[key] * (coarse ? .5 : 1);
+            const l = first + a, m = first + b, n = first + c;
+            u0 = (p[n] + .63 * p[n+2]) * scale * cz;
+            v0 = (.76 * p[n+2] - p[n+1] - .11 * p[n]) * scale * cz;
+            ux = (p[l] + .63 * p[l+2]) * scale * az - u0;
+            vx = (.76 * p[l+2] - p[l+1] - .11 * p[l]) * scale * az - v0;
+            uy = (p[m] + .63 * p[m+2]) * scale * bz - u0;
+            vy = (.76 * p[m+2] - p[m+1] - .11 * p[m]) * scale * bz - v0;
+          }
           const va = map ? f[i] * 10 : 0;
           const panel = map && map[va + 9] === 18;
           if (map && map[va + 9] === 19) {
@@ -336,10 +385,19 @@ SeaRace.Raster = (() => {
                 : 88;
             rgb = pack(glow * map[va + 6], glow * map[va + 7], glow * map[va + 8]);
           }
+          const span = x1 - x0;
           for (let row = y0; row <= y1; row++) {
             let u = dxA * (x0 - cx) + dyA * (row - cy),
               v = dxB * (x0 - cx) + dyB * (row - cy);
-            for (let col = x0, j = row * W + x0; col <= x1; col++, j++, u += dxA, v += dxB) {
+            let left = x0, right = x1;
+            if (span > 16) {
+              const start = skip(u, v, dxA, dxB);
+              right -= skip(u + span * dxA, v + span * dxB, -dxA, -dxB);
+              left += start;
+              u += start * dxA;
+              v += start * dxB;
+            }
+            for (let col = left, j = row * W + left; col <= right; col++, j++, u += dxA, v += dxB) {
               if (u < 0 || v < 0 || u + v > 1) continue;
               const inv = cz + (az - cz) * u + (bz - cz) * v;
               if (inv <= depth[j]) continue;
@@ -354,6 +412,11 @@ SeaRace.Raster = (() => {
                 const y = map[va + 7] * s + map[vb + 7] * t + map[vc + 7] * (1 - s - t);
                 pixels[j] =
                   screens.pixels[((x * 511) | 0) + (map[va + 8] * 256 + ((y * 255) | 0)) * 512];
+              } else if (weight && !ghost) {
+                const tx = Math.floor((u0 + ux * u + uy * v) / inv) & mask;
+                const ty = Math.floor((v0 + vx * u + vy * v) / inv) & mask;
+                const shade = 1 + weight * tex[tx + ty * (mask + 1)];
+                pixels[j] = pack((rgb & 255) * shade, (rgb >>> 8 & 255) * shade, (rgb >>> 16 & 255) * shade);
               } else pixels[j] = ghost ? 0xffffe467 : rgb;
             }
           }
@@ -365,5 +428,5 @@ SeaRace.Raster = (() => {
       ctx.drawImage(this.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
     }
   }
-  return { Raster, Surface, pack, daylight };
+  return { Raster, Surface, pack, daylight, skip };
 })();

@@ -75,23 +75,59 @@
   };
 
   function leafFan(m, size, color, q, count = 11) {
-    // Broad leaves have a folded spine to catch the backlight. Alternate
-    // splayed and upright leaves to keep the silhouette open around the tips.
+    // Two sections of a curved, folded blade. Indexed ribs need eight
+    // vertices (compared to twelve for a pair of angular folds).
     for (let i = 0; i < count; i++) {
       const leaf = m.at(0, 0, 0, i * 2.39996);
       const reach = size * q(0.48, 1.34);
       const rise = size * q(0.54, 1.08);
       const light = tint(color, q(0.77, 1.22));
-      const root = [0, 0, 0, tint(light, 0.41)];
-      const joint = [0, rise * 0.89, reach * 0.52, light];
-      const tip = [q(-0.2, 0.2) * size, rise + size * q(-0.76, 0.49), reach, tint(light, 1.33)];
+      const bend = q(-0.2, 0.2) * size, end = rise + size * q(-0.76, 0.49);
       const width = size * q(0.091, 0.24);
-      for (const dir of [-1, 1]) {
-        const edge = [dir * width, rise * 0.75, reach * 0.58, tint(light, dir < 0 ? 0.69 : 0.91)];
-        const [a, b] = dir < 0 ? [root, tip] : [tip, root];
-        leaf.tri(a, edge, joint, null, M.leaf);
-        leaf.tri(joint, edge, b, null, M.leaf);
+      const arch = .37 * rise + .16 * (rise - end);
+      const rib = (t, dir, spread) => {
+        const x = t * t * bend + dir * width * spread;
+        const y = t * end + 4 * arch * t * (1 - t) - Math.abs(dir) * width * .39;
+        const slope = (end + 4 * arch * (1 - 2 * t)) / reach;
+        const nx = dir * .46;
+        const k = 1 / Math.sqrt(1 + nx * nx + slope * slope);
+        const c = tint(light, (.44 + .81 * t) * (1 - .16 * Math.abs(dir)));
+        return leaf.vertex([x, y, t * reach], [nx * k, k, -slope * k], c, M.leaf);
+      };
+      const base = rib(0, 0, 0);
+      for (const dir of [-1, 0, 1]) rib(.33, dir, .82);
+      for (const dir of [-1, 0, 1]) rib(.71, dir, .69);
+      const tip = rib(1, 0, 0);
+      for (let j = 0; j < 2; j++) {
+        const a = base + j + 1, b = a + 3;
+        leaf.batch.face(base, a, a + 1);
+        leaf.batch.face(a, b, b + 1);
+        leaf.batch.face(a, b + 1, a + 1);
+        leaf.batch.face(b, tip, b + 1);
       }
+    }
+  }
+
+  // An outward-facing cluster, with a folded rim. These small irregular
+  // crowns also break up the skyline of the riverside trees in town.
+  function bough(m, x, y, z, width, height, angle, color, material = M.leaf) {
+    const s = Math.sin(angle), c = Math.cos(angle);
+    const vertex = (u, v, w, mul) => {
+      const k = 1 / Math.hypot(u, v, w);
+      const a = c * u + s * w, b = c * w - s * u;
+      return m.vertex([x + width * a, y + height * v, z + width * b],
+        [k * a, k * v, k * b], tint(color, mul), material);
+    };
+    const i = vertex(0, .05, .96, .91);
+    vertex(-.99, -.16, .08, .68);
+    vertex(-.53, .87, .33, 1.11);
+    vertex(.33, 1.08, .11, 1.29);
+    vertex(.94, .19, .23, .95);
+    vertex(.54, -.73, .04, .6);
+    vertex(-.52, -.86, .21, .53);
+    for (let k = 0; k < 6; k++) {
+      const a = i + k + 1, b = i + 1 + (k + 1) % 6;
+      m.batch.face(i, b, a);
     }
   }
 
@@ -100,7 +136,7 @@
     const rings = [[], [], []];
     for (let i = 0; i < n; i++) {
       const t = (TAU * i) / n;
-      const r = q(0.57, 1.15) * size;
+      const r = q(0.68, 1.04) * size;
       const x = r * Math.cos(t),
         z = r * Math.sin(t);
       const c = tint(color, q(0.83, 1.14));
@@ -113,20 +149,13 @@
     m.cap(rings[0], [0, -size * 0.54, 0, tint(color, 0.26)], M.leaf, true);
     for (let i = 0; i < n; i++) {
       const [x, y, z, c] = rings[1][i];
-      const [u, v, w] = rings[1][(i + 1) % n];
-      const tip = [x * 1.35, y + size * q(-0.44, 0.58), z * 1.35, tint(c, 1.37)];
-      m.tri([x * 0.61, y, z * 0.61, c], tip, rings[2][(i + 1) % n], null, M.leaf);
-      if (detail) {
-        m.tri(
-          [x, y, z, c],
-          [(x + u) * 0.67, v - size * 0.37, (z + w) * 0.67, c],
-          [u, v, w, tint(c, 0.6)],
-          null,
-          M.leaf,
-        );
-      }
+      const lift = q(-.29, .36);
+      if (i % (detail || size >= 2.45 ? 2 : 3)) continue;
+      const r = size * (.38 + .071 * Math.sin(i * 4.37 + x));
+      bough(m, x * .87, y + size * lift, z * .87, r * 1.27, r,
+        Math.atan2(x, z), tint(c, 1.09 + .37 * lift));
     }
-    if (detail) leafFan(m.at(0, size * 0.28, 0), size * 0.82, color, q, 7);
+    if (detail) leafFan(m.at(0, size * .36, 0), size * .57, color, q, 7);
   }
 
   function vines(m, q, length) {
@@ -224,10 +253,19 @@
         };
         const a = j / steps,
           b = (j + 1) / steps;
-        const tip = close ? Math.min(1.05, b + 0.069) : b;
-        const base = close ? a + 0.061 : a;
-        frond.quad(point(a, 0), point(b, 0), point(tip, 1), point(base, 1), null, M.leaf);
-        frond.quad(point(a, 0), point(base, -1), point(tip, -1), point(b, 0), null, M.leaf);
+        const tip = Math.min(1.033, b + (close ? .056 : .034));
+        const base = a + (close ? .084 : .052);
+        for (const side of [-1, 1]) {
+          const rib = point(a, 0), end = point(b, 0), outer = point(tip, side);
+          const shoulder = point(base, side * (.72 + .26 * Math.cos(j * 3.4 + i)));
+          if (side > 0) frond.quad(rib, end, outer, shoulder, null, M.leaf);
+          else frond.quad(rib, shoulder, outer, end, null, M.leaf);
+          if (close && j > 0 && j < steps - 1) {
+            const finger = point(base + .036, side * 1.27);
+            finger[1] -= len * .055;
+            frond.tri(shoulder, finger, point(a + .042, side * .24), null, M.leaf);
+          }
+        }
       }
     }
   }
@@ -256,6 +294,46 @@
     canopy(m.at(...apex), h * 0.42, 0x488735, q, close);
   }
 
+  // Boughs fan out from a shared core. Their drooping ends and the
+  // shorter forks between them form a broken outline even from below.
+  function whorl(m, hub, row, detail, material = M.leaf) {
+    const n = row.length;
+    const root = m.vertex(hub, [0, 1, 0], hub[3], material);
+    const step = detail ? 4 : 2;
+    for (let i = 0; i < n; ++i) {
+      const tip = row[i], next = row[(i + 1) % n];
+      const x = tip[0] - hub[0], z = tip[2] - hub[2], drop = tip[1] - hub[1];
+      const radius = Math.max(.001, Math.hypot(x, z));
+      const lean = Math.sin(i * 7.923 + radius * 2.67 + tip[1]);
+      const vertex = (u, v, t, light) => {
+        const dx = x * u + (next[0] - hub[0]) * v;
+        const dz = z * u + (next[2] - hub[2]) * v;
+        const up = radius * (.86 - .63 * t);
+        const inv = 1 / Math.hypot(dx, up, dz);
+        return m.vertex([hub[0] + dx, hub[1] + t * drop, hub[2] + dz],
+          [dx * inv, up * inv, dz * inv], tint(tip[3], light), material);
+      };
+      const a = vertex(1.11 + .089 * lean, 0, 1.01 + .086 * lean, .81);
+      const b = root + 1 + (i + 1) % n * step;
+      if (detail) {
+        // A raised ridge, a lower, uneven side shoot and a notch back
+        // into the crown. Each ridge is shared by four triangles.
+        const ridge = vertex(.51, .09, .38, 1.39);
+        const tine = vertex(.62, .35, .89 - .076 * lean, 1.05);
+        const notch = vertex(.18, .46, .64, .69);
+        m.batch.face(root, ridge, a);
+        m.batch.face(a, ridge, tine);
+        m.batch.face(tine, ridge, notch);
+        m.batch.face(notch, ridge, root);
+        m.batch.face(root, b, notch);
+      } else {
+        const notch = vertex(.35, .36, .66 - .065 * lean, .97);
+        m.batch.face(root, notch, a);
+        m.batch.face(root, b, notch);
+      }
+    }
+  }
+
   function pine(m, h, q, frost) {
     m.rod([0, 0, 0], [0, h * 0.85, 0], h * 0.034, h * 0.012, 0x573f30, M.wood, 4);
     const color = mix(0x164537, 0x498456, q());
@@ -277,16 +355,13 @@
           tint(color, q(0.48, 0.84)),
         ]);
       }
-      m.cap(row, apex, M.leaf);
       if (h > 6) {
         for (let i = 0; i < n; i += 2) {
           const [x, v, z] = row[i];
-          const tip = [x * 1.77, v - h * q(0.013, 0.072), z * 1.77, tint(color, 0.73)];
-          const mid = [x * 0.31, y + h * 0.145, z * 0.31, tint(color, 1.14)];
-          m.tri(mid, tip, row[(i + 1) % n], null, M.leaf);
-          m.tri(row[(i + n - 1) % n], tip, mid, null, M.leaf);
+          row[i] = [x * 1.43, v - h * q(0.013, 0.072), z * 1.43, tint(color, 0.73)];
         }
       }
+      whorl(m, apex, row, h > 8 && (j & 1) === 0);
       if (frost && j >= tiers - 2) {
         const tips = row.map(([x, v, z]) => [x * 0.79, v + h * 0.109, z * 0.79, 0xbbcee0]);
         m.cap(tips, [0, apex[1] + h * 0.022, 0, 0xf5fbff], M.snow);
@@ -731,5 +806,5 @@
     }
   }
 
-  Object.assign(kit, { terrain, arch, palm, canopy, pine });
+  Object.assign(kit, { terrain, arch, palm, canopy, pine, bough, whorl });
 })();

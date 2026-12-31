@@ -20,19 +20,24 @@ SeaRace.WebGLRenderer = (() => {
       this.wake = wake;
       this.camera = new SeaRace.Camera();
       this.name = "WebGL 2";
-      this.programs = {
-        sky: new Program(gl, "sky", shaders.fullScreen, shaders.skyFragment),
-        shore: new Program(gl, "shore height", shaders.shoreVertex, shaders.shoreFragment),
-        solid: new Program(gl, "surface", shaders.solidVertex, shaders.solidFragment),
-        depth: new Program(gl, "shadows", shaders.depthVertex, shaders.depthFragment),
-        ribbon: new Program(gl, "wake", shaders.ribbonVertex, shaders.ribbonFragment),
-        sea: new Program(gl, "ocean", shaders.oceanVertex, shaders.oceanFragment),
-        veil: new Program(gl, "water sheets", shaders.sheetsVertex, shaders.sheetsFragment),
-        spray: new Program(gl, "spray", shaders.sprayVertex, shaders.sprayFragment),
-        bubbles: new Program(gl, "bubbles", shaders.bubbleVertex, shaders.bubbleFragment),
-      };
+      this.programs = Program.batch(gl, {
+        cloud: ["cloud light", shaders.fullScreen, shaders.atmosphere + SeaRace.clouds.march],
+        sky: ["sky", shaders.fullScreen, shaders.skyFragment],
+        shore: ["shore height", shaders.shoreVertex, shaders.shoreFragment],
+        solid: ["surface", shaders.solidVertex, shaders.solidFragment],
+        depth: ["shadows", shaders.depthVertex, shaders.depthFragment],
+        ribbon: ["wake", shaders.ribbonVertex, shaders.ribbonFragment],
+        sea: ["ocean", shaders.oceanVertex, shaders.oceanFragment],
+        veil: ["water sheets", shaders.sheetsVertex, shaders.sheetsFragment],
+        spray: ["spray", shaders.sprayVertex, shaders.sprayFragment],
+        bubbles: ["bubbles", shaders.bubbleVertex, shaders.bubbleFragment],
+      });
       this.noise = noise(gl);
       shaders.waterDetail?.initialize(gl, this.programs.sea);
+      SeaRace.clouds.initialize(gl, this.programs);
+      this.coastReady = SeaRace.coastMaterials.initialize(gl, this.programs.solid);
+      this.sunMap = new SeaRace.SunMap(gl, this.programs);
+      this.workshopLight = new SeaRace.finishes.Workshop(gl, this.programs.solid);
       // An explicit triangle keeps attribute 0 active on desktop GL drivers.
       this.screen = new Mesh(gl, { vertices: new Float32Array([-1, -1, 3, -1, -1, 3]) }, [2]);
       this.glow = new SeaRace.Glow(gl, this.screen);
@@ -62,6 +67,8 @@ SeaRace.WebGLRenderer = (() => {
       const q = qualityOptions[key] || qualityOptions.medium;
       if (q === this.q) return;
       this.q = q;
+      if (!q.detail) this.sunMap.resize(1);
+      this.workshopLight.trim(q.detail);
       for (const mesh of [this.sheet, this.reflection, this.shadow, this.field]) mesh?.dispose();
       this.waterGrid = new SeaRace.WaterGrid(key);
       this.sheet = new Mesh(this.gl, this.waterGrid, [3, 2, 3], true);
@@ -293,6 +300,7 @@ SeaRace.WebGLRenderer = (() => {
     drawShadow(objects, frame, b) {
       const { gl, programs, shadow } = this;
       const garage = frame.mode === "garage";
+      if (!garage) this.sunMap.update(this.scene, frame.weather.sun, this.q.detail);
       const span = garage ? 4 : 44;
       const center = garage
         ? [0, 0.65, 0]
@@ -379,6 +387,9 @@ SeaRace.WebGLRenderer = (() => {
           scale(basis.side, projection[8] / projection[0]),
           scale(basis.up, projection[9] / projection[5]),
         );
+        const row = (mirror ? -1 : 1) / (1 + Math.abs(projection[9]));
+        sky.vec2("cloudRows", row, row * projection[9]);
+        sky.float("skySite", frame.track?.index || 0);
         sky.vec3("forward", add(basis.forward, offset));
         sky.vec3("side", scale(basis.side, 1 / projection[0]));
         sky.vec3("up", scale(basis.up, 1 / projection[5]));
@@ -386,6 +397,7 @@ SeaRace.WebGLRenderer = (() => {
       }
       gl.enable(gl.DEPTH_TEST);
       const solid = this.environment(programs.solid, frame, eye);
+      solid.float("raceSite", frame.track?.index || 0);
       solid.matrix("VP", vp);
       const landscape = frame.mode !== "garage" && !mirror;
       solid.float("seaLevel", frame.water?.config.base_water_height ?? 0);
@@ -407,7 +419,8 @@ SeaRace.WebGLRenderer = (() => {
       solid.int("portMap", usePort ? 15 : 0);
       solid.int("portLight", usePort ? 1 : 0);
       if (usePort) solid.matrix("portVP", this.harbourVP);
-      if (!mirror && !harbour && frame.mode === "garage") solid.matrix("reflectionVP", this.mirrorVP);
+      if (!mirror && !harbour && !camera.probe && frame.mode === "garage")
+        solid.matrix("reflectionVP", this.mirrorVP);
       this.drawBatch(solid, objects, false, mirror ? frame.water?.config.base_water_height ?? 0 : null);
       return vp;
     }
@@ -419,6 +432,7 @@ SeaRace.WebGLRenderer = (() => {
       this.drawShadow(craft, frame, frame.racers[0]);
       gl.clearColor(0.027, 0.053, 0.099, 1);
       this.harbourVP = null;
+      this.workshopLight.capture(this, frame, list, craft);
       // The room occludes the water on the far half of the orbit.
       if (frame.quality !== "lite" && camera.eye[2] > camera.aim[2] - 0.1) {
         this.harbourSurface ??= new Target(gl, 15, 640, 384);
@@ -482,10 +496,10 @@ SeaRace.WebGLRenderer = (() => {
       // Lite keeps the foam and contact silhouettes but needs no second
       // scene or depth pass. Never sample a previous garage reflection.
       let reflected = identity;
-      if (frame.quality === "lite") {
-        this.lightVP = identity;
-      } else {
-        this.drawShadow(objects, frame, focus);
+      if (frame.quality === "lite") this.lightVP = identity;
+      else this.drawShadow(objects, frame, focus);
+      SeaRace.clouds.draw(this, frame, camera, projection);
+      if (frame.quality !== "lite") {
         this.reflection.bind();
         reflected = this.drawScene(frame, objects, camera, projection, true);
       }

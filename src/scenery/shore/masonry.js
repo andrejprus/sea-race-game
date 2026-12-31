@@ -87,6 +87,15 @@
     }));
     m.skin(rows,50);
     m.cap(rows.at(-1),[x+.16*w,y+h*1.015,z,leaf],50);
+    if (w > 1.14) {
+      for (let i=0;i<(n>5 ? 5 : 3);i++) {
+        const a=phase+i*2.39996, u=Math.sin(a), v=Math.cos(a);
+        const rise=.44*Math.cos(i*3.04+phase), r=w*(.83-.13*rise);
+        const variation=.95+.26*Math.sin(phase+2.17*i);
+        kit.bough(m,x+r*u,y+h*rise,z+r*v,.44*w*variation,.51*h*variation,
+          a,tint(leaf,.93+.42*rise),50);
+      }
+    }
   }
 
   // Small folded sprays break up the outer crown against the sky. Each
@@ -105,10 +114,21 @@
       const col=tint(leaf,q(.86,1.32)+rise*.17);
       const l=[end[0]-.52*c*spread,end[1],end[2]+.52*s*spread];
       const right=[end[0]+.37*c*spread,end[1]+.144*spread,end[2]-.37*s*spread];
-      m.tri(p,mid,l,col,50);
-      m.tri(mid,b,right,tint(col,.86),50);
-      m.tri(l,mid,right,tint(col,1.13),50);
-      m.tri(p,[u-s*spread*.9,v-spread*.9,t-c*spread*.9],b,tint(col,.68),50);
+      // Share the edge of each folded cluster. Smooth, outward normals
+      // reduce flicker and halve the vertex buffer on tree-lined banks.
+      const e=m.vertex(p,[s,0,c],tint(col,.89),50);
+      m.vertex(mid,[s*.96,-.28,c*.96],tint(col,.79),50);
+      m.vertex(l,[s*.8,.6,c*.8],tint(col,1.14),50);
+      m.vertex(right,[s*.8,.6,c*.8],tint(col,1.17),50);
+      m.vertex(b,[s,0,c],col,50);
+      // Join each spray to the inside of its crown, including the small
+      // sprays on sparse, five-sided trees at the back of the park.
+      m.vertex([x+(u-x)*.49,y+(v-y)*.57-spread*.34,z+(t-z)*.49],
+        [s*.6,-.8,c*.6],tint(col,.55),50);
+      m.batch.face(e,e+1,e+2);
+      m.batch.face(e+1,e+4,e+3);
+      m.batch.face(e+2,e+1,e+3);
+      m.batch.face(e,e+5,e+4);
     }
   }
 

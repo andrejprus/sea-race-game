@@ -108,7 +108,9 @@
       const index = f[i] * 10, finish = v[index + 9];
       if (finish !== 2 && finish !== 3) continue;
       const a = v[index + 2], b = v[f[i + 1] * 10 + 2], c = v[f[i + 2] * 10 + 2];
-      if (Math.max(a, b, c) - Math.min(a, b, c) < .102) continue;
+      // Half-steps introduced by the curved deck and pad are printable.
+      // Keep short seams, locks and the rub strip out of the vinyl mesh.
+      if (Math.max(a, b, c) - Math.min(a, b, c) < .051) continue;
       const q = [index, 10 * f[i + 1], 10 * f[i + 2]].map(n => v.slice(n, n + 3));
       const n = unit(cross(sub(q[1], q[0]), sub(q[2], q[0])));
       const sign = Math.sign(q[0][0] + q[1][0] + q[2][0]);

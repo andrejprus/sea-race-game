@@ -76,16 +76,21 @@
           const cheek = bell((y - 0.094) / 0.026, (l - 0.055) / 0.029);
           const socket = bell((y - 0.126) / 0.018, (l - 0.046) / 0.026);
           const eye = bell((y - 0.123) / 0.009, (l - 0.046) / 0.016);
-          const brow = bell((y - 0.145) / 0.011, (l - 0.044) / 0.029);
+          // The inner brow sits lower than the arch in a racing stance.
+          const brow = bell((y - .135 - .185 * l) / .011, (l - .041) / .029);
+          const furrow = .00131 * bell((y - .146) / .016, l / .0057);
           const bridge = 0.0192 * bell((y - 0.1) / 0.036, l / 0.0146);
           const tip = 0.0157 * bell((y - 0.083) / 0.013, l / 0.0168);
           const wings = 0.0109 * bell((y - 0.077) / 0.0084, (l - 0.0143) / 0.0095);
           const septum = 0.0088 * bell((y - 0.071) / 0.0053, l / 0.0063);
+          // Closed lips, with a shallow groove where the two surfaces meet.
+          const seam = .044 - .0014 * (l / .036) ** 2;
           const lip =
-            bell((y - 0.039 - (0.003 * l) / 0.037) / 0.005, l / 0.032) * 0.0063 +
-            bell((y - 0.052 - (0.002 * l) / 0.037) / 0.0056, l / 0.031) * 0.0064;
+            bell((y - seam + .0061) / .0054, l / .028) * .0067 +
+            bell((y - seam - .0068) / .0056, l / .029) * .0062 -
+            bell((y - seam) / .0023, l / .034) * .0016;
           const chin = 0.002 * bell((y - 0.009) / 0.013, l / 0.026);
-          const hollow = 0.0026 * bell((y - 0.049) / 0.012, (l - 0.041) / 0.009);
+          const hollow = .0012 * bell((y - seam) / .009, (l - .036) / .007);
           const z =
             center +
             (front - center) * u * (1 + 0.18 * (1 - u * u)) +
@@ -99,7 +104,8 @@
                 0.0072 * cheek -
                 0.0057 * socket +
                 0.0042 * eye +
-                0.0032 * brow -
+                .0041 * brow -
+                furrow -
                 hollow);
           const slope = smooth((0.074 - y) / 0.085) * (1 - smooth((u - 0.14) / 0.63));
           const height = y + 0.027 * slope - 0.0026 * cheek * mask;

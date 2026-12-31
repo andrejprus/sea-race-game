@@ -47,17 +47,54 @@ SeaRace.Glow = (() => {
     uniform float intensity;
     in vec2 uv;
     out vec4 result;
+    float brightness(vec3 c){
+      return dot(c,vec3(.243,.634,.123));
+    }
+
+    // The browser resolves polygon edges. There is still a second set of
+    // edges inside the image (the horizon in a reflection, a stripe, the
+    // rim of a drop). Filter only along high-contrast, coherent diagonals.
+    vec3 smoothEdges(vec2 p){
+      vec3 center=texture(scene,p).rgb;
+      vec2 px=1./vec2(textureSize(scene,0)),d=px*.72;
+      float a=brightness(texture(scene,p-d).rgb);
+      float b=brightness(texture(scene,p+vec2(d.x,-d.y)).rgb);
+      float c=brightness(texture(scene,p+vec2(-d.x,d.y)).rgb);
+      float e=brightness(texture(scene,p+d).rgb);
+      float hi=max(max(a,b),max(c,e)),lo=min(min(a,b),min(c,e));
+      float span=hi-lo;
+      if(span<max(.063,.178*hi))return center;
+      vec2 dir=vec2(c+e-a-b,a+c-b-e);
+      float major=max(abs(dir.x),abs(dir.y));
+      if(major<.62*span)return center;
+      float slope=min(abs(dir.x),abs(dir.y))/major;
+      vec2 along=(dir/major)*px;
+      vec3 pair=(texture(scene,p+.65*along).rgb+texture(scene,p-.65*along).rgb)*.5;
+      vec3 wide=pair*.59+.205*(texture(scene,p+1.57*along).rgb+texture(scene,p-1.57*along).rgb);
+      float value=brightness(wide);
+      float signal=abs(a+e-b-c)/span;
+      float weight=smoothstep(.023,.22,slope)*(.56-.23*smoothstep(.58,1.23,signal));
+      return mix(center,value>=lo && value<=hi?wide:pair,weight);
+    }
     void main(){
       vec2 p=uv*.5+.5;
-      vec3 color=texture(scene,p).rgb;
+      vec3 color=smoothEdges(p);
       vec3 near=texture(halo,p).rgb;
       vec3 far=texture(spread,p).rgb;
       // Light diffuses into nearby water and mist. Screen blending keeps
       // existing whites intact, including snow and the bright crest of a wave.
       vec3 glow=(.43*near+.57*far)*intensity;
-      vec3 c=mix(color,color*color*(3.-2.*color),.068);
-      c+=color*light*(1.-color)*.043;
-      c+=glow*(1.-c)*(.98-.46*c);
+      // Apply contrast to luminance rather than clipping the individual
+      // paint channels. Retain the hue of bright red and yellow signs.
+      float luma=dot(color,vec3(.2126,.7152,.0722));
+      float contrast=.19*(1.-luma)*(2.*luma-1.);
+      vec3 c=color*(1.+contrast);
+      float peak=max(c.r,max(c.g,c.b));
+      c/=max(1.,peak);
+      vec3 warmth=mix(vec3(.71,.91,1.08),light*vec3(1.11,1.03,.96),luma);
+      c+=color*(warmth-.88)*(1.-color)*.26;
+      c+=glow*(1.-c)*(.84-.52*c);
+      c*=1.-.058*dot(uv,uv)*smoothstep(.0,.85,luma);
       result=vec4(c,1.);
     }
   `;
@@ -66,9 +103,11 @@ SeaRace.Glow = (() => {
     constructor(gl, screen) {
       this.gl = gl;
       this.screen = screen;
-      this.collect = new Program(gl, "glints", fullScreen, collect);
-      this.blur = new Program(gl, "lens diffusion", fullScreen, gaussian);
-      this.grade = new Program(gl, "composite", fullScreen, grade);
+      Object.assign(this, Program.batch(gl, {
+        collect: ["glints", fullScreen, collect],
+        blur: ["lens diffusion", fullScreen, gaussian],
+        grade: ["composite", fullScreen, grade],
+      }));
     }
     release() {
       if (!this.frame) return;

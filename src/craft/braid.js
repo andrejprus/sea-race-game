@@ -36,6 +36,11 @@
     // ridges where it folds over its neighbours, including the tapered ends.
     function lock(from, to, sides, profile, shade, surface = textured ? 27 : 3) {
       const base = vertices.length / 10;
+      // Share positions and normals across the seam, but sample both ends
+      // of the fibre map there. A cosine projection stretches one stripe
+      // across an entire side, especially when the plait turns edge on.
+      const unwrap = surface === 27 && sides >= 8;
+      const stride = unwrap ? sides + 1 : sides;
       const rings = [];
       for (let k = from; k <= to; k++) {
         const [x, y, rx, ry, spin = 0] = profile(k);
@@ -48,24 +53,25 @@
       }
       for (let p = 0; p < rings.length; p++) {
         const k = p + from,
-          row = base + p * sides;
+          row = base + p * stride;
         const next = rings[Math.min(p + 1, rings.length - 1)];
         const prev = rings[Math.max(0, p - 1)];
-        for (let i = 0; i < sides; i++) {
+        for (let s = 0; s < stride; s++) {
+          const i = s % sides;
           const j = (i + 1) % sides;
           const rim = diff(rings[p][j], rings[p][(i + sides - 1) % sides]);
           const normal = unit(cross(rim, diff(next[i], prev[i])));
           const pigment = shade(k, i);
           if (surface === 27) {
-            // The hair coordinates travel with the lock, not the camera.
-            // A cylindrical projection with no discontinuity at its seam.
-            const u = 0.49 + 0.46 * cos((tau * i) / sides + 0.33 * sin(k * 0.091 + base));
+            const u = unwrap ? s / sides : 0.49 + 0.46 * cos((tau * i) / sides + 0.33 * sin(k * 0.091 + base));
             const v = 0.026 + (0.943 * k) / end;
             vertices.push(...rings[p][i], ...normal, u, v, 0.24 + 0.76 * pigment[0], surface);
           } else vertices.push(...rings[p][i], ...normal, ...pigment, surface);
           station.push(k);
-          if (p)
-            indices.push(row + i - sides, row + j - sides, row + i, row + i, row + j - sides, row + j);
+          if (p && s < sides) {
+            const next = row + (unwrap ? i + 1 : j);
+            indices.push(row + i - stride, next - stride, row + i, row + i, next - stride, next);
+          }
         }
       }
     }
@@ -80,14 +86,15 @@
       // narrower radius keeps the lower edge above a raised suit collar.
       const socket = 0.32 + 0.68 * smooth(k / 3);
       const size = socket * (0.91 + 0.14 * smooth(k / 8) - 0.42 * t ** 1.65);
-      const width = (0.009 + 0.021 * gather) * size;
-      const thickness = (0.014 + 0.008 * gather) * size;
+      const width = (0.009 + 0.0184 * gather) * size;
+      const tension = 1 + gather * (0.048 * cos(3 * a) + 0.077 * sin(2 * a + 0.4 * k));
+      const thickness = (0.014 + 0.0069 * gather) * size * tension;
       return [
         width * sin(a),
         (0.006 + 0.008 * gather) * size * sin(a * 2),
         thickness,
         thickness * 0.89,
-        0.22 * sin(a) + n * 0.31,
+        0.27 * sin(a) + n * 0.54 + 0.11 * sin(0.39 * k + a),
       ];
     }
     // A mix of dark auburn cores, warm midtones and thin sunlit edges.
@@ -173,7 +180,7 @@
       // A few very fine hairs lift off each broad lock between crossings.
       // They use the same material frames as the main rope, so seeking a
       // recording gives exactly the same loose ends as in a live race.
-      for (let j = 0; j < 21; j++) {
+      for (let j = 0; j < 31; j++) {
         const from = 2 + ((j * 17) % 47),
           length = 11 + (j % 5);
         const theta = 2.39 * j;
@@ -185,8 +192,8 @@
             const f = (k - from) / length;
             const [x, y, rx, ry] = strand(j % 3, k);
             const a = theta + 0.48 * sin(5.3 * f);
-            const gap = 0.75 + 0.61 * sin(Math.PI * f);
-            const r = 0.00046 + 0.00032 * sin(f * Math.PI);
+            const gap = 0.77 + (0.39 + 0.067 * (j % 6)) * sin(Math.PI * f);
+            const r = 0.00019 + (0.00019 + 0.00005 * (j % 5)) * sin(f * Math.PI);
             return [x + rx * gap * cos(a), y + ry * gap * sin(a), r, r];
           },
           () => copper(0.82 + 0.044 * (j % 9)),

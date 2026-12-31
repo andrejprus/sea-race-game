@@ -22,7 +22,9 @@ SeaRace.CanvasWorld = (() => {
       const key = route + "/" + (weather.front?.plan.key ?? weather.id);
       const current = this.scene;
       if (current?.key === key && current.preview === preview) return;
-      if (current?.preview && current.route === route) {
+      // Only a preview still owns all sky palettes. A race drops the
+      // unused palettes, so switching weather must build a new surface.
+      if (current?.preview && current.route === route && current.arch.skies) {
         for (const site of current.sites) site.select(weather, preview);
         current.arch.select(weather, preview);
         for (const prop of Object.values(current.props)) prop.select(weather, preview);

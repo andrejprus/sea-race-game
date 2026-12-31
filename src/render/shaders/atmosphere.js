@@ -31,16 +31,28 @@ SeaRace.shaders = (() => {
     vec3 haze(vec3 color, vec3 p) {
       float d=max(length(eye-p)-6.,0.);
       float falloff=mix(1.,.55,smoothstep(5.,68.,p.y));
-      float a=1.-exp(-FOG*falloff*d*(.93+.28*smoothstep(50.,180.,d)));
+      float a=1.-exp(-FOG*falloff*d*(.81+.37*smoothstep(55.,228.,d)));
+      // Warm forward scattering at a low sun. Keep rain and the far
+      // horizon neutral so marks are still readable against a dark coast.
+      float beam=sat(dot(p-eye,sun)/max(.01,d+6.));
+      float hazeSun=beam*beam*beam*beam*(1.-NIGHT)*(1.-.84*CLOUDS);
+      color+=sunColor*vec3(.39,.187,.047)*hazeSun*a;
+      color*=1.-a*.118*(1.-NIGHT);
       return mix(color,horizon+FLASH*.66,a);
     }
 
     vec3 skyGradient(vec3 d) {
       float h=max(.0,d.y);
       float alignment=max(dot(sun,d),0.);
-      float glow=.22*pow(alignment,8.)+.22*pow(alignment,42.);
-      vec3 base=mix(horizon,zenith,1.-exp(-4.4*h));
-      return base+sunColor*glow*(1.-CLOUDS*.83)*(1.-NIGHT*.82);
+      float day=(1.-NIGHT)*(1.-.83*CLOUDS);
+      float lowSun=1.-smoothstep(.078,.265,sun.y);
+      vec3 fade=mix(horizon,vec3(.873,.898,.933),day*.54*(1.-lowSun));
+      vec3 high=mix(zenith,vec3(.122,.297,.522),day*.38*(1.-lowSun));
+      float height=1.-exp(-(3.81-.72*lowSun)*h);
+      vec3 base=mix(fade,high,height);
+      vec3 dusk=vec3(.96,.489,.194)*lowSun*exp(-4.52*h)*day;
+      float glow=.183*pow(alignment,5.)+.294*pow(alignment,25.);
+      return base+dusk*.21+sunColor*glow*(1.-CLOUDS*.81)*(1.-NIGHT*.82);
     }
 
     // Sample one star per occupied cell, anchored to the sky rather than
@@ -102,55 +114,16 @@ SeaRace.shaders = (() => {
       return (channel+.38*exp(-9.*abs(u)))*smoothstep(.0,.05,y)*(1.-smoothstep(.35,.72,y));
     }
 
-    vec3 sky(vec3 d) {
-      float y=max(.001,d.y);
-      float s=max(0.,dot(d,sun));
-      vec3 base=skyGradient(d);
-      vec2 uv=d.xz/(y+.15);
-      vec2 q=uv*.076+vec2(.13,.41)-transport*.00025;
-      mat2 m=mat2(1.38,1.56,-1.56,1.38);
-      float w=noise2d(q)*.61+noise2d(m*q)*.24;
-      q=m*m*q;
-      w+=noise2d(q)*.115+noise2d(m*q)*.065+noise2d(m*m*q)*.031;
-      float p=w+.51*(CLOUDS-.5);
-      float cloud=smoothstep(.495,.613,p)*smoothstep(.0,.11,y);
-      float rim=1.-smoothstep(.516,.624,p);
-      vec3 light=mix(horizon*.71,cloudColor,smoothstep(.48,.765,p));
-      light+=sunColor*rim*(.25+.32*pow(s,8.))*(1.-NIGHT);
-
-      if(NIGHT>0.) {
-        base+=NIGHT*starlight(d);
-        if(AURORA>0.) base+=1.38*AURORA*aurora(d);
-      }
-      base=mix(base,light,cloud);
-      // Roll off the bright sky before adding the disc. The outer halo
-      // retains colour, even when the light shines into the camera.
-      float disc=smoothstep(.99966-.00025*NIGHT,.999824-.00034*NIGHT,s);
-      float transmission=(1.-.87*cloud)*(1.-.9*RAIN)*(1.-.78*SNOW);
-      float glare=.31*pow(s,122.)+.54*pow(s,661.);
-      vec3 warmth=mix(sunColor*vec3(1.,.89,.71),sunColor,NIGHT);
-      vec3 halo=warmth*glare*(1.-NIGHT*.49);
-      vec3 openSky=base+halo*(1.-.78*min(base,vec3(1.)));
-      base=mix(base,openSky,transmission);
-      base+=disc*vec3(1.,.98,.91)*transmission;
-      // A low hot haze is brightest towards the sun. Clouds absorb
-      // some long-range light on wet days, leaving a broken ceiling.
-      base+=frontLight.y*vec3(.18,.115,.045)*exp(-6.*y)*(.5+s);
-      base*=1.-RAIN*.19*smoothstep(.57,.84,p);
-      if(FLASH>.001) base+=FLASH*(vec3(.38,.47,.66)*(.66+.44*w)
-        +vec3(.71,.86,1.)*discharge(d));
-      return base;
-    }
   `;
   const skyFragment =
-    atmosphere +
+    atmosphere + SeaRace.clouds.fragment +
     `
     uniform vec3 forward, side, up;
     in vec2 uv;
     out vec4 result;
     void main(){
       vec3 ray=normalize(forward+uv.x*side+uv.y*up);
-      result=vec4(sky(ray),1.);
+      result=vec4(sky(ray,uv),1.);
     }
   `;
 
@@ -163,6 +136,7 @@ SeaRace.shaders = (() => {
       vec3 d=abs(q-.5);
       return max(max(d.x,d.y),d.z);
     }
+    ${SeaRace.SunMap.fragment}
     float visibility(vec3 p,float bias) {
       vec3 q=(lightVP*vec4(p,1.)).xyz*.5+.5;
       float edge=shadowEdge(q);
