@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "Со шлемов убраны спойлеры. Ходовые огни встроены в корпус шлема. Все купленные улучшения сохранены.",
+    "Helmets no longer have spoilers. The running lights sit flush with the shell. You keep all your upgrades.",
+    "头盔取消了扰流板，行车灯改为内嵌式。已购买的升级全部保留。",
+    "ヘルメットのスポイラーを外し、走行灯をシェルに埋め込みました。購入したアップグレードはすべて残ります。",
+    "Los cascos ya no tienen alerones. Las luces van integradas en la calota. Conservas todas tus mejoras.",
+    "Os capacetes já não têm aerofólios. As luzes ficam embutidas no casco. Todas as melhorias compradas foram mantidas.",
+    "Les casques perdent leurs ailerons. Les feux sont intégrés à la coque. Vous conservez toutes vos améliorations.",
+    "Die Helme haben keine Spoiler mehr. Die Leuchten sind in die Helmschale eingelassen. Alle gekauften Upgrades bleiben erhalten.",
+    "Spoiler helm telah dilepas. Lampu kini menyatu dengan cangkang helm. Semua peningkatan yang dibeli tetap ada.",
+    "Mũ bảo hiểm đã bỏ cánh gió. Đèn được gắn chìm vào vỏ mũ. Mọi nâng cấp đã mua đều được giữ lại.",
+    "Vibawa vya nyuma vimeondolewa kwenye kofia. Taa zimejengwa ndani ya ganda. Maboresho yote uliyonunua yamehifadhiwa.",
+    "An cire fikafikan bayan hular tsaro. An saka fitilu a jikin hular. Duk gyaran da ka saya yana nan.",
+    "أُزيلت الأجنحة الخلفية من الخوذ ودُمجت الأضواء في هيكل الخوذة. احتفظت بكل الترقيات التي اشتريتها.",
+    "شيلنا الأجنحة الخلفية من الخوذ ودمجنا الأنوار في جسم الخوذة. كل الترقيات اللي اشتريتها لسه موجودة.",
+    "ہیلمٹ کے پچھلے پر ہٹا دیے گئے ہیں۔ لائٹس اب ہیلمٹ کے خول میں لگی ہیں۔ آپ کی تمام خریدی ہوئی اپ گریڈز برقرار ہیں۔",
+    "हेलमेट से स्पॉइलर हटा दिए गए हैं। लाइटें अब हेलमेट की सतह में लगी हैं। खरीदे हुए सभी अपग्रेड बरकरार हैं।",
+    "हेल्मेटवरील स्पॉयलर काढले आहेत. दिवे आता हेल्मेटच्या कवचात बसवले आहेत. विकत घेतलेल्या सर्व सुधारणा कायम आहेत.",
+    "হেলমেট থেকে স্পয়লার সরানো হয়েছে। আলো এখন হেলমেটের খোলের মধ্যে বসানো। কেনা সব আপগ্রেড আগের মতোই আছে।",
+    "హెల్మెట్లపై స్పాయిలర్లు తొలగించాం. లైట్లు ఇప్పుడు హెల్మెట్ కవచంలోనే ఉంటాయి. కొనుగోలు చేసిన అప్‌గ్రేడ్‌లన్నీ అలాగే ఉంటాయి.",
+    "Helmet no get spoiler again. Di lights dey inside di shell now. All di upgrades wey you buy still dey."
+  ],
+  [
     "Линии плеч, рук и ног стали плавнее. При наклоне и прыжке локти и колени сохраняют естественную форму.",
     "Shoulders, arms and legs have smoother contours. Elbows and knees keep their natural shape in leans and jumps.",
     "肩部、手臂和腿部的线条更加流畅。倾斜和跳跃时，肘部和膝盖也能保持自然的形状。",

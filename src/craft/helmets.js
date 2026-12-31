@@ -49,7 +49,7 @@
         m.tube([s * at, y, z], [s * end, y, z], r, paint, n);
       }
       const offset = [0.039, 0.061, 0.019, 0.053, 0.045, 0.026, 0.072, 0.036, 0.068, 0.041][style];
-      crest(m, s * offset, 0.0045 + (style % 4) * 0.002, accent, style === 8 ? 0.022 : 0);
+      crest(m, s * offset, 0.0045 + (style % 4) * 0.002, accent);
       if (style === 0 || style === 5) {
         const r = style === 0 ? 0.025 : 0.036;
         cap(0.118, 0.14, 0.121, -0.031, r + 0.004, carbon);
@@ -69,25 +69,10 @@
           );
         }
       } else if (style === 2 || style === 6 || style === 9) {
-        // Tapered rear stabilizers, angled outward on the Comet.
-        const end = style === 2 ? -0.245 : style === 6 ? -0.211 : -0.237;
-        const x = style === 9 ? 0.14 : 0.067;
-        const edge = [
-          [0.12, 0.148, -0.032],
-          [0.122, 0.202, -0.041],
-          [0.103, 0.249, -0.081],
-          [x, 0.22, end],
-          [x * 0.86, 0.188, end + 0.017],
-        ].map(mirror);
-        m.extrude(edge, [s * 0.011, 0.003, 0], style === 2 ? p.team : accent, carbon);
-        m.tube(
-          mirror([0.119, 0.235, -0.081]),
-          mirror([x + 0.01, 0.215, end + 0.018]),
-          0.005,
-          style === 6 ? p.rubber : p.blue,
-          6,
-        );
-        if (style === 9) crest(m, s * 0.064, 0.014, accent, 0.014);
+        // Pinstripes follow the shell all the way to the nape.
+        const x = style === 6 ? 0.044 : 0.064;
+        crest(m, s * x, style === 9 ? 0.014 : 0.007, accent);
+        if (style === 2) crest(m, s * 0.088, 0.0035, carbon);
       } else if (style === 4 || style === 7) {
         const soft = style === 4;
         const layers = soft ? [p.suit, p.graphite, p.chalk, p.team] : [p.trim, p.hull, accent, p.trim];
@@ -105,20 +90,19 @@
         if (soft) m.blob(mirror([0.104, 0.057, -0.016]), [0.024, 0.049, 0.061], p.chalk);
         else m.blob(mirror([0.161, 0.119, -0.012]), [0.007, 0.014, 0.014], p.blue);
       } else {
-        const fin = style === 8;
-        const back = fin ? -0.161 : -0.113;
+        const broad = style === 8;
         m.extrude(
           [
             [0.131, 0.121, 0.011],
             [0.14, 0.203, 0.01],
-            [0.125, 0.222, back],
+            [0.125, 0.222, -0.105],
             [0.109, 0.141, -0.093],
           ].map(mirror),
           [0.012 * s, 0, 0],
           carbon,
           p.hull,
         );
-        for (let i = 0; i < (fin ? 3 : 5); i++) {
+        for (let i = 0; i < (broad ? 3 : 5); i++) {
           const z = -0.009 - i * 0.021;
           m.pipe(
             [
@@ -126,20 +110,11 @@
               [0.149, 0.194, z - 0.002],
               [0.142, 0.211, z - 0.017],
             ].map(mirror),
-            fin ? 0.006 : 0.003,
+            broad ? 0.006 : 0.003,
             accent,
             5,
           );
         }
-        if (fin)
-          m.tube(
-            mirror([0.135, 0.19, -0.045]),
-            mirror([0.118, 0.257, -0.144]),
-            0.017,
-            p.team,
-            6,
-            0.007,
-          );
       }
       cap(0.119, 0.147, 0.151, 0.02, 0.025, p.trim);
       cap(0.147, 0.152, 0.151, 0.02, 0.019, accent);
@@ -151,7 +126,7 @@
     m.tube([-0.038, 0.114, -0.166], [0.038, 0.114, -0.166], 0.004, accent, 6);
   }
 
-  function hardware(m, level, style) {
+  function hardware(m, level) {
     if (level < 1) return;
     for (const s of sides) {
       const at = (x, y, z) => [x * s, y, z];
@@ -190,25 +165,7 @@
       }
     }
     if (level < 2) return;
-    for (const s of sides) {
-      const x = 0.074 * s;
-      m.tube([x, 0.196, -0.115], [x, 0.26, -0.168], 0.01, p.carbon, 6);
-      m.tube([x, 0.248, -0.174], [x, 0.252, -0.211], 0.006, p.blue, 6);
-    }
-    m.extrude(
-      [
-        [-0.141, 0.249, -0.183],
-        [-0.081, 0.255, -0.137],
-        [0.081, 0.255, -0.137],
-        [0.141, 0.249, -0.183],
-        [0.12, 0.26, -0.199],
-        [-0.12, 0.26, -0.199],
-      ],
-      [0, 0.008, 0],
-      p.team,
-      p.trim,
-    );
-    m.tube([-0.116, 0.263, -0.2], [0.116, 0.263, -0.2], 0.004, accentFor(style), 6);
+    helmetSurface.lights(m);
     if (level < 3) return;
     m.tube([0, 0.288, 0.014], [0, 0.326, 0.014], 0.019, p.metal, 10);
     m.extrude(
@@ -429,7 +386,7 @@
     helmetSurface.shell(m, detail);
     fairing(m, game.wardrobe.series(gear.helmet)?.shell ?? gear.helmet, gear.helmet, detail);
     helmetSurface.trim(m, gear.helmet, accentFor(gear.helmet), detail);
-    hardware(m, fit.level, gear.helmet);
+    hardware(m, fit.level);
     return { shell: m.finish(), jaw: chin(gear, fit), ...visor(fit.optic ?? gear.visor, fit, detail) };
   }
 

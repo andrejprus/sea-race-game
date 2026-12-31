@@ -122,12 +122,11 @@
       light = [...convert(3), 2],
       main = [...convert(0), 2];
     const count = detail ? 20 : 12;
-    // Seven families of crests. The second generation adds rear diffusers.
+    // Seven pairs of coloured stripes follow the crown.
     for (const s of [-1, 1]) {
-      const mirror = ([x, y, z]) => [s * x, y, z];
-      const at = (d, h, w) => mirror([d, h, w]);
+      const at = (d, h, w) => [s * d, h, w];
       const x = 0.075 + 0.0031 * (k % 7);
-      const wing = seq(19, (t) =>
+      const band = seq(19, (t) =>
         seq(4, (q) => {
           const arc = 1.13 + 1.84 * t;
           return cap(
@@ -137,8 +136,8 @@
           );
         }),
       );
-      m.grid(wing, main, [s, 1, 0]);
-      const line = wing.map((v) => v[4]);
+      m.grid(band, main, [s, 1, 0]);
+      const line = band.map((v) => v[4]);
       m.pipe(line, 0.00195, light, 5);
       const r = 0.023 + 0.0025 * (k % 5),
         z = -0.043 - 0.003 * (k % 4);
@@ -151,26 +150,20 @@
         const point = (t) => at(0.157, y + Math.sin(angle) * r * t, z + Math.cos(angle) * r * t);
         m.tube(point(0.19), point(0.51), 0.00195, j % 2 ? light : accent, 6);
       }
-      if (k >= 7)
-        for (let j = 0; j < 2 + (k % 2); j++) {
-          const x = 0.031 + j * 0.023;
-          m.extrude(
-            [
-              [x, 0.157, -0.141],
-              [x, 0.196, -0.151],
-              [x, 0.201, -0.186],
-              [x, 0.162, -0.177],
-            ].map(mirror),
-            [s * 0.006, 0, -0.003],
-            base,
-            main,
-          );
-        }
     }
     for (let i = 0; i < 2 + (k % 4); i++) {
       const u = (i - 1 - (k % 4) * 0.5) * 0.021;
       m.tube([u, 0.116, -0.161], [u + 0.015, 0.116, -0.161], 0.0029, accent, 6);
     }
   }
-  SeaRace.craftTools.helmetSurface = { shell, crest, trim };
+  // The tier-two running lights sit in the curve of the shell. They stay
+  // clear of the braid port and leave the dome's silhouette intact.
+  function lights(m) {
+    for (const s of [-1, 1]) {
+      const strip = (height) => seq(18, (t) => cap(s * (0.014 + 0.097 * t), 2.77 - 0.39 * t, height));
+      m.pipe(strip(0.002), 0.008, p.rubber, 8);
+      m.pipe(strip(0.008), 0.0045, p.blue, 8);
+    }
+  }
+  SeaRace.craftTools.helmetSurface = { shell, crest, trim, lights };
 })();

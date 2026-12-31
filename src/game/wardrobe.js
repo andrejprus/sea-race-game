@@ -219,8 +219,8 @@ SeaRace.wardrobe = (() => {
   const upgrades = [
     { name: "База", cost: 0, detail: "Заводская комплектация" },
     { name: "Связь", cost: 260, detail: "Гарнитура и боковые приёмники" },
-    { name: "Аэро", cost: 650, detail: "Связь, спойлер и ходовые огни" },
-    { name: "Камера", cost: 1240, detail: "Связь, аэродинамика и экшен-камера" },
+    { name: "Огни", cost: 650, detail: "Связь и ходовые огни" },
+    { name: "Камера", cost: 1240, detail: "Связь, огни и экшен-камера" },
   ];
   const validTier = (n) => Number.isInteger(n) && n >= 0 && n < upgrades.length;
   const validFit = (fit) =>
