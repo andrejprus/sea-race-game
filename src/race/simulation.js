@@ -75,6 +75,8 @@
       nextRecover: 0,
       nextDecision: 0,
       assistUntil: 0,
+      // Seconds an opponent has spent going nowhere.
+      stuck: 0,
       input: {},
       phase: id * 4.31 + track.index * 1.77,
       form: Math.sin(2.51 * id + 1.42 * track.index + 0.35 * id * track.index),
@@ -221,6 +223,7 @@
       returnAt: null,
       cut: 0,
       assistUntil: 0,
+      stuck: 0,
       nextRecover: race.time + 1,
     });
     SeaRace.mass.mount(r, true);
@@ -246,12 +249,17 @@
     return clamp(steer + help * clamp(error * arcade.assistGain, -arcade.assistLimit, arcade.assistLimit), -1, 1);
   }
 
+  // An opponent cannot reverse or press the return button. One held against
+  // a barrier returns to open water like a thrown rider.
+  const stuckSpeed = 1, stuckTime = 5;
+
   function integrate(r, input, race, track, sea, dt, level) {
     r.startYaw = r.yaw;
     r.startX = r.x;
     r.startZ = r.z;
     r.startY = r.hullY;
-    const rescue = (!r.id && input.recover && race.time >= r.nextRecover) ||
+    r.stuck = r.id && !r.fallen && r.speed < stuckSpeed ? r.stuck + dt : 0;
+    const rescue = (!r.id && input.recover && race.time >= r.nextRecover) || r.stuck >= stuckTime ||
       // The sum of fixed ticks can land a few ulps below the deadline.
       (r.fallen && race.time + 1e-8 >= r.remountAt);
     if (rescue && recover(r, race, track)) {
