@@ -348,7 +348,10 @@
       this.spine.update(poses);
       this.neck?.update(poses[2], poses[3]);
       const skin = this.rig.update(poses, shoulder).vertices;
-      for (const arm of this.deltoids) arm.update(skin, poses[2]);
+      for (const arm of this.deltoids) {
+        arm.update(skin, poses[2]);
+        this.rig.fairArm(arm.chain);
+      }
       const contact = poses.offSeat ? null : this.contact;
       if (contact) for (const panel of this.panels) contact.leg(skin, panel.chain);
       const { lookup, mesh, panels } = this,

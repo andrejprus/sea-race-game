@@ -177,6 +177,18 @@
       return spoke;
     });
     const band = suit === 7 ? 0.178 : suit === 8 ? 0.12 : 0;
+    // Keep the armband, the elbow fold and the deltoid cap pinned.
+    // The falloff is constant in the rig's local frame.
+    const blend = new Float64Array(last + 1);
+    for (let j = lower - 2; j <= lower + bend + 2; j++)
+      blend[j] = j < lower || j > lower + bend ? 0.27 : 0.46;
+    if (arm) {
+      const anchor = band ? band + 0.046 : 0.092;
+      for (let j = lower + bend + 4; j < last; j++) {
+        const d = rows[j][0];
+        blend[j] = 0.48 * smooth(anchor, anchor + 0.018, d) * smooth(0.39, 0.359, d);
+      }
+    }
     return {
       arm,
       side,
@@ -188,6 +200,7 @@
       lower,
       bend,
       rows,
+      blend,
       spokes,
       band,
       top: top * 0.001,
@@ -460,21 +473,22 @@
   // The inside and outside of a bent limb have very different arc lengths.
   // Fair the join in proportion to chord length. This leaves a straight
   // meridian unchanged even if the two adjacent edges differ by 10x.
-  function fairHinge(v, { start, lower, bend, ring }) {
+  function fairProfile(v, { start, lower, bend, ring, last, blend }, upper = false) {
     const stride = 10 * ring;
+    const first = upper ? lower + bend + 4 : lower - 2;
+    const end = upper ? last - 2 : lower + bend + 2;
     for (let i = 0; i < ring; i++) {
-      let k = 10 * (start + (lower - 2) * ring + i);
+      let k = 10 * (start + first * ring + i);
       let x = v[k - stride],
         y = v[k - stride + 1],
         z = v[k - stride + 2];
       let a = Math.sqrt((v[k] - x) ** 2 + (v[k + 1] - y) ** 2 + (v[k + 2] - z) ** 2);
-      for (let j = -2; j <= bend + 2; j++, k += stride) {
+      for (let j = first; j <= end; j++, k += stride) {
         const dx = v[k + stride] - v[k],
           dy = v[k + stride + 1] - v[k + 1],
           dz = v[k + stride + 2] - v[k + 2];
         const b = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        const weight = j < 0 || j > bend ? 0.27 : 0.46;
-        const q = weight / Math.max(1e-10, a + b);
+        const q = blend[j] / Math.max(1e-10, a + b);
         const cx = v[k],
           cy = v[k + 1],
           cz = v[k + 2];
@@ -543,12 +557,21 @@
       for (const chain of this.chains) offset = connect(indices, offset, chain);
       this.mesh = { vertices: new Float32Array(count * 10), indices };
     }
+    // Two short passes spread a sudden bend across neighbouring rings
+    // without moving the strap. Exposed arms need this after the deltoid
+    // has met the torso, with the shared lighting normals left intact.
+    fairArm(chain) {
+      for (let pass = 0; pass < 2; pass++) fairProfile(this.mesh.vertices, chain, true);
+    }
     update(poses, fitShoulder) {
       for (let i = 0; i < this.chains.length; i++) {
         const chain = this.chains[i];
         deform(this.mesh.vertices, chain, poses[5 + i * 2], poses[4 + i * 2]);
-        if (chain.tailored) fairHinge(this.mesh.vertices, chain);
-        if (chain.arm && fitShoulder) fitShoulder(this.mesh.vertices, chain, poses[2]);
+        if (chain.tailored) fairProfile(this.mesh.vertices, chain);
+        if (chain.arm && fitShoulder) {
+          fitShoulder(this.mesh.vertices, chain, poses[2]);
+          if (chain.covered) this.fairArm(chain);
+        }
         normals(this.mesh.vertices, chain);
       }
       return this.mesh;

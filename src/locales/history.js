@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "При движении рук линия от локтя к плечу стала плавнее. Повязки остаются на месте.",
+    "The upper arm curves more smoothly from elbow to shoulder as the rider moves. Armbands stay in place.",
+    "车手活动手臂时，从肘部到肩膀的线条更加流畅。臂带保持在原位。",
+    "腕を動かしたとき、肘から肩までのラインがより滑らかになりました。アームバンドの位置は変わりません。",
+    "Al mover los brazos, la línea del codo al hombro es más suave. Los brazaletes se mantienen en su sitio.",
+    "Quando a piloto move os braços, o contorno do cotovelo ao ombro fica mais suave. As braçadeiras ficam no lugar.",
+    "Quand la pilote bouge les bras, la courbe du coude à l’épaule est plus douce. Les brassards restent en place.",
+    "Bei Armbewegungen verläuft die Linie vom Ellenbogen zur Schulter weicher. Die Armbänder bleiben an ihrem Platz.",
+    "Lekuk lengan dari siku hingga bahu terlihat lebih halus saat bergerak. Pita lengan tetap di tempatnya.",
+    "Khi tay đua cử động, đường nét từ khuỷu tay đến vai mượt hơn. Băng đeo tay vẫn ở đúng vị trí.",
+    "Umbo la mkono kutoka kiwikoni hadi begani linaonekana laini zaidi wakati wa mwendo. Mikanda ya mikono haitelezi.",
+    "Idan mai tseren ta motsa hannayenta, layin daga gwiwar hannu zuwa kafaɗa ya fi laushi. Abubuwan ɗaure hannu suna nan a wurinsu.",
+    "يبدو انحناء الذراع من المرفق إلى الكتف أكثر سلاسة أثناء الحركة. وتبقى شارات الذراع في مكانها.",
+    "مع حركة الدراع، الخط من الكوع للكتف بقى أنعم. شرايط الدراع بتفضل في مكانها.",
+    "بازو ہلاتے وقت کہنی سے کندھے تک کا خم زیادہ ہموار نظر آتا ہے۔ بازو کی پٹیاں اپنی جگہ رہتی ہیں۔",
+    "बाँहें हिलाने पर कोहनी से कंधे तक का घुमाव ज़्यादा सहज दिखता है। बाज़ूबंद अपनी जगह पर रहते हैं।",
+    "हात हलवताना कोपरापासून खांद्यापर्यंतचे वळण अधिक सहज दिसते. दंडावरील पट्टे जागेवरच राहतात.",
+    "হাত নাড়লে কনুই থেকে কাঁধ পর্যন্ত বাঁক আরও মসৃণ দেখায়। বাহুর ব্যান্ড জায়গামতো থাকে।",
+    "చేతులు కదిలేటప్పుడు మోచేతి నుంచి భుజం వరకు వంపు మరింత సహజంగా కనిపిస్తుంది. చేతి పట్టీలు వాటి స్థానంలోనే ఉంటాయి.",
+    "As di rider move her arms, di curve from elbow reach shoulder dey smoother. Di armbands stay for their place."
+  ],
+  [
     "На спортивных топах окантовка плавнее огибает плечи, а полосы на спине повторяют изгиб лопаток.",
     "The trim on sports tops curves more smoothly around the shoulders, and the back stripes follow the shoulder blades.",
     "运动上衣的滚边沿肩部自然弯曲，背部条纹也更贴合肩胛骨的轮廓。",
