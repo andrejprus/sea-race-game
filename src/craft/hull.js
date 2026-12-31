@@ -248,10 +248,12 @@
     }
   }
 
-  function saddle(mesh, vehicle) {
-    // Moulded seat base and bolsters. The stepped pad narrows for the knees.
+  // Shared cross-sections of the saddle and its contact surface.
+  // Longitudinal position, half-width, base height, padded height.
+  function saddleProfile(vehicle) {
     const tall = vehicle === 1 ? 0.058 : vehicle === 2 ? -0.04 : 0;
-    const profile = [
+    const padding = [0, 0.069, 0.126, 0.116, 0.111, 0.106, 0.107, 0.102, 0.066, 0];
+    return [
       [-1.36, 0.144, 0.455 + tall],
       [-1.235, 0.217, 0.565 + tall],
       [-1.032, 0.247, 0.637 + tall],
@@ -262,7 +264,14 @@
       [0.121, 0.16, 0.626],
       [0.273, 0.191, 0.674],
       [0.42, 0.185, 0.687],
-    ];
+    ].map(([z, w, h], i) => [z, w, h, h + padding[i]]);
+  }
+  tools.saddleProfile = saddleProfile;
+
+  function saddle(mesh, vehicle) {
+    // Moulded seat base and bolsters. The stepped pad narrows for the knees.
+    const profile = saddleProfile(vehicle);
+    const tall = profile[0][2] - 0.455;
     loft(
       mesh,
       profile.map(([z, w, h]) => [
@@ -280,8 +289,7 @@
     const pad = profile.slice(1, 9);
     loft(
       mesh,
-      pad.map(([z, w, h], i) => {
-        const top = h + [0.069, 0.126, 0.116, 0.111, 0.106, 0.107, 0.102, 0.066][i];
+      pad.map(([z, w, h, top]) => {
         return [
           [0, h - 0.02, z],
           [w * 0.96, h - 0.017, z],

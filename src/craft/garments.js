@@ -105,13 +105,18 @@
       if (i < 7 || i > 13) return 1.82;
       return 1.52 + opening[i - 7] * [0.486, 0.61, 0.724][kind];
     };
-    const cut = (s, start, end, paint, lo, hi, steps, raise = 0) => {
+    const cut = (s, start, end, paint, lo, hi, steps, raise = 0, sweep = false) => {
       const section = [];
       const sample = fit?.sample ?? ((fn, i) => (typeof fn === "function" ? fn(i) : fn));
-      for (let i = start; i <= end; i += fit && detail ? 0.5 : 1) {
-        const a = sample(lo, i);
-        const b = sample(hi, i);
-        const ring = fit ? fit.rings[2 * i] : rows[i];
+      // Along long arcs, use the actual height of the fabric. The support
+      // rows are close at the shoulders but far apart near the waist.
+      const step = fit && detail ? (sweep ? 0.25 : 0.5) : 1;
+      for (let i = start; i <= end; i += step) {
+        const ring = fit
+          ? fit.rings[2 * i] ?? fit.station(sample((j) => rows[j][0], i))
+          : rows[i];
+        const a = sweep ? lo(ring[0]) : sample(lo, i);
+        const b = sweep ? hi(ring[0]) : sample(hi, i);
         const row = [];
         // The narrow printed bands lie close to the base cloth. Taper
         // their relief under the folded hem instead of piercing it.
@@ -202,18 +207,19 @@
       } else if (kind === 1) {
         // Typhoon. Broad nautical panels and vertical shoulder reinforcement
         // continue over the straps of a cropped, fitted paddling top.
-        const edge = (i) =>
-          Math.max(neck(i) + 0.201, Math.min(0.895, 0.72 + 0.378 * Math.cos(0.42 * (i - 3))));
-        cut(s, 3, 15, accent, edge, (i) => edge(i) + 0.27, 5, 0.007);
+        const edge = (y) => 0.922 - 0.451 * Math.exp(-(((y - 0.462) / 0.107) ** 2));
+        const span = (y) => 0.258 - 0.05 * Math.exp(-(((y - 0.36) / 0.043) ** 2));
+        cut(s, 3, 15, accent, edge, (y) => edge(y) + span(y), 5, 0.007, true);
         cut(
           s,
           3,
           15,
           light,
-          (i) => edge(i) - 0.117,
-          (i) => edge(i) - 0.033,
+          (y) => edge(y) - 0.117,
+          (y) => edge(y) - 0.033,
           2,
           0.008,
+          true,
         );
         cut(
           s,

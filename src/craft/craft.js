@@ -367,7 +367,7 @@
       // Player clothing is deformed continuously, leaving just the rigid
       // attachments on individual bones. Rivals keep the lightweight rig.
       const fixed = parts.map((m) => m.finish());
-      const skin = new race.RiderFit(fixed, gear, jersey, detail, pose);
+      const skin = new race.RiderFit(fixed, gear, jersey, detail, pose, vehicle);
       return finish(fixed, skin);
     }
     parts.push(torso(vehicle, jersey), helmet(vehicle));

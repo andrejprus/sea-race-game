@@ -3,6 +3,7 @@
   const game = globalThis.SeaRace;
   const {
     Seat,
+    SaddleContact,
     Mesh,
     Deltoid,
     contour,
@@ -286,7 +287,7 @@
   }
 
   class RiderFit {
-    constructor(parts, gear, jersey, detail, pose) {
+    constructor(parts, gear, jersey, detail, pose, vehicle) {
       const suit = game.wardrobe.cut(gear.suit);
       parts[2] = torso(suit, jersey, detail, gear.suit);
       this.spine = new Spine(parts[2]);
@@ -314,6 +315,7 @@
       }
       footwear.cuffs(parts, gear.boots ?? 0, detail);
       this.rig = new game.SkinRig(parts, suit, detail, true);
+      this.contact = new SaddleContact(vehicle);
       this.deltoids = suit < 7 ? [] :
         this.rig.chains.slice(0, 2).map((arm) => new Deltoid(this.spine, arm));
       const layout = new Layout(),
@@ -342,6 +344,8 @@
       this.spine.update(poses);
       const skin = this.rig.update(poses, shoulder).vertices;
       for (const arm of this.deltoids) arm.update(skin, poses[2]);
+      const contact = poses.offSeat ? null : this.contact;
+      if (contact) for (const panel of this.panels) contact.leg(skin, panel.chain);
       const { lookup, mesh, panels } = this,
         v = mesh.vertices;
       for (let i = 0; i < lookup.length; i++) {
@@ -349,6 +353,9 @@
           b = lookup[i],
           count = v[a + 9] === 20 ? 9 : 6;
         for (let j = 0; j < count; j++) v[a + j] = skin[b + j];
+        // Cloth carries UV plus intensity. Preserve the light at folds,
+        // the inside of a bend and the edges of the wrist/ankle cuffs.
+        if (count === 6) v[a + 8] = skin[b + 6] / 0.88;
       }
       panels[0].update(v, skin, poses[2], poses[8], !poses.offSeat);
       panels[1].update(v, skin, poses[2], poses[10], !poses.offSeat);
@@ -365,6 +372,7 @@
         v[a + 4] = v[b + 4] = y * inv;
         v[a + 5] = v[b + 5] = z * inv;
       }
+      for (const panel of panels) panel.light(v, contact);
       return mesh;
     }
   }

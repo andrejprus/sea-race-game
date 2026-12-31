@@ -442,7 +442,7 @@
         // Contact with the cuff or thigh binding attenuates the broad
         // skylight. Keep a little warmth on either side of the joint.
         const warmth = (arm ? 0.31 : 0.21) * (1 - smooth(0, 0.42, u));
-        const edgeShade = chain.bareSeam ? 0 : 0.085 * binding;
+        const edgeShade = chain.bareSeam || chain.covered ? 0 : 0.085 * binding;
         color(v, k, warmth, 0.999 - edgeShade - 0.116 * contact);
       }
     }

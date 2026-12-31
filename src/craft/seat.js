@@ -31,6 +31,52 @@
  ];
 
   const smooth = (x) => x * x * (3 - 2 * x);
+
+  // Fraction of the soft light blocked by the cushion. Work in the same
+  // frame as the posed legs and use the cross sections that built this hull.
+  // Rounding the corner between the side and top keeps the falloff continuous.
+  class SaddleContact {
+    constructor(vehicle) {
+      this.pad = tools.saddleProfile(vehicle).slice(1, 9);
+    }
+
+    shade(v, k) {
+      const x = v[k], y = v[k + 1], z = v[k + 2], r = Math.abs(x);
+      if (r > 0.364 || y > 0.967 || y < 0.378 || z < -1.235 || z > 0.273) return 0;
+      const pad = this.pad;
+      let i = 1;
+      while (i < pad.length - 1 && z > pad[i][0]) i++;
+      const a = pad[i - 1], b = pad[i];
+      const t = (z - a[0]) / (b[0] - a[0]);
+      const w = a[1] + t * (b[1] - a[1]);
+      const top = a[3] + t * (b[3] - a[3]);
+      const lateral = Math.max(0, r - w + 0.047);
+      const vertical = Math.max(0, y - top - 0.006 + 0.047);
+      const radius = Math.sqrt(lateral * lateral + vertical * vertical);
+      const gap = Math.max(0, radius - 0.047);
+      if (gap >= 0.133) return 0;
+      const facing = -((x < 0 ? -lateral : lateral) * v[k + 3] + vertical * v[k + 4]);
+      const exposure = Math.max(0, Math.min(1, 0.58 + 0.54 * facing / (radius + 0.002)));
+      const end = Math.min(1, (0.273 - z) / 0.164, (z + 1.235) / 0.21, (y - 0.378) / 0.171);
+      const falloff = (1 - smooth(gap / 0.133)) / (1 + 370 * gap * gap);
+      return exposure * falloff * smooth(end);
+    }
+
+    leg(v, chain) {
+      // The rig regenerates these colours on every update. Apply the same
+      // light before duplicating a vertex at a material boundary.
+      const end = (chain.start + (chain.last + 1) * chain.ring) * 10;
+      for (let k = chain.start * 10; k < end; k += 10) {
+        const shade = this.shade(v, k);
+        if (!shade) continue;
+        const multiplier = 1 - (chain.covered ? 0.39 : 0.157) * shade;
+        v[k + 6] *= multiplier;
+        v[k + 7] *= multiplier;
+        v[k + 8] *= multiplier;
+      }
+    }
+  }
+  tools.SaddleContact = SaddleContact;
   // Interpolate the cross sections around the leg. The longitudinal
   // section uses a different, curvature-continuous cubic below.
   function basis(t) {
@@ -149,12 +195,36 @@
       }
       const edge = layout.count;
       if (hem) for (let i = 0; i <= ring; i++) skinTone(1);
+      // Preserve the unshadowed textile intensity or skin pigment.
+      // Reusing a dimmed value here would darken the rider on every rewind.
+      this.pigment = new Float32Array(layout.count - start);
+      for (let i = start; i < layout.count; i++) {
+        const k = 10 * i;
+        this.pigment[i - start] = layout.data[k + (layout.data[k + 9] === 22 ? 8 : 6)];
+      }
       for (let j = 0; j < rows; j++) {
         const b = start + j * width,
           c = j + 1 === hem ? edge : b + width;
         for (let i = 0; i < ring; i++) layout.quad(b + i, b + i + 1, c + i, c + i + 1, side);
       }
       this.duplicate = edge;
+    }
+
+    light(v, contact) {
+      const { start, width, hem, pigment } = this;
+      for (let i = 0; i < pigment.length; i++) {
+        const k = (start + i) * 10;
+        if (i < width && (hem || this.chain.covered)) continue;
+        const occlusion = contact ? contact.shade(v, k) : 0;
+        if (v[k + 9] === 22) {
+          v[k + 8] = pigment[i] * (1 - 0.39 * occlusion);
+        } else {
+          const r = pigment[i] * (1 - 0.157 * occlusion);
+          v[k + 6] = r;
+          v[k + 7] = r * (0.606 / 0.88);
+          v[k + 8] = r * (0.465 / 0.88);
+        }
+      }
     }
 
     update(v, skin, body, leg, seated = true) {
@@ -247,6 +317,7 @@
             v[k + 4] = skin[q + 4];
             v[k + 5] = skin[q + 5];
             if (hem) for (let l = 6; l < 9; l++) v[k + l] = skin[q + l];
+            else if (chain.covered) v[k + 8] = skin[q + 6] / 0.88;
             continue;
           }
           const left = off + 10 * ((i + ring - 1) % ring),

@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "На локтях и коленях видны мягкие тени от складок. Когда гонщица приподнимается над седлом, ткань у бедра светлеет.",
+    "Soft shadows follow the folds at the elbows and knees. The fabric at the hip brightens when the rider lifts off the seat.",
+    "肘部和膝盖处的衣褶有了柔和的阴影。车手离开座垫时，髋部的布料会变亮。",
+    "肘や膝の生地のしわに柔らかな影が入ります。ライダーがシートから腰を浮かせると、腰まわりの生地が明るくなります。",
+    "Los pliegues de los codos y las rodillas proyectan sombras suaves. Al levantarse la piloto del asiento, se aclara la tela de la cadera.",
+    "As dobras nos cotovelos e joelhos ganham sombras suaves. Quando a piloto se levanta do banco, o tecido na altura do quadril fica mais claro.",
+    "Des ombres douces soulignent les plis des coudes et des genoux. Quand la pilote se soulève de la selle, le tissu s’éclaircit au niveau des hanches.",
+    "Weiche Schatten folgen den Falten an Ellbogen und Knien. Hebt sich die Fahrerin vom Sitz, wird der Stoff an der Hüfte heller.",
+    "Bayangan lembut mengikuti lipatan di siku dan lutut. Kain di bagian pinggul tampak lebih terang saat pembalap terangkat dari jok.",
+    "Các nếp gấp ở khuỷu tay và đầu gối có bóng đổ nhẹ. Vải ở hông sáng lên khi tay đua nhấc người khỏi yên.",
+    "Mikunjo ya kitambaa kwenye viwiko na magoti ina vivuli laini. Kitambaa kiunoni hung’aa zaidi mwendesha anapoinuka kutoka kwenye kiti.",
+    "Inuwa mai laushi tana bin lanƙwasar yadi a gwiwar hannu da ta ƙafa. Yadin da ke kusa da kwankwaso yana ƙara haske idan mai tseren ta ɗaga jikinta daga kujera.",
+    "تظهر ظلال ناعمة على طيات القماش عند المرفقين والركبتين. يزداد سطوع القماش عند الورك حين ترتفع المتسابقة عن المقعد.",
+    "فيه ظلال خفيفة على تنيات القماش عند الكوعين والركبتين. لما المتسابقة ترفع جسمها عن الكرسي، القماش عند الجنب بينوّر أكتر.",
+    "کہنیوں اور گھٹنوں پر کپڑے کی سلوٹوں میں نرم سائے نظر آتے ہیں۔ جب رائیڈر سیٹ سے اٹھتی ہے تو کولہے کے پاس کپڑا زیادہ روشن دکھائی دیتا ہے۔",
+    "कोहनियों और घुटनों पर कपड़े की सिलवटों में हल्की छाया दिखती है। राइडर के सीट से उठते ही कूल्हे के पास का कपड़ा ज़्यादा रोशन दिखता है।",
+    "कोपर आणि गुडघ्यांवरील कपड्यांच्या घड्यांवर हलक्या सावल्या दिसतात. रेसर सीटवरून उठल्यावर कंबरेजवळचा कपडा उजळतो.",
+    "কনুই ও হাঁটুর কাছে কাপড়ের ভাঁজে নরম ছায়া পড়ে। রেসার সিট থেকে উঠলে কোমরের পাশের কাপড় উজ্জ্বল হয়।",
+    "మోచేతులు, మోకాళ్ల దగ్గర దుస్తుల మడతలపై మృదువైన నీడలు కనిపిస్తాయి. రైడర్ సీటు నుంచి పైకి లేచినప్పుడు నడుము దగ్గర వస్త్రం మరింత ప్రకాశిస్తుంది.",
+    "Soft shadow follow di cloth folds for elbow and knee. Wen di rider lift from di seat, di cloth near di hip go bright small."
+  ],
+  [
     "Пальцы плотнее обхватывают руль. Накладки перчаток повторяют форму кисти, а шнурки лежат по изгибу ботинка.",
     "Fingers wrap more closely around the grips. Glove pads follow the shape of the hand, and laces curve over each boot.",
     "手指更贴合车把。手套护垫顺着手背的弧度，鞋带也更贴合靴面。",
