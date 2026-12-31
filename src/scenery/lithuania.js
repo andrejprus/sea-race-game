@@ -111,22 +111,7 @@
       kit.shore.station(m,q);
       kit.shore.train(world,m);
     },
-    alytus(m) {
-      // Twin ribs and vertical hangers of the White Rose bridge.
-      for (const s of both) {
-        const point = i => [i * 1.94, 3 + 15 * (1 - (i/10)**2), s*3.1];
-        for (let i=-10;i<10;i++) {
-          m.rod(point(i),point(i+1),.69,.69,chalk,M.metal);
-          if (i%2 && i!==-9 && i!==9)
-            m.rod(point(i),[i*1.94,8,s*3.1],.13,.13,slate,M.metal);
-        }
-        m.box(0,8.8,s*3,40,.35,.37,0xf9cd73,M.light);
-        m.box(s*16,3,0,4,9,8,0xb8c1ad,M.rock);
-        crag(m.at(s*16,0,0),5,3.8,0x69795d);
-      }
-      m.box(0,7.6,0,40,.9,6.5,chalk,M.metal);
-      for (const x of both) bloom(m.at(x*15,7,0),2,3.2,chalk,9);
-    },
+    alytus(m, style, world, q) { kit.shore.roseBridge(world,m,q); },
     druskininkai(m, style, world, q) {
       for (const s of both) {
         frame(m.at(s*14,0,-2),22,3.2,slate);
@@ -253,7 +238,7 @@
       kit.shore.coach(m,s.roof);
     },
     alytus(m,s,q) {
-      grove(m,q,9,(f,i)=>bloom(f,q(1.7,4.7),i?1.7:3.3,chalk,7));
+      grove(m,q,9,(f,i)=>kit.shore.whiteRose(f.at(0,2.3,0),i?1.7:3.3,false));
     },
     druskininkai(m,s,q) {
       grove(m,q,6,(f,i)=>pine(f,q(9,17),q,i===0));
@@ -286,7 +271,7 @@
     vilnius(m) { kit.shore.towerMark(m); },
     kaunas(m) { kit.shore.kaunasTower(m); },
     panevezys(m) { kit.shore.railWheel(m); },
-    alytus(m) { bloom(m,4,4,chalk,8,M.paint); },
+    alytus(m) { kit.shore.roseCrest(m); },
     druskininkai(m,s) {
       m.box(0,3,0,6,6,5,s.accent);
       m.box(0,3.7,0,6.2,3.2,5.2,glass,M.glass);
@@ -308,13 +293,7 @@
     vilnius(s) { kit.shore.towerMark(s.m); },
     kaunas(s) { kit.shore.kaunasTower(s.m); },
     panevezys(s) { kit.shore.railWheel(s.m); },
-    alytus(s) {
-      for(let j=0;j<7;j++){
-        const a=TAU*j/7;
-        s.oval(3*Math.sin(a),5+3*Math.cos(a),1.85,1.91,chalk);
-      }
-      s.oval(0,5,2,2,yellow,1);
-    },
+    alytus(s) { kit.shore.roseCrest(s.m); },
     druskininkai(s) {
       s.bar(-6,8,6,10,.37,slate);
       s.bar(0,9,0,5,.38,slate);
