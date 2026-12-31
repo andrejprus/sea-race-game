@@ -112,15 +112,16 @@
   const neckRows = [
     [.568,.096,.07, .03 ], [.574,.082,.067,.034], [.581,.071,.065,.038],
     [.59, .063,.063,.042], [.601,.059,.063,.046], [.612,.058,.065,.049],
-    [.622,.06, .068,.051], [.632,.065,.071,.052], [.641,.072,.073,.051],
-    [.65, .079,.075,.05 ],
+    [.622,.06, .068,.051], [.632,.064,.071,.052], [.641,.069,.073,.051],
+    [.65, .073,.073,.049], [.658,.072,.069,.048], [.666,.067,.062,.047],
+    [.673,.057,.051,.047], [.679,.041,.039,.047],
   ];
   function neck(angles, detail = true) {
-    const stations = detail ? neckRows : neckRows.filter((_, i) => i % 2 || !i);
+    const stations = detail ? neckRows : [0, 1, 3, 5, 8, 11].map(i => neckRows[i]);
     return stations.map((row) =>
       angles.map((angle) => {
         const [x, y, z] = oval(row, angle);
-        const t = (y - 0.563) / 0.087;
+        const t = Math.min(1, (y - 0.563) / 0.087);
         const arc = Math.acos(Math.cos(angle));
         const tendons = bell(arc - 0.36 - 1.15 * t, 0.25);
         const throat = bell(arc, 0.43) * bell(y - 0.591, 0.021);

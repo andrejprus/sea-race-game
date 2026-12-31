@@ -1,6 +1,9 @@
 (() => {
   "use strict";
   const game = globalThis.SeaRace;
+  // Portrait loads after tailoring. Keep the shared registry until the
+  // first fitting, when its Neck constructor is available.
+  const tools = game.craftTools;
   const {
     Seat,
     SaddleContact,
@@ -17,9 +20,9 @@
     unit,
     wrist,
     extend,
-  } = game.craftTools;
+  } = tools;
 
-  const fabrics = game.craftTools.suitFabrics;
+  const fabrics = tools.suitFabrics;
   // Midpoints projected onto the endpoint tangent planes round large facets
   // without blunting the zip teeth and hardware. Reconcile normals where a
   // fabric colour or an edge of the neckline cuts across a continuous panel.
@@ -291,6 +294,7 @@
       const suit = game.wardrobe.cut(gear.suit);
       parts[2] = torso(suit, jersey, detail, gear.suit);
       this.spine = new Spine(parts[2]);
+      this.neck = suit >= 6 ? new tools.Neck(parts[2]) : null;
       for (let i = 4; i < 12; i++) {
         parts[i] =
           suit >= 7 && i < 8
@@ -342,6 +346,7 @@
     update(poses) {
       for (const arm of this.deltoids) arm.reset();
       this.spine.update(poses);
+      this.neck?.update(poses[2], poses[3]);
       const skin = this.rig.update(poses, shoulder).vertices;
       for (const arm of this.deltoids) arm.update(skin, poses[2]);
       const contact = poses.offSeat ? null : this.contact;

@@ -126,6 +126,122 @@
     m.face(rows.at(-1), skin, [0, 1, 0]);
   }
 
+  // The head and the neck rotate in different frames. Keep a small, shared
+  // height field of the underside of the actual jaw, sampled every 2 mm in
+  // the head frame. It only supplies contact normals and skin colour.
+  const width = 56, height = 124, rear = 52;
+  let jaw;
+  function jawField() {
+    if (jaw) return jaw;
+    const m = new tools.Mesh();
+    face(m, true);
+    const { vertices: v, indices: f } = m.finish();
+    const data = new Float32Array(width * height * 5);
+    for (let k = 0; k < data.length; k += 5) data[k] = 1;
+    for (let i = 0; i < f.length; i += 3) {
+      const a = 10 * f[i], b = 10 * f[i + 1], c = 10 * f[i + 2];
+      if (v[a + 9] !== 17 || v[a + 1] > 0.121) continue;
+      const x = 500 * v[a], z = rear + 500 * v[a + 2];
+      const u = 500 * v[b] - x, w = rear + 500 * v[b + 2] - z;
+      const r = 500 * v[c] - x, s = rear + 500 * v[c + 2] - z;
+      const area = u * s - w * r;
+      if (area < 1e-8) continue;
+      const x0 = Math.max(0, Math.ceil(x + Math.min(u, r, 0)));
+      const x1 = Math.min(width - 1, Math.floor(x + Math.max(u, r, 0)));
+      const z0 = Math.max(0, Math.ceil(z + Math.min(w, s, 0)));
+      const z1 = Math.min(height - 1, Math.floor(z + Math.max(w, s, 0)));
+      for (let j = z0; j <= z1; j++) for (let h = x0; h <= x1; h++) {
+        const t = ((h - x) * s - (j - z) * r) / area;
+        const q = ((j - z) * u - (h - x) * w) / area;
+        if (t < -1e-6 || q < -1e-6 || t + q > 1.000001) continue;
+        const k = (j * width + h) * 5;
+        const at = (l) => v[a + l] * (1 - t - q) + t * v[b + l] + q * v[c + l];
+        const y = at(1);
+        if (data[k] <= y) continue;
+        data[k] = y;
+        data[k + 1] = at(3);
+        data[k + 2] = at(4);
+        data[k + 3] = at(5);
+        data[k + 4] = 1 - 0.117 * smooth((at(7) - 0.54) / 0.37);
+      }
+    }
+    return jaw = data;
+  }
+
+  class Neck {
+    constructor(mesh) {
+      const v = mesh.vertices, indices = [], bind = [];
+      for (let i = 0; i < v.length; i += 10) {
+        if (v[i + 9] !== 20 || v[i + 1] < 0.564 || v[i + 1] > 0.672) continue;
+        indices.push(i);
+        for (let k = 3; k < 9; k++) bind.push(v[i + k]);
+      }
+      this.mesh = mesh;
+      this.indices = new Uint32Array(indices);
+      this.bind = new Float32Array(bind);
+      this.data = jawField();
+      this.frame = new Float64Array(12);
+      this.sample = new Float64Array(5);
+    }
+
+    update(body, head) {
+      const { indices, bind, data, frame: m, sample: p } = this;
+      const v = this.mesh.vertices;
+      for (let i = 0; i < 3; i++) {
+        const k = 4 * i;
+        for (let j = 0; j < 4; j++) {
+          const a = j * 4;
+          m[3 * j + i] = head[k] * (body[a] - (j === 3 ? head[12] : 0)) +
+            head[k + 1] * (body[a + 1] - (j === 3 ? head[13] : 0)) +
+            head[k + 2] * (body[a + 2] - (j === 3 ? head[14] : 0));
+        }
+      }
+      for (let i = 0; i < indices.length; i++) {
+        const k = indices[i], j = 6 * i;
+        for (let l = 0; l < 6; l++) v[k + 3 + l] = bind[j + l];
+        const x = v[k], y = v[k + 1], z = v[k + 2];
+        const q = m[0] * x + m[3] * y + m[6] * z + m[9];
+        const h = m[1] * x + m[4] * y + m[7] * z + m[10];
+        const r = m[2] * x + m[5] * y + m[8] * z + m[11];
+        const u = 500 * Math.abs(q), w = rear + 500 * r;
+        if (w < 0 || w >= height - 1 || u >= width - 1) continue;
+        const a = Math.floor(u), b = Math.floor(w), left = u - a, top = w - b;
+        const lo = 5 * (a + b * width), hi = lo + 5 * width;
+        if (data[lo] > 0.2 || data[hi] > 0.2 || data[lo + 5] > 0.2 || data[hi + 5] > 0.2) continue;
+        for (let l = 0; l < 5; l++) {
+          const back = data[lo + l] * (1 - left) + data[lo + 5 + l] * left;
+          const front = data[hi + l] * (1 - left) + data[hi + 5 + l] * left;
+          p[l] = back * (1 - top) + front * top;
+        }
+        const gap = Math.abs(h - p[0]) * Math.max(0.39, -p[2]);
+        if (gap > 0.026) continue;
+        if (q < 0) p[1] *= -1;
+        const nx = m[0] * p[1] + m[1] * p[2] + m[2] * p[3];
+        const ny = m[3] * p[1] + m[4] * p[2] + m[5] * p[3];
+        const nz = m[6] * p[1] + m[7] * p[2] + m[8] * p[3];
+        const alignment = nx * bind[j] + ny * bind[j + 1] + nz * bind[j + 2];
+        const weight = (1 - smooth(gap / 0.026)) * smooth((y - 0.565) / 0.028) *
+          smooth((0.671 - y) / 0.016) * smooth((r + 0.079) / 0.03);
+        // Keep a crease underneath the chin. Never turn the surface normal
+        // through a tangent plane at the back of the jaw.
+        const t = weight * smooth((alignment + 0.28) / 0.62);
+        const X = bind[j] * (1 - t) + nx * t;
+        const Y = bind[j + 1] * (1 - t) + ny * t;
+        const Z = bind[j + 2] * (1 - t) + nz * t;
+        const inv = 1 / Math.sqrt(X * X + Y * Y + Z * Z);
+        v[k + 3] = X * inv;
+        v[k + 4] = Y * inv;
+        v[k + 5] = Z * inv;
+        // Match the jaw pigment after the skin material's base tint.
+        const tone = p[4] * weight;
+        v[k + 6] = bind[j + 3] * (1 - weight) + 0.89 * tone;
+        v[k + 7] = bind[j + 4] * (1 - weight) + 0.611 * tone;
+        v[k + 8] = bind[j + 5] * (1 - weight) + 0.472 * tone;
+      }
+    }
+  }
+  tools.Neck = Neck;
+
   // A transported oval section keeps along-strand coordinates even on
   // locks that sweep around the edge of the helmet.
   function lock(m, guide, radius, color, segments, sides, section = 1, taper = 0.14) {

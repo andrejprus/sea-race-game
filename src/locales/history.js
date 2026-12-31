@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "При повороте головы свет и тень плавнее переходят от челюсти к шее.",
+    "Light and shadow blend more smoothly from jaw to neck as the rider turns her head.",
+    "车手转头时，下颌到颈部的明暗过渡更加自然。",
+    "ライダーが顔を向けるとき、あごから首にかけて光と影がより滑らかにつながります。",
+    "Al girar la cabeza, la luz y la sombra pasan con más suavidad de la mandíbula al cuello.",
+    "Quando a piloto vira a cabeça, a luz e a sombra passam com mais suavidade do maxilar para o pescoço.",
+    "Quand la pilote tourne la tête, la transition entre ombre et lumière est plus douce de la mâchoire au cou.",
+    "Wenn die Fahrerin den Kopf dreht, gehen Licht und Schatten am Übergang vom Kiefer zum Hals sanfter ineinander über.",
+    "Saat pembalap menoleh, peralihan cahaya dan bayangan dari rahang ke leher terlihat lebih halus.",
+    "Khi tay đua quay đầu, ánh sáng và bóng đổ chuyển mượt hơn từ hàm xuống cổ.",
+    "Mkimbiaji anapogeuza kichwa, mwanga na kivuli hubadilika taratibu zaidi kutoka kwenye taya hadi shingoni.",
+    "Idan mai tseren ta juya kai, haske da inuwa suna sauyawa a hankali daga muƙamuƙi zuwa wuya.",
+    "عندما تدير المتسابقة رأسها، ينتقل الضوء والظل بسلاسة أكبر من الفك إلى الرقبة.",
+    "لما المتسابقة بتلف راسها، النور والضل بيتدرجوا بنعومة أكتر من الفك للرقبة.",
+    "جب ریسر سر موڑتی ہے تو جبڑے سے گردن تک روشنی اور سائے کی تبدیلی زیادہ ہموار نظر آتی ہے۔",
+    "रेसर के सिर घुमाने पर जबड़े से गर्दन तक रोशनी और छाया का बदलाव ज़्यादा सहज दिखता है।",
+    "रेसरने डोके वळवल्यावर जबड्यापासून मानेपर्यंत उजेड आणि सावलीतील बदल अधिक सहज दिसतो.",
+    "রেসার মাথা ঘোরালে চোয়াল থেকে গলা পর্যন্ত আলোছায়ার পরিবর্তন আরও মসৃণ দেখায়।",
+    "రేసర్ తల తిప్పినప్పుడు దవడ నుంచి మెడ వరకు వెలుతురు, నీడ మరింత సహజంగా మారుతాయి.",
+    "As di rider turn her head, light and shadow dey blend smoother from jaw reach neck."
+  ],
+  [
     "На локтях и коленях видны мягкие тени от складок. Когда гонщица приподнимается над седлом, ткань у бедра светлеет.",
     "Soft shadows follow the folds at the elbows and knees. The fabric at the hip brightens when the rider lifts off the seat.",
     "肘部和膝盖处的衣褶有了柔和的阴影。车手离开座垫时，髋部的布料会变亮。",
