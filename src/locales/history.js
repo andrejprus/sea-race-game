@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "На медленном соединении первый снимок может догрузиться уже после открытия меню. Кнопки доступны, а отсчёт до смены фона начинается с появления снимка.",
+    "On a slow connection, the first photo can finish loading after the menu opens. You can use the buttons right away. The timer for the next photo starts when the first one appears.",
+    "网络较慢时，首张照片可以在菜单打开后继续加载。按钮可立即使用，照片显示后才开始计时切换背景。",
+    "回線が遅い場合は、メニューを開いた後も最初の写真の読み込みが続きます。ボタンはすぐに使えます。写真が表示されてから次の切り替えまでの時間を計ります。",
+    "Si la conexión es lenta, la primera foto puede terminar de cargarse después de que se abra el menú. Ya puedes usar los botones. El tiempo para cambiar de fondo empieza a contar cuando aparece la foto.",
+    "Se a conexão estiver lenta, a primeira foto pode terminar de carregar depois que o menu abrir. Os botões já funcionam e a contagem para a próxima foto começa quando a primeira aparece.",
+    "Si la connexion est lente, le chargement de la première photo peut se poursuivre après l’ouverture du menu. Les boutons sont déjà actifs. Le décompte avant la photo suivante commence quand la première s’affiche.",
+    "Bei langsamer Verbindung kann das erste Foto nach dem Öffnen des Menüs weiterladen. Die Tasten sind sofort verfügbar. Die Zeit bis zum nächsten Bild läuft erst, wenn das erste zu sehen ist.",
+    "Jika koneksi lambat, foto pertama bisa selesai dimuat setelah menu terbuka. Tombol langsung bisa digunakan. Hitung mundur ke foto berikutnya dimulai saat foto pertama muncul.",
+    "Nếu mạng chậm, ảnh đầu tiên có thể tiếp tục tải sau khi mở menu. Bạn có thể dùng các nút ngay. Thời gian chờ đổi ảnh nền bắt đầu khi ảnh đầu tiên hiện ra.",
+    "Kama mtandao ni wa polepole, picha ya kwanza inaweza kuendelea kupakuliwa baada ya menyu kufunguka. Unaweza kutumia vitufe mara moja. Muda wa kubadili picha unaanza picha ya kwanza inapoonekana.",
+    "Idan intanet tana jinkiri, hoton farko zai iya ci gaba da saukowa bayan an buɗe menu. Za ka iya amfani da maɓallan nan take. Lokacin sauya hoto yana farawa da zarar hoton farko ya bayyana.",
+    "إذا كان الاتصال بطيئًا، فقد يستمر تحميل الصورة الأولى بعد فتح القائمة. يمكنك استخدام الأزرار فورًا، ويبدأ العد التنازلي لتغيير الخلفية عند ظهور الصورة الأولى.",
+    "لو النت بطيء، تحميل أول صورة ممكن يكمّل بعد ما القائمة تفتح. تقدر تستخدم الأزرار على طول. العد التنازلي لتغيير الخلفية بيبدأ لما أول صورة تظهر.",
+    "اگر انٹرنیٹ سست ہے تو مینو کھلنے کے بعد بھی پہلی تصویر لوڈ ہو سکتی ہے۔ آپ بٹن فوراً استعمال کر سکتے ہیں۔ پس منظر بدلنے کی الٹی گنتی پہلی تصویر نظر آتے ہی شروع ہوتی ہے۔",
+    "धीमे कनेक्शन पर मेन्यू खुलने के बाद भी पहली तस्वीर लोड हो सकती है। आप बटन तुरंत इस्तेमाल कर सकते हैं। पहली तस्वीर दिखते ही अगली तस्वीर के लिए उलटी गिनती शुरू होती है।",
+    "इंटरनेटचा वेग कमी असल्यास मेनू उघडल्यानंतरही पहिले छायाचित्र लोड होऊ शकते. बटणे लगेच वापरता येतात. पहिले छायाचित्र दिसल्यावर पार्श्वभूमी बदलण्यासाठी उलटगणती सुरू होते.",
+    "সংযোগ ধীর হলে মেনু খোলার পরও প্রথম ছবি লোড হতে পারে। বোতামগুলো সঙ্গে সঙ্গেই ব্যবহার করতে পারবেন। প্রথম ছবি দেখা গেলেই পটভূমি বদলের কাউন্টডাউন শুরু হয়।",
+    "కనెక్షన్ నెమ్మదిగా ఉంటే మెనూ తెరిచిన తర్వాత కూడా మొదటి ఫొటో లోడ్ కావచ్చు. బటన్‌లను వెంటనే వాడవచ్చు. మొదటి ఫొటో కనిపించగానే నేపథ్యం మారడానికి కౌంట్‌డౌన్ మొదలవుతుంది.",
+    "If internet slow, di first foto fit still dey load after di menu open. You fit use di buttons sharp sharp. Time for di next foto go start to count as di first one show.",
+  ],
+  [
     "Узкоколейка Паневежиса",
     "Panevėžys narrow-gauge railway",
     "帕涅韦日斯窄轨铁路",

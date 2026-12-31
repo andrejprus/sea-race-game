@@ -62,12 +62,18 @@ SeaRace.MainMenu = class MainMenu {
         }
       }
     };
-    // The deferred game modules can take several seconds on their own.
-    // Bound a stalled network request from its actual start.
-    const timeout = setTimeout(() => controller.abort(), 5000);
-    const picture = photo().finally(() => clearTimeout(timeout));
+    // The image competes with the deferred scripts on a cold connection.
+    // Its download may outlive the menu's separate five-second wait.
+    let timer;
+    const deadline = new Promise(resolve => {
+      timer = setTimeout(() => {
+        controller.abort();
+        resolve();
+      }, 30000);
+    });
+    const picture = Promise.race([photo(), deadline]).finally(() => clearTimeout(timer));
     const ready = Promise.allSettled([picture, MainMenu.decode(logo)]);
-    return { cover, logo, picture, controller, ready };
+    return { cover, logo, picture, ready };
   }
 
   motionAllowed() {
@@ -78,7 +84,7 @@ SeaRace.MainMenu = class MainMenu {
     clearTimeout(this.photoTimer);
     this.photoRequest?.abort();
     this.photoRequest = null;
-    if (this.loading || document.hidden || document.body.dataset.screen !== "home") return;
+    if (this.loading || this.waitingForPhoto || document.hidden || document.body.dataset.screen !== "home") return;
     if (navigator.connection?.saveData || (!returning && !this.motionAllowed())) return;
     // Leave the initial cover in place through the loading spray. Let quick
     // trips across several panels settle before starting another download.
@@ -162,7 +168,7 @@ SeaRace.MainMenu = class MainMenu {
     // asking the browser which font subsets the final layout actually needs.
     await Promise.resolve();
     void this.home.offsetWidth;
-    const { logo, cover, controller, ready: art } = SeaRace.MainMenu.art;
+    const { logo, cover, picture, ready: art } = SeaRace.MainMenu.art;
     const fonts = document.fonts?.ready;
     SeaRace.loading?.menu(art, fonts);
     const ready = Promise.all([art, fonts]);
@@ -174,10 +180,16 @@ SeaRace.MainMenu = class MainMenu {
     await Promise.race([ready, timeout]);
     clearTimeout(timer);
 
-    // Keep the first view stable even if a timed-out resource arrives later.
+    // Let the player use the controls while the selected shot is in flight.
+    // Neither a quick return nor the slideshow may overtake that shot.
     if (!cover.dataset.frame) {
-      controller.abort();
       document.getElementById("cover").classList.add("no-photo");
+      this.waitingForPhoto = true;
+      const resume = () => {
+        this.waitingForPhoto = false;
+        this.schedulePhoto();
+      };
+      picture.then(resume, resume);
     }
     if (!logo.naturalWidth) logo.replaceWith(logo.alt);
     if (document.fonts?.status === "loading") this.home.classList.add("system-font");
