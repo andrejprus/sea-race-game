@@ -9,13 +9,13 @@ SeaRace.difficulty = (() => {
   const levels = {
     novice: {
       name: "Новичок", lengthPercent: 70, prizePercent: 85, assistTime: 0.85, seriesOffset: -3,
-      pace: 0.55, knockoutPace: 0.64, corner: 0.22, passing: 0.35,
+      pace: 0.55, knockoutPace: 0.55, corner: 0.22, passing: 0.35,
       passLead: 0, passReserve: null,
       braking: { margin: 1.36, bend: .58, ramp: .54, reaction: .8 },
     },
     rookie: {
       name: "Любитель", lengthPercent: 80, prizePercent: 100, assistTime: 0.55, seriesOffset: -2,
-      pace: 0.69, knockoutPace: 0.785, corner: 0.19, passing: 0.5,
+      pace: 0.60, knockoutPace: 0.60, corner: 0.19, passing: 0.5,
       passLead: 0.25, passReserve: null,
       braking: { margin: 1.24, bend: .67, ramp: .65, reaction: .65 },
     },
