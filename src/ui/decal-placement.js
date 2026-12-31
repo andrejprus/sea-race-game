@@ -89,7 +89,7 @@ SeaRace.DecalPlacement = (() => {
           .join("")}</nav>
         <div class="place-history">
           <button data-cmd="undo" aria-label="Отменить действие" aria-keyshortcuts="Control+Z Meta+Z" data-hint="Отменить · ${apple ? "⌘Z" : "Ctrl+Z"}">${icon("undo", 21)}</button>
-          <button data-cmd="redo" aria-label="Повторить действие" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y" data-hint="Повторить · ${apple ? "⇧⌘Z" : "Ctrl+Shift+Z"}">${icon("redo", 21)}</button>
+          <button data-cmd="redo" aria-label="Повторить действие" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y" data-hint="Повторить действие · ${apple ? "⇧⌘Z" : "Ctrl+Shift+Z"}">${icon("redo", 21)}</button>
         </div>
       </header>
       <div class="place-surface" tabindex="0" role="group" aria-label="Перемещение наклейки" aria-describedby="place-help">

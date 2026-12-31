@@ -85,7 +85,7 @@ SeaRace.BalanceView = (() => {
     function pin(n, p, text, side) {
       if (!enabled(n)) return;
       const xy = project(p);
-      pins[side ?? Number(xy[0] > center[0])].push({ n, xy, text });
+      pins[side ?? Number(xy[0] > center[0])].push({ n, xy, text: SeaRace.i18n.t(text) });
     }
     function line(x, y, X, Y, color, width) {
       ctx.beginPath();
@@ -112,7 +112,7 @@ SeaRace.BalanceView = (() => {
       for (const d of [-0.5, 0.5])
         line(X, Y, X - 8 * Math.cos(head + d), Y - 8 * Math.sin(head + d), colors[n], 2);
     }
-    pin(0, m.base_center_of_mass, "База", 0);
+    pin(0, m.base_center_of_mass, "Базовый ЦМ", 0);
     pin(1, m.center, "Центр масс", 1);
     if (m.displaced_water_volume > 0) pin(2, m.center_of_buoyancy, "Плавучесть", 0);
     pin(3, SeaRace.createCraft.hullCenters[player.vehicle % 3], "Геометрия", 1);
@@ -151,12 +151,12 @@ SeaRace.BalanceView = (() => {
           } = list[j],
           color = colors[n];
         const py = y + j * step,
-          width = ctx.measureText(text).width + 10;
+          width = Math.min(ctx.measureText(text).width + 10, side ? w - x : x);
         line(X, Y, x, py, color, 1);
         ctx.fillStyle = "#041728eb";
         ctx.fillRect(x + (side ? 0 : -width), py - step / 2 + 1, width, step - 1);
         ctx.fillStyle = color;
-        ctx.fillText(text, x + dir * 5, py);
+        ctx.fillText(text, x + dir * 5, py, width - 10);
         ctx.beginPath();
         ctx.arc(X, Y, n === 1 ? 5 : 3, 0, Math.PI * 2);
         ctx.fill();
@@ -173,7 +173,7 @@ SeaRace.BalanceView = (() => {
     row(7, "Опора       " + f(m.support, 0) + " Н");
     row(8, "Тяга        " + f(Math.hypot(k.jet.x, k.jet.y, k.jet.z), 0) + " Н");
     row(9, "Вода        " + f(Math.hypot(k.water.x, k.water.z), 0) + " Н");
-    row(10, "М · Н·м     " + triple(m.torque));
+    row(10,  "M · Н·м     " + triple(m.torque));
     row(12, "V · м/с     " + triple(k.linear_velocity));
     row(13, "ω · рад/с   " + triple(k.angular_velocity));
     row(14, "P / R / Y   " + [player.trim, player.bank, player.yaw].map(angle).join(" "));
@@ -206,7 +206,7 @@ SeaRace.BalanceView = (() => {
     for (let j = 0; j < rows.length; j++) {
       ctx.fillStyle = rows[j][1];
       ctx.fillText(
-        rows[j][0],
+        SeaRace.i18n.t(rows[j][0]),
         pad + 7 + (Math.floor(j / count) * width) / columns,
         top + 6 + pitch * (0.5 + (j % count)),
         width / columns - 12,

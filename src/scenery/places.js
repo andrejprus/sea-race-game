@@ -404,25 +404,20 @@
     const { id, length } = world.track;
     const style = sites[id];
     if (!style) return;
-    const atlas = kit.shore?.atlas;
-    const scene = atlas?.get(id);
     const { ground, stations } = style;
     const stone = mix(ground, 0x403843, 0.52);
     reserve(world, Math.min(length * 0.16, 156), world.outside, 22, (m, q) => {
       // A ship, pier or open span stands in the water itself.
-      if (!scene && style.waterLevel == null) landing(world, m, q, style);
+      if (style.waterLevel == null) landing(world, m, q, style);
       const first = m.batch.count, moving = world.parts.length;
-      if (scene) scene.main(m, q, world, style);
-      else kit.architecture[id](m.at(0, style.waterLevel ?? 3.6, 0), style, world, q);
+      kit.architecture[id](m.at(0, style.waterLevel ?? 3.6, 0), style, world, q);
       game.scenicView?.landmark(world, m, first, moving);
-      if (scene) atlas.compose(world, m, scene.view);
     });
     const patches = [0.075, 0.27, 0.46, 0.68, 0.88];
     patches.forEach((f, i) => {
       const side = i % 2 ? -world.outside : world.outside;
       const offset = ((Math.abs(stations[i % 3]) % 7) - 3) * 0.008;
       reserve(world, (f + offset) * length, side, 16, (m, q) => {
-        if (scene) return scene.shore(atlas.waterline(world, m), q, world.track.plan ? i + 3 : i, world, style);
         const h = islet(world, m, q, ground, stone);
         kit.reserves[id](m.at(0, h, 0, q(-0.48, 0.48)), style, q, i);
       });

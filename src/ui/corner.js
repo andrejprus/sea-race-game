@@ -6,7 +6,7 @@ SeaRace.CornerView = (() => {
     ["Потеря · км/ч / %","loss_kmh loss_pct"],["Манёвр / возврат · с","turn_s recovery_s"],
     ["Радиус · м","radius_m"],["Скольжение · °","slip_deg"],["Крен / пилот · °","roll_deg rider_deg"],
     ["Газ / тормоз","throttle brake"],["Вдоль / поперёк воды · м/с","forward_ms lateral_ms"],
-    ["Вертикаль · м/с","vertical_ms"],["Ускорение ∥ / ⊥ · м/с²","longitudinal_ms2 lateral_ms2"],
+    ["Вертикаль · м/с","vertical_ms"],["Линейное ускорение ∥ / ⊥ · м/с²","longitudinal_ms2 lateral_ms2"],
     ["Сопротивление ∥ / ⊥ · Н","drag_n side_drag_n"],["Мощность потерь борта · Вт","side_w"],
     ["Тяга / вперёд / вправо · Н","jet_n jet_forward_n jet_starboard_n"],
     ["Боковая сила для дуги · Н","required_n"],["Энергия / потеря · кДж","energy_kj loss_kj"],
@@ -25,7 +25,7 @@ SeaRace.CornerView = (() => {
     ["Контакт","grip_state"],["Дрифт","drift_state"],["Поведение","handling_state"],["Длительность дрифта · с","drift_s"],
     ["Устойчивость / риск переворота","stability capsize_risk"],
     ["Удержание / скольжение","grip slip_level"],
-    ["Возврат / управление","recovery_efficiency efficiency"],
+    ["Восстановление / руление","recovery_efficiency efficiency"],
     ["Угол сноса · °","slip_deg"],["Боковая нагрузка · g","lateral_g"],
     ["Радиус · м","radius_m"],["Кривизна · 1/м","curvature_inv_m",4],
     ["Нужно / доступно · Н","required_n available_n",0],["Использование силы","utilization"],
@@ -42,7 +42,7 @@ SeaRace.CornerView = (() => {
     StableContact:"Полный",ReducedHydrodynamicGrip:"Слабое удержание",LateralSlip:"Скольжение",
     GripLoss:"Срыв",PartialWaterContact:"Частичный",Airborne:"Полёт",GripRecovery:"Восстанавливается",
     RampContact:"Трамплин",Straight:"Нет",Slip:"Начало",Controlled:"Управляемый",Intense:"Сильный",
-    Uncontrolled:"Потеря контроля",Recovery:"Восстановление",Neutral:"Нейтральное",
+    Uncontrolled:"Потеря контроля",Recovery:"Восстанавливается",Neutral:"Нейтральное",
     Understeer:"Снос носа",Oversteer:"Занос кормы",ControlledOversteer:"Управляемый занос",
     UncontrolledOversteer:"Неуправляемый занос",Spinout:"Разворот",
   };
@@ -52,12 +52,12 @@ SeaRace.CornerView = (() => {
     ["Дрифт и остойчивость",["Крен корпуса · °","roll_deg"],["Наклон пилота · °","rider_deg"],["Скольжение · °","slip_deg"],
       ["Боковая нагрузка · g","lateral_g"],["Устойчивость","stability"],["Риск переворота","capsize_risk"]],
     ["Контакт с водой",["Удержание","grip"],["Скольжение","slip_level"],["Доступная сила · Н","available_n"],
-      ["Необходимая сила · Н","required_n"],["Использование силы","utilization"],["Восстановление","recovery_efficiency"]],
+      ["Необходимая сила · Н","required_n"],["Использование силы","utilization"],["Восстановление сцепления","recovery_efficiency"]],
     ["Нос и корма",["Снос носа · м/с","front_ms"],["Снос кормы · м/с","rear_ms"],["Нос · Н","front_n"],
       ["Центр · Н","middle_n"],["Корма · Н","rear_n"],["Момент носа · Н·м","front_yaw_nm"],["Момент кормы · Н·м","rear_yaw_nm"]],
     ["Снос и занос",["Снос носа","understeer"],["Занос кормы","oversteer"],["Длительность дрифта · с","drift_s"],
       ["Контрруление","counter"],["Кренящий момент · Н·м","lean_nm"],["Переворот","capsized"]],
-    ["Моменты сил",["Восстановление · Н·м","restoring_nm"],["Опрокидывание · Н·м","overturning_nm"],
+    ["Моменты сил",["Восстанавливающий момент · Н·м","restoring_nm"],["Опрокидывание · Н·м","overturning_nm"],
       ["Тангаж · Н·м","pitch_nm"],["Рыскание · Н·м","yaw_nm"],["Крен · Н·м","roll_nm"]],
     ["Траектория",["Скорость · км/ч","kmh"],["Радиус · м","radius_m"],["Кривизна · 1/м","curvature_inv_m"],
       ["Дифферент · °","pitch_deg"],["Курсовой угол · °","yaw_deg"],["Крен · °","roll_deg"]],
@@ -76,10 +76,10 @@ SeaRace.CornerView = (() => {
     ["Скорость · км/ч","time_s","kmh","с"],["Скорость · км/ч","helm_deg","kmh","руль °"],
     ["Потеря · %","radius_m","loss_pct","радиус м"],["Потеря · %","slip_deg","loss_pct","занос °"],
     ["Сопротивление · Н","kmh","side_drag_n","км/ч"],["Крен · °","lateral_ms2","roll_deg","м/с²"],
-    ["Энергия · кДж","time_s","energy_kj","с"],["Возврат · км/ч","recovery_s","kmh","с"],
+    ["Энергия · кДж","time_s","energy_kj","с"],["Набор скорости · км/ч","recovery_s","kmh","с"],
     ["Чувствительность","water_kmh","sensitivity","км/ч"],["Предел сопла · °","water_kmh","nozzle_limit_deg","км/ч"],
     ["Радиус · м","kmh","radius_m","км/ч"],["Эффективность","jet_n","efficiency","тяга Н"],
-    ["Рыскание · рад/с","processed","yaw_rad_s","руль"],["Ускорение · м/с²","kmh","lateral_ms2","км/ч"],
+    ["Рыскание · рад/с","processed","yaw_rad_s","руль"],["Линейное ускорение · м/с²","kmh","lateral_ms2","км/ч"],
     ["Занос · °","time_s","slip_deg","с"],["Устойчивость","kmh","stability","км/ч"],
     ["Возврат руля после посадки","time_s","landing","с"],
   ];
@@ -113,12 +113,12 @@ SeaRace.CornerView = (() => {
       lo=Math.min(lo,u);hi=Math.max(hi,u);min=Math.min(min,v);max=Math.max(max,v);
       traceX[n]=u;traceY[n]=v;
     }
-    ctx.font="600 12px system-ui";ctx.fillStyle=color;ctx.fillText(title,2,14);
-    if(min===Infinity){ctx.fillStyle="#adc2d4";ctx.fillText("Ожидание манёвра",2,56);return}
+    ctx.font="600 12px system-ui";ctx.fillStyle=color;ctx.fillText(SeaRace.i18n.t(title),2,14,286);
+    if(min===Infinity){ctx.fillStyle="#adc2d4";ctx.fillText(SeaRace.i18n.t("Ожидание манёвра"),2,56,286);return}
     ctx.fillStyle="#9fbbd2";ctx.font="11px system-ui";
     const digits=y==="curvature_inv_m"?4:Math.abs(max-min)<1?3:1;
     ctx.fillText(fmt(max,digits),2,35,41);ctx.fillText(fmt(min,digits),2,80,41);
-    ctx.fillText(fmt(lo,1)+"  →  "+fmt(hi,1)+"  "+label,46,99);
+    ctx.fillText(SeaRace.i18n.t(fmt(lo,1)+"  →  "+fmt(hi,1)+"  "+label),46,99,244);
     for(let y=28;y<85;y+=26)ctx.fillRect(46,y,244,.5);
     ctx.strokeStyle=ctx.fillStyle=color;ctx.lineWidth=1.6;
     ctx.beginPath();
@@ -191,18 +191,18 @@ SeaRace.CornerView = (() => {
     ctx.font="600 12px system-ui";
     ["Корпус","Скорость","Вода","Тяга","Струя","Момент"].forEach((label,i)=>{
       ctx.fillStyle=colors[i]||["#fff","#e1abff"][i-4];
-      if(compact)ctx.fillText(label,130+i%2*83,14+Math.floor(i/2)*18);
-      else ctx.fillText(label,8+i%3*98,282+Math.floor(i/3)*21);
+      if(compact)ctx.fillText(SeaRace.i18n.t(label),130+i%2*83,14+Math.floor(i/2)*18,76);
+      else ctx.fillText(SeaRace.i18n.t(label),8+i%3*98,282+Math.floor(i/3)*21,90);
     });
     if(compact){
-      ctx.fillStyle="#ffe797";ctx.fillText("Радиус  "+value(log,"radius_m")+" м",130,72);
-      ctx.fillText("Снос  "+fmt(v("slip_deg"))+"°",130,90);
-      ctx.fillStyle="#acc7d7";ctx.fillText("Пунктир — прогноз на 2 с",130,108,159);
+      ctx.fillStyle="#ffe797";ctx.fillText(SeaRace.i18n.t("Радиус  "+value(log,"radius_m")+" м"),130,72,159);
+      ctx.fillText(SeaRace.i18n.t("Снос  "+fmt(v("slip_deg"))+"°"),130,90,159);
+      ctx.fillStyle="#acc7d7";ctx.fillText(SeaRace.i18n.t("Пунктир — прогноз на 2 с"),130,108,159);
       return;
     }
-    ctx.fillStyle="#acc7d7";ctx.fillText("След  ·  пунктир — прогноз на 2 с",8,327);
-    ctx.fillStyle="#ffe797";ctx.fillText("Радиус  "+value(log,"radius_m")+" м   ·   Снос  "+fmt(v("slip_deg"))+"°",8,349);
-    ctx.fillStyle="#acc7d7";ctx.fillText("Рыскание  "+fmt(v("yaw_nm"))+" Н·м",8,371);
+    ctx.fillStyle="#acc7d7";ctx.fillText(SeaRace.i18n.t("След на воде  ·  пунктир — прогноз на 2 с"),8,327,280);
+    ctx.fillStyle="#ffe797";ctx.fillText(SeaRace.i18n.t("Радиус  "+value(log,"radius_m")+" м   ·   Снос  "+fmt(v("slip_deg"))+"°"),8,349,280);
+    ctx.fillStyle="#acc7d7";ctx.fillText(SeaRace.i18n.t("Рыскание  "+fmt(v("yaw_nm"))+" Н·м"),8,371,280);
   }
 
   // Project force anchors using the interpolated hull pose. Hydrodynamic
@@ -289,7 +289,7 @@ SeaRace.CornerView = (() => {
     const anchor=project(...center);
     marker(anchor,"#fff66f",5);
     if(!anchor)return;
-    const text="R "+(a.radius?fmt(a.radius,1)+" м":"—")+"   β "+fmt(a.angle*180/Math.PI,1)+"°";
+    const text="R "+(a.radius?fmt(a.radius,1)+SeaRace.i18n.t(" м"):"—")+"   β "+fmt(a.angle*180/Math.PI,1)+"°";
     ctx.font="bold 12px system-ui";ctx.textAlign="center";
     const span=ctx.measureText(text).width+14;
     const x=SeaRace.math.clamp(anchor[0],span/2,w-span/2),y=SeaRace.math.clamp(anchor[1]+h*.13,20,h-9);
@@ -340,7 +340,7 @@ SeaRace.CornerView = (() => {
     draw(){
       if(!this.log?.count)return;
       if(this.rows)this.rows.forEach(([,keys,d],i)=>{
-        const text=keys.map(k=>value(this.log,k,d)).join(" / ");
+        const text=keys.map(k=>SeaRace.i18n.t(value(this.log,k,d))).join(" / ");
         if(this.cells[i].textContent!==text)this.cells[i].textContent=text;
       });
       else this.el.querySelectorAll("canvas").forEach((el,i)=>{

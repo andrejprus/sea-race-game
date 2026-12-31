@@ -15,10 +15,10 @@ SeaRace.InertiaView = (() => {
     Landing: "Посадка",
     Submerged: "Погружение",
   };
-  const modeLabel = { arcade: "Arcade", balanced: "Balanced", simulation: "Simulation" };
+  const modeLabel = { arcade: "Аркадный", balanced: "Сбалансированный", simulation: "Симуляция" };
   const acts = [
     ["Accelerating", "Газ"],
-    ["Gliding", "Глисс."],
+    ["Gliding", "Глиссирование"],
     ["Coasting", "Накат"],
     ["Braking", "Тормоз"],
     ["Turning", "Поворот"],
@@ -26,7 +26,7 @@ SeaRace.InertiaView = (() => {
     ["Collision", "Удар"],
     ["RiderDetached", "Падение"],
     ["Capsized", "Переворот"],
-    ["Recovering", "Возврат"],
+    ["Recovering", "Восстанавливается"],
   ];
   const number = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : "—");
   const triple = (v, d) => number(v.x, d) + "  " + number(v.y, d) + "  " + number(v.z, d);
@@ -75,7 +75,7 @@ SeaRace.InertiaView = (() => {
     ctx.fillRect(100, y, 219, h);
     ctx.strokeStyle = ctx.fillStyle = colors[j];
     ctx.lineWidth = 1.6;
-    ctx.fillText(labels[j], 12, y + 11);
+    ctx.fillText(SeaRace.i18n.t(labels[j]), 12, y + 11, 85);
     const divisor = j === 1 || j === 2 ? 1000 : 1;
     ctx.fillText(
       number(a[((k.head + sampleCount - 1) % sampleCount) * channels + j] / divisor, 2),
@@ -180,18 +180,18 @@ SeaRace.InertiaView = (() => {
       c.clearRect(0, 0, 330, height);
       c.fillStyle = "#73f2dd";
       c.font = "bold 13px system-ui";
-      c.fillText("ИНЕРЦИЯ   /   " + contactLabel[k.contact], 12, 20);
+      c.fillText(SeaRace.i18n.t("Инерция / " + contactLabel[k.contact]), 12, 20, compact ? 225 : 183);
       c.fillStyle = "#fff";
       c.textAlign = "right";
-      c.fillText(compact ? this.page + 1 + " / 4   ›" : modeLabel[b.body.profile], 318, 20);
+      c.fillText(compact ? this.page + 1 + " / 4   ›" : SeaRace.i18n.t(modeLabel[b.body.profile]), 318, 20, 118);
       c.textAlign = "left";
       c.font = "12px system-ui";
       c.fillStyle = "#c7e4f1";
       c.fillText(
         acts
           .filter(([key]) => k[key])
-          .map(([, s]) => s)
-          .join(" · ") || "Спокойный ход",
+          .map(([, s]) => SeaRace.i18n.t(s))
+          .join(" · ") || SeaRace.i18n.t("Спокойный ход"),
         12,
         38,
         305,
@@ -205,10 +205,10 @@ SeaRace.InertiaView = (() => {
           const [name, value, color] = all[i],
             y = 57 + (i - from) * (compact ? 15 : 14.3);
           c.fillStyle = color || "#b5ccdc";
-          c.fillText(name, 12, y, 127);
+          c.fillText(SeaRace.i18n.t(name), 12, y, 127);
           c.textAlign = "right";
           c.fillStyle = "#fff";
-          c.fillText(value, 318, y, 177);
+          c.fillText(SeaRace.i18n.t(value), 318, y, 177);
           c.textAlign = "left";
         }
       }

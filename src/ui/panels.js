@@ -442,7 +442,7 @@ SeaRace.Panels = (() => {
       body += equipment(p) + notice(p);
       const main = career
         ? actions("career", r.seasonFinished ? "Итоги сезона" : "Следующий этап", "trophy", true)
-        : actions("restart", "Повторить", "replay", true);
+        : actions("restart", "Повторить заезд", "replay", true);
       return frame(
         label,
         body,

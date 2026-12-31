@@ -3,15 +3,10 @@
 // No sampling, formatting or layout in normal play. Reuse the same nodes
 // when the settings sheet is opened and closed during a race.
 SeaRace.massPanel = (() => {
-  const ru = [
+  const labels = [
     "Гидроцикл", "Пилот + защита", "Всего", "Мощность", "ЦТ · x/y/z", "Нос / корма",
-    "I · x/y/z", "Скорость", "Ускорение", "Кин. энергия", "Работа мотора",
+    "I · x/y/z", "Скорость", "Линейное ускорение", "Кин. энергия", "Работа мотора",
     "Удар / посадка", "Плавучесть", "Осадка", "Нос · Л / П", "Корма · Л / П",
-  ];
-  const en = [
-    "Craft", "Rider + gear", "Total", "Power", "CG · x/y/z", "Bow / aft",
-    "I · x/y/z", "Speed", "Acceleration", "Kinetic energy", "Engine work",
-    "Hit / landing", "Buoyancy", "Draft", "Bow · L / R", "Aft · L / R",
   ];
   const symbols = [
     "m₀", "mᵣ", "Σ m", "P", "CG", "F / R", "I", "v",
@@ -19,7 +14,6 @@ SeaRace.massPanel = (() => {
   ];
   const n = Math.round;
   function show(el, r) {
-    const labels = SeaRace.i18n.language === "ru" ? ru : en;
     const m = r.body, i = m.inertia_tensor, p = m.center, f = m.loads;
     if (el.labels !== labels || el.loadCount !== f.length) {
       const rows = labels.slice();

@@ -10,7 +10,7 @@ SeaRace.atlas = (() => {
     return `<img class="host-flag" width="32" height="24" src="assets/flags/${track.country}.svg" alt="" draggable="false">`;
   }
   function host(track) {
-    return `<bdi translate="no" class="host-country">${countryName(track.country)}</bdi>`;
+    return `<bdi translate="no" class="host-country" data-host="${track.country}">${countryName(track.country)}</bdi>`;
   }
   // Match the photograph, even when the last course played was elsewhere.
   function showLocation() {
@@ -47,6 +47,17 @@ SeaRace.atlas = (() => {
   }
   if (typeof document !== "undefined" && SeaRace.covers) showLocation();
 
+  // Pausing to change the language leaves the race and its course mounted.
+  // Country names are separate from translated track titles, even for a
+  // city-state where the two spellings are identical in the source.
+  function refreshLanguage() {
+    for (const el of document.querySelectorAll(".host-country[data-host]"))
+      el.textContent = countryName(el.dataset.host);
+    for (const button of document.querySelectorAll('button[data-option="index"]')) {
+      const track = tracks[button.value];
+      if (track) button.setAttribute("aria-label", SeaRace.i18n.t("Трасса · " + label(track.index)));
+    }
+  }
   function label(index) {
     const track = tracks[index];
     return `${serial(track)} · ${track.name} · ${countryName(track.country)}`;
@@ -60,7 +71,16 @@ SeaRace.atlas = (() => {
     const course = tracks[track.index];
     return `<span class="course-inline">${flag(course)}<bdi>${track.name}</bdi> · ${host(course)}</span>`;
   }
-  const normalized = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ё/g,"е");
+  const digitSets = ["٠","۰","०","০","౦"];
+  function asciiDigit(digit) {
+    for (const zero of digitSets) {
+      const n = digit.charCodeAt(0) - zero.charCodeAt(0);
+      if (n >= 0 && n <= 9) return String(n);
+    }
+    return digit;
+  }
+  const normalized = (s) => s.toLowerCase().normalize("NFKD")
+    .replace(/[\u0300-\u036f\u064b-\u065f]/g, "").replace(/[٠-٩۰-۹०-९০-৯౦-౯]/g, asciiDigit);
   function terms(track) {
     const { id, name, country, cup } = track;
     return normalized([id, name, SeaRace.i18n.t(name), country, countryName(country),
@@ -293,5 +313,5 @@ SeaRace.atlas = (() => {
     list.onscroll();
   }
 
-  return { flag, host, name, inline, label, open };
+  return { flag, host, name, inline, label, open, refreshLanguage };
 })();

@@ -152,7 +152,9 @@ SeaRace.knockoutView = (() => {
     <section class="ko-rules">
      <div><h3>Время раунда</h3><span>5 раундов · <span class="ko-duration">${clock(c.period * 5)}</span></span></div>
      <div class="ko-periods" role="group" aria-label="Время раунда">${periods.join("")}</div>
-     <p>Каждые <span class="ko-seconds">${c.period}</span> секунд последний выбывает. В финале останутся двое. Обойди соперника до сигнала.</p>
+     <p>${SeaRace.i18n.fill("Каждые {seconds} секунд последний выбывает. В финале останутся двое. Обойди соперника до сигнала.", {
+       seconds: `<span class="ko-seconds">${c.period}</span>`,
+     })}</p>
     </section>`;
   }
   function stats(p) {

@@ -3,40 +3,40 @@
 SeaRace.BrakingView = (() => {
   const states = {
     Floating:"На воде", RampContact:"Трамплин", Airborne:"Полёт", Landing:"Посадка",
-    Submerged:"Погружение", Accelerating:"Разгон", Coasting:"Накат", Braking:"Торможение",
+    Submerged:"Погружение", Accelerating:"Разгон", Coasting:"Накат", Braking:"Тормозит",
     EmergencyBraking:"Экстренное торможение", Turning:"Поворот", Sliding:"Занос",
     Planing:"Глиссирование", Neutral:"Нейтраль", Reversing:"Задний ход",
-    Recovering:"Восстановление", Collision:"Столкновение", Capsized:"Опрокидывание",
+    Recovering:"Восстанавливается", Collision:"Столкновение", Capsized:"Опрокидывание",
   };
   const rows = [
-    ["Команда / отклик","Request / response",[8,9],"%",0,100],
-    ["Заслонка / КПД","Bucket / efficiency",[24,5],"%",0,100],
-    ["Тормоз · запрос / факт","Brake · req / actual",[17,3],"N",0],
-    ["Тяга / реверс","Thrust / reverse",[18,32],"N",0],
-    ["Скорость / старт у воды","Speed / start in water",[1,10],"km/h"],
-    ["Вдоль / бок / вверх","Long / side / up",[11,12,13],"m/s"],
-    ["Вода / мир","Water / ground",[14,15],"m/s"],
-    ["Замедление / пик","Decel / peak",[2,16],"m/s²",2],
-    ["Путь · вода / мир","Path · water / ground",[28,29],"m",2],
-    ["До остановки ≈","Remaining ≈",[30],"m"],
-    ["Время замера","Stop timer",[31],"s",2],
-    ["Вода / воздух","Water / air drag",[19,20],"N",0],
-    ["Суммарная сила","Net force",[21],"N",0],
-    ["Импульс","Momentum",[22],"N·s",0],
-    ["Энергия","Kinetic energy",[4],"kJ"],
-    ["Масса","Mass",[23],"kg"],
-    ["Глубина забора","Intake depth",[25],"cm",1,100],
-    ["Обороты","Engine",[33],"rpm",0],
-    ["Тангаж / крен / снос","Pitch / roll / slip",[6,26,27],"°"],
-    ["Устойчивость","Stability",[7],"%",1,100],
+    ["Команда / отклик",[8,9],"%",0,100],
+    ["Заслонка / КПД",[24,5],"%",0,100],
+    ["Тормоз · запрос / факт",[17,3],"N",0],
+    ["Тяга / реверс",[18,32],"N",0],
+    ["Скорость / старт у воды",[1,10],"km/h"],
+    ["Вдоль / бок / вверх",[11,12,13],"m/s"],
+    ["Вода / мир",[14,15],"m/s"],
+    ["Замедление / пик",[2,16],"m/s²",2],
+    ["Путь · вода / мир",[28,29],"m",2],
+    ["До остановки ≈",[30],"m"],
+    ["Время замера",[31],"s",2],
+    ["Вода / воздух",[19,20],"N",0],
+    ["Суммарная сила",[21],"N",0],
+    ["Импульс тела",[22],"N·s",0],
+    ["Энергия",[4],"kJ"],
+    ["Масса",[23],"kg"],
+    ["Погружение забора",[25],"cm",1,100],
+    ["Обороты",[33],"rpm",0],
+    ["Тангаж / крен / снос",[6,26,27],"°"],
+    ["Устойчивость",[7],"%",1,100],
   ];
   const plots = [
-    ["Скорость","Speed","km/h"],["Замедление","Deceleration","m/s²"],
-    ["Тормоз","Brake","N"],["Энергия","Energy","kJ"],
-    ["КПД водомёта","Jet efficiency","%"],["Тангаж","Pitch","°"],
-    ["Устойчивость","Stability","%"],["Путь от начальной скорости","Distance vs initial speed","m"],
+    ["Скорость","km/h"],["Замедление","m/s²"],
+    ["Тормоз","N"],["Энергия","kJ"],
+    ["КПД водомёта","%"],["Тангаж","°"],
+    ["Устойчивость","%"],["Путь от начальной скорости","m"],
   ];
-  function draw(canvas,log,lang) {
+  function draw(canvas,log) {
     const g=canvas.getContext("2d"), a=log.data;
     const steps=Math.min(log.count-1,240);
     g.setTransform(2,0,0,2,0,0);
@@ -57,9 +57,9 @@ SeaRace.BrakingView = (() => {
       const y=v=>top+61-38*(v-low)/(high-low);
       g.fillStyle=color;
       g.textAlign="left";
-      g.fillText(meta[lang],0,top+14);
+      g.fillText(SeaRace.i18n.t(meta[0]),0,top+14,207);
       g.textAlign="right";
-      g.fillText((scatter?high:value(0)).toFixed(1)+" "+meta[2],298,top+14);
+      g.fillText((scatter?high:value(0)).toFixed(1)+" "+meta[1],298,top+14);
       g.fillStyle="#bfe8ff38";
       g.fillRect(0,y(0),298,1);
       for(let i=0;i<=6;i++)g.fillRect(i*49.5,top+21,.6,42);
@@ -74,7 +74,7 @@ SeaRace.BrakingView = (() => {
       if(scatter) {
         g.fillText(Math.ceil(maxSpeed)+" km/h",298,top+76);
         g.textAlign="left";
-        g.fillText(n?"0":lang?"Complete a stop":"Завершите остановку",0,top+76);
+        g.fillText(n?"0":SeaRace.i18n.t("Завершите остановку"),0,top+76);
       }
     }
   }
@@ -86,12 +86,12 @@ SeaRace.BrakingView = (() => {
     build(lang) {
       const el=this.panel;
       this.lang=lang;
-      el.innerHTML=`<header><strong>${lang?"Braking":"Торможение"}</strong><span>12 s</span>
+      el.innerHTML=`<header><strong>Тормоза</strong><span>12 s</span>
         <button type="button" class="br-mode"></button>
         <button type="button" class="br-file">CSV ↓</button>
-        <button type="button" aria-label="${lang?"Close":"Закрыть"}" data-action="braking">×</button></header>
-        <div class="acc-readings"><output></output>${rows.map(r=>`<div><span>${r[lang]}</span><b>—</b></div>`).join("")}</div>
-        <canvas width="600" height="1240" aria-label="${lang?"Braking graphs":"Графики торможения"}"></canvas>`;
+        <button type="button" aria-label="Закрыть" data-action="braking">×</button></header>
+        <div class="acc-readings"><output></output>${rows.map(r=>`<div><span>${r[0]}</span><b>—</b></div>`).join("")}</div>
+        <canvas width="600" height="1240" aria-label="Графики торможения"></canvas>`;
       this.outputs=el.querySelectorAll("b");
       this.status=el.querySelector("output");
       this.chart=el.querySelector("canvas");
@@ -105,7 +105,7 @@ SeaRace.BrakingView = (() => {
       };
       const mode=el.querySelector(".br-mode");
       const show=()=>{
-        mode.textContent=this.graphs?(lang?"Data":"Данные"):(lang?"Plots":"Графики");
+        mode.textContent=this.graphs?"Данные":"Графики";
         this.chart.hidden=!this.graphs;
         el.querySelector(".acc-readings").hidden=this.graphs;
         el.querySelector("header span").hidden=!this.graphs;
@@ -118,7 +118,7 @@ SeaRace.BrakingView = (() => {
       const log=s.player.brake.log;
       this.panel.hidden=!log;
       if(!log){this.log=null;return;}
-      const lang=SeaRace.i18n.language==="ru"?0:1;
+      const lang = SeaRace.i18n.language;
       if(log!==this.log || this.lang!==lang) {
         this.log=log;
         this.vehicle=s.player.vehicle;
@@ -127,11 +127,11 @@ SeaRace.BrakingView = (() => {
       this.save.disabled=!log.count;
       if(!log.count||s.clock<this.next)return;
       this.next=s.clock+.095;
-      if(this.graphs)return draw(this.chart,log,lang);
+      if(this.graphs)return draw(this.chart,log);
       const i=log.row();
       const state=log.state(i);
-      this.status.textContent=lang?state:state.replace(/[A-Za-z]+/g, key=>states[key] || key);
-      rows.forEach(([,,indices,unit,digits=1,scale=1],j)=>{
+      this.status.textContent=state.replace(/[A-Za-z]+/g, key=>states[key] || key);
+      rows.forEach(([,indices,unit,digits=1,scale=1],j)=>{
         const value=indices.map(k=>(log.data[i+k]*scale).toFixed(digits)).join(" / ")+" "+unit;
         if(this.outputs[j].textContent!==value)this.outputs[j].textContent=value;
       });

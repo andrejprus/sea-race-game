@@ -40,10 +40,47 @@ SeaRace.i18n = (() => {
   const locale = () => locales[language] || language;
   const cyrillic = /[а-яё]/i;
   const fragments = new Map();
+  const sentences = [];
+  const slot = /\{([a-z]+)\}/g;
+  // Only game-authored templates are compiled. Match the entire label so
+  // a translated field can move without consuming neighboring HUD text.
+  function sentence(source) {
+    const parts = source.split(slot);
+    const names = [], pattern = parts.map((part, i) => {
+      if (!(i % 2)) return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      names.push(part);
+      return "(.{1,128}?)";
+    });
+    sentences.push({ source, names, first: parts[0], last: parts.at(-1), match: new RegExp("^" + pattern.join("") + "$", "u") });
+  }
+  function fill(key, values) {
+    return (dictionary.get(key) || key).replace(slot, (token, field) => values[field] ?? token);
+  }
+  function position(_, n, season) {
+    const key = season ? "{place} место в сезоне" : "{place} место";
+    let place = n;
+    if (language === "en" || language === "pcm") place += ["", "st", "nd", "rd"][n] || "th";
+    if (language === "fr") place += n === "1" ? (season ? "er" : "re") : "e";
+    return fill(key, { place });
+  }
+  function translateSentence(key) {
+    for (const form of sentences) {
+      if (!key.startsWith(form.first) || !key.endsWith(form.last)) continue;
+      const fields = form.match.exec(key);
+      if (!fields) continue;
+      const values = {};
+      form.names.forEach((name, i) => { values[name] = t(fields[i + 1]); });
+      return fill(form.source, values);
+    }
+  }
 
   function add(codes, rows) {
     for (const [source, ...values] of rows) {
       codes.forEach((code, index) => tables.get(code).set(source, values[index]));
+      if (source.includes("{")) {
+        if (!source.startsWith("{place}")) sentence(source);
+        continue;
+      }
       // Short phrases can also be used next to a changing lap, name or time.
       if (source.length > 100) continue;
       const first = source[0].toLowerCase();
@@ -60,8 +97,9 @@ SeaRace.i18n = (() => {
     const key = value.trim().replace(/\s+/gu, " ");
     if (dictionary.has(key)) return value.replace(value.trim(), () => dictionary.get(key));
     // Composite labels keep their punctuation, scores, key bindings and names.
-    if (language === "en" || language === "pcm")
-      value = value.replace(/\b([1-6]) место/g, (_, n) => n + (["", "st", "nd", "rd"][n] || "th") + " место");
+    const translated = translateSentence(key);
+    if (translated) return value.replace(value.trim(), () => translated);
+    if (value.includes(" место")) value = value.replace(/\b([1-6]) место( в сезоне)?(?![а-яё])/g, position);
     const lower = value.toLowerCase();
     let result = "";
     for (let i = 0; i < value.length; ) {
@@ -140,6 +178,7 @@ SeaRace.i18n = (() => {
     document.documentElement.dir = ["ar", "arz", "ur"].includes(code) ? "rtl" : "ltr";
     visit(document.querySelector("title"));
     visit(document.body);
+    SeaRace.atlas?.refreshLanguage?.();
     if (code === "ru") return;
     // The game mounts sheets, tooltips and dialogs independently. Observe only
     // text and accessible labels, never animation or canvas style changes.
@@ -148,5 +187,5 @@ SeaRace.i18n = (() => {
       subtree: true, childList: true, characterData: true, attributeFilter: attrs,
     });
   }
-  return { names, flags, valid, add, use, t, locale, write, original, refresh, get language() { return language; } };
+  return { names, flags, valid, add, use, t, fill, locale, write, original, refresh, get language() { return language; } };
 })();

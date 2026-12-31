@@ -168,8 +168,6 @@
 <script defer src="src/scenery/shore/zarasai.js"></script>
 <script defer src="src/scenery/shore/palanga.js"></script>
 <script defer src="src/scenery/shore/klaipeda.js"></script>
-<script defer src="src/scenery/shore/atlas.js"></script>
-<script defer src="src/scenery/ports/karst-coral.js"></script>
 <script defer src="src/scenery/world.js"></script>
 <script defer src="src/game/weather.js"></script>
 <script defer src="src/game/wave-height.js"></script>
@@ -345,7 +343,7 @@
 <section id="hud" aria-label="Гонка">
 	<canvas id="balanceScene" aria-hidden="true" hidden></canvas>
 	<canvas id="waveScene" aria-hidden="true" hidden></canvas>
-	<aside id="wavePanel" dir="ltr" translate="no" aria-label="Телеметрия волн" hidden></aside>
+	<aside id="wavePanel" dir="ltr" aria-label="Телеметрия волн" hidden></aside>
 	<canvas id="inertiaScene" aria-hidden="true" hidden></canvas>
 	<button id="inertiaPanel" dir="ltr" hidden aria-label="Инерция. Следующая страница показаний">
 		<canvas width="660" height="1160"></canvas>
@@ -365,11 +363,11 @@
 		</div>
 	</div>
 	<div id="order"></div>
-	<aside id="brakingPanel" dir="ltr" translate="no" aria-label="Телеметрия торможения" hidden></aside>
-	<aside id="cornerPanel" dir="ltr" translate="no" aria-label="Руль и повороты" hidden></aside>
-	<aside id="accelerationPanel" dir="ltr" translate="no" aria-label="Телеметрия разгона" hidden></aside>
-	<aside id="speedPanel" aria-label="Телеметрия скорости" dir="ltr" translate="no" hidden></aside>
-	<aside id="massPanel" dir="ltr" translate="no" hidden></aside>
+	<aside id="brakingPanel" dir="ltr" aria-label="Телеметрия торможения" hidden></aside>
+	<aside id="cornerPanel" dir="ltr" aria-label="Руль и повороты" hidden></aside>
+	<aside id="accelerationPanel" dir="ltr" aria-label="Телеметрия разгона" hidden></aside>
+	<aside id="speedPanel" aria-label="Телеметрия скорости" dir="ltr" hidden></aside>
+	<aside id="massPanel" dir="ltr" hidden></aside>
 	<div id="objective" hidden></div>
 	<div class="timer-record" id="record"></div>
 	<div id="guidance">

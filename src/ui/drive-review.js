@@ -98,7 +98,7 @@ SeaRace.DriveReview = (() => {
         `<div><span>Модель</span><span>${fleet.vehicles[prev.vehicle].name}</span>${icon("right", 15)}<span>${fleet.vehicles[run.vehicle].name}</span></div>`,
       );
     return `<button class="lap-details" aria-expanded="false" aria-controls="lap-equipment" data-cmd="changes">
-       ${icon("stacks", 17)}Отличия <span>сборок</span>· ${rows.length}${icon("down", 16)}</button>
+       ${icon("stacks", 17)}<span>Отличия сборок</span><b>Отличия</b> · ${rows.length}${icon("down", 16)}</button>
        <div id="lap-equipment" hidden>${rows.join("")}</div>`;
   }
 

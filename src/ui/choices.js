@@ -26,7 +26,7 @@ SeaRace.Choices = (() => {
     weather: { dynamic: "Переменная", ...Object.fromEntries(Object.entries(SeaRace.weather.presets).map(([k, v]) => [k, v.name])) },
     difficulty: SeaRace.profile.difficulties,
     helmCurve: {model:"По модели",linear:"Линейный",exponential:"Степенной",s:"S-образный"},
-    stabilization: { arcade: "Arcade", balanced: "Balanced", simulation: "Simulation" },
+    stabilization: { arcade: "Аркадный", balanced: "Сбалансированный", simulation: "Симуляция" },
     laps: { 1: "1", 2: "2", 3: "3", 4: "4", 5: "5", 7: "7" },
     quality: { auto: "Авто", lite: "Лёгкая", low: "Экономная", medium: "Средняя", high: "Высокая", ultra: "Ультра" },
     camera: ["Обычная", "Ближняя", "Дальняя"],
@@ -214,7 +214,7 @@ SeaRace.Choices = (() => {
         el.setAttribute("aria-valuetext", value);
         return;
       }
-      if (el.dataset.option === "riderMass") el.previousElementSibling.textContent = el.value + " kg";
+      if (el.dataset.option === "riderMass") el.previousElementSibling.textContent = el.value + " кг";
       if (key?.startsWith("helm") || key?.endsWith("Volume") || ["volume","motionBlur","turboBlur","waveShake"].includes(key))
         el.previousElementSibling.textContent = el.value + "%";
     }

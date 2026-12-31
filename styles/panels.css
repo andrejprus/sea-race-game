@@ -758,19 +758,21 @@ kbd {
 .changes {
   max-width: 1560px;
   margin-inline: auto;
-  padding: 3px 1px 5px 13px;
+  padding-block: 3px 5px;
+  padding-inline: 13px 1px;
   overflow-wrap: anywhere;
 }
 .changes article {
-  border-left: 1px solid #4586a76e;
-  padding: 0 0 23px 24px;
+  border-inline-start: 1px solid #4586a76e;
+  padding-block-end: 23px;
+  padding-inline-start: 24px;
   position: relative;
 }
 .changes article::before {
   content: "";
   position: absolute;
   top: 4px;
-  left: -5px;
+  inset-inline-start: -5px;
   width: 9px;
   height: 9px;
   border-radius: 50%;
@@ -848,10 +850,10 @@ kbd {
 }
 @media (max-width: 540px) {
   .changes {
-    padding-left: 6px;
+    padding-inline-start: 6px;
   }
   .changes article {
-    padding-left: 16px;
+    padding-inline-start: 16px;
   }
   .changes li {
     gap: 0.55em;

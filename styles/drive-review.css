@@ -478,11 +478,18 @@
 #lap-equipment > div span:last-child {
   color: var(--now);
 }
+.lap-details b {
+  display: none;
+}
 .lap-hint {
   color: var(--soft);
   margin-top: 12px;
 }
 @media (max-width: 710px) {
+  .lap-extras:has(.lap-flights) .lap-details b {
+    display: inline;
+    font-weight: inherit;
+  }
   .lap-extras:has(.lap-flights) .lap-details span {
     display: none;
   }

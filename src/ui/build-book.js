@@ -139,7 +139,7 @@ SeaRace.BuildBook = (() => {
       const replacing = mode === "replace";
       const name = slot?.name || SeaRace.i18n.t("Сборка") + " " + (index + 1);
       const title = deleting
-        ? `Удалить «<bdi translate="no">${name}</bdi>»?`
+        ? SeaRace.i18n.fill("Удалить «{name}»?", { name: `<bdi translate="no">${name}</bdi>` })
         : replacing
           ? "Заменить детали сборки?"
           : slot

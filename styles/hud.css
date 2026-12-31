@@ -1,6 +1,8 @@
 #hud {
   position: absolute;
   inset: 0;
+  /* Keep the map's glow inside the viewport in both writing directions. */
+  overflow: clip;
   pointer-events: none;
   z-index: 3;
   font-variant-numeric: tabular-nums;

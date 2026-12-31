@@ -164,8 +164,24 @@ SeaRace.WaveView = (() => {
     ctx.stroke();
     canvas.previousElementSibling.lastChild.textContent=f(log.value(log.count-1,channel)*scale,channel>2?1:2);
   }
+  const waveTypes = {
+    sine:"Синусоида", scripted:"Заданная волна", gerstner:"Волна Герстнера",
+    wake:"След", bow:"Нос", landing:"Посадка", impact:"Удар", reflected:"Отражение",
+    swell:"Зыбь", packet:"Пакет волн", crossing:"Перекрёстные волны",
+    wind:"Ветровая волна", turbulent:"Турбулентность", ripple:"Рябь",
+  };
+  const zones = {
+    start:"Старт", "mooring-0":"Старт", straight:"Прямая", turn:"Поворот", tight:"Резкий поворот",
+    open:"Открытая вода", jump:"Прыжок", churn:"Турбулентность", storm:"Шторм", inlet:"Залив", strait:"Пролив",
+    approach:"Подход к трамплину", landing:"Зона посадки", shoal:"Малая глубина", zone:"Зона",
+  };
+  function zoneName(name) {
+    if(Object.hasOwn(zones,name))return zones[name];
+    const part=/^([a-z]+)-([0-9]+)$/.exec(name);
+    return part&&Object.hasOwn(zones,part[1]) ? zones[part[1]]+" "+(Number(part[2])+1) : name;
+  }
   function waveInfo(a,amplitude=a.amplitude) {
-    return [a.wave_type, f(amplitude,3),f(2*amplitude,3),f(a.wavelength),f(2*amplitude/a.wavelength,3),f(a.wave_period),f(a.wave_frequency),
+    return [waveTypes[a.wave_type]||a.wave_type, f(amplitude,3),f(2*amplitude,3),f(a.wavelength),f(2*amplitude/a.wavelength,3),f(a.wave_period),f(a.wave_frequency),
       f(a.wave_direction*deg,0)+"°",f(a.wave_speed)].join("  ");
   }
   class WaveView {
@@ -231,8 +247,9 @@ SeaRace.WaveView = (() => {
       this.last=log.count;
       this.graphs.forEach((g,i)=>{
         const extra=!this.angles&&i>=4;
-        const label=extra?(i===4?"Осадка, м":"Ускорение, м/с²"):labels[i];
-        g.previousElementSibling.firstChild.nodeValue=label;
+        const label=extra?(i===4?"Осадка, м":"Линейное ускорение, м/с²"):labels[i];
+        const caption=g.previousElementSibling;
+        if(caption.firstChild.nodeValue!==SeaRace.i18n.t(label)) caption.firstChild.nodeValue=label;
         graph(g,log,extra?log.columns.indexOf(i===4?"draft":"accelY"):i+1);
       });
       const s=log.surface, m=b.body, c=field.config;
@@ -240,14 +257,15 @@ SeaRace.WaveView = (() => {
       const vector=prefix=>triple(read(prefix+"X"),read(prefix+"Y"),read(prefix+"Z"));
       const timing=name=>read(name)<0?"—":f(read(name),3);
       const mode=modes[read("waterMode")]||"—";
-      const zone=s.zone==="open"?"Открытая вода":s.zone;
+      const zone=zoneName(s.zone);
+      const profile=SeaRace.waveLab.profiles[field.profile]||"Заданный профиль";
       this.el.querySelector(".wave-status").textContent=zone+" · "+mode+" · 10 с";
       const write=(key,lines)=>{
         const pre=this.el.querySelector("."+key);
         if(pre.parentElement.open)pre.textContent=lines().join("\n");
       };
       write("reading",()=>[
-        "Зона  "+s.zone+" · "+field.profile+" · seed "+c.wave_seed,
+        "Зона  "+zone+" · "+profile+" · Код генерации "+c.wave_seed,
         "Направление  "+(s.amplitude?f(read("azimuth")*deg,1)+"°":"—"),
         "Угол к корпусу / ходу, °  "+f(read("headingAngle")*deg,1)+" / "+f(read("travelAngle")*deg,1),
         "Частота / встреча, Гц  "+f(read("waveHz"))+" / "+f(read("encounterHz")),

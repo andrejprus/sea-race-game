@@ -536,6 +536,7 @@
     grid-template-columns: 27px 57px 1fr auto;
     gap: 6px;
   }
+  .ko-columns h3,
   .ko-rules h3 {
     font: 600 14px/1.4 var(--body);
   }
