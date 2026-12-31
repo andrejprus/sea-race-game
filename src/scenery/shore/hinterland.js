@@ -290,9 +290,18 @@
   }
 
   const regional=new Set(["karst","coral","harbor","mangrove","canyon","dunes"]);
+  const areas=new Map();
+  function ecology(ids,formations){
+    for(const id of ids){
+      if(areas.has(id)||regional.has(id))throw Error("Duplicate coastal ecology "+id);
+      areas.set(id,formations);
+    }
+  }
+
   function dress(world){
     const {id,plan}=world.track;
-    if(!regional.has(id))return;
+    const area=areas.get(id);
+    if(!area&&!regional.has(id))return;
     const seed=world.seed;
     let budget=plan?20700:22400;
     // Near and distant banks use a different geometry density. New growth
@@ -302,7 +311,9 @@
       const start=m.batch.length;
       const q=stream(seed^Math.imul(Math.round(m.x*20),7613)^Math.imul(Math.round(m.z*20),479813));
       if(!lod&&r>44&&q()<.58)return;
-      switch(type){
+      const draw=area?.[type];
+      if(draw)draw({m,q,rows,r,h,lod,crest,point,id,type,perch,shelf,clump,coppice,rosette});
+      else switch(type){
         case "karst":limestone(m,q,rows,r,h,lod,id==="karst");break;
         case "coral":lagoon(m,q,rows,r,lod);break;
         case "mangrove":tidal(m,q,rows,r,lod);break;
@@ -324,5 +335,5 @@
       budget-=(m.batch.length-start)/3;
     };
   }
-  atlas.dress=dress;
+  Object.assign(atlas,{dress,ecology});
 })();
