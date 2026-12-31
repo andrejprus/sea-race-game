@@ -132,7 +132,7 @@
 | 106 | Тракай | Княжеский дворец и башни на острове | Деревянные мостики, яхты, караимские дома и усадьба Ужутракис | Кирпичная башня с флюгером |
 | 107 | Шяуляй | Площадь Солнечных часов с лучником | Железная лиса, собор, вилла и озеро Талькша | Солнечный диск с двенадцатью лучами |
 | 108 | Зарасай | Кольцевая дорожка над обрывом | Белый костёл, причалы, сцена и вышка | Кольцо с перилами на наклонных стойках |
-| 109 | Паланга | Длинный морской пирс | Камыш и янтарь | Глыба янтаря |
+| 109 | Паланга | Морской пирс и колесо обозрения | Дюны, виллы, костёл и Музей янтаря | Гранёный янтарь на оправе |
 | 110 | Клайпеда | Трёхмачтовый парусник | Маяки на скалах | Якорь |
 
 ## Как устроено окружение
@@ -154,6 +154,8 @@
 - В [Шяуляе](src/scenery/shore/siauliai.js) три группы цифр на площади служат часовой разметкой у колонны лучника. Скульптура лисы собрана из отдельных металлических листов. На другом берегу у старой виллы бьют струи фонтана. При выборе трассы камера смотрит на площадь, в заезде на дальнем берегу видна башня собора. Ориентиры для моделей — [площадь со скульптурой](https://www.visitsiauliai.lt/lankytinos-vietos/saules-laikrodzio-aikste-dekoratyvine-skulptura-saulys/), [собор](https://www.visitsiauliai.lt/en/sightseeing-places/st-the-peters-and-paul-department-of-the-apostles/), [Железная лиса](https://www.visitsiauliai.lt/en/sightseeing-places/sculpture-the-iron-fox/) и [вилла Френкеля](https://www.visitsiauliai.lt/en/sightseeing-places/chama-french-village/).
 
 - В [Зарасае](src/scenery/shore/zarasai.js) наклонная кольцевая дорожка опирается на пары стальных стоек. По ней идёт пешеход. Из воды видны причалы и трос вейк-парка. Игровая трасса объединяет берега озера Зарасас и соседнего Зарасайтиса. При моделировании использованы описания [смотровой дорожки](https://english.lithuanianculture.lt/lithuanian-culture-guide/architecture/2018/06/20/observation-walkway-at-lake-zarasai/), [костёла](https://www.zarasuparapija.lt/istorija/istorija/), [Большого острова](https://www.visitzarasai.lt/lt/naujienos/kvieciame-aplankyti-zaraso-ezero-didziaja-sala-zarasu-m) и [пляжа с вышкой](https://riverways.eu/map/lake/332-zarasaicio-ezeras).
+
+- В [Паланге](src/scenery/shore/palanga.js) доски, раскосы, ряды бетонных опор и расставленные вдоль настила фонари повторяют изгиб пирса. В игре он короче, чем [реальный морской пирс](https://www.visit-palanga.lt/en/sightseeing-places/sea-pier/), и уходит вдоль маршрута. На берегу расположены [дворец с Музеем янтаря](https://www.visit-palanga.lt/en/sightseeing-places/palanga-amber-museum/), [костёл со шпилем](https://www.visit-palanga.lt/en/sightseeing-places/the-most-holy-virgin-marys-ascension-church-in-palanga-and-observation-platform/) и [колесо обозрения](https://www.visit-palanga.lt/lankytinos-vietos/apzvalgos-ratas-palangoje/). Шестнадцать кабин сохраняют вертикальное положение при вращении обода.
 
 - [Литовские города](src/scenery/lithuania.js) задают берег, силуэты, местные символы, здания, препятствия и движущиеся объекты этапов 101–110.
 

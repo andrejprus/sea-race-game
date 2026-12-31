@@ -110,28 +110,7 @@
     // The solar clock, with a gilded archer at the head of the gnomon.
     siauliai(m) { kit.shore.siauliaiGnomon(m); },
     zarasai(m, style, world, q) { kit.shore.zarasaiPlatform(m,q); },
-    palanga(m) {
-      for (let j=-4;j<=4;j++){
-        const x=4*j;
-        for(const side of both) {
-          m.box(x,3,side*2.7,.64,9,.64,wood,M.wood);
-          m.box(x,7.5,side*2.75,.32,2.7,.32,chalk);
-          if (j<4) m.rod([x,.2,side*2.7],[x+4,6.3,side*2.7],.26,.26,wood,M.wood);
-        }
-        if(!(j%2)) {
-          pole(m.at(x,6,-2.7),7,slate,.17);
-          orb(m,x,13,-2.7,.84,1.1,0xffd070,M.light);
-        }
-      }
-      m.box(0,6.4,0,37,1,6.2,wood,M.wood);
-      for (const s of both)m.box(0,8.65,s*2.7,36,.4,.4,chalk);
-      m.box(14,6.4,-5,7,1,14,wood,M.wood);
-      for(const s of both) m.box(14+s*2.7,2.1,-10,.8,10,.8,wood,M.wood);
-      pavilion(m.at(14,6.8,-8),red);
-      // Amber sun sign on the rail.
-      pole(m.at(-4,6,-2.5),6,slate);
-      dial(m.at(-4,13,-2.5),3.2);
-    },
+    palanga(m, style, world, q) { kit.shore.palangaPier(world,m,q); },
     klaipeda(anchor, style, world) {
       const m = world.move(anchor, t => [0, .28*Math.sin(t*.85), 0, 0, .026*Math.sin(t*.65), .02*Math.cos(t*.65)]);
       // Three masts, horizontal yards, bowed canvas and a long bowsprit.
@@ -213,7 +192,7 @@
     trakai(m) { kit.shore.trakaiMark(m); },
     siauliai(m) { kit.shore.siauliaiMark(m); },
     zarasai(m) { kit.shore.zarasaiMark(m); },
-    palanga(m) { crag(m,4.6,7.2,0xff8a0a,1.9,M.paint); },
+    palanga(m) { kit.shore.palangaMark(m); },
     klaipeda(m) {
       pole(m,9,slate,.62);
       m.box(0,6,0,7,1,.8,slate);
@@ -231,11 +210,7 @@
     trakai(s) { kit.shore.trakaiMark(s.m); },
     siauliai(s) { kit.shore.siauliaiMark(s.m); },
     zarasai(s) { kit.shore.zarasaiMark(s.m); },
-    palanga(s) {
-      s.plate(yellow,[-5,6,-3,9,3,9,5,6,0,0]);
-      s.plate(0xf8720d,[-2,6,0,9,2,6,0,.4],1);
-      s.bar(-5,6,5,6,.22,chalk,.22,1.6);
-    },
+    palanga(s) { kit.shore.palangaMark(s.m); },
     klaipeda(s) {
       s.bar(0,2,0,10,.35,yellow);
       s.plate(chalk,[-.6,3,-.6,9,-4.7,3]);
