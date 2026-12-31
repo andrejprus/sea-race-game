@@ -2,7 +2,7 @@
   "use strict";
   const kit = SeaRace.sceneryKit;
   const { TAU, M, pine, forms: { radial, ring, orb, ray }, buildings: { hall, frame, clock },
-    botany: { grove, tree, reeds, bloom, crag }, fittings: { pole, cage, wheel } } = kit;
+    botany: { grove, tree, reeds, bloom, crag }, fittings: { pole, cage } } = kit;
   const both = [-1, 1], yellow = 0xffc42c, green = 0x006947, red = 0xc12738;
   const chalk = 0xfff7de, brick = 0xb34227, slate = 0x21394b, wood = 0x854529, glass = 0x156988;
 
@@ -90,17 +90,6 @@
     pole(m.at(0,h+r*1.65,0), 1.4, yellow, .16);
   }
 
-  function wagon(m, color) {
-    m.box(0, 2.9, 0, 8.6, 3.1, 4.2, color, M.paint);
-    m.box(0, 4.6, 0, 9.2, .4, 4.6, slate, M.metal);
-    for (const side of both) {
-      for (let x = -3; x <= 3; x += 2)
-        m.box(x, 3.25, 2.1 * side, 1.4, 1.2, .13, 0xffd883, M.light);
-      for (const x of both)
-        m.rod([x*2.7,1,1.9*side], [x*2.7,1,2.25*side], .86, .86, slate, M.metal, 10, true);
-    }
-  }
-
   function pavilion(m, roof) {
     for (const x of both) for (const z of both) pole(m.at(x*2.8,0,z*2.8), 5, chalk, .23);
     m.turn([[4.8,4.7,roof],[5.3,4.7,roof],[8.6,.19,roof]], 4, M.paint, false, true, TAU / 8);
@@ -118,17 +107,9 @@
     },
     // The white town hall spire at the confluence.
     kaunas(m) { kit.shore.townHall(m); },
-    panevezys(m, style, world) {
-      hall(m.at(-2,0,-4),22,7,9,0xf5c373,style.roof);
-      hall(m.at(-2,0,-3),8,11,9,0xffdb94,style.roof,3);
-      clock(m.at(-2,9,1.7),2);
-      for (const s of both) m.box(0,.1,8+s*1.45,34,.24,.31,slate,M.metal);
-      const train = world.move(m.at(0,.16,8), t=>[6*Math.sin(.47*t),0,0]);
-      wagon(train.at(-4.9,0,0),green);
-      wagon(train.at(4.9,0,0),red);
-      m.rod([14,0,4],[14,10,4],.28,.28,slate,M.metal);
-      m.box(12,9.1,4,5,1.2,.6,red);
-      orb(m,14,10,4,.86,.86,0x73ffe6,M.light);
+    panevezys(m, style, world, q) {
+      kit.shore.station(m,q);
+      kit.shore.train(world,m);
     },
     alytus(m) {
       // Twin ribs and vertical hangers of the White Rose bridge.
@@ -268,9 +249,8 @@
     },
     kaunas(m,s,q) { kit.shore.park(m,q); },
     panevezys(m,s,q) {
-      reeds(m,q,21,4,0xb87730);
-      for(const t of both) m.box(0,.35,t*1.6,15,.41,.42,slate,M.metal);
-      wagon(m.at(0,.45,0),s.roof);
+      kit.shore.reeds(m,q,22,2.17);
+      kit.shore.coach(m,s.roof);
     },
     alytus(m,s,q) {
       grove(m,q,9,(f,i)=>bloom(f,q(1.7,4.7),i?1.7:3.3,chalk,7));
@@ -305,10 +285,7 @@
   Object.assign(kit.fittings.barriers, {
     vilnius(m) { kit.shore.towerMark(m); },
     kaunas(m) { kit.shore.kaunasTower(m); },
-    panevezys(m) {
-      wheel(m.at(0,4,0),3.7,red,9);
-      m.box(0,.45,0,8,1.25,4,slate);
-    },
+    panevezys(m) { kit.shore.railWheel(m); },
     alytus(m) { bloom(m,4,4,chalk,8,M.paint); },
     druskininkai(m,s) {
       m.box(0,3,0,6,6,5,s.accent);
@@ -330,13 +307,7 @@
   Object.assign(kit.emblems.models, {
     vilnius(s) { kit.shore.towerMark(s.m); },
     kaunas(s) { kit.shore.kaunasTower(s.m); },
-    panevezys(s) {
-      s.block(0,4,10,3,green);
-      s.block(-3,7,4,4,red);
-      s.block(-3,7,2.3,2.4,chalk,.6);
-      s.block(3,6.6,1.7,2.7,slate);
-      for(const x of [-3,0,3])s.oval(x,2,1.37,1.37,yellow,.6);
-    },
+    panevezys(s) { kit.shore.railWheel(s.m); },
     alytus(s) {
       for(let j=0;j<7;j++){
         const a=TAU*j/7;
