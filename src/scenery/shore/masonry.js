@@ -89,16 +89,43 @@
     m.cap(rows.at(-1),[x+.16*w,y+h*1.015,z,leaf],50);
   }
 
+  // Small folded sprays break up the outer crown against the sky. Each
+  // cluster has a darker inner face. The separate seed keeps the positions
+  // of nearby trees and buildings identical as foliage detail changes.
+  function sprays(m,x,y,z,w,h,leaf,count) {
+    const seed=(m.x+x)*853.7+(m.z+z)*2235.89+y*59.7;
+    const q=kit.stream(seed);
+    for(let i=0;i<count;i++){
+      const a=i*2.39996+q(-.37,.37),s=Math.sin(a),c=Math.cos(a);
+      const rise=q(-.73,.95),r=w*Math.sqrt(1-rise*rise);
+      const u=x+r*s,v=y+h*rise,t=z+r*c,spread=w*q(.19,.36);
+      const p=[u-spread*c,v,t+spread*s],b=[u+spread*c,v+.24*spread,t-spread*s];
+      const end=[u+s*spread*.81,v+spread*q(.47,.91),t+c*spread*.81];
+      const mid=[u+s*spread*.22,v-spread*.59,t+c*spread*.22];
+      const col=tint(leaf,q(.86,1.32)+rise*.17);
+      const l=[end[0]-.52*c*spread,end[1],end[2]+.52*s*spread];
+      const right=[end[0]+.37*c*spread,end[1]+.144*spread,end[2]-.37*s*spread];
+      m.tri(p,mid,l,col,50);
+      m.tri(mid,b,right,tint(col,.86),50);
+      m.tri(l,mid,right,tint(col,1.13),50);
+      m.tri(p,[u-s*spread*.9,v-spread*.9,t-c*spread*.9],b,tint(col,.68),50);
+    }
+  }
+
   function elm(m,q,h,w,leaf,detail=1) {
     const trunk=0x5c4936;
     m.rod([0,-.45,0],[h*.027,h*.59,0],h*.024,h*.014,trunk,M.wood,5);
     crown(m,q,0,h*.66,0,w,h*.395,leaf,detail?7:5);
+    sprays(m,0,h*.66,0,w,h*.395,leaf,detail?14:7);
     if(!detail)return;
     const count=detail===1?3:7;
     for(let i=0;i<count;i++){
       const a=i*TAU/count+q(-.32,.32),x=w*.77*Math.cos(a),z=w*.77*Math.sin(a);
       m.rod([0,h*.25,0],[x,h*.55,z],h*.014,h*.006,trunk,M.wood,4);
-      crown(m,q,x,q(.43,.85)*h,z,q(.38,.66)*w,q(.17,.28)*h,tint(leaf,q(.78,1.24)),5);
+      const y=q(.43,.85)*h,r=q(.38,.66)*w,rise=q(.17,.28)*h,c=tint(leaf,q(.78,1.24));
+      crown(m,q,x,y,z,r,rise,c,5);
+      sprays(m,x,y,z,r,rise,c,detail===1?6:11);
+      if(detail>1)m.rod([x,h*.55,z],[x*1.22,y,z*1.22],h*.006,h*.003,trunk,M.wood,4);
     }
   }
 
@@ -200,5 +227,5 @@
   }
 
   kit.shore = { brick,rubble,tile,stucco,turf,ashlar,face,ledge,arch,windowBay,hip,
-    flag,elm,crown,adult,terrace,both,slate,trim, cities: Object.create(null) };
+    flag,elm,sprays,crown,adult,terrace,both,slate,trim, cities: Object.create(null) };
 })();

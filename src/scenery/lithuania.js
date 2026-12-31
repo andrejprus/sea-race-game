@@ -117,20 +117,7 @@
       kit.shore.gediminas(m, q);
     },
     // The white town hall spire at the confluence.
-    kaunas(m, style, world, q) {
-      hall(m.at(0,0,-3),23,9,13,chalk,red,2);
-      const a=m.at(0,0,4);
-      a.turn([[0,6,chalk],[14,6,chalk],[15,6.4,slate],[16,5.4,chalk],[21,5.4,chalk],
-        [22,5.7,green],[24,3.2,chalk],[29,3.2,chalk],[30,4,green],[32,2.4,green],
-        [38,.15,green]],8,M.paint,false,true,TAU/16);
-      radial(a,4,f=>{
-        clock(f.at(0,18.3,5.1),2.27);
-        f.box(0,26.4,3.05,1.55,3,.25,slate);
-        f.box(0,8.5,5.56,2,4.1,.24,glass,M.glass);
-      });
-      orb(a,0,38.3,0,.7,.7,yellow);
-      for (const s of both) tree(m.at(s*13,0,5),6,4,0x65943d,q);
-    },
+    kaunas(m) { kit.shore.townHall(m); },
     panevezys(m, style, world) {
       hall(m.at(-2,0,-4),22,7,9,0xf5c373,style.roof);
       hall(m.at(-2,0,-3),8,11,9,0xffdb94,style.roof,3);
@@ -279,10 +266,7 @@
       grove(m,q,5,(f,i)=>tree(f,q(6,9),q(2,4),i%2?0xd3692b:0xecaa27,q));
       crag(m,4,4,0x9b6246);
     },
-    kaunas(m,s,q) {
-      grove(m,q,4,f=>tree(f,6,3,0x74a240,q),7);
-      pavilion(m,s.roof);
-    },
+    kaunas(m,s,q) { kit.shore.park(m,q); },
     panevezys(m,s,q) {
       reeds(m,q,21,4,0xb87730);
       for(const t of both) m.box(0,.35,t*1.6,15,.41,.42,slate,M.metal);
@@ -320,11 +304,7 @@
 
   Object.assign(kit.fittings.barriers, {
     vilnius(m) { kit.shore.towerMark(m); },
-    kaunas(m) {
-      m.box(0,3,0,6,7,3,chalk);
-      clock(m.at(0,4,1.55),2.65);
-      m.turn([[6,4,green],[10,.25,green]],6,M.metal,false);
-    },
+    kaunas(m) { kit.shore.kaunasTower(m); },
     panevezys(m) {
       wheel(m.at(0,4,0),3.7,red,9);
       m.box(0,.45,0,8,1.25,4,slate);
@@ -349,13 +329,7 @@
 
   Object.assign(kit.emblems.models, {
     vilnius(s) { kit.shore.towerMark(s.m); },
-    kaunas(s) {
-      s.block(0,3,5,6,chalk);
-      s.plate(green,[-3,6,0,11,3,6]);
-      s.oval(0,3.6,2,2,yellow,.52);
-      s.bar(0,3.6,.02,5,.25,slate,.25,1.9);
-      s.bar(0,3.6,1.3,3.2,.27,slate,.25,1.9);
-    },
+    kaunas(s) { kit.shore.kaunasTower(s.m); },
     panevezys(s) {
       s.block(0,4,10,3,green);
       s.block(-3,7,4,4,red);

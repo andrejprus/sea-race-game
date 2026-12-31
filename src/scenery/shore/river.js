@@ -188,8 +188,53 @@
     k.shore.hip(m,0,h,0,w+.57,14.61,4,3,c);
     m.box(w*.35,h+3.4,0,1.5,3.46,1.28,0x854d3d,brick);
   }
+  function promenade(world,points,m) {
+    // Match the straightest surveyed piece of quay nearest a landmark.
+    let first=Infinity,index=0;
+    for(let i=0;i<points.length;i++){
+      const p=points[i](2,0),d=Math.hypot(m.x-p[0],m.z-p[2]);
+      if(d<first){first=d;index=i}
+    }
+    const p=(j,d,y)=>points[(index+j+points.length)%points.length](d,y);
+    return (d=2,y=low)=>frame(world.base,p(-1,d,y),p(1,d,y));
+  }
+
+  function landing(world,m,q,n=2){
+    // Floating timber walk, parallel to the bank, well outside the race line.
+    const deck=world.move(m,t=>[0,.21,.067*Math.sin(t*.57),0],{length:2.13,beam:7*n,draft:.18});
+    const half=3.5*n;
+    deck.box(0,.14,0,2*half,.43,2.1,0x293d48);
+    for(let j=0;j<n*22;j++)deck.box((j+.5)*7/22-half,.38,0,.303,.125,2.25,
+      tint(0xac7651,q(.84,1.11)),M.wood);
+    for(const s of both){
+      deck.box(0,.17,s*1.092,2*half,.134,.116,0x92663d,M.wood);
+      for(let j=0;j<=n;j++){
+        const x=(j*7-half)*.954;
+        m.rod([x,-1.47,s*1.29],[x,1.92,s*1.29],.154,.128,0x513b2c,M.wood,7,true);
+        m.rod([x,1.72,s*1.29],[x,1.86,s*1.29],.138,.134,0xeeece6,M.paint,7,true);
+      }
+    }
+    for(let j=0;j<n;j++){
+      const x=j*7+3.5-half;
+      adult(deck.at(x,.46,.45,q(-.9,.9)),1.78,pick(q,coat));
+      deck.box(x+1.67,.67,.19,.68,.46,.53,0x477576,M.paint);
+      deck.box(x+1.67,.93,.19,.724,.129,.563,0xf2f2eb,M.paint);
+    }
+    for(const s of both) {
+      const x=s*.86;
+      m.rod([x,.72,-1.12],[x,1.47,-4.76],.103,.094,slate,M.metal,5);
+      m.rod([x,1.61,-1.12],[x,2.36,-4.76],.042,.042,slate,M.metal,5);
+      for(let i=0;i<=3;i++)m.rod([x,.72+.25*i,-1.12-1.21*i],[x,1.61+.25*i,-1.12-1.21*i],
+        .045,.045,slate,M.metal,5);
+    }
+    for(let j=0;j<13;j++){
+      const y=.72+j*.058,z=-1.12-j*.28;
+      m.box(0,y,z,1.73,.11,.265,0xb18a61,M.wood);
+    }
+  }
+
   function riverside(world,options={}) {
     for(const side of both)walk(world,side,options);
   }
-  Object.assign(k.shore,{riverside,neighborhoods,seat,light,car,stairs,pick,leaves,paints,coat,low,high});
+  Object.assign(k.shore,{promenade,landing,bank,frame,run,riverside,neighborhoods,seat,light,car,stairs,pick,leaves,paints,coat,low,high});
 })();
