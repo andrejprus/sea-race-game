@@ -95,36 +95,68 @@
     };
     // Taper the armhole at both ends. The binding, exposed shoulder and
     // shoulder strap share those boundaries even at full extension.
+    const fitted = fit && detail;
     const opening = [0.062, 0.63, 0.91, 1, 0.97, 0.75, 0.35];
+    // Map the actual height of the shoulder to an ellipse. Bias its widest
+    // point upwards and retain the original widths at the two end seams.
+    const bottom = -Math.sqrt(1 - opening[0] ** 2);
+    const span = Math.sqrt(1 - opening.at(-1) ** 2) - bottom;
+    const arc = (i) => {
+      if (!fitted) return opening[i - 7];
+      const y = fit.sample((j) => rows[j][0], i);
+      const t = (y - rows[7][0]) / (rows[13][0] - rows[7][0]);
+      const u = bottom + span * t * (0.805 + 0.195 * t);
+      return Math.sqrt(1 - u * u);
+    };
     const arm = (i) => {
       if (i < 7) return 1.21;
       if (i > 13) return 1.32;
-      return 1.52 - opening[i - 7] * [0.416, 0.512, 0.545][kind];
+      return 1.52 - arc(i) * [0.416, 0.512, 0.545][kind];
     };
     const back = (i) => {
       if (i < 7 || i > 13) return 1.82;
-      return 1.52 + opening[i - 7] * [0.486, 0.61, 0.724][kind];
+      return 1.52 + arc(i) * [0.486, 0.61, 0.724][kind];
     };
-    const cut = (s, start, end, paint, lo, hi, steps, raise = 0, sweep = false) => {
+    const cut = (s, start, end, paint, lo, hi, steps, raise = 0, path = "panel") => {
       const section = [];
       const sample = fit?.sample ?? ((fn, i) => (typeof fn === "function" ? fn(i) : fn));
       // Along long arcs, use the actual height of the fabric. The support
       // rows are close at the shoulders but far apart near the waist.
-      const step = fit && detail ? (sweep ? 0.25 : 0.5) : 1;
-      for (let i = start; i <= end; i += step) {
+      const sweep = path === "height";
+      const binding = path === arm || path === back;
+      const step = fitted ? (sweep ? 0.25 : 0.5) : 1;
+      // Use identical samples on both sides of each material boundary.
+      // Cluster them at the lower turn where the arc is almost horizontal.
+      const stride = (i) =>
+        fitted && !sweep && i >= 7 && i < 13 ? (i < 8 ? 0.125 : 0.25) : step;
+      for (let i = start; i <= end; i += stride(i)) {
         const ring = fit
-          ? fit.rings[2 * i] ?? fit.station(sample((j) => rows[j][0], i))
+          ? fit.rings[2 * i] ?? (sweep
+            ? fit.station(sample((j) => rows[j][0], i))
+            : rows[0].map((_, k) => sample((j) => rows[j][k], i)))
           : rows[i];
-        const a = sweep ? lo(ring[0]) : sample(lo, i);
-        const b = sweep ? hi(ring[0]) : sample(hi, i);
+        const angle = (edge) => {
+          if (sweep) return edge(ring[0]);
+          if (fitted && i >= 7 && i <= 13 && (binding || edge === arm || edge === back))
+            return edge(i);
+          return sample(edge, i);
+        };
+        const a = angle(lo), b = angle(hi);
         const row = [];
         // The narrow printed bands lie close to the base cloth. Taper
         // their relief under the folded hem instead of piercing it.
         const hem = kind && start === topStart && i === start;
         const lift = raise * (hem ? 0.14 : fit && detail ? 0.54 : 1);
+        // Turn the binding outwards in the tangent plane at the armpit.
+        // An angular offset alone leaves slivers parallel to the lower arc
+        // which can fold back on themselves when the rider lifts her arm.
+        const turn = fitted && binding ? Math.max(0, 1 - (ring[0] - rows[7][0]) / 0.058) ** 3 : 0;
+        const edge = turn ? path(i) : 0;
         for (let j = 0; j <= steps; j++) {
-          const u = s * (a + ((b - a) * j) / steps);
-          row.push(point(ring, u, lift));
+          const u = j === steps ? b : a + ((b - a) * j) / steps;
+          const offset = (u - edge) * turn;
+          const rowAt = offset ? fit.station(ring[0] - 0.143 * Math.abs(offset)) : ring;
+          row.push(point(rowAt, s * (u - 0.8 * offset), lift));
         }
         section.push(s > 0 ? row : row.reverse());
       }
@@ -161,14 +193,17 @@
           0.0049,
         );
       }
-      cut(s, 7, 14, dark, (i) => arm(i) - 0.055, arm, 2, 0.0075);
-      cut(s, 7, 14, accent, (i) => arm(i) - 0.08, (i) => arm(i) - 0.055, 2, 0.0075);
-      cut(s, 7, 14, dark, back, (i) => back(i) + 0.065, 2, 0.0075);
+      cut(s, 7, 14, dark, (i) => arm(i) - 0.055, arm, 2, 0.0075, arm);
+      cut(s, 7, 14, accent, (i) => arm(i) - 0.08, (i) => arm(i) - 0.055, 2, 0.0075, arm);
+      cut(s, 7, 14, dark, back, (i) => back(i) + 0.065, 2, 0.0075, back);
       cut(s, 13, 14, light, arm, back, 7, 0.005);
       cut(s, 6, 7, dark, arm, back, 7, 0.0075);
       cut(s, topStart, 6, dark, arm, back, 7, 0.004);
-      const piping = (i) => Math.max(2.021 + 0.012 * i, back(i) + 0.09);
-      cut(s, topStart, 12, p.jacket, piping, (i) => piping(i) + 0.101, 2, 0.006);
+      // Run the two rear stripes side by side around the shoulder blade.
+      // A hard maximum at the edge of the opening creates a visible kink.
+      const piping = (y) => 1.996 + 0.32 * y +
+        [0, 0.086, 0.195][kind] * Math.exp(-(((y - 0.463) / 0.078) ** 2));
+      cut(s, topStart, 12, p.jacket, piping, (y) => piping(y) + 0.101, 2, 0.006, "height");
 
       if (kind === 0) {
         // Aurora. The woven streamers curve from the belt to opposite
@@ -209,7 +244,7 @@
         // continue over the straps of a cropped, fitted paddling top.
         const edge = (y) => 0.922 - 0.451 * Math.exp(-(((y - 0.462) / 0.107) ** 2));
         const span = (y) => 0.258 - 0.05 * Math.exp(-(((y - 0.36) / 0.043) ** 2));
-        cut(s, 3, 15, accent, edge, (y) => edge(y) + span(y), 5, 0.007, true);
+        cut(s, 3, 15, accent, edge, (y) => edge(y) + span(y), 5, 0.007, "height");
         cut(
           s,
           3,
@@ -219,18 +254,10 @@
           (y) => edge(y) - 0.033,
           2,
           0.008,
-          true,
+          "height",
         );
-        cut(
-          s,
-          4,
-          11,
-          accent,
-          (i) => Math.max(piping(i) + 0.12, 2.28 + 0.058 * Math.cos(i)),
-          (i) => Math.max(piping(i) + 0.25, 2.47 + 0.065 * Math.cos(i)),
-          3,
-          0.006,
-        );
+        const trim = (y) => piping(y) + 0.124 + 0.096 * Math.exp(-(((y - 0.339) / 0.059) ** 2));
+        cut(s, 4, 11, accent, trim, (y) => trim(y) + 0.141, 3, 0.006, "height");
         cut(s, 3, 9, dark, 0, 0.06, 2, 0.004);
         cut(s, 3, 9, p.bright, 0, 0.014, 1, 0.006);
       } else {
@@ -262,16 +289,8 @@
           2,
           0.006,
         );
-        cut(
-          s,
-          6,
-          12,
-          accent,
-          (i) => Math.max(piping(i) + 0.12, 2.402 - 0.046 * (i - 6)),
-          (i) => Math.max(piping(i) + 0.225, 2.53 - 0.048 * (i - 6)),
-          3,
-          0.006,
-        );
+        const trim = (y) => piping(y) + 0.122 + 0.173 * Math.exp(-(((y - 0.326) / 0.063) ** 2));
+        cut(s, 6, 12, accent, trim, (y) => trim(y) + 0.102, 3, 0.006, "height");
       }
     }
 

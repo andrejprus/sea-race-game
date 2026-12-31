@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "На спортивных топах окантовка плавнее огибает плечи, а полосы на спине повторяют изгиб лопаток.",
+    "The trim on sports tops curves more smoothly around the shoulders, and the back stripes follow the shoulder blades.",
+    "运动上衣的滚边沿肩部自然弯曲，背部条纹也更贴合肩胛骨的轮廓。",
+    "スポーツトップの縁取りが肩に沿って滑らかにカーブし、背中のラインも肩甲骨の形に沿うようになりました。",
+    "Los ribetes de las camisetas deportivas se curvan con más suavidad alrededor de los hombros y las franjas traseras siguen el contorno de los omóplatos.",
+    "O acabamento dos tops esportivos contorna os ombros com mais suavidade, e as faixas nas costas acompanham as curvas das omoplatas.",
+    "Le liseré des hauts de sport épouse mieux les épaules et les bandes dans le dos suivent le galbe des omoplates.",
+    "Die Einfassungen der Sporttops schmiegen sich weicher um die Schultern. Die Streifen am Rücken folgen den Schulterblättern.",
+    "Tepi atasan olahraga melengkung lebih halus di bahu, dan garis di punggung mengikuti bentuk tulang belikat.",
+    "Viền áo thể thao ôm vai mềm mại hơn, còn các sọc sau lưng uốn theo bả vai.",
+    "Pindo la mavazi ya michezo linapinda kwa ulaini zaidi mabegani, na mistari ya mgongoni inafuata umbo la mabega.",
+    "Gefen rigunan wasanni ya fi bin zagayen kafaɗa cikin laushi, kuma layukan baya suna bin siffar ƙasusuwan kafaɗa.",
+    "تنحني حواف القمصان الرياضية بنعومة أكبر حول الكتفين، وتتبع الخطوط الخلفية انحناء لوحي الكتف.",
+    "حواف التيشيرتات الرياضية بقت بتلف بنعومة أكتر حوالين الكتفين، والخطوط اللي في الضهر ماشية مع انحناءة لوح الكتف.",
+    "اسپورٹس ٹاپ کے کنارے اب کندھوں کے گرد زیادہ نرمی سے مڑتے ہیں اور پیچھے کی دھاریاں کندھوں کی ہڈیوں کی خمیدگی کے مطابق ہیں۔",
+    "स्पोर्ट्स टॉप की किनारी अब कंधों के चारों ओर ज़्यादा सहजता से मुड़ती है और पीछे की धारियाँ कंधों की हड्डियों के उभार के साथ चलती हैं।",
+    "स्पोर्ट्स टॉपची किनार आता खांद्यांभोवती अधिक सहज वळते आणि पाठीवरील पट्टे खांद्यांच्या हाडांच्या वळणाशी जुळतात.",
+    "স্পোর্টস টপের পাড় এখন কাঁধের চারপাশে আরও মসৃণভাবে বাঁক নেয়। পিঠের ডোরাগুলো কাঁধের হাড়ের বাঁক অনুসরণ করে।",
+    "స్పోర్ట్స్ టాప్ అంచులు భుజాల చుట్టూ మరింత సహజంగా వంగుతాయి. వెనుక చారలు భుజపు ఎముకల వంపును అనుసరిస్తాయి.",
+    "Di edge of di sports tops dey curve round di shoulders smoother now, and di stripes for back follow di shape of di shoulder blades."
+  ],
+  [
     "При повороте головы свет и тень плавнее переходят от челюсти к шее.",
     "Light and shadow blend more smoothly from jaw to neck as the rider turns her head.",
     "车手转头时，下颌到颈部的明暗过渡更加自然。",
