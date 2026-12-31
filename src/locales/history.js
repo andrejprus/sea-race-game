@@ -6837,4 +6837,26 @@ SeaRace.i18n.add(["en","zh","ja","es","pt","fr","de","id","vi","sw","ha","ar","a
     "అతి తక్కువ ఎత్తు ఉన్న నిలువు స్క్రీన్‌లపై ఆట పేరు ఇక సౌండ్, సెట్టింగ్స్ బటన్ల కిందికి వెళ్లదు.",
     "For di shortest standing screen, di game name no dey enter under di sound and settings button again."
   ],
+  [
+    "На узких экранах подписи «Управление», «Скачать APK» и номер версии в меню стали крупнее и читаются легче.",
+    "On narrow screens the Controls and Download APK links and the version number in the menu are larger and easier to read.",
+    "在窄屏上，菜单中的“操控”“下载 APK”和版本号变得更大、更易读。",
+    "幅の狭い画面で、メニューの「操作」「APKをダウンロード」とバージョン番号が大きく読みやすくなりました。",
+    "En pantallas estrechas, los enlaces Controles y Descargar APK y el número de versión del menú son más grandes y se leen mejor.",
+    "Em ecrãs estreitos, as ligações Controlos e Transferir APK e o número da versão no menu ficaram maiores e mais fáceis de ler.",
+    "Sur les écrans étroits, les liens Commandes et Télécharger l’APK et le numéro de version du menu sont plus grands et plus lisibles.",
+    "Auf schmalen Bildschirmen sind die Menüeinträge Steuerung und APK herunterladen sowie die Versionsnummer größer und besser lesbar.",
+    "Di layar sempit, tautan Kontrol dan Unduh APK serta nomor versi di menu kini lebih besar dan mudah dibaca.",
+    "Trên màn hình hẹp, các liên kết Điều khiển, Tải APK và số phiên bản trong menu đã to và dễ đọc hơn.",
+    "Kwenye skrini nyembamba, viungo vya Vidhibiti na Pakua APK na nambari ya toleo kwenye menyu sasa ni vikubwa na vinasomeka kwa urahisi.",
+    "A kan fuskokin da suke da kunkunta, hanyoyin Sarrafawa da Sauke APK da lambar siga a menu sun ƙara girma kuma sun fi sauƙin karatu.",
+    "على الشاشات الضيقة أصبح رابطا «التحكم» و«تنزيل APK» ورقم الإصدار في القائمة أكبر وأسهل قراءة.",
+    "على الشاشات الضيقة، «التحكم» و«تنزيل APK» ورقم الإصدار في القائمة بقوا أكبر وأسهل في القراية.",
+    "تنگ اسکرینوں پر مینو میں کنٹرولز، APK ڈاؤن لوڈ کریں اور ورژن نمبر اب بڑے اور پڑھنے میں آسان ہیں۔",
+    "सँकरी स्क्रीन पर मेनू में नियंत्रण, APK डाउनलोड करें और संस्करण संख्या अब बड़े और पढ़ने में आसान हैं।",
+    "अरुंद स्क्रीनवर मेनूमधील नियंत्रणे, APK डाउनलोड करा आणि आवृत्ती क्रमांक आता मोठे व वाचायला सोपे आहेत.",
+    "সরু স্ক্রিনে মেনুর নিয়ন্ত্রণ, APK ডাউনলোড এবং সংস্করণ নম্বর এখন বড় ও সহজে পড়া যায়।",
+    "ఇరుకైన స్క్రీన్‌లపై మెనూలోని నియంత్రణలు, APK డౌన్‌లోడ్ లింకులు మరియు వెర్షన్ సంఖ్య ఇప్పుడు పెద్దగా, చదవడానికి సులభంగా ఉన్నాయి.",
+    "For small screen, di Controls and Download APK link and di version number for menu don big and e easy to read."
+  ],
 ]);
