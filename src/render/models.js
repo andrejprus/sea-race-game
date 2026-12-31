@@ -47,15 +47,14 @@ SeaRace.Models = (() => {
       const skin = craft.skin;
       if (id > 2) parts[0] = SeaRace.familyShape(id, parts[0]);
       const kit = id > 2 ? SeaRace.familyKit(id) : null;
-      const head = fit ? SeaRace.headgear.build(gear, fit) : null;
-      if (head) {
-        parts[3] = head.shell;
-        this.eyelids ??= new SeaRace.headgear.Eyelids(head.shell);
-      }
+      const head = fit ? SeaRace.headgear.build(gear, fit, detail) : null;
+      if (head) parts[3] = head.shell;
       model = {
         pose: craft.pose,
         skin,
         clear: head?.clear,
+        // The lids are fitted to the face of the shell they lie on.
+        eyelids: head ? new SeaRace.headgear.Eyelids(head.shell) : null,
         meshes: parts.map((p) => new Mesh(this.gl, p)),
         kit: kit?.indices.length ? new Mesh(this.gl, kit) : null,
       };
@@ -211,7 +210,7 @@ SeaRace.Models = (() => {
       if (fit && !frame.reduceMotion) {
         const amount = SeaRace.headgear.Eyelids.amount(frame.t);
         if (amount > 0) {
-          const data = this.eyelids.update(amount);
+          const data = model.eyelids.update(amount);
           if (!this.lids) this.lids = new Mesh(this.gl, data, undefined, true);
           else this.lids.update(data.vertices, data.vertices.length / 10);
           list.push({ mesh: this.lids, model: list[3].model, paint, region: 4 });

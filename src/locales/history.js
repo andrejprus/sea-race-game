@@ -6859,4 +6859,26 @@ SeaRace.i18n.add(["en","zh","ja","es","pt","fr","de","id","vi","sw","ha","ar","a
     "ఇరుకైన స్క్రీన్‌లపై మెనూలోని నియంత్రణలు, APK డౌన్‌లోడ్ లింకులు మరియు వెర్షన్ సంఖ్య ఇప్పుడు పెద్దగా, చదవడానికి సులభంగా ఉన్నాయి.",
     "For small screen, di Controls and Download APK link and di version number for menu don big and e easy to read."
   ],
+  [
+    "В лёгкой графике и на средних настройках «Авто» шлем гонщика в заезде теперь действительно облегчённый: деталей меньше, чем на высоком качестве и в гараже.",
+    "In Lite graphics and on Auto's medium settings, the rider's helmet in a race is now really the light one, with less detail than on high quality and in the garage.",
+    "在轻量画质和“自动”的中等设置下，比赛中车手的头盔现在真正使用简化版本，细节少于高画质和车库中的头盔。",
+    "軽量画質と「自動」の中設定では、レース中のライダーのヘルメットが実際に軽量版になり、高画質やガレージより細部が少なくなりました。",
+    "Con los gráficos ligeros y en los ajustes medios de Auto, el casco del piloto en carrera es ahora de verdad la versión ligera, con menos detalle que en calidad alta y en el garaje.",
+    "Nos gráficos leves e nas definições médias do modo Auto, o capacete do piloto em corrida é agora realmente a versão leve, com menos detalhe do que em qualidade alta e na garagem.",
+    "En graphismes légers et aux réglages moyens du mode Auto, le casque du pilote en course est désormais bien la version allégée, moins détaillée qu’en haute qualité et au garage.",
+    "Bei leichter Grafik und mittleren Auto-Einstellungen ist der Helm des Fahrers im Rennen jetzt wirklich die leichte Variante, mit weniger Details als bei hoher Qualität und in der Garage.",
+    "Pada grafis ringan dan pengaturan sedang mode Otomatis, helm pembalap saat balapan kini benar-benar versi ringan, dengan detail lebih sedikit daripada kualitas tinggi dan di garasi.",
+    "Ở đồ họa nhẹ và mức trung bình của chế độ Tự động, mũ bảo hiểm của tay đua khi đua giờ thực sự là bản nhẹ, ít chi tiết hơn so với chất lượng cao và trong gara.",
+    "Katika michoro mepesi na mipangilio ya kati ya Kiotomatiki, kofia ya mwendeshaji mbioni sasa kweli ni ile nyepesi, yenye maelezo machache kuliko ubora wa juu na ndani ya gereji.",
+    "A zane mai sauƙi da saitin matsakaici na Atomatik, hular ɗan tsere a tsere yanzu ita ce mai sauƙi da gaske, tana da ƙarancin cikakkun bayanai fiye da inganci mai girma da gareji.",
+    "في الرسومات الخفيفة وإعدادات «تلقائي» المتوسطة أصبحت خوذة المتسابق في السباق هي النسخة الخفيفة فعلًا، بتفاصيل أقل من الجودة العالية ومن المرآب.",
+    "في الرسومات الخفيفة وإعدادات «تلقائي» المتوسطة، خوذة المتسابق في السباق بقت فعلًا النسخة الخفيفة، وتفاصيلها أقل من الجودة العالية والجراج.",
+    "ہلکے گرافکس اور «خودکار» کی درمیانی ترتیبات میں دوڑ کے دوران سوار کا ہیلمٹ اب واقعی ہلکا ورژن ہے، جس میں اعلیٰ معیار اور گیراج کے مقابلے میں کم تفصیل ہے۔",
+    "हल्के ग्राफ़िक्स और «ऑटो» की मध्यम सेटिंग में रेस के दौरान राइडर का हेलमेट अब सचमुच हल्का संस्करण है, जिसमें उच्च गुणवत्ता और गैराज से कम बारीकियाँ हैं।",
+    "हलक्या ग्राफिक्समध्ये आणि «ऑटो»च्या मध्यम सेटिंगवर शर्यतीतील चालकाचे हेल्मेट आता खरोखर हलकी आवृत्ती आहे; त्यात उच्च दर्जा व गॅरेजपेक्षा कमी तपशील आहेत.",
+    "হালকা গ্রাফিক্স ও «অটো»র মাঝারি সেটিংসে রেসের সময় চালকের হেলমেট এখন সত্যিই হালকা সংস্করণ, যাতে উচ্চ মান ও গ্যারেজের চেয়ে কম খুঁটিনাটি থাকে।",
+    "తేలికపాటి గ్రాఫిక్స్‌లో, «ఆటో» మధ్యస్థ సెట్టింగ్‌లలో రేసులో రైడర్ హెల్మెట్ ఇప్పుడు నిజంగా తేలికపాటి రూపం; అధిక నాణ్యత, గ్యారేజ్ కంటే తక్కువ వివరాలు ఉంటాయి.",
+    "For light graphics and Auto medium settings, di rider helmet inside race don really be di light one now, e get less detail pass high quality and garage."
+  ],
 ]);
