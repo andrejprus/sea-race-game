@@ -70,12 +70,12 @@ SeaRace.balanceControl = (() => {
     rider_pitch: 0.022,
     rider_air_lean: 0.12,
     rider_shock: 0.27,
-    rider_launch_rise: 0.134,
+    rider_launch_rise: 0.293,
     rider_plane_rise: 0.034,
     rider_deck_squat: 0.28,
     rider_squat: 0.072,
     rider_wave: 0.013,
-    rider_air_tuck: 0.78,
+    rider_air_tuck: 0.14,
     rider_water_tuck: 0.29,
     rider_run_tuck: 0.12,
     anchor_return_time: 0.18,
@@ -240,16 +240,25 @@ SeaRace.balanceControl = (() => {
     // A recovering rider has less leverage to hold the inside line.
     let x = -side * m.rider_lean_side_limit * (1 - .55 * m.balanceLoss) + m.swayX;
     z += m.swayZ;
-    // Reserve more knee travel before a fast descent. The same combined
-    // centre-of-mass and slew limits apply to all three axes below.
-    const extension = air ? m.rider_launch_rise * (1 + .38 * clamp(-v / m.rider_heave_scale)) : 0;
+    // Stand on the footwells once support leaves the hull. Keep travel in
+    // the knees for entry. The regular mass solver below also interpolates
+    // into and out of any trick, so there is no separate visual offset.
+    const extension = air ? m.rider_launch_rise * (1 - .16 * clamp(-v / m.rider_heave_scale)) : 0;
     let y = air
-      ? extension * (1 - group) - .45 * m.rider_squat * group
+      ? extension - .28 * m.rider_squat * group
       : m.rider_plane_rise * plane -
         m.rider_deck_squat * b.deckPitch -
         m.legCompression -
         m.rider_wave * clamp(b.heave, -1, 1);
     let tuck = air ? m.rider_air_tuck * group : load * m.rider_water_tuck + plane * m.rider_run_tuck;
+    if (air) {
+      z *= .25;
+    } else if (b.turbo > 0 && !b.onRamp && !b.fallen) {
+      // Brace against the bars and lower the hips as the bow lifts.
+      z += .052 * b.turbo;
+      y -= .047 * b.turbo;
+      tuck += .54 * b.turbo;
+    }
     const brake = b.brake,
       pBrake = b.brakeConfig;
     const braking = !air && !b.onRamp && !b.reverse && !brake.ready;

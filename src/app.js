@@ -760,7 +760,7 @@
       else if (key === "laps") this.options.laps = +value;
       else {
         const numeric = Object.hasOwn(SeaRace.steering.ranges, key) || Object.hasOwn(SeaRace.cameraSettings.ranges, key)
-          || ["waveShake", "motionBlur", "camera", "riderMass"].includes(key);
+          || ["waveShake", "motionBlur", "turboBlur", "camera", "riderMass"].includes(key);
         const val = key === "volume" ? value / 100 : numeric ? Number(value) : value;
         this.profile.set(key, val);
         if (key === "quality") {
@@ -905,6 +905,7 @@
         cameraSettings: settings,
         waveShake: settings.waveShake/100,
         motionBlur: settings.motionBlur / 100,
+        turboBlur: settings.turboBlur / 100,
         view: settings.camera,
         aspect: innerWidth / innerHeight,
       });
@@ -916,7 +917,7 @@
         frame.countdown = 0;
         frame.cameraSettings = this.cameraPreview;
         frame.previewCamera = this.cameraDemo?.camera ?? new SeaRace.Camera();
-        frame.motionBlur = 0;
+        frame.motionBlur = frame.turboBlur = 0;
         if (this.cameraDemo) SeaRace.Settings.updateMotion(this.panel, this.cameraDemo);
         this.renderer.render(frame, demoDt);
         return;

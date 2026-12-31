@@ -31,6 +31,7 @@ SeaRace.Settings = (() => {
         block("Изображение", "camera",
           pick("quality", s.quality) + pick("camera", s.camera) +
           range("motionBlur", "Размытие в движении", s.motionBlur, 0, 100, 5) +
+          range("turboBlur", "Размытие на турбо", s.turboBlur, 0, 100, 5) +
           range("waveShake", "Тряска на волнах", s.waveShake, 0, 100, 5) +
           `<p class="small">${app.renderer?.name || "Режим графики выбирается при первом заезде"}</p>`),
         block("Гонка", "flag",

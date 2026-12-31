@@ -40,6 +40,7 @@ SeaRace.profile = (() => {
     waveMask: 0b11110000100101101,
     waveShake: 100,
     motionBlur: 0,
+    turboBlur: 85,
     mph: false,
     inertiaDebug: false,
     brakingDebug: false,
@@ -125,6 +126,7 @@ SeaRace.profile = (() => {
       for (const key in settings) if (key.endsWith("Debug")) settings[key]=key==="waveDebug";
     }
     if (ordinal(s.motionBlur, 101)) settings.motionBlur = s.motionBlur;
+    if (ordinal(s.turboBlur, 101)) settings.turboBlur = s.turboBlur;
     if (ordinal(s.camera, 3)) settings.camera = s.camera;
 
     if (Number.isFinite(s.volume) && s.volume >= 0 && s.volume <= 1) settings.volume = s.volume;
@@ -398,7 +400,7 @@ SeaRace.profile = (() => {
       if (key === "volume" && !(value >= 0 && value <= 1)) return false;
       if (key === "balanceMask" && !ordinal(value, 1 << 18)) return false;
       if (key === "stabilization" && !Object.hasOwn(SeaRace.balanceControl.profiles, value)) return false;
-      if (key === "motionBlur" && !ordinal(value, 101)) return false;
+      if ((key === "motionBlur" || key === "turboBlur") && !ordinal(value, 101)) return false;
       if (key === "camera" && !ordinal(value, 3)) return false;
       // These views share the same space. The last instrument the player
       // selects must also be the one visible on the water.

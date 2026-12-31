@@ -165,6 +165,42 @@ SeaRace.Effects = (() => {
       }
       ctx.globalAlpha = 1;
     }
+    // One transfer from the game surface. Successive doubling blends an
+    // exposure of 16–64 radial samples in four to six passes. Accumulate
+    // before applying the mask so the HUD and racing line stay sharp.
+    sideBlur(scene, width, height, strength, quality) {
+      const small = quality === "lite" || quality === "low";
+      const ratio = Math.min(1, Math.sqrt((small ? 160000 : 480000) / (width * height)));
+      const w = Math.max(1, Math.round(width * ratio)), h = Math.max(1, Math.round(height * ratio));
+      const layer = this.exposure ??= document.createElement("canvas");
+      if (layer.width !== w || layer.height !== h || !this.edgeMask) {
+        layer.width = w;
+        layer.height = h;
+        const mask = this.edgeMask = layer.getContext("2d").createLinearGradient(0, 0, w, 0);
+        for (const [x, a] of [[0, 1], [.075, .98], [.17, .78], [.25, .26], [.33, 0]]) {
+          mask.addColorStop(x, "rgba(0,0,0," + a + ")");
+          mask.addColorStop(1 - x, "rgba(0,0,0," + a + ")");
+        }
+      }
+      const g = layer.getContext("2d");
+      g.globalCompositeOperation = "copy";
+      g.drawImage(scene, 0, 0, w, h);
+      g.globalCompositeOperation = "source-over";
+      g.globalAlpha = .5;
+      const passes = small ? 4 : quality === "medium" ? 5 : 6;
+      let scale = (1 + .31 * strength) ** (1 / ((1 << passes) - 1));
+      for (let i = 0; i < passes; i++) {
+        const dx = (1 - scale) * w * .5, dy = (1 - scale) * h * .44;
+        g.drawImage(layer, dx, dy, w * scale, h * scale);
+        scale *= scale;
+      }
+      g.globalCompositeOperation = "destination-in";
+      g.globalAlpha = smooth(clamp(strength * 1.48));
+      g.fillStyle = this.edgeMask;
+      g.fillRect(0, 0, w, h);
+      g.globalAlpha = 1;
+      this.ctx.drawImage(layer, 0, 0, width, height);
+    }
     draw(frame, celebrate = 0, camera, scene, refraction = this.canvasRefraction) {
       const ctx = this.ctx,
         w = frame.weather,
@@ -173,7 +209,10 @@ SeaRace.Effects = (() => {
       const b = frame.mode === "race" ? frame.racers[0] : null;
       const fast = b ? clamp((b.speed - 18) / 24) : 0;
       const boost = b ? fast * (.28 + .72 * b.turbo) : 0;
-      const blur = scene && motion && frame.quality !== "lite" ? fast * (frame.motionBlur || 0) : 0;
+      const rider = b || (frame.mode === "reel" ? frame.racers[frame.follow ?? 0] : null);
+      const thrust = rider && !rider.fallen ? (rider.turbo || 0) * (.35 + .65 * clamp(rider.speed / 19)) : 0;
+      const blur = scene && motion ? Math.max(fast * .42 * (frame.motionBlur || 0),
+        thrust * (frame.turboBlur ?? .85)) : 0;
       const burst = this.hullSplash.sample(b, frame);
       if (burst > 0) {
         this.addDrops(t - .05, burst, this.hullSplash.side);
@@ -201,22 +240,7 @@ SeaRace.Effects = (() => {
       }
       if (this.active) ctx.clearRect(0, 0, W, H);
       this.active = true;
-      if (blur > 0) {
-        // Short radial exposure of the rendered scene along both edges.
-        // Leave the central line, opponents ahead and the HUD untouched.
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0,0,W*.24,H);
-        ctx.rect(W*.76,0,W*.24,H);
-        ctx.clip();
-        const n = frame.quality === "low" ? 1 : 3;
-        ctx.globalAlpha = .46 * blur / n;
-        for (let j = 1; j <= n; j++) {
-          const a = .014 * blur * j / n;
-          ctx.drawImage(scene,-W*a,-H*a,W*(1+2*a),H*(1+2*a));
-        }
-        ctx.restore();
-      }
+      if (blur > .003) this.sideBlur(scene, W, H, blur, frame.quality);
       this.canvasRefraction.scene = scene;
       this.precipitation.refraction = lite ? null : refraction;
       if (w.rain || w.snow) this.precipitation.draw(ctx, frame, camera);
@@ -227,6 +251,7 @@ SeaRace.Effects = (() => {
         for (let i = 0; i < 58; i++) {
           const p = this.bits[i];
           const radius = 0.32 + ((t * (1 + p.speed) + p.x) % 1) * 0.34;
+          if (Math.abs(Math.cos(p.phase)) * radius < .22) continue;
           const dx = Math.cos(p.phase) * W,
             dy = Math.sin(p.phase) * H;
           ctx.moveTo(0.5 * W + dx * radius, 0.5 * H + dy * radius);

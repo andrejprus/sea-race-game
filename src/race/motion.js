@@ -345,6 +345,17 @@ SeaRace.motion = (() => {
     const jet=m.jetForce, drag=m.dragForce;
     const brake = SeaRace.braking.moment(b,wet);
     pitch+=wet*((m.jet_height-c.y)*jet.z+(m.drag_height-c.y)*drag.z)-k.pitchDamping*b.pitchRate+brake.x;
+    // With boost, the pump trims the hull about the aft contact patches.
+    // Scale the couple by real jet load. Once the bow has climbed above
+    // the local water slope the extra leverage falls away smoothly.
+    if (b.turbo > 0 && jet.z > 0 && wet && !b.fallen && !b.onRamp) {
+      const weight = m.total_mass_kg * m.gravity;
+      const thrust = clamp(jet.z / (.42 * weight));
+      const angle = -b.trim - Math.atan(m.along);
+      const relief = clamp((.205 - angle) / .094);
+      const transfer = wet * b.turbo * thrust * relief * (.42 + .58 * clamp(b.flowSpeed / 14));
+      pitch -= .86 * weight * m.arm * transfer;
+    }
     yaw+=brake.y+m.dragYaw;
     roll+=brake.z;
     roll+=wet*((c.y-m.jet_height)*jet.x+(c.y-m.grip_height)*drag.x+
