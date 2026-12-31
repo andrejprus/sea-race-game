@@ -28,6 +28,8 @@ SeaRace.BuildBook = (() => {
     draw(message = "") {
       const g = this.g;
       const d = this.el;
+      // What the player sees, to compare with before acting on a slot.
+      this.shown = this.slots.map((slot) => JSON.stringify(slot));
       const q = this.quote;
       const total = this.slots.filter(Boolean).length;
       const available = this.slots.findIndex((slot) => !slot);
@@ -179,10 +181,10 @@ SeaRace.BuildBook = (() => {
       const edit = this.el.querySelector("input");
       const confirm = this.el.querySelector("[data-cmd=confirm]");
       if (!edit) return;
+      const current = this.slots[this.edit.index]?.name;
       const update = () => {
         const label = builds.title(edit.value);
-        confirm.disabled =
-          !label || (this.edit.mode === "edit" && label === this.slots[this.edit.index].name);
+        confirm.disabled = !label || (this.edit.mode === "edit" && label === current);
       };
       edit.oninput = update;
       edit.onkeydown = (e) => {
@@ -224,9 +226,23 @@ SeaRace.BuildBook = (() => {
       if (this.edit) this.finishEdit();
       else super.back();
     }
+    // Another tab may have saved or deleted this build since it was drawn.
+    stale(index) {
+      this.g.p.sync();
+      return JSON.stringify(this.slots[index]) !== this.shown[index];
+    }
     act(command, arg) {
       const g = this.g;
       const index = Number(arg);
+      const slot = ["store", "save", "edit", "load"].includes(command)
+        ? index
+        : ["delete", "replace", "confirm"].includes(command) ? this.edit.index : null;
+      if (slot !== null && this.stale(slot)) {
+        this.edit = null;
+        this.page = "saved";
+        this.draw("Сборку изменили в другой вкладке. Список обновлён.");
+        return this.focus();
+      }
       switch (command) {
         case "back":
           return this.back();

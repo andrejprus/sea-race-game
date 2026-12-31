@@ -6705,4 +6705,26 @@ SeaRace.i18n.add(["en","zh","ja","es","pt","fr","de","id","vi","sw","ha","ar","a
     "సేవ్ చేయని పెయింట్, స్టిక్కర్లు, స్టైల్ ట్రయల్ వాటి మోడల్‌పైనే ఉంటాయి, మరో ట్యాబ్‌లో వేరే మోడల్ ఎంచుకున్నా సరే.",
     "Paint, sticker and style wey you never save go stay for their own model, even if another tab don choose different one."
   ],
+  [
+    "Окно «Сборки» больше не перезаписывает и не удаляет сборку, изменённую в другой вкладке, а показывает свежий список.",
+    "The Builds window no longer overwrites or deletes a build changed in a second tab; it shows the current list instead.",
+    "“配置”窗口不再覆盖或删除在另一个标签页中更改过的配置，而是显示最新列表。",
+    "「構成」画面は別のタブで変更された構成を上書きや削除せず、最新の一覧を表示します。",
+    "La ventana «Montajes» ya no sobrescribe ni borra un montaje cambiado en otra pestaña, sino que muestra la lista actual.",
+    "A janela «Montagens» já não substitui nem apaga uma montagem alterada noutro separador; mostra a lista atual.",
+    "La fenêtre « Configurations » n’écrase plus et ne supprime plus une configuration modifiée dans un autre onglet : elle affiche la liste à jour.",
+    "Das Fenster „Konfigurationen“ überschreibt oder löscht keine in einem anderen Tab geänderte Konfiguration mehr, sondern zeigt die aktuelle Liste.",
+    "Jendela Rakitan tidak lagi menimpa atau menghapus rakitan yang diubah di tab lain, melainkan menampilkan daftar terbaru.",
+    "Cửa sổ Cấu hình không còn ghi đè hay xóa cấu hình đã đổi ở thẻ khác mà hiển thị danh sách mới nhất.",
+    "Dirisha la Miundo haliandiki juu wala kufuta tena muundo uliobadilishwa kwenye kichupo kingine; linaonyesha orodha ya sasa.",
+    "Tagar Haɗe-haɗe ba ta sake rubutu a kan haɗin da aka canza a wani shafi ko goge shi ba; tana nuna sabon jerin.",
+    "لم تعد نافذة التجميعات تستبدل أو تحذف تجميعة تغيّرت في علامة تبويب أخرى، بل تعرض القائمة الحالية.",
+    "شباك التجميعات مبقاش يكتب فوق تجميعة اتغيرت في تاب تانية ولا يمسحها، بيعرض القايمة الجديدة.",
+    "بلڈز کی ونڈو اب دوسرے ٹیب میں بدلی گئی بلڈ پر نہ لکھتی ہے نہ اسے حذف کرتی ہے، بلکہ تازہ فہرست دکھاتی ہے۔",
+    "बिल्ड विंडो अब दूसरे टैब में बदली गई बिल्ड को न ओवरराइट करती है न हटाती है, बल्कि ताज़ा सूची दिखाती है।",
+    "बांधणी खिडकी आता दुसऱ्या टॅबमध्ये बदललेली बांधणी बदलत किंवा हटवत नाही, तर ताजी यादी दाखवते.",
+    "বিল্ড উইন্ডো আর অন্য ট্যাবে বদলানো বিল্ড ওভাররাইট বা মুছে ফেলে না, বরং সর্বশেষ তালিকা দেখায়।",
+    "బిల్డ్‌ల విండో ఇకపై మరో ట్యాబ్‌లో మారిన బిల్డ్‌ను తిరగరాయదు, తొలగించదు; తాజా జాబితాను చూపుతుంది.",
+    "Builds window no go write over or delete build wey another tab don change again; e go show di new list."
+  ],
 ]);
