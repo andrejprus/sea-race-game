@@ -108,24 +108,7 @@
     druskininkai(m, style, world) { kit.shore.ropeway(world,m); },
     trakai(m, style, world, q) { kit.shore.trakaiFort(m,q); },
     // The solar clock, with a gilded archer at the head of the gnomon.
-    siauliai(m) {
-      m.turn([[0,15,0xc6aa72],[1,15,0xe8c891],[1.3,13,0xe8c891]], 24, M.rock);
-      radial(m,12,f=>f.box(0,1.42,11,.59,.22,3.8,slate));
-      m.turn([[1,3.4,slate],[3,2.4,slate],[4,1.4,yellow],[19,.9,yellow],[20,2.1,slate],
-        [21,2.1,yellow]],10,M.metal);
-      const a=m.at(0,21,0);
-      const limb=(p,q,r=.42)=>a.rod([...p,0],[...q,0],r,r*.75,yellow,M.metal,7,true);
-      for(const s of both) limb([s*2,0],[0,4],.55);
-      limb([0,4],[.6,7],.89);
-      orb(a,.7,8.2,0,.92,1,yellow,M.metal);
-      limb([.5,6.6],[-2.8,7.3]);
-      limb([-2.8,7.3],[.4,7.7]);
-      limb([.5,6.6],[5,7.6]);
-      ring(a,0,7.6,0,5,.22,yellow,M.metal,-1.2,1.2,16);
-      for(const s of both)limb([1.81,7.6+s*4.66],[.4,7.7],.1);
-      limb([-.5,7.65],[6.8,7.65],.12);
-      a.tri([6.7,7,0],[8.5,7.65,0],[6.7,8.3,0],yellow,M.metal);
-    },
+    siauliai(m) { kit.shore.siauliaiGnomon(m); },
     zarasai(m) {
       const n=32;
       for(let j=0;j<n;j++){
@@ -243,7 +226,7 @@
     alytus(m) { kit.shore.roseCrest(m); },
     druskininkai(m) { kit.shore.gondola(m); },
     trakai(m) { kit.shore.trakaiMark(m); },
-    siauliai(m) { pole(m,5,slate); dial(m.at(0,5,0),3); },
+    siauliai(m) { kit.shore.siauliaiMark(m); },
     zarasai(m) { cage(m,3.1,6,0x24b8c6,10); ring(m,0,7,0,2,.41,chalk); },
     palanga(m) { crag(m,4.6,7.2,0xff8a0a,1.9,M.paint); },
     klaipeda(m) {
@@ -261,13 +244,7 @@
     alytus(s) { kit.shore.roseCrest(s.m); },
     druskininkai(s) { kit.shore.gondola(s.m); },
     trakai(s) { kit.shore.trakaiMark(s.m); },
-    siauliai(s) {
-      for(let i=0;i<12;i++){
-        const a=TAU*i/12;
-        s.bar(2.7*Math.cos(a),5+2.7*Math.sin(a),5*Math.cos(a),5+5*Math.sin(a),.49,yellow,.16);
-      }
-      s.oval(0,5,2.65,2.65,0xff8217);
-    },
+    siauliai(s) { kit.shore.siauliaiMark(s.m); },
     zarasai(s) {
       s.arc(0,5,4,0x27dbef,.65);
       s.arc(0,5,2.7,chalk,.32);
