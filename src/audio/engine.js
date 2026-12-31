@@ -235,7 +235,7 @@ SeaRace.AudioEngine = class AudioEngine {
     const jet = active ? p.jetOutput : 0;
     const vent = engine ? rev * (engine.ventilation + .5 * engine.cavitation) : 0;
     const pull = engine ? Math.max(0, Math.min(1, p.acceleration / p.drive.acceleration_scale)) : 0;
-    const level = active && !p.fallen && engine?.fuelKg > 0 ? .036 + .047 * rev + .081 * load + .025 * pull : 0;
+    const level = engine && !p.fallen ? .036 + .047 * rev + .081 * load + .025 * pull : 0;
     // Each muffler changes resonance and the harmonic balance. The motor's
     // fundamental still follows load, so a rev rises when the jet leaves water.
     const pipe = session?.config?.tuning?.exhaust ?? 0;

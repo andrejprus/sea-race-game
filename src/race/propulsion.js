@@ -105,9 +105,6 @@ SeaRace.propulsion = (() => {
     });
     cfg.minimum_rpm = min;
     cfg.idle_rpm = idle;
-    // Game calibration in kg/s. Larger motors and a faster idle consume more.
-    const idleFuel = .0002 * Math.sqrt(m.engine_power_kw / 100) * idle / defaults.idle_rpm;
-    cfg.idle_fuel_kg_s = inRange(o.idle_fuel_kg_s, 0, .003, clamp(idleFuel, .00008, .0006));
     // Match the impeller to the installed engine at its loaded operating point.
     // A lower torque limit must leave the same impeller on the shaft.
     const rated = profile.rpm * cfg.loaded_rpm_ratio;
@@ -127,16 +124,16 @@ SeaRace.propulsion = (() => {
     // A lower rev ceiling does not resize the impeller or raise rated torque.
     m.ratedFlow = m.pull ** 2 / (2 * reference) * (m.water_density / SeaRace.mass.water.sea) *
       (max / profile.rpm);
-    b.engine = SeaRace.engineState.create(m);
+    b.engine = { powerLimit: 1 };
   }
 
   function reset(b) {
-    // A new race starts warm. Remounting a stalled craft must spin it up.
+    // Start at idle, but let the starter spin up a stalled motor after a fall.
     const idle = b.drive.idle_rpm;
     Object.assign(b.engine, {
       input: 0, request: 0, command: 0, requestedPower: 0, power: 0, torque: 0,
-      rpm: b.engine.fuelKg ? Math.min(b.engine.rpm ?? idle, idle) : 0, load: 0, thrust: 0, assist: 0,
-      boostRequest: false, boostArmed: false, fuelRate: 0, spinPower: 0, pumpPower: 0,
+      rpm: Math.min(b.engine.rpm ?? idle, idle), load: 0, thrust: 0, assist: 0,
+      boostRequest: false, boostArmed: false, spinPower: 0, pumpPower: 0,
       massFlow: 0, jetDelta: 0, depth: 0, wet: 1, prime: 1, flooded: true,
       ventilation: 0, cavitation: 0, efficiency: 0, landing: 0, shaftLoad: 1,
       airDrag: 0, waterDrag: 0, waveForce: 0, emergency: b.velocity?.alarms ?? 0,
@@ -185,7 +182,6 @@ SeaRace.propulsion = (() => {
     return Math.min(maximum, 2 * watts / (Math.sqrt(speed*speed + 2*watts/massFlow) + speed));
   }
 
-  // Integrate the shaft once the actual fuel-limited engine power is known.
   // Work used to speed up the rotor cannot also accelerate the water.
   function spin(b, running, watts, density, dt) {
     const p = b.drive, e = b.engine;
@@ -255,7 +251,7 @@ SeaRace.propulsion = (() => {
     const feed = e.prime * e.wet * (1 - p.ventilation_loss * e.ventilation);
     b.immersion = clamp(feed);
     SeaRace.engineState.regulate(b, dt);
-    const running = e.fuelKg > 0 && !b.fallen;
+    const running = !b.fallen;
     if (!running || e.rpm < p.idle_rpm) e.command = 0;
     // Part-load pumping losses reduce usable torque at small openings.
     // Keep the measured actuator command intact. Match both value and
@@ -285,10 +281,12 @@ SeaRace.propulsion = (() => {
     e.massFlow = flow * b.immersion;
     e.maxPull = m.pull * boost;
     const fraction = p.unloaded_power + (1 - p.unloaded_power) * e.shaftLoad;
-    const shaft = SeaRace.stability.assist(b, output * fraction, availability * p.engine_efficiency * e.powerLimit * fraction, dt);
-    SeaRace.engineState.deliver(b, shaft, dt);
+    const shaft = output * fraction;
+    const available = availability * p.engine_efficiency * e.powerLimit * fraction;
+    e.power = SeaRace.stability.assist(b, shaft, available);
+    m.work += e.power * 1000 * dt;
     // Off-throttle steering spends its supplement directly on the jet.
-    spin(b, running, 1000 * Math.min(output * fraction, e.power), density, dt);
+    spin(b, running, 1000 * shaft, density, dt);
     b.rpm = e.rpm / p.maximum_rpm;
     e.pumpPower = Math.max(0, e.power - e.spinPower);
     e.torque = e.rpm ? e.power * 1000 / (omega * e.rpm) : 0;

@@ -197,10 +197,9 @@ SeaRace.ui = (() => {
         "currentVane",
         "currentSpeed",
         "speedArc",
-        "engineTemp",
+        "engineReadout",
         "hullDamage",
         "engineDamage",
-        "engineFuel",
         "speedReverse",
         "speedUnit",
         "speed",
@@ -323,41 +322,16 @@ SeaRace.ui = (() => {
       if (this.wearKey === key && this.wearLang === SeaRace.i18n.language) return;
       this.wearKey = key;
       this.wearLang = SeaRace.i18n.language;
+      this.engineReadout.hidden = !key;
+      if (!key) return;
       for (const [el, label, amount] of [[this.hullDamage, "Корпус", hull],
                                           [this.engineDamage, "Двигатель", engine]]) {
         const row = el.parentElement;
-        row.hidden = !key;
         row.classList.toggle("warning", amount > 0);
         row.classList.toggle("critical", amount >= 50);
-        row.setAttribute("aria-label", SeaRace.i18n.t(label) + " −" + amount + "%");
         el.textContent = (amount ? "−" : "") + amount + "%";
+        row.setAttribute("aria-label", SeaRace.i18n.t(label) + " " + el.textContent);
       }
-    }
-    engineStatus(r) {
-      const e = r.engine;
-      const fuel = r.body.fuelCapacity ? e.fuelKg / r.body.fuelCapacity : 0;
-      const temp = Math.round(e.temperature);
-      const percent = fuel > 0 ? Math.max(1, Math.round(100 * fuel)) : 0;
-      const { language, t } = SeaRace.i18n;
-      if (this.engineLanguage !== language || this.temp !== temp || this.hot !== e.overheated) {
-        this.temp = temp;
-        this.hot = e.overheated;
-        const heat = this.engineTemp.parentElement;
-        heat.classList.toggle("warning", temp >= SeaRace.engineState.trip - 5);
-        heat.classList.toggle("critical", e.overheated);
-        heat.setAttribute("aria-label", t("Температура") + " " + temp + " °C");
-        text(this.engineTemp, temp + "°C");
-      }
-      if (this.engineLanguage !== language || this.fuelPercent !== percent) {
-        this.fuelPercent = percent;
-        const tank = this.engineFuel.parentElement;
-        tank.classList.toggle("warning", percent <= 20);
-        tank.classList.toggle("critical", percent <= 10);
-        tank.setAttribute("aria-label", t("Топливо") + " " + percent + "%");
-        text(this.engineFuel, percent + "%");
-      }
-      this.engineLanguage = language;
-      return !fuel ? "Бак пуст" : e.overheated ? "Перегрев" : "";
     }
     update(s) {
       const r = s.player;
@@ -423,11 +397,9 @@ SeaRace.ui = (() => {
         text(this.lap, Math.min(s.config.laps, r.lap) + "/" + s.config.laps);
       }
       this.damageStatus(r);
-      const warning = this.engineStatus(r);
-      this.drift.classList.toggle("alert", !!warning);
       text(
         this.drift,
-        warning || (r.jump > 0.049
+        r.jump > 0.049
           ? `↑ ${r.jump.toFixed(1)} м`
           : r.reverse
             ? "Реверс"
@@ -435,7 +407,7 @@ SeaRace.ui = (() => {
               ? `Занос ${Math.round((Math.abs(deltaAngle(r.yaw, Math.atan2(r.vx, r.vz))) * 180) / Math.PI)}°`
               : r.turbo > 0.2
                 ? "Турбо"
-                : ""),
+                : "",
       );
       if (this.infoTime > s.clock) return;
       this.infoTime = s.clock + 0.062;

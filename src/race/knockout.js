@@ -38,7 +38,7 @@ SeaRace.Knockout = (() => {
       return { place, danger, rival, gap };
     }
     // Only the two at the back spend their remaining boost defending a place.
-    // Thrust, fuel and turn limits stay the same as in an ordinary race.
+    // Thrust and turn limits stay the same as in an ordinary race.
     sprint(race, boat) {
       if (this.next - race.time > 4.5) return false;
       let behind = 0;

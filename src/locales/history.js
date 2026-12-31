@@ -7013,4 +7013,26 @@ SeaRace.i18n.add(["en","zh","ja","es","pt","fr","de","id","vi","sw","ha","ar","a
     "అడ్డంకి దగ్గర ఇరుక్కుపోయిన ప్రత్యర్థి ఇప్పుడు కొన్ని సెకన్ల తర్వాత విశాలమైన నీటిలోకి తిరిగి వచ్చి రేసు కొనసాగిస్తాడు; చివరి వరకు అక్కడే ఉండిపోడు.",
     "If opponent hook for one barrier, after few seconds e go return to open water and continue di race instead make e stand there till end."
   ],
+  [
+    "Можно держать полный газ от старта до финиша. Расход топлива, перегрев двигателя и оба индикатора убраны.",
+    "You can hold full throttle from start to finish. Fuel consumption, engine overheating and both gauges have been removed.",
+    "从起点到终点都可以全油门行驶。已移除燃油消耗、发动机过热及相应的两个仪表。",
+    "スタートからゴールまでフルスロットルで走れます。燃料消費とエンジンのオーバーヒートがなくなり、両方のメーターも削除されました。",
+    "Puedes ir a fondo de principio a fin. Se han eliminado el consumo de combustible, el sobrecalentamiento del motor y ambos indicadores.",
+    "Podes acelerar a fundo da partida à meta. Foram removidos o consumo de combustível, o sobreaquecimento do motor e os dois indicadores.",
+    "Tu peux garder les gaz à fond du départ à l’arrivée. La consommation de carburant, la surchauffe du moteur et les deux jauges ont été supprimées.",
+    "Du kannst vom Start bis ins Ziel Vollgas geben. Kraftstoffverbrauch, Motorüberhitzung und beide Anzeigen wurden entfernt.",
+    "Kamu bisa terus tancap gas dari awal hingga finis. Konsumsi bahan bakar, panas berlebih pada mesin, dan kedua indikatornya telah dihapus.",
+    "Bạn có thể giữ hết ga từ lúc xuất phát đến khi về đích. Đã bỏ tính năng tiêu hao nhiên liệu, quá nhiệt động cơ và cả hai đồng hồ tương ứng.",
+    "Unaweza kushikilia gesi hadi mwisho kuanzia mwanzo wa mbio. Matumizi ya mafuta, injini kupata joto kupita kiasi na vipimo vyote viwili vimeondolewa.",
+    "Za ka iya yin gudu da cikakken ƙarfi daga farko har ƙarshe. An cire cin mai da zafin injin fiye da kima tare da ma’aunansu biyu.",
+    "يمكنك الضغط على دواسة الوقود بالكامل من البداية إلى خط النهاية. أزلنا استهلاك الوقود وارتفاع حرارة المحرك والمؤشرين الخاصين بهما.",
+    "تقدر تفضل دايس بنزين للآخر من البداية لحد خط النهاية. شلنا استهلاك البنزين وسخونة الموتور والعدّادين بتوعهم.",
+    "آپ شروع سے اختتام تک پوری رفتار سے ایکسیلیریٹر دبا سکتے ہیں۔ ایندھن کی کھپت، انجن کا حد سے زیادہ گرم ہونا اور دونوں میٹر ہٹا دیے گئے ہیں۔",
+    "शुरू से फ़िनिश लाइन तक पूरा एक्सेलरेटर दबाए रख सकते हैं। ईंधन की खपत, इंजन का ज़्यादा गरम होना और दोनों मीटर हटा दिए गए हैं।",
+    "सुरुवातीपासून शेवटपर्यंत पूर्ण ॲक्सेलरेटर दाबून ठेवता येतो. इंधनाचा वापर, इंजिन जास्त तापणे आणि दोन्ही मीटर काढले आहेत.",
+    "শুরু থেকে শেষ পর্যন্ত পুরো থ্রটল ধরে রাখতে পারবেন। জ্বালানি খরচ, ইঞ্জিন অতিরিক্ত গরম হওয়া এবং সংশ্লিষ্ট দুটি মিটার সরিয়ে দেওয়া হয়েছে।",
+    "ప్రారంభం నుంచి ముగింపు వరకు యాక్సిలరేటర్‌ను పూర్తిగా నొక్కి ఉంచవచ్చు. ఇంధన వినియోగం, ఇంజిన్ వేడెక్కడం, వాటి రెండు మీటర్లను తొలగించాం.",
+    "You fit hold full throttle from start reach finish. We don remove fuel use, engine overheating and di two gauges."
+  ],
 ]);

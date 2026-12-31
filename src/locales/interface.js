@@ -23474,37 +23474,6 @@ SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "h
   ["Отскок", "Bounce", "弹起", "跳ね返り", "Rebote", "Quique", "Rebond", "Abpraller", "Memantul", "Nảy lên", "Mruko", "Tsalle", "ارتداد", "نطّة", "اچھال", "उछाल", "उसळी", "লাফ", "ఎగిరింది", "Bounce"],
 ]);
 
-SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
-  [
-    "Перегрев", "Overheat", "过热",
-    "過熱", "Recalentado", "Superaqueceu",
-    "Surchauffe", "Überhitzt", "Terlalu panas",
-    "Quá nhiệt", "Joto kali", "Zafi sosai",
-    "سخونة زائدة", "سخن قوي", "زیادہ گرمی",
-    "अति गर्म", "अतिउष्ण", "অতিরিক্ত গরম",
-    "వేడెక్కింది", "Too hot"
-  ],
-  [
-    "Бак пуст", "No fuel", "油箱已空",
-    "燃料切れ", "Sin gasolina", "Sem gasolina",
-    "À sec", "Tank leer", "BBM habis",
-    "Hết xăng", "Bila mafuta", "Babu mai",
-    "نفد الوقود", "البنزين خلص", "ایندھن ختم",
-    "ईंधन खत्म", "इंधन संपले", "জ্বালানি শেষ",
-    "ఇంధనం లేదు", "Fuel don finish"
-  ],
-  [
-    "Температура", "Temperature", "温度",
-    "温度", "Temperatura", "Temperatura",
-    "Température", "Temperatur", "Suhu",
-    "Nhiệt độ", "Halijoto", "Zafin jiki",
-    "الحرارة", "الحرارة", "درجہ حرارت",
-    "तापमान", "तापमान", "তাপমাত্রা",
-    "ఉష్ణోగ్రత", "Temperature"
-  ],
-  ["Топливо", "Fuel", "燃油", "燃料", "Combustible", "Combustível", "Carburant", "Kraftstoff", "Bahan bakar", "Nhiên liệu", "Mafuta", "Mai", "الوقود", "البنزين", "ایندھن", "ईंधन", "इंधन", "জ্বালানি", "ఇంధనం", "Fuel"],
-]);
-
 // New course and cup names are display text only. Save keys remain numeric.
 SeaRace.i18n.add(["en","zh","ja","es","pt","fr","de","id","vi","sw","ha","ar","arz","ur","hi","mr","bn","te","pcm"], [
   [

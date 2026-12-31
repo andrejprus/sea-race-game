@@ -68,14 +68,13 @@ SeaRace.stability = (() => {
     });
   }
 
-  // Request extra shaft power on the existing pump. The delivery stage
-  // accounts for fuel, heat and torque once, including this supplement.
-  function assist(b,kw,available,dt) {
+  // Off-throttle steering can only use spare power on the existing pump.
+  function assist(b,kw,available) {
     const a=b.corner,c=b.cornerConfig,m=b.body,e=b.engine;
     a.offThrottle=0;
     if(!c.off_throttle_steering_enabled || e.request || b.jump || b.onRamp || b.fallen ||
-        b.braking || b.bucket || !e.massFlow || !e.efficiency || !e.fuelKg || e.overheated || a.forward<=0)return kw;
-    const watts=Math.min(available*1000,e.fuelKg*m.fuel_energy_per_kg/dt)-kw*1000;
+        b.braking || b.bucket || !e.massFlow || !e.efficiency || a.forward<=0)return kw;
+    const watts=(available-kw)*1000;
     if(watts<=0)return kw;
     const base=SeaRace.propulsion.pull(b.flowSpeed,e.massFlow,kw*1000*e.efficiency,e.maxPull);
     const arm=Math.abs((a.jetZ-m.center.z)*Math.sin(b.nozzle)+m.center.x*Math.cos(b.nozzle));

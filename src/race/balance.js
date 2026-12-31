@@ -177,7 +177,6 @@ SeaRace.balance = (() => {
       engine_mass_kg: Math.round(dry_mass_kg * (0.32 + variant * 0.009)),
       pump_mass_kg: 15 + family + variant,
       engine_mass_position: { x: 0, y: 0.105 + 0.006 * variant, z: 0.12 + trim },
-      fuel_mass_position: { x: 0, y: 0.235, z: 0.52 + trim },
       pump_mass_position: { x: 0, y: 0.028, z: -1.17 - family * 0.013 },
       equipment_mass_position: { x: 0, y: 0.46 + family * 0.005, z: -0.22 },
       shellLength: 0.94 + family * 0.012,
@@ -188,7 +187,6 @@ SeaRace.balance = (() => {
     shellHeight: 0.56,
     engine: [0.53, 0.43, 0.78],
     pump: [0.25, 0.22, 0.52],
-    tank: [0.61, 0.33, 0.48],
     equipment: [0.48, 0.34, 0.73],
     rider: [0.49, 1.02, 0.54],
     tuckHeight: 0.31,
@@ -241,13 +239,6 @@ SeaRace.balance = (() => {
       ),
       component("Насос", pump, input.pump_mass_position, d.pump_mass_position, ...dimensions.pump),
       component(
-        "Бак",
-        m.fuel_mass_kg,
-        input.fuel_mass_position,
-        d.fuel_mass_position,
-        ...dimensions.tank,
-      ),
-      component(
         "Оснастка",
         m.equipment_mass_kg,
         input.equipment_mass_position,
@@ -258,9 +249,8 @@ SeaRace.balance = (() => {
     ];
     m.engine_mass_position = m.components[1];
     m.pump_mass_position = m.components[2];
-    m.fuel_mass_position = m.components[3];
-    m.equipment_mass_position = m.components[4];
-    m.rider_mass_position = m.components[5];
+    m.equipment_mass_position = m.components[3];
+    m.rider_mass_position = m.components[4];
     point(m.seat, m.rider_mass_position.x, m.rider_mass_position.y, m.rider_mass_position.z);
     m.current_center_of_mass = m.center;
     m.base_center_of_mass = vec();
@@ -284,7 +274,7 @@ SeaRace.balance = (() => {
     SeaRace.balanceControl.setup(b, input);
     cache(m);
     // Optional measured curb CG. Solve for the shell's first moment without
-    // displacing the pump, tank or engine. Reject impossible shell locations.
+    // displacing the pump or engine. Reject impossible shell locations.
     const target = input.base_center_of_mass ?? d.base_center_of_mass;
     if (target) {
       const shell = m.components[0];
@@ -308,9 +298,9 @@ SeaRace.balance = (() => {
       xy = 0,
       xz = 0,
       yz = 0;
-    for (let j = 0; j < 5; j++) {
-      const p = m.components[j],
-        w = p.mass;
+    for (const p of m.components) {
+      if (p === m.rider_mass_position) continue;
+      const w = p.mass;
       x += w * p.x;
       y += w * p.y;
       z += w * p.z;
@@ -396,41 +386,6 @@ SeaRace.balance = (() => {
       m.postureWork += spinEnergy(b) - work;
     }
   }
-  function fuel(b, value) {
-    const m = b.body,
-      p = m.rider_mass_position;
-    if (!Number.isFinite(value) || value < 0 || value > m.fuelCapacity) return;
-    if (b.engine) b.engine.fuelKg = value;
-    if (value === m.fuel_mass_kg) return;
-    const x = m.center.x,
-      y = m.center.y,
-      z = m.center.z;
-    m.craft_mass_kg = m.dry_mass_kg + m.equipment_mass_kg + value;
-    m.fuel_mass_kg = m.fuel_mass_position.mass = value;
-    cache(m);
-    SeaRace.mass.properties(m);
-    // Departing mass carries the velocity of the fuel at its station.
-    // The remaining rigid body retains its angular velocity and world pose.
-    distribute(b, p.x, p.y, p.z, m.tuck, false);
-    const dx = m.center.x - x,
-      dy = m.center.y - y,
-      dz = m.center.z - z;
-    axes(b);
-    const dv = rotate(
-      m.R,
-      b.yawRate * dz - b.bankRate * dy,
-      b.bankRate * dx - b.pitchRate * dz,
-      b.pitchRate * dy - b.yawRate * dx,
-      m.tmp,
-    );
-    b.vx += dv.x;
-    b.vz += dv.z;
-    b.heave += dv.y;
-    if (b.freeY != null) {
-      b.jumpVelocity += dv.y;
-      b.freeY = world(b, m.center, m.tmp).y;
-    }
-  }
   return {
     vec,
     point,
@@ -450,6 +405,5 @@ SeaRace.balance = (() => {
     dimensions,
     setup,
     distribute,
-    fuel,
   };
 })();

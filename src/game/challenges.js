@@ -184,7 +184,7 @@ SeaRace.challenges = (() => {
         this.clean = true;
       }
       // Consume crossings in order once per lap. Backtracking, recovery or a
-      // second pass through the same gate cannot refill the tank a second time.
+      // second pass through the same gate cannot award the same boost twice.
       if (b.returnAt != null) return;
       while (this.next < this.gates.length && b.progress >= this.gates[this.next].distance) {
         const gate = this.gates[this.next++];

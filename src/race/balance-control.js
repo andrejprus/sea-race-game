@@ -12,8 +12,6 @@ SeaRace.balanceControl = (() => {
     center_of_mass_smoothing: 10,
     center_of_mass_max_shift: 0.083,
     capsize_angle_threshold: 1.66,
-    fuel_energy_per_kg: 12200000,
-    fuel_step: 0.002,
     lod_distance: 82,
     control_window: 0.42,
     trick_torque: 8600,
@@ -141,8 +139,6 @@ SeaRace.balanceControl = (() => {
   const positive = new Set([
     "control_window",
     "capsize_angle_threshold",
-    "fuel_energy_per_kg",
-    "fuel_step",
     "max_depth",
     "immersion_damping_depth",
     "rider_acceleration_scale",
@@ -180,7 +176,6 @@ SeaRace.balanceControl = (() => {
       m.jet_height += m.pump_mass_position.y - B.layouts[b.vehicle].pump_mass_position.y;
     m.capsize_angle_threshold = Math.min(Math.PI, m.capsize_angle_threshold);
     profile(b, input.stabilization ?? input.cornering_physics_profile, input);
-    m.fuelCapacity = m.fuel_mass_kg;
     m.stability = 1;
     m.trickBlend = 0;
     m.landingRisk = 0;
@@ -205,10 +200,6 @@ SeaRace.balanceControl = (() => {
     const m = b.body,
       air = b.freeY != null;
     if (b.fallen) return;
-    // Batch the inertia rebuild, including fuel spent without shaft work.
-    const remaining = b.engine.fuelKg;
-    if (m.fuel_mass_kg > remaining && (!remaining || (!air && m.fuel_mass_kg - remaining >= m.fuel_step)))
-      B.fuel(b, remaining);
     const a = clamp(
       (b.acceleration * m.inertia_config.rider_inertia_response) / m.rider_acceleration_scale,
       -1,

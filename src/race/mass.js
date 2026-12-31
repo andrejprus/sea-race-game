@@ -1,7 +1,7 @@
 "use strict";
 
 // SI throughout. Local x is port, y is up, z is forward. Each entrant
-// owns one body. The hull geometry is cached. Fuel and rider load can change during a race.
+// owns one body. The craft mass is fixed. The rider can fall off and remount.
 SeaRace.mass = (() => {
   const { clamp } = SeaRace.math;
   const water = { fresh: 1000, sea: 1025 };
@@ -9,7 +9,7 @@ SeaRace.mass = (() => {
     gravity: 9.81, air_density: 1.225, air_drag_area: 0.39,
     center_of_mass_offset: { x: 0, y: 0.17, z: 0.035 },
     rider_mass_position: { x: 0, y: 0.98, z: -0.16 },
-    rider_mass_kg: 80, fuel_mass_kg: 22, equipment_mass_kg: 8,
+    rider_mass_kg: 80, equipment_mass_kg: 8,
     // Effective density with flotation gear, reference draft and drag area.
     swimmer_density: 800, swimmer_draft: 0.30, swimmer_drag_area: 0.22,
     waterplane_factor: 0.49, keel_depth: 0.19, jet_efficiency: 0.8,
@@ -69,11 +69,10 @@ SeaRace.mass = (() => {
     const h = r.hull;
     const input = { ...defaults, ...models[r.vehicle], ...riders[r.id], ...options };
     const dry = positive(input.dry_mass_kg, dryMass[r.vehicle]);
-    const fuel = optional(input.fuel_mass_kg, defaults.fuel_mass_kg);
     const equipment = optional(input.equipment_mass_kg, defaults.equipment_mass_kg) + h.hardware;
     const body = r.body = {
-      dry_mass_kg: dry, fuel_mass_kg: fuel, equipment_mass_kg: equipment,
-      craft_mass_kg: dry + fuel + equipment,
+      dry_mass_kg: dry, equipment_mass_kg: equipment,
+      craft_mass_kg: dry + equipment,
       rider_mass_kg: positive(input.rider_mass_kg, defaults.rider_mass_kg),
       rider_equipment_mass_kg: optional(input.rider_equipment_mass_kg, kit(input.gear, input.helmetFit)),
       gravity: positive(input.gravity, defaults.gravity),

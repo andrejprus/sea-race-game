@@ -342,21 +342,10 @@
   stroke-linejoin: round;
   stroke-linecap: round;
 }
-#engineReadout:has(.wear:not([hidden])) {
-  display: grid;
-  grid-template-columns: repeat(2, max-content);
-  row-gap: .35em;
-}
-#engineReadout .wear[hidden] { display: none }
-#engineReadout .wear { font-size: .96em }
-#gauge:has(.wear:not([hidden])) .drift { margin-bottom: 1.15em }
-#engineReadout .warning { color: #ffd070 }
+#engineReadout[hidden] + .drift { bottom: calc(100% + 5px) }
+#engineReadout .warning { color: #ffd070; font: inherit }
 #engineReadout .critical { color: #ff917a }
 #engineReadout :is(.warning, .critical) svg { stroke: currentColor }
-#gauge .drift.alert {
-  color: #ffe0aa;
-  text-shadow: 0 1px 3px #331207, 0 0 6px #331207;
-}
 .drift {
   position: absolute;
   bottom: calc(100% + 41px);
@@ -667,7 +656,7 @@ body[data-screen="garage"] #notice {
     font-size: 38px;
   }
   .drift {
-    bottom: calc(100% + 26px);
+    bottom: calc(100% + 29px);
     font-size: 15px;
   }
   .data {

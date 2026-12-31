@@ -55,7 +55,7 @@
 .acc-readings > div { display: flex; justify-content: space-between; gap: 6px; padding: 2px 0 }
 .acc-readings span { color: #b7cde0 }
 .acc-readings b { white-space: nowrap; font-weight: 600 }
-#accelerationPanel .acc-readings > div:is(:nth-child(5),:nth-child(11),:nth-child(16),:nth-child(20),:nth-child(25)),
+#accelerationPanel .acc-readings > div:is(:nth-child(5),:nth-child(8),:nth-child(13),:nth-child(17),:nth-child(22)),
 #brakingPanel .acc-readings > div:is(:nth-child(5),:nth-child(10),:nth-child(14),:nth-child(19)) {
   margin-bottom: 4px;
   padding-bottom: 5px;

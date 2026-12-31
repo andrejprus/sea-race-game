@@ -13,8 +13,7 @@ SeaRace.AccelerationLog = (() => {
     "efficiency", "planing", "kinetic_j", "t30_s", "t50_s", "t80_s", "t100_s", "distance_m",
     "peak_kmh", "water_peak_kmh", "ventilation", "cavitation", "load", "mass_flow_kg_s",
     "jet_delta_ms", "assist_n", "airborne", "on_ramp",
-    "temperature_c", "overheated", "fuel_kg", "fuel_kg_s", "damage", "power_limit",
-    "nitro_charge", "nitro_active", "nitro_output",
+    "damage", "power_limit", "nitro_charge", "nitro_active", "nitro_output",
   ];
   const stride = columns.length;
   return class AccelerationLog {
@@ -103,10 +102,6 @@ SeaRace.AccelerationLog = (() => {
       data[i++] = e.assist;
       data[i++] = Number(!!b.jump);
       data[i++] = Number(!!b.onRamp);
-      data[i++] = e.temperature;
-      data[i++] = Number(e.overheated);
-      data[i++] = e.fuelKg;
-      data[i++] = e.fuelRate;
       data[i++] = b.damage.engine;
       data[i++] = e.powerLimit;
       data[i++] = b.boost;
