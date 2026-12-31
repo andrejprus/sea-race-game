@@ -2142,7 +2142,7 @@
     const mesh = new Mesh();
     const fit = (slot, operation, limit = 13) => {
       const level = tuning?.[slot];
-      if (Number.isInteger(level) && level > 0 && level <= limit) operation(mesh, mount, level);
+      if (Number.isInteger(level) && level > 0 && level <= limit) operation(mesh, mount, level, modelId);
     };
     fit("engine", engine);
     fit("pump", pump);
@@ -2156,9 +2156,9 @@
     fit("neon", neon);
     fit("exhaust", exhaust);
     if (auxiliary) {
-      fit("turbo", auxiliary.turbo, 14);
-      fit("cooling", auxiliary.cooling, 14);
-      fit("brakes", auxiliary.brakes, 14);
+      fit("turbo", auxiliary.turbo, 28);
+      fit("cooling", auxiliary.cooling, 28);
+      fit("brakes", auxiliary.brakes, 28);
     }
     if (board) numberBoard(mesh, mount);
     return mesh.finish();

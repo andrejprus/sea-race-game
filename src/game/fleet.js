@@ -339,8 +339,17 @@ SeaRace.fleet = (() => {
         "Apex A7", "Apex A8", "Apex A9",
         "Twin T10", "Twin T11", "Twin T12",
         "Cascade C13", "Cascade C14",
+        "Harrier H15", "Stinger S16", "Dynamo D17",
+        "Trident T18", "Marlin M19", "Caldera C20",
+        "Helix H21", "Quasar Q22", "Fork V23",
+        "Orbital O24", "Cobra S25", "Crosswind X26",
+        "Corsair R27", "Regent R28",
       ],
-      prices: [0, 850, 1830, 3410, 4890, 6530, 8520, 10750, 13400, 16200, 19500, 23100, 27000, 31400, 36400],
+      prices: [
+        0, 850, 1830, 3410, 4890, 6530, 8520, 10750, 13400, 16200,
+        19500, 23100, 27000, 31400, 36400, 41050, 46050, 51350, 56950, 62900,
+        69100, 75650, 82550, 89700, 97200, 105000, 113100, 121550, 130250,
+      ],
     },
     cooling: {
       name: "Охлаждение",
@@ -353,8 +362,17 @@ SeaRace.fleet = (() => {
         "Polar P7", "Polar P8", "Polar P9",
         "Cryo C10", "Cryo C11", "Cryo C12",
         "Frost F13", "Frost F14",
+        "Rift R15", "Sleet S16", "Boreal B17",
+        "Tundra T18", "Brine B19", "Narwhal N20",
+        "Mistral M21", "Blizzard B22", "Petal P23",
+        "Drift D24", "Aurora A25", "Rime R26",
+        "Yukon Y27", "Absolute Z28",
       ],
-      prices: [0, 540, 1160, 2180, 3200, 4380, 5820, 7460, 9250, 11350, 13600, 16100, 18900, 22000, 25400],
+      prices: [
+        0, 540, 1160, 2180, 3200, 4380, 5820, 7460, 9250, 11350,
+        13600, 16100, 18900, 22000, 25400, 28650, 32150, 35850, 39750, 43900,
+        48250, 52800, 57600, 62600, 67800, 73250, 78900, 84800, 90900,
+      ],
     },
     brakes: {
       name: "Тормоза",
@@ -367,8 +385,17 @@ SeaRace.fleet = (() => {
         "Claw C7", "Claw C8", "Claw C9",
         "Grip G10", "Grip G11", "Grip G12",
         "Anchor A13", "Anchor A14",
+        "Orca O15", "Kelp K16", "Gyre G17",
+        "Buckler B18", "Tidal T19", "Scythe S20",
+        "Hive H21", "Prism P22", "Apex A23",
+        "Fold F24", "Tempest T25", "Harrow H26",
+        "Helix H27", "Atlas A28",
       ],
-      prices: [0, 500, 1080, 2020, 2970, 4150, 5460, 7070, 8910, 10900, 13200, 15700, 18500, 21500, 24900],
+      prices: [
+        0, 500, 1080, 2020, 2970, 4150, 5460, 7070, 8910, 10900,
+        13200, 15700, 18500, 21500, 24900, 28100, 31500, 35150, 38950, 43000,
+        47300, 51750, 56450, 61350, 66500, 71800, 77350, 83150, 89100,
+      ],
     },
   };
   const performance = ["engine", "pump", "handling", "boost", "exhaust", "turbo", "cooling", "brakes"];
@@ -454,10 +481,11 @@ SeaRace.fleet = (() => {
     };
   }
 
+  // Base 29 keeps every pre-existing digit and encodes level 28 as s.
   // Keep old record and ghost keys at four or five digits. Once a new
   // part is installed all eight positions are explicit, even a stock exhaust.
   function performanceKey(tuning) {
-    const code = performance.map((key) => installed(tuning, key).toString(16)).join("");
+    const code = performance.map((key) => installed(tuning, key).toString(29)).join("");
     if (!code.endsWith("000")) return code;
     return code.slice(0, code[4] === "0" ? 4 : 5);
   }

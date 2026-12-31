@@ -28,9 +28,11 @@ SeaRace.replay = (() => {
     if (typeof k !== "string" || k.length >= 96) return false;
     // Older ghosts can have an earlier distance suffix or no suffix at all.
     // Stock upgrades retain the old 4/5 digits. New builds store exhaust
-    // explicitly, followed by turbo, cooling and brakes (levels 0–14).
-    const match = /^trial\.\d{1,3}\.[01]\.[a-z]+\.1\.([a-z]+)(?:-\d{2,3})?\.\d{1,2}\.[0-9a-d]{4}(?:[1-9a-d]|[0-9a-d](?!000)[0-9a-e]{3})?$/.exec(k);
-    return !!match && Object.hasOwn(SeaRace.difficulty.names, match[1]);
+    // explicitly, followed by turbo, cooling and brakes (one base-29 digit each).
+    const match = /^trial\.\d{1,3}\.[01]\.[a-z]+\.1\.([a-z]+)(?:-\d{2,3})?\.\d{1,2}\.([0-9a-s]{4}(?:[1-9a-s]|[0-9a-s](?!000)[0-9a-s]{3})?)$/.exec(k);
+    return !!match && Object.hasOwn(SeaRace.difficulty.names, match[1]) &&
+      SeaRace.fleet.performance.every((name, i) =>
+        SeaRace.fleet.validOption(name, parseInt(match[2][i] ?? "0", 29)));
   }
 
   // Quantized samples at 12 Hz keep a normal lap small. Rendering interpolates

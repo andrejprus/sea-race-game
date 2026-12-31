@@ -63,8 +63,9 @@ SeaRace.Orbit = (() => {
       this.now = { ...this.goal };
       this.pointers = new Map();
     }
-    mark(key) {
-      const [angle, distance, height, target, z, fov, x = 0] = marks[key] || marks.model;
+    mark(key, level) {
+      const [angle, distance, height, target, z, fov, x = 0] =
+        SeaRace.partViews?.[key]?.[level] ?? marks[key] ?? marks.model;
       const close = ["helmet", "visor", "gloves"].includes(key);
       this.goal = {
         angle,

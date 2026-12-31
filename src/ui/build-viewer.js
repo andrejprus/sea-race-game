@@ -45,7 +45,9 @@ SeaRace.BuildViewer = class BuildViewer {
     g.el.querySelector("[data-action=side][aria-pressed=true]").focus({ preventScroll: true });
   }
   aim() {
-    this.g.orbit.mark(this.keys[this.index]);
+    // Keep the comparison angle fixed on the new part, including a return to stock.
+    const key = this.keys[this.index];
+    this.g.orbit.mark(key, this.g.trialParts[key] || this.g.installed[key]);
     this.g.rotationControl();
   }
   show(side) {

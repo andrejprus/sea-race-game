@@ -278,7 +278,7 @@ SeaRace.Garage = (() => {
       if (this.tab === "gear")
         aim = this.item === "suit" && wardrobe.cut(this.level) >= 6 ? "outfit" : this.item;
       if (this.designing) aim = this.designs.target(this.tab);
-      this.orbit.mark(aim);
+      this.orbit.mark(aim, this.tab === "parts" ? this.level : undefined);
     }
     navigate(tab) {
       // Keep individual selections on a trial until leaving the parts bench.
@@ -464,7 +464,7 @@ SeaRace.Garage = (() => {
             break;
           }
           this.level = n;
-          if (this.orbit.key !== (this.tab === "gear" ? this.item : this.slot)) this.target();
+          if (this.tab === "parts" || this.orbit.key !== this.item) this.target();
           break;
         case "equip":
           if (
