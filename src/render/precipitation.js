@@ -2,10 +2,12 @@
 
 SeaRace.Precipitation = (() => {
   const { random, view, clamp, TAU } = SeaRace.math;
-  const cell = 24;
-  const wrap = (x) => x - cell * Math.floor(x / cell + 0.5);
+  const wrap = (x, cell) => x - cell * Math.floor(x / cell + 0.5);
   const layers = 4;
-  const seeds = 4400;
+  // Share the same near particles on every quality setting. Bands are
+  // allocated once and batched into four strokes, including in software.
+  const seeds = 15600;
+  const budgets = { lite: 7400, low: 9300, medium: 12200 };
   const points = Float32Array.from({ length: seeds * 4 }, random(713281));
 
   // Advect a periodic volume in metres. Everything is a function of the pose
@@ -18,11 +20,19 @@ SeaRace.Precipitation = (() => {
 
     draw(ctx, frame, camera) {
       if (!camera || frame.reduceMotion) return;
-      if (frame.weather.rain) this.pass(ctx, frame, camera, true);
+      if (frame.weather.rain) {
+        this.pass(ctx, frame, camera, true, true);
+        this.pass(ctx, frame, camera, true);
+      }
       if (frame.weather.snow) this.pass(ctx, frame, camera, false);
     }
 
-    pass(ctx, frame, camera, rain) {
+    pass(ctx, frame, camera, rain, distant = false) {
+      // A second shell of finer, slower-looking rain fills the gap from
+      // the near spray out to the bank. Both shells move in world metres.
+      const cell = distant ? 54 : 24;
+      const limit = cell * .49, near = distant ? 9 : 1.38;
+      const radius2 = limit * limit;
       const { weather: w, t } = frame;
       const { width: W, height: H } = ctx.canvas;
       const { side, up, forward } = view(camera.eye, camera.aim, camera.roll);
@@ -31,7 +41,7 @@ SeaRace.Precipitation = (() => {
       const path = SeaRace.forecast.transport(w, t);
       const wx = w.front?.meanX ?? w.wind * Math.sin(w.angle),
         wz = w.front?.meanZ ?? w.wind * Math.cos(w.angle);
-      const drift = rain ? 0.73 : 0.45;
+      const drift = rain ? 0.79 : 0.62;
       // Use the mean wind for long displacement, with a bounded oscillation.
       // Multiplying a changing wind vector by the entire race time would
       // make rain accelerate at the end of a lap.
@@ -43,28 +53,31 @@ SeaRace.Precipitation = (() => {
       const focal = (0.5 * H) / Math.tan(camera.fov * 0.5);
       const cx = W * (0.5 + 0.5 * (frame.shift?.[0] || 0)),
         cy = H * (0.5 - 0.5 * (frame.shift?.[1] || 0));
-      const count = Math.floor((frame.quality === "lite" ? 1450 : seeds) * (rain ? w.rain : 0.87 * w.snow));
+      const budget = budgets[frame.quality] ?? seeds;
+      const intensity = rain ? w.rain : w.snow;
+      const squall = w.storm || 0;
+      const count = Math.floor(budget * clamp(intensity) * (rain ? .91 + .09 * squall : .66));
       this.counts.fill(0);
       for (let i = 0; i < 4 * count; i += 4) {
-        const q = points[i + 3];
-        const vy = rain ? 8 + q * 7 : 0.68 + q * 1.35;
-        const y = wrap(cell * points[i + 1] - vy * t - camera.eye[1]);
+        const q = distant ? 1 - points[i + 3] : points[i + 3];
+        const vy = rain ? 10.5 + q * 8.5 : 1.05 + q * 1.95;
+        const y = wrap(cell * points[i + 1] - vy * t - camera.eye[1], cell);
         if (y + camera.eye[1] < 0.04) continue;
-        const swirl = rain ? 0 : 0.31 * Math.sin(t * 1.7 + q * 24);
-        const x = wrap(ox + cell * points[i] + swirl),
-          z = wrap(oz + cell * points[i + 2] - 0.5 * swirl);
+        const swirl = rain ? 0 : 0.49 * Math.sin(t * 2.2 + q * 24);
+        const x = wrap(ox + cell * points[i + (distant ? 2 : 0)] + swirl, cell),
+          z = wrap(oz + cell * points[i + (distant ? 0 : 2)] - .5 * swirl, cell);
         const d = forward[0] * x + forward[1] * y + forward[2] * z;
-        if (d < 1.38 || d > 11.8) continue;
+        if (d < near || d > limit) continue;
         const r2 = x * x + y * y + z * z;
-        if (r2 >= 139) continue;
+        if (r2 >= radius2) continue;
         const u = (side[0] * x + side[1] * y + side[2] * z) / d;
         const px = cx + u * focal;
         if (px < -42 || px > W + 42) continue;
         const v = (up[0] * x + up[1] * y + up[2] * z) / d;
         const py = cy - v * focal;
         if (py < -42 || py > H + 42) continue;
-        const fade = clamp((139 - r2) / 51) * clamp((d - 1.38) * 1.1);
-        const depth = clamp((11.8 - d) * 0.086 + 0.19 * q) * fade;
+        const fade = clamp((1 - r2 / radius2) * 2.7) * clamp((d - near) * 1.1);
+        const depth = clamp(1 - d / limit + 0.19 * q) * fade;
         const k = Math.min(layers - 1, (depth * layers) | 0);
         const band = this.bands[k],
           j = this.counts[k];
@@ -73,10 +86,10 @@ SeaRace.Precipitation = (() => {
         band[j + 1] = py;
         const sy = -vy - vertical;
         const vz = forward[0] * speedX + forward[1] * sy + forward[2] * speedZ;
-        const exposure = (focal * (rain ? 0.011 : 0.0035)) / d;
+        const exposure = (focal * (rain ? .021 + .002 * squall : .0046)) / d;
         const du = exposure * (side[0] * speedX + side[1] * sy + side[2] * speedZ - vz * u);
         const dv = exposure * (up[0] * speedX + up[1] * sy + up[2] * speedZ - vz * v);
-        const scale = Math.min(1, ((rain ? 0.05 : 0.009) * H) / Math.sqrt(du * du + dv * dv + 0.001));
+        const scale = Math.min(1, ((rain ? .091 : .012) * H) / Math.sqrt(du * du + dv * dv + 0.001));
         band[j + 2] = px - du * scale;
         band[j + 3] = py + dv * scale;
       }
@@ -84,13 +97,15 @@ SeaRace.Precipitation = (() => {
       ctx.save();
       ctx.lineCap = "round";
       ctx.strokeStyle = rain ? "#d2edff" : "#f6fcff";
-      const size = clamp(H / 800, 0.68, 1.35);
+      // The shortest dimension sets the snow size in portrait. Preserve
+      // enough contrast when the storm overlay is downsampled on a phone.
+      const size = clamp(Math.min(H, W * 1.48) / 800, .76, 1.35);
       for (let k = 0; k < layers; k++) {
         const band = this.bands[k],
           end = this.counts[k];
         if (!end) continue;
-        ctx.globalAlpha = rain ? 0.135 + 0.083 * k : 0.32 + 0.135 * k;
-        ctx.lineWidth = size * (rain ? 0.79 + 0.27 * k : 1.55 + 1.01 * k);
+        ctx.globalAlpha = distant ? .215 + .05 * k : rain ? .28 + .086 * k + .042 * squall : .42 + .134 * k;
+        ctx.lineWidth = size * (distant ? .89 : rain ? .98 + .29 * k : 1.87 + 1.1 * k);
         ctx.beginPath();
         for (let i = 0; i < end; i += 4) {
           ctx.moveTo(band[i], band[i + 1]);
@@ -98,7 +113,7 @@ SeaRace.Precipitation = (() => {
         }
         ctx.stroke();
       }
-      if (rain) this.lens(ctx, t, size, w.rain);
+      if (rain && !distant) this.lens(ctx, t, size, intensity);
       ctx.restore();
     }
 
@@ -201,12 +216,14 @@ SeaRace.Precipitation = (() => {
       for (let n = 0; n < 26 * density; n++) {
         const i = n * 4;
         const z = points[i + 2];
-        const phase = (time * (.18 + .16 * z) + points[i + 3]) % 1;
+        const phase = (time * (.2 + .22 * z) + points[i + 3]) % 1;
         const run = clamp((phase - .25) / .75);
         const x = width * (.02 + .96 * points[i]);
         const y = height * (points[i + 1] * 0.83 + run * run * 0.206);
-        const r = size * (1.9 + 5 * z * z) * (0.72 + 0.5 * phase);
+        const r = size * (2.5 + 6.2 * z * z) * (0.72 + 0.5 * phase);
         ctx.globalAlpha = 0.55 * clamp(26 * density - n) * clamp(phase * 9) * clamp((1 - phase) * 4);
+        if (run > .15 && z > .4)
+          this.trail(ctx, x, y, r * .8, Math.min(7 * r, height * .14 * run * run), points[i] - .5);
         this.bead(ctx, x, y, r, 1.08 + run * .85);
       }
     }

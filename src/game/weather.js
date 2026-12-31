@@ -4,127 +4,128 @@ SeaRace.weather = (() => {
   const { normalize, mix, clamp, random } = SeaRace.math;
   // The same conditions drive sky colour, swells, wind force, particles and engine audio.
   // Palettes are in display space, in horizon/zenith/cloud/sunlight/deep/shallow order.
-  const day = ["b3e4fc", "0b64be", "fffaf0", "fff0d6", "01366a", "05cdbe"];
-  const cloudy = ["b7d4da", "497491", "d6e0e5", "e1efff", "0b3651", "30aaa8"];
-  const night = ["35466d", "050d2d", "455178", "7eb4ff", "050f2b", "14608a"];
+  const day = ["94e4ff", "0654b5", "fffbf1", "fff1cd", "01376b", "00d4be"];
+  const cloudy = ["7e9cad", "243d5b", "7889a1", "c1d7f0", "062944", "1e808e"];
+  const night = ["28395d", "020421", "313d67", "8cb8fc", "030b22", "10547e"];
   const presets = {
     clear: {
       name: "Ясно",
-      wave: 0.83,
-      wind: 3,
+      wave: 0.94,
+      wind: 4,
       angle: 0.45,
       sun: [0.46, 0.245, 1],
-      clouds: 0.4,
-      fog: 0.0031,
+      clouds: 0.22,
+      fog: 0.0024,
       palette: day,
     },
     breeze: {
       name: "Бриз",
-      wave: 1.04,
-      wind: 6,
+      wave: 1.22,
+      wind: 8,
       angle: 1.12,
       sun: [-0.8, 0.73, 0.38],
-      clouds: 0.51,
-      fog: 0.003,
-      palette: ["b7edff", "007acd", "fffaf2", "fff5dd", "054371", "14e5c4"],
+      clouds: 0.52,
+      fog: 0.0035,
+      palette: ["9deaff", "0074bf", "fffdf9", "fff8e4", "054878", "0ce4cd"],
     },
     sunset: {
       name: "Закат",
-      wave: 0.86,
-      wind: 4,
+      wave: 1.04,
+      wind: 6,
       angle: -1,
-      sun: [-0.36, 0.165, 1],
-      clouds: 0.55,
-      fog: 0.0045,
-      palette: ["ffb175", "545194", "ffdfaa", "ffbc75", "11264d", "5096ae"],
+      sun: [-0.36, 0.122, 1],
+      clouds: 0.47,
+      fog: 0.0056,
+      palette: ["ff8c53", "3c347c", "ffa069", "ff9c42", "241d50", "597e9d"],
     },
     rain: {
       name: "Ливень",
-      current: 1.15,
-      wave: 1.31,
-      wind: 9,
+      current: 1.72,
+      wave: 1.62,
+      wind: 13,
       angle: 2.6,
       sun: [0.52, 0.45, -1],
-      rain: 0.85,
-      clouds: 0.93,
-      fog: 0.008,
+      rain: 0.96,
+      clouds: 0.97,
+      fog: 0.0115,
       palette: cloudy,
     },
     heat: {
       name: "Зной",
-      wave: 0.62,
-      wind: 2,
+      heat: 1,
+      wave: 0.73,
+      wind: 3,
       angle: -0.8,
       sun: [0.11, 1, 0.52],
-      clouds: 0.18,
-      fog: 0.0046,
-      palette: ["ffe7bd", "2584ba", "fff5ee", "ffde9f", "123e60", "27b6ae"],
+      clouds: 0.12,
+      fog: 0.0076,
+      palette: ["ffdb94", "177eb6", "fff5de", "ffd67d", "123853", "38c2a8"],
     },
     wind: {
       name: "Сильный ветер",
-      current: 1.95,
-      wave: 1.53,
-      wind: 15,
+      current: 2.4,
+      wave: 1.88,
+      wind: 19,
       angle: 1.8,
       sun: [0.78, 0.45, 0.2],
-      clouds: 0.68,
-      fog: 0.0058,
-      palette: ["e4e6d4", "316f9d", "fff5ec", "ffdeb5", "0b4054", "48bfac"],
+      clouds: 0.74,
+      fog: 0.007,
+      palette: ["c2d5d4", "235484", "f8f5de", "ffd5ab", "073450", "37a696"],
     },
     fog: {
       name: "Туман",
-      wave: 0.55,
-      wind: 1.9,
+      wave: 0.76,
+      wind: 3.5,
       angle: 0.14,
       sun: [-0.59, 0.36, 0.8],
-      clouds: 0.84,
-      fog: 0.019,
-      palette: ["c7dade", "8db7ce", "e8fafa", "edfbff", "1d4958", "70b3ba"],
+      clouds: 0.95,
+      fog: 0.031,
+      palette: ["c6d6d7", "859eaf", "e0eeef", "e3eff0", "153d50", "598e97"],
     },
     storm: {
       name: "Гроза",
-      current: 2.65,
-      wave: 1.75,
-      wind: 16,
+      current: 3.18,
+      wave: 2.12,
+      wind: 22,
       angle: -1.07,
       sun: [-1, 0.42, 0.54],
       rain: 1,
       clouds: 1,
-      fog: 0.011,
+      fog: 0.0145,
       storm: true,
-      palette: ["8eaebb", "1e334e", "a0afc4", "93afd6", "071b38", "298387"],
+      palette: ["596f8a", "101b38", "53617a", "9ab0d4", "051832", "166576"],
     },
     snow: {
       name: "Снег",
-      wave: 1.17,
-      wind: 7,
+      wave: 1.43,
+      wind: 11,
       angle: 1.13,
       sun: [0.45, 0.42, -1],
       snow: 1,
-      clouds: 0.78,
-      fog: 0.009,
-      palette: ["cef0ff", "7093c4", "fbfeff", "e4faff", "073567", "45c4ce"],
+      clouds: 0.88,
+      fog: 0.0135,
+      palette: ["d8edfc", "5077aa", "f0f7ff", "e1f4ff", "09274f", "39aec0"],
     },
     aurora: {
       name: "Полярная ночь",
-      wave: 0.73,
-      wind: 3,
+      wave: 0.93,
+      wind: 5,
       angle: -2.1,
       sun: [-0.62, 0.44, 1],
-      clouds: 0.21,
-      fog: 0.004,
+      clouds: 0.12,
+      fog: 0.0032,
       night: true,
       aurora: true,
-      palette: ["16617a", "070733", "194266", "80dcff", "08092a", "035f7e"],
+      palette: ["10516e", "030424", "12355b", "80e2ff", "06071f", "057371"],
     },
     night: {
       name: "Ночь",
-      wave: 0.91,
-      wind: 4,
+      wave: 1.12,
+      wind: 7,
       angle: 0.61,
       sun: [0.52, 0.58, -1],
-      clouds: 0.33,
-      fog: 0.0045,
+      clouds: 0.21,
+      fog: 0.0052,
       night: true,
       palette: night,
     },
@@ -137,6 +138,33 @@ SeaRace.weather = (() => {
     preset.id = key;
     preset.sun = normalize(preset.sun);
     preset.palette = preset.palette.map(color);
+  }
+
+  // One discharge per cell. Address it by time rather than scheduling timers:
+  // a seek, a pause and a skipped frame all preserve the gap between light
+  // and sound. A variable front can place its own peak inside the squall.
+  function electrical(p, t, seed) {
+    const storm = !!p.storm;
+    const period = storm ? 6.4 : 9.2;
+    const cell = Math.floor(t / period);
+    const randomCell = random(seed ^ Math.imul(cell + 1, 0x65ab829d));
+    const at = p.flashAt ?? cell * period + 1.15 + randomCell() * (storm ? 0.95 : 1.45);
+    const age = t - at;
+    const strike = randomCell();
+    const delay = (storm ? 0.32 : 0.63) + 0.55 * randomCell();
+    const peak = storm ? 0.5 : 0.38;
+    // A single, broad pulse, followed by slow cloud illumination.
+    const lightning = age < -0.26 || age > 1.05 ? 0
+      : peak * Math.exp(age < 0 ? -((age / 0.1) ** 2) : -age * 5.2);
+    const a = age - delay;
+    let thunder = 0;
+    if (a > 0 && a < 3.5) {
+      const body = Math.exp(-1.3 * a) * (0.78 + 0.22 * Math.cos(13 * a));
+      const echo = Math.exp(-(((a - 0.68) / 0.32) ** 2)) * 0.38
+        + Math.exp(-(((a - 1.55) / 0.6) ** 2)) * 0.22;
+      thunder = (storm ? 1 : 0.79) * clamp(a * 31) * (body + echo) * clamp((3.5 - a) * 2);
+    }
+    return { strike, lightning, thunder };
   }
 
   // Address each gust by race time. Seeking or dropping a render frame
@@ -162,14 +190,12 @@ SeaRace.weather = (() => {
     const u = clamp(t / 7);
     const flow = (p.current || 0) * (1 + 0.19 * swell) * u * u * (3 - 2 * u);
     const shower = clamp(0.87 + 0.16 * swell + 0.16 * gust, 0, 1);
-    const flashTime = (seconds + 3.1) % 12.7;
-    // Low-frequency, soft flashes keep the course readable in storms.
-    const lightning = p.flashAt != null
-      ? 0.4 * Math.exp(-(((t - p.flashAt) / 0.18) ** 2))
-      : p.storm ? Math.exp(-flashTime * 4.8) * 0.45 : 0;
+    const electric = p.rain ? electrical(p, t, seed) : null;
     return {
       ...p,
-      lightning,
+      lightning: electric?.lightning ?? 0,
+      strike: electric?.strike ?? 0,
+      thunder: electric?.thunder ?? 0,
       gust,
       windX: Math.sin(angle) * wind,
       windZ: Math.cos(angle) * wind,

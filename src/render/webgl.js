@@ -337,6 +337,7 @@ SeaRace.WebGLRenderer = (() => {
       p.vec3("shallow", shallow);
       p.vec4("climate", w.clouds, Number(w.night || 0), w.fog, frame.reduceMotion ? 0 : w.lightning);
       p.vec4("elements", w.rain || 0, w.snow || 0, Number(w.aurora || 0), w.wave);
+      p.vec2("frontLight", w.strike || 0, w.heat || 0);
       p.vec2("wind", w.windX, w.windZ);
       const path = SeaRace.forecast.transport(w, t);
       p.vec2("transport", path[0], path[1]);

@@ -13,7 +13,7 @@ SeaRace.shaders = (() => {
     uniform sampler2D noiseMap;
     uniform vec3 eye, sun, horizon, zenith, cloudColor, sunColor, deep, shallow;
     uniform float t;
-    uniform vec2 transport;
+    uniform vec2 transport, frontLight;
     uniform vec4 climate, elements;
     #define CLOUDS climate.x
     #define NIGHT climate.y
@@ -56,7 +56,7 @@ SeaRace.shaders = (() => {
       float point=1.-smoothstep(.0,.072+.058*hot+radius,r);
       float haze=exp(-r*9.)*.23*hot;
       return mix(vec3(.57,.74,1.),vec3(.99,.88,.64),middle.y)
-        *step(.953,pick)*(.82+.21*sin(t*1.1+tile.x+tile.y))*(point+haze)
+        *step(.931,pick)*(.98+.19*sin(t*1.1+tile.x+tile.y))*(point+haze)
         *smoothstep(.015,.16,d.y);
     }
 
@@ -81,6 +81,27 @@ SeaRace.shaders = (() => {
           *smoothstep(.03,.116,d.y)*(.63+.65*silk);
     }
 
+    // Bent, forked discharges sit in the sky dome, behind land and boats.
+    // The azimuth is fixed for the duration of a flash, including on replay.
+    float foldBolt(float x) {return abs(fract(x)-.5)-.25;}
+    float discharge(vec3 d) {
+      if(d.y<=0. || d.y>.72) return 0.;
+      float sector=atan(d.x,d.z)*.7957747+frontLight.x;
+      float i=mod(floor(sector+.5),5.)+frontLight.x;
+      float y=d.y;
+      float x=fract(sector+.5)-.5-.116*sin(i*7.);
+      float trail=.125*foldBolt(y*5.+i)+.048*foldBolt(y*16.-i)
+        +.022*foldBolt(y*39.+i)+.009*foldBolt(y*97.-i);
+      float u=x-trail;
+      float arm=max(.0,.32-y);
+      float fork=abs(u-arm*(.41+.14*foldBolt(28.*y+i)));
+      float fork2=abs(u+(.217-y)*(.57+.23*foldBolt(31.*y-i)));
+      float twig=min(fork+.9*max(.0,y-.32),fork2+max(.0,y-.217));
+      float channel=exp(-430.*abs(u))*4.2+exp(-74.*abs(u))*.93;
+      channel+=exp(-640.*twig)*1.95*smoothstep(.03,.16,y);
+      return (channel+.38*exp(-9.*abs(u)))*smoothstep(.0,.05,y)*(1.-smoothstep(.35,.72,y));
+    }
+
     vec3 sky(vec3 d) {
       float y=max(.001,d.y);
       float s=max(0.,dot(d,sun));
@@ -99,7 +120,7 @@ SeaRace.shaders = (() => {
 
       if(NIGHT>0.) {
         base+=NIGHT*starlight(d);
-        if(AURORA>0.) base+=AURORA*aurora(d);
+        if(AURORA>0.) base+=1.38*AURORA*aurora(d);
       }
       base=mix(base,light,cloud);
       // Roll off the bright sky before adding the disc. The outer halo
@@ -112,7 +133,13 @@ SeaRace.shaders = (() => {
       vec3 openSky=base+halo*(1.-.78*min(base,vec3(1.)));
       base=mix(base,openSky,transmission);
       base+=disc*vec3(1.,.98,.91)*transmission;
-      return base+FLASH*(.42+.5*w);
+      // A low hot haze is brightest towards the sun. Clouds absorb
+      // some long-range light on wet days, leaving a broken ceiling.
+      base+=frontLight.y*vec3(.18,.115,.045)*exp(-6.*y)*(.5+s);
+      base*=1.-RAIN*.19*smoothstep(.57,.84,p);
+      if(FLASH>.001) base+=FLASH*(vec3(.38,.47,.66)*(.66+.44*w)
+        +vec3(.71,.86,1.)*discharge(d));
+      return base;
     }
   `;
   const skyFragment =

@@ -44,9 +44,9 @@ SeaRace.forecast = (() => {
       // Keep the sun in place behind the clouds. Wind veers as the front passes.
       states.push(
         { ...presets.rain, sun: calm.sun, angle: range(-0.5, -0.15),
-          wind: range(7, 10), rain: range(0.58, 0.8), wave: range(1.15, 1.32) },
+          wind: range(11.5, 14), rain: range(0.9, 0.98), wave: range(1.52, 1.71) },
         { ...presets.storm, sun: calm.sun, angle: range(-1.35, -0.8),
-          wind: range(15, 18), wave: range(1.65, 1.95), current: range(2.35, 2.85),
+          wind: range(19.5, 23), wave: range(2, 2.28), current: range(2.95, 3.28),
           flashAt: range(storm + rise, end) },
         calm,
       );
@@ -102,8 +102,12 @@ SeaRace.forecast = (() => {
       "aurora",
       "storm",
       "lightning",
+      "thunder",
+      "heat",
     ])
       w[field] = mix(Number(first[field] || 0), Number(second[field] || 0), k);
+    // Keep the bolt rooted to the dominant cell during a crossfade.
+    w.strike = first.lightning * (1 - k) > second.lightning * k ? first.strike : second.strike;
     w.palette = first.palette.map((color, i) => interpolate(color, second.palette[i]));
     w.sun = normalize(interpolate(first.sun, second.sun));
     return w;

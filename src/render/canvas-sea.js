@@ -4,6 +4,41 @@ SeaRace.CanvasSea = (() => {
   const { clamp, mix, random } = SeaRace.math;
   const { pack } = SeaRace.Raster;
 
+  // Match the angular channel used in the GPU sky. Depth-tested land is
+  // composited independently, so a fork never draws over the course.
+  const foldBolt = x => Math.abs(x - Math.floor(x) - .5) - .25;
+  function discharge(rx, y, rz, strike) {
+    if (y <= 0 || y > .72) return 0;
+    const sector = Math.atan2(rx, rz) * .7957747 + strike;
+    const cell = Math.floor(sector + .5);
+    const i = (cell + 5) % 5 + strike;
+    const x = sector - cell - .116 * Math.sin(i * 7);
+    if (Math.abs(x) > .3) return 0;
+    const u = x - .125 * foldBolt(y * 5 + i) - .048 * foldBolt(y * 16 - i)
+      - .022 * foldBolt(y * 39 + i) - .009 * foldBolt(y * 97 - i);
+    const arm = Math.max(0, .32 - y);
+    const fork = Math.abs(u - arm * (.41 + .14 * foldBolt(28 * y + i)));
+    const other = Math.abs(u + (.217 - y) * (.57 + .23 * foldBolt(31 * y - i)));
+    const twig = Math.min(fork + .9 * Math.max(0, y - .32), other + Math.max(0, y - .217));
+    const core = 4.2 * Math.exp(-430 * Math.abs(u)) + .93 * Math.exp(-74 * Math.abs(u));
+    return (core + .38 * Math.exp(-9 * Math.abs(u)) + 1.95 * Math.exp(-640 * twig) * clamp((y - .03) / .13))
+      * clamp(y / .05) * clamp((.72 - y) / .37);
+  }
+
+  // Software water uses the same expanding rings, hashed on the metre
+  // grid to avoid a texture lookup for each sample of the low-res pass.
+  function rainRings(x, z, t) {
+    const u = Math.floor(x), v = Math.floor(z);
+    let h = Math.imul(u, 0x9e3779b1) ^ Math.imul(v, 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+    const a = (h & 255) / 255, b = ((h >>> 8) & 255) / 255;
+    const age = (t * (2.45 + .91 * a) + (h >>> 16) / 65536) % 1;
+    const rx = x - u - .5 - (a - .5) * .51, rz = z - v - .5 - (b - .5) * .51;
+    const r = Math.sqrt(rx * rx + rz * rz);
+    return (1 - age) * clamp(1 - 20 * Math.abs(r - (.018 + .222 * age))) +
+      clamp(1 - 13 * r) * clamp(1 - 4.35 * age);
+  }
+
   // Periodic height field, shared by the sky and water. Sampling two moving
   // copies in metres keeps ripples fixed in the world when the camera turns.
   function spectrum() {
@@ -309,36 +344,38 @@ SeaRace.CanvasSea = (() => {
             const d = alt - ridge;
             if (w.aurora && d > -0.044)
               glow =
-                w.aurora *
+                1.38 * w.aurora *
                 Math.exp(-Math.max(0, d) * 6.8) *
                 clamp((d + 0.044) * 20) *
                 (0.75 + 0.25 * Math.sin(rx * 119 + rz * 81 + t * 0.9));
             stars =
-              field[((rx * 570) & 255) + (((rz * 472 + alt * 235) & 255) << 8)] > 1.8
-                ? 158 * w.night
+              field[((rx * 570) & 255) + (((rz * 472 + alt * 235) & 255) << 8)] > 1.68
+                ? 195 * w.night
                 : 0;
           }
+          const bolt = flash > .14 ? 1.86 * flash * discharge(rx, alt, rz, w.strike || 0) : 0;
+          const heat = w.heat ? w.heat * Math.exp(-6 * alt) * (.5 + align) : 0;
           pixels[j] = pack(
             horizon[0] * a +
               zenith[0] * b +
               cloud[0] * clouds +
               sun[0] * glint +
               glow * 21 +
-              flash +
+              flash + bolt * .71 + heat * 46 +
               stars,
             horizon[1] * a +
               zenith[1] * b +
               cloud[1] * clouds +
               sun[1] * glint +
               glow * 169 +
-              flash +
+              flash + bolt * .86 + heat * 29 +
               stars,
             horizon[2] * a +
               zenith[2] * b +
               cloud[2] * clouds +
               sun[2] * glint +
               glow * 113 +
-              flash +
+              flash + bolt * 1 + heat * 11 +
               stars,
           );
         }
@@ -404,7 +441,9 @@ SeaRace.CanvasSea = (() => {
             foamX >= 0 && foamX < 255 && foamZ >= 0 && foamZ < 255
               ? sample(this.heat, foamX, foamZ)
               : 0;
-          const whitecap = buf[k + 4];
+          const rings = w.rain && d < 22
+            ? w.rain * .39 * clamp((22 - d) / 10) * rainRings(wx * 1.54, wz * 1.54, t) : 0;
+          const whitecap = buf[k + 4] + rings;
           // Break up the bright centre of a braking wake without extra
           // wave samples. The pores stay in world space as the camera moves.
           const pores = clamp(1.38 * Math.abs(ripple - .47 * ridge));

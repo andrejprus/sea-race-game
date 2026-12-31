@@ -100,6 +100,7 @@
           this.dirty = true;
         }
         if (this.reel) this.reel.clip.playing = false;
+        this.weatherAudio?.stop();
         this.audio.suspend();
         this.last = null;
       };
@@ -875,6 +876,10 @@
       const settings = this.profile.settings;
       const paused = !!this.cameraPreview || (this.session?.paused && !this.reel && this.screen !== "garage");
       const fps = byId("fps");
+      const audible = render && !paused && !this.cameraPreview && (this.reel
+        ? this.reel.clip.playing
+        : this.screen === "race" || !!this.preview);
+      if (!capture && !audible) this.weatherAudio?.stop();
       fps.hidden = !settings.fps || !render || !!this.cameraPreview;
       if (!render || (!capture && !this.dirty && !this.cameraDemo?.playing && (paused || this.reel?.settled))) {
         if (!capture && !this.renderer?.loss) this.governor.noteCadence(dt, true);
@@ -890,6 +895,10 @@
         this.governor.sample(dt, automatic, this.screen === "race" && !this.session.prestart, elapsed);
       const demoDt = this.cameraDemo?.advance(dt) ?? 0;
       const frame = this.compose(paused ? 0 : dt);
+      if (!capture && audible) {
+        this.weatherAudio ??= new SeaRace.WeatherAudio(this.audio);
+        this.weatherAudio.update(frame.weather, frame.mode === "preview");
+      }
       Object.assign(frame, this.governor.read(settings.quality), {
         capture,
         reduceMotion: this.reduced,

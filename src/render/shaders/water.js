@@ -158,6 +158,20 @@
       return mix(sea,ink,fade);
     }
 
+    // Rings live on the water surface. Offset the centre and the clock of
+    // every impact, and stop resolving fine edges below the pixel footprint.
+    float rainRings(vec2 p,float width){
+      vec2 tile=floor(p);
+      vec3 seed=textureLod(noiseMap,(tile+.5)/512.,0.).gba;
+      float age=fract(t*(2.45+.91*seed.x)+seed.z);
+      float r=length(fract(p)-.5-(seed.xy-.5)*.51);
+      float band=abs(r-(.018+.222*age));
+      float size=.017+min(.055,width*.83);
+      float ring=(1.-smoothstep(.0,size,band))*.017/size;
+      float bead=(1.-smoothstep(.0,.076,r))*(1.-smoothstep(.0,.23,age));
+      return ((1.-age)*ring+bead)*(1.-smoothstep(.043,.16,width));
+    }
+
     // At grazing angles a hard shoreline shadow can cut right across the
     // channel. Average the sun's footprint over the moving surface, with a
     // larger penumbra at dusk and a tighter one in full daylight.
@@ -264,6 +278,10 @@
       float glints=.18*pow(glare,31.)+.78*pow(glare,247.)+
         (1.62+1.76*detail)*pow(glare,650.+470.*detail);
       col+=sunColor*glints*lit*(1.-.84*RAIN)*(1.-.8*SNOW)*(1.-.6*NIGHT)*(1.-smoothstep(.007,.021,FOG));
+      if(RAIN>.0 && dist<30. && footprint<.11){
+        float rings=rainRings(x*1.54,footprint*1.54);
+        col+=vec3(.39,.52,.62)*rings*RAIN*(1.-smoothstep(14.,30.,dist));
+      }
       col+=FLASH*.51;
       col*=1.-.54*occlusion;
 
