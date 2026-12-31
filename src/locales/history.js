@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "Линия спины плавно переходит в талию. Номер и полосы на спине повторяют изгибы ткани.",
+    "The back curves smoothly into the waist. The race number and stripes on the back follow the fabric.",
+    "背部和腰部的线条过渡更自然。背后的号码和条纹贴合衣料的曲线。",
+    "背中から腰へのラインが滑らかになり、背番号やストライプが生地の曲線に沿うようになりました。",
+    "La espalda se curva suavemente hacia la cintura. El dorsal y las franjas se adaptan a la forma de la tela.",
+    "As costas agora se curvam suavemente até a cintura. O número e as faixas nas costas acompanham a forma do tecido.",
+    "La courbe du dos se prolonge en douceur jusqu’à la taille. Le numéro et les bandes dans le dos suivent le relief du tissu.",
+    "Die Rückenlinie geht weich in die Taille über. Startnummer und Streifen am Rücken folgen der Form des Stoffes.",
+    "Lekuk punggung menyatu mulus dengan pinggang. Nomor dan garis di punggung mengikuti bentuk kain.",
+    "Đường cong từ lưng xuống eo tự nhiên hơn. Số đua và các sọc sau lưng bám theo đường cong của vải.",
+    "Mgongo unapinda taratibu kuelekea kiunoni. Namba na mistari ya nyuma hufuata mikunjo ya kitambaa.",
+    "Layin baya ya gangaro zuwa kugu a laushi. Lamba da layukan da ke baya suna bin siffar yadin.",
+    "ينساب منحنى الظهر بسلاسة نحو الخصر. ويتبع رقم السباق والخطوط على الظهر انحناءات القماش.",
+    "انحناءة الضهر بقت أنعم عند الوسط. رقم السباق والخطوط على الضهر بقوا ماشيين مع شكل القماش.",
+    "پیٹھ کا خم اب نرمی سے کمر تک جاتا ہے۔ پیٹھ پر ریس کا نمبر اور دھاریاں کپڑے کی خمیدگی کے مطابق ہیں۔",
+    "पीठ से कमर तक का घुमाव अब ज़्यादा सहज है। पीठ पर रेस नंबर और धारियाँ कपड़े के घुमाव के साथ मुड़ती हैं।",
+    "पाठीपासून कमरेपर्यंतचा वळणदार भाग अधिक सहज दिसतो. पाठीवरील शर्यतीचा क्रमांक आणि पट्टे कापडाच्या आकारानुसार वळतात.",
+    "পিঠ থেকে কোমর পর্যন্ত বাঁক আরও স্বাভাবিক হয়েছে। পিঠের নম্বর ও ডোরাগুলো কাপড়ের বাঁক অনুসরণ করে।",
+    "వీపు నుంచి నడుము వరకు వంపు సహజంగా కనిపిస్తుంది. వెనుక ఉన్న రేసు నంబర్, చారలు వస్త్రం వంపును అనుసరిస్తాయి.",
+    "Di back curve smooth reach waist. Race number and stripes for back follow how di cloth bend."
+  ],
+  [
     "Со шлемов убраны спойлеры. Ходовые огни встроены в корпус шлема. Все купленные улучшения сохранены.",
     "Helmets no longer have spoilers. The running lights sit flush with the shell. You keep all your upgrades.",
     "头盔取消了扰流板，行车灯改为内嵌式。已购买的升级全部保留。",

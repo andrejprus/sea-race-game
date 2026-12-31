@@ -2,7 +2,7 @@
   "use strict";
 
   const race = globalThis.SeaRace;
-  const { Mesh, sprintFit, number, palette: p, cross, sub, unit } = race.craftTools;
+  const { Mesh, sprintFit, printNumber, palette: p, cross, sub, unit } = race.craftTools;
   const pi = Math.PI;
   const sat = (x) => Math.max(0, Math.min(1, x));
   const ease = (a, b, x) => {
@@ -756,55 +756,8 @@
     m.grid([...section, section[0]], p.metal, null, true);
   }
 
-  function print(m, style, jersey, detail) {
-    const ink = uniforms[style][4];
-    // Preserve the player's italic race digits. Tessellate each stroke onto
-    // the same convex surface as the protector, with close-set screen ink.
-    const emit = ([x, y]) => {
-      const i = m.vertex([x, y, back(x, y) - 0.0018], ink);
-      const normal = unit([1.984 * x, 1.068 * (y - 0.341), -1]);
-      for (let j = 0; j < 3; j++) m.vertices[i * 10 + 3 + j] = normal[j];
-      return i;
-    };
-    number(
-      {
-        face(points) {
-          for (let i = 2; i < points.length; i++) {
-            const a = points[0],
-              b = points[i - 1],
-              c = points[i];
-            const flip = (b[0] - a[0]) * (c[1] - a[1]) > (b[1] - a[1]) * (c[0] - a[0]);
-            const steps = detail ? 3 : 2;
-            let prev;
-            for (let j = 0; j <= steps; j++) {
-              const row = [];
-              for (let k = 0; k <= j; k++) {
-                const t = j / steps,
-                  v = k / steps;
-                row.push(
-                  emit([
-                    a[0] * (1 - t) + b[0] * (t - v) + c[0] * v,
-                    a[1] * (1 - t) + b[1] * (t - v) + c[1] * v,
-                  ]),
-                );
-              }
-              for (let k = 0; k < j; k++) {
-                const tri = (a, b, c) => (flip ? m.indices.push(a, c, b) : m.indices.push(a, b, c));
-                tri(prev[k], row[k], row[k + 1]);
-                if (k) tri(prev[k - 1], row[k], prev[k]);
-              }
-              prev = row;
-            }
-          }
-        },
-      },
-      jersey,
-    );
-  }
-
   race.technicalSuit = (suit, jersey, detail = true, contour) => {
     const style = Number.isInteger(suit) && suit >= 0 && suit < 6 ? suit : 0;
-    const bib = Number.isInteger(jersey) && jersey >= 0 && jersey <= 99 ? jersey : 1;
     const m = new Mesh();
     const at = garment(m, style, detail, contour);
     zip(m, at, style, detail);
@@ -817,7 +770,7 @@
       shoulder(m, at, style, detail, s);
       insignia(m, at, style, detail, s);
     }
-    print(m, style, bib, detail);
+    printNumber(m, jersey, detail ? 3 : 2, uniforms[style][4], back);
     return m.finish();
   };
 })();

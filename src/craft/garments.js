@@ -4,7 +4,7 @@
   // These surfaces live in the twelve original joint frames. Local +Y
   // runs up each limb and +Z faces out on the sleeves, forward on the legs.
   const tools = globalThis.SeaRace.craftTools;
-  const { Mesh, oval, palette: p, number, sprintFit } = tools;
+  const { Mesh, oval, palette: p, sprintFit } = tools;
   const { rows, skin } = sprintFit;
   const sides = [-1, 1],
     pi = Math.PI;
@@ -93,18 +93,34 @@
       }
       return rows[i][5] * [0.72, 0.87, 1][kind];
     };
-    const arm = (i) =>
-      i < 10 ? 1.21 : [1.22, 1.08, 1.015][kind] + (i - 10) * [0.029, 0.052, 0.045][kind];
-    const back = (i) => (i < 10 ? 1.82 : [1.94, 2.104, 2.245][kind] - (i - 10) * 0.049);
+    // Taper the armhole at both ends. The binding, exposed shoulder and
+    // shoulder strap share those boundaries even at full extension.
+    const opening = [0.062, 0.63, 0.91, 1, 0.97, 0.75, 0.35];
+    const arm = (i) => {
+      if (i < 7) return 1.21;
+      if (i > 13) return 1.32;
+      return 1.52 - opening[i - 7] * [0.416, 0.512, 0.545][kind];
+    };
+    const back = (i) => {
+      if (i < 7 || i > 13) return 1.82;
+      return 1.52 + opening[i - 7] * [0.486, 0.61, 0.724][kind];
+    };
     const cut = (s, start, end, paint, lo, hi, steps, raise = 0) => {
       const section = [];
       const sample = fit?.sample ?? ((fn, i) => (typeof fn === "function" ? fn(i) : fn));
-      for (let i = start; i <= end; i += detail && i >= 4 && i < 12 ? 0.5 : 1) {
+      for (let i = start; i <= end; i += fit && detail ? 0.5 : 1) {
         const a = sample(lo, i);
         const b = sample(hi, i);
         const ring = fit ? fit.rings[2 * i] : rows[i];
         const row = [];
-        for (let j = 0; j <= steps; j++) row.push(point(ring, s * (a + ((b - a) * j) / steps), raise));
+        // The narrow printed bands lie close to the base cloth. Taper
+        // their relief under the folded hem instead of piercing it.
+        const hem = kind && start === topStart && i === start;
+        const lift = raise * (hem ? 0.14 : fit && detail ? 0.54 : 1);
+        for (let j = 0; j <= steps; j++) {
+          const u = s * (a + ((b - a) * j) / steps);
+          row.push(point(ring, u, lift));
+        }
         section.push(s > 0 ? row : row.reverse());
       }
       m.grid(section, paint);
@@ -121,9 +137,9 @@
         if (end < 15) cut(s, end, 15, main, lo, hi, n);
       };
       base(0, neck, 4, neckStart);
-      base(neck, arm, 10, 15);
-      base(arm, back, 5, 10, 13);
-      base(back, pi, 7, 15);
+      base(neck, arm, detail ? 15 : 10, 15);
+      base(arm, back, detail ? 9 : 6, 7, 13);
+      base(back, pi, detail ? 11 : 7, 15);
       // Bound edges keep the shoulder straps taut. The same side seam
       // continues behind the arm and into the bib on the back.
       cut(s, neckStart, 15, dark, neck, (i) => neck(i) + 0.074, 2, 0.0038);
@@ -140,29 +156,14 @@
           0.0049,
         );
       }
-      cut(s, 10, 15, accent, (i) => arm(i) - 0.083, arm, 2, 0.004);
-      cut(s, 10, 15, dark, back, (i) => back(i) + 0.11, 2, 0.004);
-      cut(s, 13, 14, light, arm, back, 5, 0.004);
-      cut(
-        s,
-        topStart,
-        10,
-        dark,
-        (i) => 1.35 + 0.016 * i,
-        (i) => 1.88 - 0.013 * i,
-        4,
-        0.004,
-      );
-      cut(
-        s,
-        topStart,
-        12,
-        p.jacket,
-        (i) => 2.021 + 0.012 * i,
-        (i) => 2.123 + 0.013 * i,
-        2,
-        0.006,
-      );
+      cut(s, 7, 14, dark, (i) => arm(i) - 0.055, arm, 2, 0.0075);
+      cut(s, 7, 14, accent, (i) => arm(i) - 0.08, (i) => arm(i) - 0.055, 2, 0.0075);
+      cut(s, 7, 14, dark, back, (i) => back(i) + 0.065, 2, 0.0075);
+      cut(s, 13, 14, light, arm, back, 7, 0.005);
+      cut(s, 6, 7, dark, arm, back, 7, 0.0075);
+      cut(s, topStart, 6, dark, arm, back, 7, 0.004);
+      const piping = (i) => Math.max(2.021 + 0.012 * i, back(i) + 0.09);
+      cut(s, topStart, 12, p.jacket, piping, (i) => piping(i) + 0.101, 2, 0.006);
 
       if (kind === 0) {
         // Aurora. The woven streamers curve from the belt to opposite
@@ -219,8 +220,8 @@
           4,
           11,
           accent,
-          (i) => 2.28 + 0.058 * Math.cos(i),
-          (i) => 2.47 + 0.065 * Math.cos(i),
+          (i) => Math.max(piping(i) + 0.12, 2.28 + 0.058 * Math.cos(i)),
+          (i) => Math.max(piping(i) + 0.25, 2.47 + 0.065 * Math.cos(i)),
           3,
           0.006,
         );
@@ -260,8 +261,8 @@
           6,
           12,
           accent,
-          (i) => 2.402 - 0.046 * (i - 6),
-          (i) => 2.53 - 0.048 * (i - 6),
+          (i) => Math.max(piping(i) + 0.12, 2.402 - 0.046 * (i - 6)),
+          (i) => Math.max(piping(i) + 0.225, 2.53 - 0.048 * (i - 6)),
           3,
           0.006,
         );
@@ -282,62 +283,35 @@
       20,
       0.89,
     );
-    const y = [0.069, 0.107, 0.068][kind],
-      r = [0.16, 0.155, 0.16][kind];
-    band(
-      m,
-      [
-        [y - 0.033, r + 0.014, 0.14],
-        [y - 0.014, r + 0.008, 0.135],
-        [y + 0.008, r, 0.129],
-      ],
-      dark,
-      22,
-      0.89,
-    );
-    band(
-      m,
-      [
-        [y - 0.013, r + 0.009, 0.137],
-        [y - 0.002, r + 0.004, 0.134],
-      ],
-      kind === 1 ? accent : p.jacket,
-      22,
-      0.89,
-    );
+    // The full short cuts receive their folded waistband from RiderFit.
+    if (!fit || !kind) {
+      const y = [0.069, 0.107, 0.068][kind],
+        r = [0.16, 0.155, 0.16][kind];
+      band(
+        m,
+        [
+          [y - 0.033, r + 0.014, 0.14],
+          [y - 0.014, r + 0.008, 0.135],
+          [y + 0.008, r, 0.129],
+        ],
+        dark,
+        22,
+        0.89,
+      );
+      band(
+        m,
+        [
+          [y - 0.013, r + 0.009, 0.137],
+          [y - 0.002, r + 0.004, 0.134],
+        ],
+        kind === 1 ? accent : p.jacket,
+        22,
+        0.89,
+      );
+    }
 
-    // Low-profile rear race bib. The dome leaves a clear field for the
-    // editable digits and meets the shoulders without crossing the braid.
-    const bottom = [0.201, 0.222, 0.252][kind];
-    m.skin(
-      [
-        [bottom, 0.107, 0.03, -0.122],
-        [0.267, 0.137, 0.045, -0.121],
-        [0.322, 0.152, 0.036, -0.134],
-        [0.401, 0.153, 0.037, -0.132],
-        [0.44, 0.136, 0.031, -0.127],
-        [0.466, 0.1, 0.018, -0.121],
-      ],
-      dark,
-      20,
-      0.78,
-    );
-    number(m, Number.isInteger(jersey) && jersey >= 0 && jersey <= 99 ? jersey : 1);
+    tools.contour.bib(m, jersey, detail, kind, dark, accent, light);
     for (const s of sides) {
-      const mir = ([x, y, z]) => [s * x, y, z];
-      const stripe = (y, rise, w, paint, z0) => {
-        const row = Array.from({ length: 6 }, (_, i) => {
-          const x = 0.003 + (i * w) / 5,
-            z = z0 + 0.79 * x * x;
-          return [
-            [s * x, y + (rise * i) / 5, z],
-            [s * x, y + 0.014 + (rise * i) / 5, z],
-          ];
-        });
-        m.grid(row, paint, aft);
-      };
-      stripe(0.426, [0.027, 0.007, -0.009][kind], 0.117, p.jacket, -0.166);
-      stripe(bottom + 0.006, [0.029, 0.012, -0.006][kind], 0.105, accent, -0.165);
       if (kind === 0) {
         const sweep = Array.from({ length: 11 }, (_, i) => {
           const a = s * (pi - i * 0.094);
@@ -347,72 +321,19 @@
         });
         m.grid(sweep, light, aft);
       }
-      if (kind === 1) {
-        m.face(
-          [
-            [0.122, 0.281, -0.161],
-            [0.139, 0.289, -0.153],
-            [0.145, 0.394, -0.152],
-            [0.123, 0.41, -0.161],
-          ].map(mir),
-          accent,
-          aft,
-        );
-        m.tube(mir([0.009, 0.095, 0.138]), mir([0.04, 0.049, 0.153]), 0.004, p.chalk, 5);
-      }
-      if (kind === 2) {
-        for (let j = 0; j < 3; j++) {
-          const y = 0.32 + j * 0.034;
-          m.face(
-            [
-              [0.122, y, -0.161],
-              [0.154, y + 0.03, -0.142],
-              [0.132, y + 0.026, -0.158],
-            ].map(mir),
-            j === 1 ? light : accent,
-            aft,
-          );
-        }
-      }
+      if (kind === 1)
+        m.tube([s * 0.009, 0.095, 0.138], [s * 0.04, 0.049, 0.153], 0.004, p.chalk, 5);
     }
     if (kind === 0) {
       m.tube([0, 0.462, 0.171], [0, 0.442, 0.19], 0.008, p.metal, 7);
     } else {
-      const h = kind === 1 ? 0.217 : 0.265;
-      const rx = kind === 1 ? 0.157 : 0.166,
-        rz = kind === 1 ? 0.125 : 0.138;
-      band(
-        m,
-        [
-          [h - 0.01, rx - 0.003, rz - 0.003, 0.004],
-          [h + 0.013, rx + 0.005, rz + 0.005, 0.004],
-          [h + 0.024, rx + 0.011, rz + 0.011, 0.005],
-        ],
-        dark,
-        28,
-        0.92,
-      );
-      band(
-        m,
-        [
-          [h + 0.002, rx + 0.004, rz + 0.004, 0.004],
-          [h + 0.011, rx + 0.007, rz + 0.008, 0.004],
-        ],
-        accent,
-        28,
-        0.92,
-      );
+      const h = rows[topStart][0];
+      tools.contour.binding(m, detail, h - 0.01, h + 0.019, dark, accent);
     }
     // The top ring joins the same neck, helmet socket and braid as Laguna.
     neckline.sort((a, b) => a - b);
     const throat = neckline.map((a) => point(rows[15], a, 0));
-    const collar = [
-      [0.575, 0.076, 0.068, 0.035],
-      [0.598, 0.058, 0.066, 0.045],
-      [0.629, 0.061, 0.071, 0.051],
-      [0.65, 0.079, 0.075, 0.05],
-    ];
-    const rings = collar.map((row) => neckline.map((a) => oval(row, a)));
+    const rings = tools.contour.neck(neckline);
     m.grid([throat, ...rings], skin, null, true);
     m.face(rings.at(-1), p.rubber, up);
     return smoothSkin(m.finish());

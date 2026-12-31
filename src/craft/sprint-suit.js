@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const tools = globalThis.SeaRace.craftTools;
-  const { Mesh, oval, number, palette: p } = tools;
+  const { Mesh, oval, palette: p } = tools;
   const skin = [0.88, 0.606, 0.465, 0];
   const lining = [0.035, 0.051, 0.07, 3];
   const elastic = [0.098, 0.124, 0.147, 3];
@@ -12,19 +12,19 @@
   // Last columns are shaping, neckline angle, and the edge of the life jacket.
   // prettier-ignore
   const rows=[
-    [.069,.154,.123, .000, .0,   0,    .012],
-    [.105,.149,.124, .000, .0,   0,    .021],
-    [.168,.146,.119, .001, .0,   0,    .032],
-    [.215,.151,.117, .003, .0,   0,    .086],
-    [.264,.161,.131, .004, .0,   0,    .216],
-    [.301,.175,.149, .005, .007, 0,    .417],
-    [.332,.19, .165, .011, .028, 0,    .605],
-    [.37, .2,  .176, .016, .043, .018, .698],
-    [.395,.204,.172, .017, .046, .108, .745],
-    [.428,.211,.16,  .014, .041, .226, .748],
-    [.466,.217,.145, .01,  .023, .331, .704],
-    [.488,.221,.132, .01,  .011, .38,  .662],
-    [.512,.208,.12,  .012, .003, .438, .657],
+    [.069,.161,.129, .001, .0,   0,    .012],
+    [.105,.149,.12,  .006, .0,   0,    .021],
+    [.168,.138,.111, .012, .0,   0,    .032],
+    [.215,.144,.115, .01,  .003, 0,    .086],
+    [.264,.16, .132, .006, .011, 0,    .216],
+    [.301,.175,.151, .006, .018, 0,    .417],
+    [.332,.188,.166, .009, .032, 0,    .605],
+    [.37, .198,.174, .014, .043, .018, .698],
+    [.395,.203,.172, .015, .046, .108, .745],
+    [.428,.209,.162, .014, .041, .226, .748],
+    [.466,.216,.146, .012, .023, .331, .704],
+    [.488,.215,.133, .011, .011, .38,  .662],
+    [.512,.201,.119, .012, .003, .438, .657],
     [.536,.17, .099, .016, .0,   .506, .731],
     [.551,.143,.087, .021, .0,   .564, .809],
     [.563,.11, .073, .027, .0,   .718, .983],
@@ -34,12 +34,7 @@
     const [y, rx, rz, z, pad] = row;
     const [x, , depth] = oval([y, rx + raise, rz + raise, z], a, 0.92);
     const shaping = pad * Math.exp(-((Math.abs(x) - 0.086) ** 2) / 0.0039);
-    // Ease the padded back under the separate race-number panel.
-    const inset =
-      raise === 0.015 && depth < -0.159
-        ? Math.max(0, Math.min(1, (0.142 - Math.abs(x)) / 0.06, (y - 0.2) / 0.048, (0.46 - y) / 0.042))
-        : 0;
-    return [x, y, depth + (-0.159 - depth) * inset + shaping * Math.max(Math.cos(a), 0)];
+    return [x, y, depth + shaping * Math.max(Math.cos(a), 0)];
   }
   function fabric(point, m, section, color, from, to, offset, n) {
     const rows = section.map((row) => {
@@ -82,7 +77,7 @@
   tools.sprintSuit = function sprintSuit(jersey, detail = false, fit) {
     const point = fit?.point ?? tools.sprintFit.point;
     const strip = (m, section, color, from, to, offset, n) => {
-      const dense = fit && detail && offset < 0.01 ? fit.expand(section) : section;
+      const dense = fit && detail ? fit.expand(section) : section;
       fabric(point, m, dense, color, from, to, offset, n);
     };
     const m = new Mesh();
@@ -140,12 +135,7 @@
     ]) {
       for (let i = 0; i < n; i++) angles.push(a + ((b - a) * i) / n);
     }
-    const rings = [
-      [0.575, 0.076, 0.068, 0.035],
-      [0.598, 0.058, 0.066, 0.045],
-      [0.629, 0.061, 0.071, 0.051],
-      [0.65, 0.079, 0.075, 0.05],
-    ].map((r) => angles.map((a) => oval(r, a)));
+    const rings = tools.contour.neck(angles);
     m.grid([angles.map((a) => point(top, a, 0)), ...rings], skin, null, true);
     m.face(rings.at(-1), p.rubber, [0, 1, 0]);
     strip(
@@ -155,23 +145,9 @@
       (r) => r[6],
       (r) => 2 * Math.PI - r[6],
       0.015,
-      27,
+      detail ? 42 : 27,
     );
-    // Convex rear panel supports the same editable number used on race suits.
-    m.skin(
-      [
-        [0.201, 0.12, 0.021, -0.131],
-        [0.243, 0.146, 0.029, -0.134],
-        [0.309, 0.157, 0.034, -0.134],
-        [0.396, 0.156, 0.036, -0.132],
-        [0.451, 0.145, 0.029, -0.126],
-        [0.465, 0.125, 0.023, -0.122],
-      ],
-      p.carbon,
-      16,
-      0.78,
-    );
-    number(m, Number.isInteger(jersey) && jersey >= 0 && jersey <= 99 ? jersey : 1);
+    tools.contour.bib(m, jersey, detail, -1, p.carbon, p.jacket, p.jacket);
 
     for (const s of [-1, 1]) {
       const arc = (section, color, left, right, offset, n = 4) =>
@@ -265,35 +241,11 @@
         0.023,
         3,
       );
-      for (const y of [0.226, 0.448]) {
-        const v = ([x, h, z]) => [s * x, h + y, z];
-        m.face(
-          [
-            [0.006, 0.002, -0.16],
-            [0.09, 0.025, -0.155],
-            [0.097, 0.013, -0.156],
-            [0.006, -0.013, -0.163],
-          ].map(v),
-          p.jacket,
-          [0, 0, -1],
-        );
-      }
     }
-    for (const [y, rx, rz] of [
-      [0.139, 0.17, 0.142],
-      [0.256, 0.183, 0.154],
-    ]) {
-      m.skin(
-        [
-          [y - 0.015, rx, rz],
-          [y + 0.015, rx + 0.004, rz + 0.004],
-        ],
-        p.rubber,
-        28,
-        0.89,
-        false,
-      );
-      buckle(m, y, rz + 0.005);
+    for (const y of [0.139, 0.256]) {
+      tools.contour.binding(m, detail, y - 0.015, y + 0.015, p.rubber, p.rubber, 0.015);
+      const row = tools.contour.station(y);
+      buckle(m, y, tools.contour.point(row, 0, 0.019)[2]);
     }
     m.pipe(
       [

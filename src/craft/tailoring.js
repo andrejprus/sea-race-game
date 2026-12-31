@@ -63,6 +63,13 @@
         dotA += delta * v[a + d + 3];
         dotB += delta * v[b + d + 3];
       }
+      // Subdivide by geometric error, independent of the graphics mode.
+      // Splitting a flat printed stroke or a buckle buys no curvature.
+      // Decide once per edge so both neighbouring triangles split together.
+      if (Math.abs(dotA) + Math.abs(dotB) < 0.00072) {
+        edges.set(id, -1);
+        return -1;
+      }
       const n = unit([v[a + 3] + v[b + 3], v[a + 4] + v[b + 4], v[a + 5] + v[b + 5]]);
       for (let d = 0; d < 3; d++) {
         const offset = (dotB * v[b + 3 + d] - dotA * v[a + 3 + d]) * 0.125;
@@ -71,6 +78,11 @@
       out.push(...n, v[a + 6], v[a + 7], v[a + 8], v[a + 9]);
       return k;
     }
+    // Rotate the winding until AB is a split edge and CA is unsplit.
+    function partial(a, b, c, x, y) {
+      if (y < 0) faces.push(a, x, c, x, b, c);
+      else faces.push(a, x, c, x, b, y, x, y, c);
+    }
     for (let t = 0; t < f.length; t += 3) {
       const a = f[t],
         b = f[t + 1],
@@ -78,7 +90,11 @@
       const x = mid(a, b),
         y = mid(b, c),
         z = mid(c, a);
-      faces.push(a, x, z, x, b, y, z, y, c, x, y, z);
+      if (x < 0 && y < 0 && z < 0) faces.push(a, b, c);
+      else if (x >= 0 && z < 0) partial(a, b, c, x, y);
+      else if (y >= 0 && x < 0) partial(b, c, a, y, z);
+      else if (z >= 0 && y < 0) partial(c, a, b, z, x);
+      else faces.push(a, x, z, x, b, y, z, y, c, x, y, z);
     }
     return { vertices: new Float32Array(out), indices: new Uint32Array(faces) };
   }

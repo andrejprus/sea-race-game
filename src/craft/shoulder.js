@@ -1,10 +1,7 @@
 (() => {
   "use strict";
   const tools = SeaRace.craftTools;
-  const rings = [...tools.contour.rings,
-    [0.575, 0.076, 0.068, 0.035],
-    [0.598, 0.058, 0.066, 0.045],
-  ];
+  const rings = [...tools.contour.rings, ...tools.contour.neckRows];
   const blend = (a, b, t) => a + (b - a) * t;
   const smooth = (x) => {
     const t = Math.max(0, Math.min(x, 1));

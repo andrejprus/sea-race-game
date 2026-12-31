@@ -10,16 +10,17 @@
   // prettier-ignore
   const sections = [
     [215, 0, 0, 0, 0, 0, 0, 0, 0],
-    [264, 1, 2, 4, 5, 5, 1, 0, 0],
-    [288, 6,12,24,29,25,11, 0, 0],
-    [301,11,22,44,55,49,21, 1, 0],
-    [319,16,34,60,73,66,33, 3, 0],
-    [332,18,40,67,81,75,42, 4, 0],
-    [350,18,43,72,86,80,49, 7, 0],
-    [370,15,41,70,83,77,50, 9, 0],
-    [395,12,35,62,75,71,47,10, 0],
-    [428, 9,26,47,58,56,36, 9, 0],
-    [466, 6,15,28,33,31,20, 6, 0],
+    [242, 0, 1, 2, 3, 3, 1, 0, 0],
+    [264, 3, 5,10,14,12, 6, 0, 0],
+    [288, 9,17,31,40,34,16, 1, 0],
+    [301,11,24,46,56,49,23, 2, 0],
+    [319,13,34,62,74,66,34, 3, 0],
+    [332,13,39,70,83,75,42, 4, 0],
+    [350,12,41,76,89,82,49, 7, 0],
+    [370,10,39,75,88,81,50, 9, 0],
+    [395, 8,33,66,79,73,47,10, 0],
+    [428, 6,24,49,60,56,36, 9, 0],
+    [466, 5,15,29,34,31,20, 6, 0],
     [488, 4, 9,16,19,17,11, 4, 0],
     [512, 2, 4, 7, 8, 6, 3, 1, 0],
     [536, 0, 1, 2, 2, 1, 0, 0, 0],
@@ -40,7 +41,16 @@
   function section(row, x) {
     const u = Math.min(6.99999, Math.abs(x) / 0.032);
     const i = 1 + Math.floor(u);
-    return curve(row[Math.max(1, i - 1)], row[i], row[i + 1], row[Math.min(8, i + 2)], u + 1 - i);
+    // Cubic B-spline, mirrored at the centre, with continuous curvature
+    // through each control section. No isolated peak in the specular lobe.
+    const t = u + 1 - i,
+      r = 1 - t;
+    return (
+      row[i === 1 ? 2 : i - 1] * r ** 3 +
+      row[i] * (4 - 6 * t * t + 3 * t ** 3) +
+      row[i + 1] * (4 - 6 * r * r + 3 * r ** 3) +
+      row[Math.min(8, i + 2)] * t ** 3
+    ) / 6;
   }
   function shape(x, y, cosine, padded = false) {
     if (cosine <= 0 || y <= 0.215 || y >= 0.551) return 0;
@@ -72,12 +82,51 @@
     return (depth + span) * 0.001 * smooth(Math.min(1, cosine / 0.52));
   }
 
+  const bell = (value, width) => Math.exp(-((value / width) ** 2));
+  function relief(x, y, cosine) {
+    // Taper the shoulder blades into the lumbar curve. Keep the relief
+    // shallow so that the fabric follows the surface without a hard groove.
+    if (cosine < 0) {
+      const centre = 0.0039 * bell(x, 0.038) * bell(y - 0.35, 0.155);
+      const blades = 0.0062 * bell(Math.abs(x) - 0.103, 0.058) * bell(y - 0.438, 0.076);
+      return (centre - blades) * cosine * cosine;
+    }
+    const collar = y - 0.514 - Math.abs(x) * 0.155;
+    const ridge = 0.0034 * bell(collar, 0.013) * bell(Math.abs(x) - 0.091, 0.071);
+    const hollow = 0.0052 * bell(x, 0.03) * bell(y - 0.528, 0.022);
+    const abdomen = 0.0034 * bell(Math.abs(x) - 0.045, 0.041) * bell(y - 0.169, 0.065);
+    return (ridge - hollow + abdomen) * cosine * cosine;
+  }
+
   function point(row, a, raise) {
     const c = Math.cos(a);
-    if (c <= 0) return sprintFit.point(row, a, raise);
     const [y, rx, rz, z] = row;
     const [x, , depth] = oval([y, rx + raise, rz + raise, z], a, 0.92);
-    return [x, y, depth + shape((x * rx) / (rx + raise), y, c)];
+    const rest = (x * rx) / (rx + raise);
+    return [x, y, depth + shape(rest, y, c) + relief(rest, y, c)];
+  }
+
+  // The neck follows the collar in the torso frame. The two oblique bands
+  // run from behind the ears towards the central notch of the clavicles.
+  // prettier-ignore
+  const neckRows = [
+    [.568,.096,.07, .03 ], [.574,.082,.067,.034], [.581,.071,.065,.038],
+    [.59, .063,.063,.042], [.601,.059,.063,.046], [.612,.058,.065,.049],
+    [.622,.06, .068,.051], [.632,.065,.071,.052], [.641,.072,.073,.051],
+    [.65, .079,.075,.05 ],
+  ];
+  function neck(angles) {
+    return neckRows.map((row) =>
+      angles.map((angle) => {
+        const [x, y, z] = oval(row, angle);
+        const t = (y - 0.563) / 0.087;
+        const arc = Math.acos(Math.cos(angle));
+        const tendons = bell(arc - 0.36 - 1.15 * t, 0.25);
+        const throat = bell(arc, 0.43) * bell(y - 0.591, 0.021);
+        const lift = (0.0028 * tendons + 0.0016 * throat) * Math.sin(Math.PI * t);
+        return [x + lift * Math.sin(angle), y, z + lift * Math.cos(angle)];
+      }),
+    );
   }
   // A seam and its adjacent fabric share each extra intermediate ring.
   // This keeps the silhouette continuous even when their colours differ.
@@ -95,10 +144,102 @@
     for (const row of section) {
       const i = sprintFit.rows.indexOf(row);
       dense.push(row);
-      if (i >= 4 && i < 12 && row !== section.at(-1)) dense.push(rings[2 * i + 1]);
+      if (i >= 0 && i < 15 && row !== section.at(-1)) dense.push(rings[2 * i + 1]);
     }
     return dense;
   }
+  function station(y) {
+    let i = 0;
+    while (i < rings.length - 2 && rings[i + 1][0] < y) i++;
+    const a = rings[i],
+      b = rings[i + 1];
+    const t = (y - a[0]) / (b[0] - a[0]);
+    return [y, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t];
+  }
+
+  // A folded edge follows the actual torso at every height. Rolling the
+  // ends into the cloth avoids a floating ring in side and rear views.
+  function binding(m, detail, start, end, paint, stripe, padding = 0) {
+    const n = detail ? 56 : 32;
+    const ring = (t, lift) => {
+      const row = station(start + t * (end - start));
+      return Array.from({ length: n }, (_, j) => point(row, (2 * Math.PI * j) / n, padding + lift));
+    };
+    const loops = [
+      ring(0, -0.002),
+      ring(0.038, 0.0032),
+      ring(0.149, 0.0048),
+      ring(0.375, 0.0052),
+      ring(0.649, 0.0052),
+      ring(0.851, 0.0048),
+      ring(0.962, 0.0032),
+      ring(1, -0.002),
+    ];
+    m.grid(loops.slice(0, 4), paint, null, true);
+    m.grid(loops.slice(3, 5), stripe, null, true);
+    m.grid(loops.slice(4), paint, null, true);
+  }
+
+  // Invert the oval at a fixed horizontal coordinate. Use the same rings
+  // and scapular relief for the cloth, binding, stripes and ink.
+  function back(x, y, padding = 0) {
+    const [, rx, rz, z] = station(y);
+    const u = Math.abs(x) / (rx + padding);
+    const c = -Math.sqrt(Math.max(0, 1 - u ** (2 / 0.92)));
+    return z - (rz + padding) * (-c) ** 0.92 + relief((x * rx) / (rx + padding), y, c);
+  }
+
+  function bib(m, jersey, detail, kind, cloth, accent, light) {
+    const jacket = kind === -1;
+    const bottom = jacket ? 0.272 : [0.222, 0.243, 0.278][kind],
+      top = 0.464;
+    const aft = [0, 0, -1];
+    const ink = (x, y) => {
+      const relief = jacket ? 0 : 0.0038 * smooth(Math.min(1, Math.abs(x) / 0.117));
+      return back(x, y, jacket ? 0.015 : 0) - 0.0034 - relief;
+    };
+    const row = (n, fn) => Array.from({ length: n + 1 }, (_, i) => fn(i / n));
+    const panel = row(detail ? 24 : 14, (v) => {
+      const y = bottom + smooth(v) * (top - bottom);
+      const edge = Math.min(y - bottom, top - y);
+      const radius = 0.022;
+      const half = 0.111 + Math.sqrt(radius ** 2 - Math.max(0, radius - edge) ** 2);
+      return row(detail ? 22 : 14, (u) => {
+        const x = (2 * smooth(u) - 1) * half;
+        const rim = Math.min(edge, half - Math.abs(x));
+        const rolled = 1 - smooth(Math.min(1, rim / 0.008));
+        const z = ink(x, y);
+        return [x, y, z + (back(x, y, jacket ? 0.015 : 0) - z - 0.0004) * rolled];
+      });
+    });
+    m.grid(panel, cloth, aft);
+    const inset = kind === 2 || jacket;
+    const scale = inset ? 0.88 : 0.96;
+    tools.printNumber(m, jersey, detail ? 5 : 4, tools.palette.chalk, ink, scale, inset ? 0.37 : 0.348);
+    for (const s of [-1, 1]) {
+      const at = (x, y) => [s * x, y, ink(x, y) - 0.0016];
+      const stripe = (y, lift, color) =>
+        m.grid(row(10, (t) => {
+          const x = 0.002 + 0.101 * t,
+            h = y + lift * t;
+          return [at(x, h), at(x, h + 0.009)];
+        }), color, aft);
+      stripe(top - 0.025, jacket ? 0.009 : [0.012, 0.007, -0.008][kind], tools.palette.jacket);
+      stripe(bottom + 0.009, jacket ? 0.007 : [0.017, 0.008, 0.003][kind], accent);
+      if (kind === 1) {
+        m.grid(row(10, (t) => [
+          at(0.113, 0.288 + 0.123 * t), at(0.124, 0.297 + 0.105 * t),
+        ]), accent, aft);
+      }
+      if (kind === 2) {
+        for (let j = 0; j < 3; j++) {
+          const y = 0.316 + j * 0.034;
+          m.face([at(0.109, y), at(0.126, y + 0.024), at(0.11, y + 0.014)], j === 1 ? light : accent, aft);
+        }
+      }
+    }
+  }
+
   function shade(mesh) {
     // Broad occlusion at the neck and under the bound edges. Use the same
     // vertex tints for sunlight and the compact software renderer.
@@ -122,5 +263,5 @@
     }
     return mesh;
   }
-  tools.contour = { shape, point, shade, rings, sample, expand };
+  tools.contour = { shape, point, shade, rings, sample, expand, neckRows, neck, back, bib, binding, station };
 })();

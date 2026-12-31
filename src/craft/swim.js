@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const { Mesh, oval, contour, palette: p, number } = SeaRace.craftTools;
+  const { Mesh, contour, palette: p, printNumber } = SeaRace.craftTools;
   const skin = [0.88, 0.606, 0.465, 20];
   const line = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
   // The cut, lining and skin share a single closed surface. Each seam is
@@ -131,36 +131,11 @@
       m.grid([section(s, 3, 9, 0.002), section(s, 3, 9.5, 0.002)], main);
     }
     throat.sort((a, b) => Math.atan2(a[0], a[2] - 0.027) - Math.atan2(b[0], b[2] - 0.027));
-    const collar = [
-      [0.57, 0.092, 0.069, 0.031],
-      [0.579, 0.075, 0.065, 0.037],
-      [0.59, 0.065, 0.063, 0.042],
-      [0.603, 0.061, 0.064, 0.047],
-      [0.62, 0.061, 0.069, 0.052],
-      [0.635, 0.069, 0.072, 0.052],
-      [0.65, 0.079, 0.075, 0.05],
-    ];
-    const rings = collar.map((row) =>
-      throat.map(([x, , z]) => oval(row, Math.atan2(x / 0.11, (z - 0.027) / 0.073))),
-    );
+    const rings = contour.neck(throat.map(([x, , z]) => Math.atan2(x / 0.11, (z - 0.027) / 0.073)));
     m.grid([throat, ...rings], skin, null, true);
     m.face(rings.at(-1), skin, [0, 1, 0]);
     // Tailor the smaller, curved number print to the real back panel.
-    const first = m.vertices.length;
-    number(m, Number.isInteger(jersey) && jersey >= 0 && jersey <= 99 ? jersey : 1);
-    for (let i = first; i < m.vertices.length; i += 10) {
-      const x = m.vertices[i] * 0.72;
-      const y = 0.347 + (m.vertices[i + 1] - 0.342) * 0.715;
-      let j = 0;
-      while (contour.rings[j + 1][0] < y) j++;
-      const a = contour.rings[j],
-        b = contour.rings[j + 1];
-      const r = a.map((v, k) => v + ((b[k] - v) * (y - a[0])) / (b[0] - a[0]));
-      const u = Math.asin((Math.abs(x) / r[1]) ** (1 / 0.92));
-      m.vertices[i] = x;
-      m.vertices[i + 1] = y;
-      m.vertices[i + 2] = contour.point(r, Math.PI - u, 0.0052)[2];
-    }
+    printNumber(m, jersey, detail ? 5 : 4, p.chalk, contour.back, 0.72, 0.347);
     return m.finish();
   }
   SeaRace.craftTools.swim = swim;

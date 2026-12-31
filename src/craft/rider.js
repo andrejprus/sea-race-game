@@ -678,6 +678,57 @@
     }
   }
 
+  // Project every stroke onto the same surface used for the garment. Long
+  // strokes need intermediate vertices, especially across the shoulder blades.
+  function printNumber(m, jersey, steps, ink, surface, scale = 1, centre = 0.342) {
+    const emit = ([u, v]) => {
+      const x = u * scale,
+        y = centre + (v - 0.342) * scale;
+      const i = m.vertex([x, y, surface(x, y) - 0.0018], ink);
+      const h = 0.0005;
+      const normal = tools.unit([
+        surface(x + h, y) - surface(x - h, y),
+        surface(x, y + h) - surface(x, y - h),
+        -2 * h,
+      ]);
+      for (let j = 0; j < 3; j++) m.vertices[i * 10 + 3 + j] = normal[j];
+      return i;
+    };
+    number(
+      {
+        face(points) {
+          for (let i = 2; i < points.length; i++) {
+            const a = points[0],
+              b = points[i - 1],
+              c = points[i];
+            const flip = (b[0] - a[0]) * (c[1] - a[1]) > (b[1] - a[1]) * (c[0] - a[0]);
+            let prev;
+            for (let j = 0; j <= steps; j++) {
+              const row = [];
+              for (let k = 0; k <= j; k++) {
+                const t = j / steps,
+                  v = k / steps;
+                row.push(
+                  emit([
+                    a[0] * (1 - t) + b[0] * (t - v) + c[0] * v,
+                    a[1] * (1 - t) + b[1] * (t - v) + c[1] * v,
+                  ]),
+                );
+              }
+              for (let k = 0; k < j; k++) {
+                const tri = (a, b, c) => (flip ? m.indices.push(a, c, b) : m.indices.push(a, b, c));
+                tri(prev[k], row[k], row[k + 1]);
+                if (k) tri(prev[k - 1], row[k], prev[k]);
+              }
+              prev = row;
+            }
+          }
+        },
+      },
+      Number.isInteger(jersey) && jersey >= 0 && jersey <= 99 ? jersey : 1,
+    );
+  }
+
   function torso(vehicle, jersey) {
     const mesh = new Mesh();
     const wetsuit = [
@@ -1182,5 +1233,5 @@
     return mesh;
   }
 
-  Object.assign(tools, { rig, boots, handlebar, legs, arms, torso, helmet, number });
+  Object.assign(tools, { rig, boots, handlebar, legs, arms, torso, helmet, number, printNumber });
 })();
