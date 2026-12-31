@@ -205,7 +205,7 @@
       for (let i = 4; i < 12; i++) {
         parts[i] =
           suit >= 7 && i < 8
-            ? collections.trim(garments.arm(i, suit - 7), gear.suit)
+            ? collections.trim(garments.arm(i, suit - 7, true), gear.suit)
             : new Mesh().finish();
       }
       if (!gear.gloves) for (const i of [5, 7]) parts[i] = extend(parts[i], wrist(detail));
@@ -240,11 +240,7 @@
       this.mesh = layout.finish();
     }
     update(poses) {
-      const skin = this.rig.update(poses).vertices;
-      if (!this.rig.chains[0].covered) {
-        shoulder(skin, this.rig.chains[0], poses[2]);
-        shoulder(skin, this.rig.chains[1], poses[2]);
-      }
+      const skin = this.rig.update(poses, shoulder).vertices;
       const { lookup, mesh, panels } = this,
         v = mesh.vertices;
       for (let i = 0; i < lookup.length; i++) {

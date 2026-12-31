@@ -11,17 +11,17 @@
    [[111,18,139],[87,33,127],[78,48,121],[73,64,115],[69,82,108]],
    [[151,31,118],[127,42,103],[114,52,98],[107,66,95],[102,82,92]],
    [[194,42,92],[168,47,82],[149,55,78],[136,67,75],[125,82,72]],
-   [[225,44,55],[197,49,49],[173,58,48],[154,68,46],[143,82,46]],
-   [[243,38,16],[217,44,13],[187,55,13],[166,68,14],[152,82,15]],
-   [[251,23,-22],[223,33,-29],[192,49,-25],[168,65,-20],[152,82,-16]],
-   [[253,4,-56],[221,20,-72],[192,39,-66],[165,61,-56],[145,82,-46]],
-   [[246,-22,-83],[211,-6,-113],[180,25,-106],[153,54,-87],[130,82,-72]],
-   [[236,-55,-97],[192,-31,-149],[156,6,-146],[132,49,-116],[107,82,-95]],
-   [[221,-84,-103],[168,-59,-177],[125,-16,-180],[105,42,-143],[78,82,-112]],
-   [[199,-108,-95],[144,-83,-189],[94,-35,-199],[72,34,-164],[42,82,-122]],
-   [[174,-129,-79],[116,-109,-178],[66,-59,-203],[37,22,-176],[0,82,-124]],
-   [[142,-142,-51],[85,-128,-145],[47,-93,-195],[23,-53,-192],[0,6,-169]],
-   [[106,-144,-14],[60,-137,-95],[36,-119,-151],[17,-104,-165],[0,-78,-169]],
+   [[221,42,55],[199,51,49],[179,61,48],[159,72,46],[145,82,46]],
+   [[236,35,16],[215,47,13],[193,58,13],[172,71,14],[156,82,15]],
+   [[244,19,-22],[222,36,-29],[200,53,-25],[178,69,-20],[157,82,-16]],
+   [[246,0,-56],[223,19,-72],[199,43,-66],[175,65,-56],[148,82,-46]],
+   [[240,-23,-83],[215,-4,-112],[190,29,-108],[162,58,-88],[133,82,-74]],
+   [[230,-53,-97],[199,-27,-145],[166,13,-149],[137,51,-119],[109,82,-98]],
+   [[214,-82,-103],[174,-54,-171],[135,-6,-180],[109,45,-150],[79,82,-115]],
+   [[193,-105,-95],[146,-82,-181],[102,-26,-198],[72,39,-171],[42,82,-125]],
+   [[169,-127,-79],[116,-106,-170],[74,-54,-192],[41,19,-181],[0,82,-128]],
+   [[141,-141,-51],[86,-127,-144],[47,-90,-180],[23,-39,-180],[0,6,-168]],
+   [[106,-144,-14],[61,-136,-95],[37,-116,-150],[16,-99,-161],[0,-78,-159]],
    [[80,-135,24],[41,-135,-21],[26,-133,-57],[13,-132,-91],[0,-128,-113]],
    [[69,-117,60],[41,-115,33],[24,-121,17],[12,-128,-2],[0,-132,-17]],
    [[65,-89,94],[41,-84,75],[25,-84,63],[12,-90,57],[0,-97,53]],
@@ -31,8 +31,8 @@
  ];
 
   const smooth = (x) => x * x * (3 - 2 * x);
-  // Catmull-Rom basis, stored once. The middle seam stays on x=0 on
-  // both sides of the body with no cracks at intermediate subdivisions.
+  // Interpolate the cross sections around the leg. The longitudinal
+  // section uses a different, curvature-continuous cubic below.
   function basis(t) {
     const u = t * t,
       v = u * t;
@@ -52,6 +52,26 @@
     return p * 0.001;
   }
 
+  // Uniform cubic B-spline. Extrapolate both endpoints so that the surface
+  // meets the exact thigh and waist rings. Correct the first span's tangent
+  // from the moving leg, fading to zero with two continuous derivatives.
+  function station(t) {
+    const step = Math.min(5, Math.floor(t)), u = t - step;
+    const ids = [Math.max(0, step - 1), step, step + 1, Math.min(6, step + 2)];
+    const a = (1 - u) ** 3 / 6, d = u ** 3 / 6;
+    const weights = [a, (4 - 6*u*u + 3*u*u*u)/6, (1 + 3*u + 3*u*u - 3*u*u*u)/6, d];
+    if (!step) {
+      weights[0] = 0;
+      weights[1] += 2*a;
+      weights[2] -= a;
+    } else if (step === 5) {
+      weights[3] = 0;
+      weights[2] += 2*d;
+      weights[1] -= d;
+    }
+    return { ids, weights, tangent: t < 2 ? t * (1 - t/2) ** 3 : 0 };
+  }
+
   class Seat {
     constructor(chain, suit, detail, layout, body, leg, short = false) {
       this.chain = chain;
@@ -63,6 +83,7 @@
       this.control = new Float32Array(ring * 7 * 3);
       this.rest = new Float32Array(this.control.length);
       this.bind = new Float32Array(ring * 3);
+      this.tangent = new Float32Array(ring * 3);
       this.cut = suit;
       this.weightsOnLeg = [0, 0.919, 0.579, 0.289, 0.112, 0.025, 0];
       this.joins = [];
@@ -75,9 +96,9 @@
         const rest = this.rest;
         // The short cut joins its own cuff. The long cut follows the
         // wider thigh right through the rest of the leg.
-        rest[b + 3] = side * Math.sin(a) * (suit === 9 ? 0.106 : 0.113);
-        rest[b + 4] = suit === 8 ? 0.276 : 0.305;
-        rest[b + 5] = 0.003 + Math.cos(a) * (suit === 9 ? 0.109 : 0.116);
+        rest[b + 3] = side * Math.sin(a) * (suit === 9 ? 0.105 : 0.110);
+        rest[b + 4] = suit === 8 ? 0.27 : 0.31;
+        rest[b + 5] = 0.003 + Math.cos(a) * (suit === 9 ? 0.11 : 0.115);
         // Express the upper-thigh ring in the pelvis' bind frame. Its
         // change under steering will taper through the successive rings.
         const neutral = [0, 1, 2].map(
@@ -102,11 +123,7 @@
         }
       }
       for (let j = 0; j <= rows; j++) {
-        const t = (6 * j) / rows,
-          step = Math.min(5, Math.floor(t));
-        const ids = [Math.max(0, step - 1), step, step + 1, Math.min(6, step + 2)];
-        const weights = basis(t - step);
-        this.weights.push({ ids, weights });
+        this.weights.push(station((6 * j) / rows));
         for (let i = 0; i <= ring; i++) {
           const u = ((i / ring) * 20 + 15) % 20;
           const seam = u >= 11 && u <= 18;
@@ -133,7 +150,7 @@
     }
 
     update(v, skin, body, leg, seated = true) {
-      const { chain, control, rest, width, rows, start, weights, hem } = this;
+      const { chain, control, rest, width, rows, start, weights, hem, tangent } = this;
       const { ring, side } = chain;
       // The leg edge and the waist are pinned. Intermediate rings blend
       // motion into the pelvis rather than revolving the hips with a knee.
@@ -143,31 +160,31 @@
         control[k] = skin[q];
         control[k + 1] = skin[q + 1];
         control[k + 2] = skin[q + 2];
-        for (let j = 1; j <= 6; j++) {
-          const d = k + 3 * j;
-          const weight = this.weightsOnLeg[j];
-          const bb = i * 3;
-          for (let l = 0; l < 3; l++) {
-            const neutral =
-              body[l] * this.bind[bb] +
-              body[4 + l] * this.bind[bb + 1] +
-              body[8 + l] * this.bind[bb + 2] +
-              body[12 + l];
-            const moving =
-              leg[l] * rest[k + 3] + leg[4 + l] * rest[k + 4] + leg[8 + l] * rest[k + 5] + leg[12 + l];
-            const basis =
-              j === 1
-                ? neutral
-                : body[12 + l] +
-                  body[l] * rest[d] +
-                  body[4 + l] * rest[d + 1] +
-                  body[8 + l] * rest[d + 2];
-            control[d + l] = basis + (moving - neutral) * weight;
+        const bb = i * 3;
+        const prev = q - 10 * ring;
+        let before = 0, after = 0;
+        for (let l = 0; l < 3; l++) {
+          const neutral = body[12 + l] + body[l] * this.bind[bb] +
+            body[4 + l] * this.bind[bb + 1] + body[8 + l] * this.bind[bb + 2];
+          const moving = leg[12 + l] + leg[l] * rest[k + 3] +
+            leg[4 + l] * rest[k + 4] + leg[8 + l] * rest[k + 5];
+          const delta = moving - neutral;
+          control[k + 3 + l] = neutral + delta * this.weightsOnLeg[1];
+          for (let j = 2; j <= 6; j++) {
+            const d = k + 3 * j;
+            control[d + l] = body[12 + l] + body[l] * rest[d] +
+              body[4 + l] * rest[d + 1] + body[8 + l] * rest[d + 2] + delta * this.weightsOnLeg[j];
           }
+          before += (skin[q + l] - skin[prev + l]) ** 2;
+          after += (control[k + 3 + l] - skin[q + l]) ** 2;
         }
+        const scale = Math.sqrt(after / Math.max(before, 1e-12));
+        for (let l = 0; l < 3; l++)
+          tangent[bb + l] = (skin[q + l] - skin[prev + l]) * scale -
+            (control[k + 3 + l] - skin[q + l]);
       }
       for (let j = 0; j <= rows; j++) {
-        const { ids, weights: w } = weights[j];
+        const { ids, weights: w, tangent: blend } = weights[j];
         const off = (start + width * j) * 10;
         for (let i = 0; i < ring; i++) {
           const k = off + i * 10,
@@ -178,7 +195,7 @@
               control[p + ids[0] * 3] * w[0] +
               control[p + ids[1] * 3] * w[1] +
               control[p + ids[2] * 3] * w[2] +
-              control[p + ids[3] * 3] * w[3];
+              control[p + ids[3] * 3] * w[3] + tangent[3 * i + l] * blend;
           }
           if (seated && j > 0) {
             // The underside compresses on the shaped pad at low speed.
@@ -189,7 +206,8 @@
             if (dy > -0.01 && x < 0.232) {
               const taper = 1 - smooth(Math.min(1, Math.max(0, (x - 0.118) / 0.114)));
               const lift =
-                taper * (dy > 0.01 ? dy : 25 * (dy + 0.01) ** 2) * Math.min(1, j / (rows * 0.34));
+                taper * (dy > 0.01 ? dy : 25 * (dy + 0.01) ** 2) *
+                smooth(Math.min(1, j / (rows * 0.34)));
               v[k + 1] += lift;
               v[k + 2] -= lift * 0.24;
             }

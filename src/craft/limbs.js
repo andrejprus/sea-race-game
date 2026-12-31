@@ -103,10 +103,11 @@
   }
 
   function build(arm, side, suit, detail, start, edge, tailored) {
-    const ring = detail ? (arm ? 32 : 40) : 20;
-    const bend = detail ? 12 : 8;
-    const lower = detail ? (arm ? 23 : 20) : arm ? 14 : 13;
-    const upper = detail ? (arm ? 27 : 16) : arm ? 15 : 11;
+    const fine = detail && tailored;
+    const ring = fine ? (arm ? 40 : 60) : detail ? (arm ? 32 : 40) : 20;
+    const bend = fine ? 16 : detail ? 12 : 8;
+    const lower = fine ? 26 : detail ? (arm ? 23 : 20) : arm ? 14 : 13;
+    const upper = fine ? (arm ? 32 : 22) : detail ? (arm ? 27 : 16) : arm ? 15 : 11;
     const last = lower + bend + upper;
     const distal = arm ? forearm : shin,
       proximal = arm ? upperArm : thigh;
@@ -122,14 +123,30 @@
         rows.push(sample(proximal, top * f * (1 + (arm ? 0.68 : 0.24) * (1 - f))));
       }
     }
-    // A fitted wetsuit follows the same hinge arc as bare skin. The extra
-    // thickness is part of the continuous profile even at full flexion.
-    if (tailored && covered) {
+    // Fit the anatomical sections before adding the shell. Keep some depth
+    // at the triceps and calf even where the frontal silhouette narrows.
+    if (tailored) {
       for (let j = 0; j < rows.length; j++) {
         const row = rows[j];
         if (!row) continue;
         const upper = j > lower;
         const d = row[0];
+        if (arm) {
+          const cap = upper ? smooth(0.19, 0.326, d) : 0;
+          const wrist = upper ? 0 : smooth(0.18, 0.31, d);
+          const belly = upper ? smooth(0.027, 0.142, d) : smooth(0.012, 0.075, d);
+          const width = 0.86 - 0.052 * belly + 0.113 * cap + 0.083 * wrist;
+          row[1] *= width;
+          row[2] *= width + 0.039 * (1 - cap);
+          row[3] *= width + (upper ? 0.075 : 0.051) * belly * (1 - cap);
+        } else {
+          const volume = upper ? smooth(0.015, 0.244, d) : smooth(0.048, 0.154, d);
+          const ankle = upper ? 0 : smooth(0.28, 0.37, d);
+          row[1] *= 0.835 + (upper ? 0.132 : 0.052) * volume + 0.088 * ankle;
+          row[2] *= 0.89 + (upper ? 0.108 : 0.022) * volume + 0.064 * ankle;
+          row[3] *= 0.876 + (upper ? 0.109 : 0.041) * volume + 0.057 * ankle;
+        }
+        if (!covered) continue;
         const cuff = upper ? 1 : 1 - smooth(arm ? 0.254 : 0.314, arm ? 0.34 : 0.408, d);
         const outer = arm ? 0.0058 + 0.0034 * (upper ? smooth(0.205, 0.31, d) : 0) : 0.005;
         const pleat =
@@ -163,6 +180,7 @@
     return {
       arm,
       side,
+      tailored,
       covered,
       start,
       ring,
@@ -304,11 +322,16 @@
       for (let j = 0; j <= bend; j++) {
         const t = (2 * j) / bend - 1;
         const k = (start + (j + lower) * ring + i) * 10;
-        const crease = fold * Math.max(0, 1 - 5 * Math.abs(t)) * sin;
+        const crease = fold * (1 - smooth(0, 0.36, Math.abs(t))) * sin;
         const along = extent * arc[2 * j];
         const rise = (1 - t * t) ** 2;
-        const q = depth + extent * arc[2 * j + 1] - rise * tip - 0.0018 * crease;
-        const x = width * (1 + (0.029 - 0.012 * lateral) * rise * sin);
+        // A flatter kneecap rides a little above the centre of rotation.
+        // The elbow has a smaller, distinctly off-centre bony prominence.
+        const prominence = arm ? cap * (0.0017 - 0.0025 * t) :
+          extensor ** 6 * (0.0027 + 0.0048 * t) - 0.0022 * lateral * lateral * extensor;
+        const q = depth + extent * arc[2 * j + 1] - rise * (tip + prominence * sin)
+          - Math.min(0.00165, 0.09 * extent) * crease;
+        const x = width * (1 + ((arm ? 0.034 : 0.057) - 0.018 * lateral) * rise * sin);
         v[k] = hi[12] + across[0] * x + inside[0] * q + up[0] * along;
         v[k + 1] = y0 + across[1] * x + inside[1] * q + up[1] * along;
         v[k + 2] = hi[14] + across[2] * x + inside[2] * q + up[2] * along;
@@ -343,15 +366,16 @@
           // forearm ridge spirals towards the thumb at the gauntlet.
           const twist = upper ? 0.26 : 0.48 - 0.7 * u;
           const ridge = Math.max(0, 0.82 * lateral + 0.58 * m - twist);
-          x += shape * n * (0.63 * lateral - 0.19 * m);
-          q += shape * (ridge * ridge + (0.53 + 0.33 * sin) * fold - 0.45 * cap);
+          x += shape * n * (0.75 * lateral - 0.29 * m);
+          q += shape * (ridge * ridge + (0.68 + 0.49 * sin) * fold - 0.68 * cap);
         } else {
           // Asymmetric calf heads, a narrow tibial ridge and the medial
           // teardrop of the quadriceps tapering into the knee.
           const medial = Math.max(0, -0.8 * lateral - 0.6 * m);
           const calf = (1 - lateral * 0.29) * (1 - 0.77 * flexor ** 8);
-          x += shape * n * (upper ? 0.5 * medial : 0.35 - 0.43 * lateral);
-          q += shape * (upper ? -medial * medial - 0.31 * cap : calf * flexor - 0.81 * extensor ** 8);
+          x += shape * n * (upper ? 0.85 * medial : 0.44 - 0.61 * lateral);
+          q += shape * (upper ? -1.32 * medial * medial - 0.42 * cap :
+            1.24 * calf * flexor - 0.89 * extensor ** 8);
         }
         q *= mix(compression, 1, smooth(0.06, 0.73, u));
         let offset = r[4];
@@ -369,12 +393,14 @@
           const support = smooth(0.008, 0.04, along * cos - q * sin);
           contact =
             smooth(band - 0.054, band, y) * (1 - smooth(band + 0.044, band + 0.081, y)) * support;
-          radius = 0.0694 + 0.00194 * progress + 0.00097 * topZ * (1 - 2 * progress);
+          radius = (chain.tailored ? 0.0558 : 0.0694) + 0.00194 * progress +
+            0.00097 * topZ * (1 - 2 * progress);
           shift = -0.006 + 0.001 * progress;
         } else if (!upper && arm && side === 1) {
           contact = smooth(0.061, 0.092, y) * (1 - smooth(0.123, 0.167, y));
           const progress = Math.min(1, Math.max(0, (y - 0.092) / 0.031));
-          radius = 0.0459 + 0.00295 * progress + (0.00196 - 0.00098 * progress) * bottomZ;
+          radius = (chain.tailored ? 0.0388 : 0.0459) + 0.00295 * progress +
+            (0.00196 - 0.00098 * progress) * bottomZ;
         } else if (!upper && !arm) {
           contact = smooth(0.017, 0.051, y) * (1 - smooth(0.081, 0.159, y));
           radius = 0.0524 + 0.0071 * bottomZ;
@@ -425,6 +451,38 @@
     }
     color(v, edge, 0, 0.99);
     color(v, edge + 10, 0, 0.99);
+  }
+
+  // The inside and outside of a bent limb have very different arc lengths.
+  // Fair the join in proportion to chord length. This leaves a straight
+  // meridian unchanged even if the two adjacent edges differ by 10x.
+  function fairHinge(v, { start, lower, bend, ring }) {
+    const stride = 10 * ring;
+    for (let i = 0; i < ring; i++) {
+      let k = 10 * (start + (lower - 2) * ring + i);
+      let x = v[k - stride],
+        y = v[k - stride + 1],
+        z = v[k - stride + 2];
+      let a = Math.sqrt((v[k] - x) ** 2 + (v[k + 1] - y) ** 2 + (v[k + 2] - z) ** 2);
+      for (let j = -2; j <= bend + 2; j++, k += stride) {
+        const dx = v[k + stride] - v[k],
+          dy = v[k + stride + 1] - v[k + 1],
+          dz = v[k + stride + 2] - v[k + 2];
+        const b = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        const weight = j < 0 || j > bend ? 0.27 : 0.46;
+        const q = weight / Math.max(1e-10, a + b);
+        const cx = v[k],
+          cy = v[k + 1],
+          cz = v[k + 2];
+        v[k] += q * (a * dx - b * (cx - x));
+        v[k + 1] += q * (a * dy - b * (cy - y));
+        v[k + 2] += q * (a * dz - b * (cz - z));
+        x = cx;
+        y = cy;
+        z = cz;
+        a = b;
+      }
+    }
   }
 
   // Centred surface derivatives yield a smooth unit normal across the
@@ -481,10 +539,12 @@
       for (const chain of this.chains) offset = connect(indices, offset, chain);
       this.mesh = { vertices: new Float32Array(count * 10), indices };
     }
-    update(poses) {
+    update(poses, fitShoulder) {
       for (let i = 0; i < this.chains.length; i++) {
         const chain = this.chains[i];
         deform(this.mesh.vertices, chain, poses[5 + i * 2], poses[4 + i * 2]);
+        if (chain.tailored) fairHinge(this.mesh.vertices, chain);
+        if (chain.arm && fitShoulder) fitShoulder(this.mesh.vertices, chain, poses[2]);
         normals(this.mesh.vertices, chain);
       }
       return this.mesh;

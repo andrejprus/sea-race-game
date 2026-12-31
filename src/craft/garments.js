@@ -421,9 +421,10 @@
   // The sleeve-free versions use tapered sections with separate deltoid,
   // triceps, elbow and wrist contours. Each cap crosses its joint slightly,
   // keeping a sealed silhouette throughout the handlebar's full travel.
-  function arm(index, kind) {
+  function arm(index, kind, tailored = false) {
     const m = new Mesh();
     const [main, dark, accent, light] = looks[kind];
+    const segments = tailored ? 40 : 16;
     if (index === 4 || index === 6) {
       m.skin(
         [
@@ -450,26 +451,29 @@
       );
       if (kind !== 2) {
         const y = kind === 0 ? 0.178 : 0.12;
+        const fit = tailored ? 0.0136 : 0;
         band(
           m,
           [
-            [y, 0.071, 0.072, -0.006],
-            [y + 0.044, 0.073, 0.072, -0.005],
+            [y, 0.071 - fit, 0.072 - fit, -0.006],
+            [y + 0.044, 0.073 - fit, 0.072 - fit, -0.005],
           ],
           dark,
+          segments,
         );
         band(
           m,
           [
-            [y + 0.007, 0.073, 0.074, -0.006],
-            [y + 0.022, 0.074, 0.074, -0.006],
+            [y + 0.007, 0.073 - fit, 0.074 - fit, -0.006],
+            [y + 0.022, 0.074 - fit, 0.074 - fit, -0.006],
           ],
           kind ? accent : main,
+          segments,
         );
         m.panel(
           [
-            [y + 0.004, 0.076, 0.076, -0.006],
-            [y + 0.04, 0.076, 0.076, -0.006],
+            [y + 0.004, 0.076 - fit, 0.076 - fit, -0.006],
+            [y + 0.04, 0.076 - fit, 0.076 - fit, -0.006],
           ],
           p.jacket,
           -0.42,
@@ -501,17 +505,19 @@
       );
       // A wrist-mounted lap timer sits above the glove closure.
       if (index === 5) {
+        const fit = tailored ? 0.0071 : 0;
         band(
           m,
           [
-            [0.092, 0.047, 0.049],
-            [0.123, 0.05, 0.051],
+            [0.092, 0.047 - fit, 0.049 - fit],
+            [0.123, 0.05 - fit, 0.051 - fit],
           ],
           p.rubber,
+          segments,
         );
-        m.tube([-0.036, 0.109, 0.016], [-0.055, 0.109, 0.02], 0.026, p.metal, 10, 0.023);
-        m.tube([-0.054, 0.109, 0.02], [-0.057, 0.109, 0.02], 0.02, p.darkGlass, 10);
-        m.tube([-0.058, 0.101, 0.012], [-0.058, 0.116, 0.024], 0.0025, light, 4);
+        m.tube([fit - 0.036, 0.109, 0.016], [fit - 0.055, 0.109, 0.02], 0.026, p.metal, 24, 0.023);
+        m.tube([fit - 0.054, 0.109, 0.02], [fit - 0.057, 0.109, 0.02], 0.02, p.darkGlass, 24);
+        m.tube([fit - 0.058, 0.101, 0.012], [fit - 0.058, 0.116, 0.024], 0.0025, light, 4);
       }
     }
     return m.finish();

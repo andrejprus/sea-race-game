@@ -1,7 +1,10 @@
 (() => {
   "use strict";
   const tools = SeaRace.craftTools;
-  const { rings } = tools.contour;
+  const rings = [...tools.contour.rings,
+    [0.575, 0.076, 0.068, 0.035],
+    [0.598, 0.058, 0.066, 0.045],
+  ];
   const blend = (a, b, t) => a + (b - a) * t;
   const smooth = (x) => {
     const t = Math.max(0, Math.min(x, 1));
@@ -30,21 +33,32 @@
     row.dc = (b.c - a.c) * 125;
   }
   function shoulder(v, chain, m) {
-    const { rows, ring, start, last, side } = chain;
+    const { rows, ring, start, last, side, covered } = chain;
     let first = last;
-    while (rows[first - 1][0] > 0.225) first--;
-    const end = 10 * (start + (last + 1) * ring + 2);
-    // Ease the deltoid into the rib cage across a 32 mm contact patch.
-    // The fold inside the armpit remains sharper than the collarbone.
-    for (let k = 10 * (start + first * ring); k < end; k += 10) {
+    while (rows[first - 1][0] > 0.19) first--;
+    const wrist = 10 * (start + (last + 1) * ring);
+    // Set the upper arm into the socket. Roll its summit down from the
+    // clavicle and forward towards the grips. The cuff and rig stay fixed.
+    // The normals are evaluated on this final surface by SkinRig.
+    for (let k = 10 * (start + first * ring); k < wrist + 20; k += 10) {
+      if (k === wrist) continue; // Only the second end cap belongs to the shoulder.
       const vx = v[k] - m[12],
         vy = v[k + 1] - m[13],
         vz = v[k + 2] - m[14];
-      const y = m[4] * vx + m[5] * vy + m[6] * vz;
-      if (y <= low || y >= 0.589) continue;
-      const x = side * (m[0] * vx + m[1] * vy + m[2] * vz);
-      if (x < 0.109 || x > 0.267) continue;
+      let y = m[4] * vx + m[5] * vy + m[6] * vz;
+      if (y <= low) continue;
+      let x = side * (m[0] * vx + m[1] * vy + m[2] * vz);
       const z = m[8] * vx + m[9] * vy + m[10] * vz;
+      const row = Math.min(last, Math.floor((k / 10 - start) / ring));
+      const wrap = smooth((rows[row][0] - 0.221) / 0.113) * smooth((y - low) / 0.105);
+      const inset = wrap * (0.015 + 0.011 * smooth((x - 0.15) / 0.12));
+      const drop = wrap * smooth((y - 0.469) / 0.089) * (0.003 + 0.018 * smooth((x - 0.149) / 0.105));
+      x -= inset;
+      y -= drop;
+      v[k] -= side * inset * m[0] + drop * m[4];
+      v[k + 1] -= side * inset * m[1] + drop * m[5];
+      v[k + 2] -= side * inset * m[2] + drop * m[6];
+      if (x < 0.085 || x > 0.295 || y >= 0.588) continue;
       const f = (y - low) * 500,
         i = f | 0,
         t = f - i;
@@ -63,28 +77,21 @@
         -nx * u * blend(a.dx, b.dx, t) - nz * (w * blend(a.dz, b.dz, t) + blend(a.dc, b.dc, t));
       const inv = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
       const d = ((nx * x + nz * w * rz - 1) * inv) / power;
-      const radius = 0.016 + 0.019 * smooth((y - 0.409) / 0.083);
-      if (d > radius || d < -2 * radius) continue;
-      const weight =
-        smooth((y - low) / 0.047) * smooth((0.588 - y) / 0.03) * smooth((x - 0.109) / 0.044);
-      const reach = weight * smooth(2 + d / radius);
-      const bend = 1 - Math.max(-1, d / radius);
-      const lift = 0.82 * radius * 0.25 * bend * bend * reach;
-      const influence = reach * (1 - smooth((d / radius + 0.35) * 0.741));
-      const X = inv * (side * nx * m[0] + ny * m[4] + nz * m[8]);
-      const Y = inv * (side * nx * m[1] + ny * m[5] + nz * m[9]);
-      const Z = inv * (side * nx * m[2] + ny * m[6] + nz * m[10]);
-      v[k] += X * lift;
-      v[k + 1] += Y * lift;
-      v[k + 2] += Z * lift;
-      const qx = blend(v[k + 3], X, influence);
-      const qy = blend(v[k + 4], Y, influence);
-      const qz = blend(v[k + 5], Z, influence);
-      const den = 1 / Math.sqrt(Math.max(1e-10, qx * qx + qy * qy + qz * qz));
-      v[k + 3] = qx * den;
-      v[k + 4] = qy * den;
-      v[k + 5] = qz * den;
-      const shade = influence * (0.011 + 0.074 * smooth((0.474 - y) / 0.074));
+      const cap = smooth((y - 0.413) / 0.104);
+      const radius = 0.016 + 0.031 * cap;
+      const uDist = (d - (covered ? 0.011 : 0)) / radius;
+      if (uDist > 1 || uDist < -1.6) continue;
+      const reach = wrap * smooth((0.588 - y) / 0.04) * smooth((x - 0.085) / 0.06) *
+        (1 - smooth((x - 0.248) / 0.047));
+      // A soft union is restricted to the visible side of the contact.
+      // The hidden underside stays inside the jacket at large steering angles.
+      const inner = Math.max(0, 0.22 - Math.abs(uDist + 0.45));
+      const bend = 1 - Math.max(-0.45, uDist) - inner * inner / 0.88;
+      const lift = reach * radius * 0.185 * bend * bend * smooth((uDist + 1.6) / 1.19);
+      v[k] += inv * (side * nx * m[0] + ny * m[4] + nz * m[8]) * lift;
+      v[k + 1] += inv * (side * nx * m[1] + ny * m[5] + nz * m[9]) * lift;
+      v[k + 2] += inv * (side * nx * m[2] + ny * m[6] + nz * m[10]) * lift;
+      const shade = reach * (1 - smooth((uDist + 0.2) / 1.2)) * (0.027 + 0.099 * (1 - cap));
       v[k + 6] *= 1 - 0.76 * shade;
       v[k + 7] *= 1 - shade;
       v[k + 8] *= 1 - 1.08 * shade;

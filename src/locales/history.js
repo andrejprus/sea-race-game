@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "Линии плеч, рук и ног стали плавнее. При наклоне и прыжке локти и колени сохраняют естественную форму.",
+    "Shoulders, arms and legs have smoother contours. Elbows and knees keep their natural shape in leans and jumps.",
+    "肩部、手臂和腿部的线条更加流畅。倾斜和跳跃时，肘部和膝盖也能保持自然的形状。",
+    "肩や腕、脚のラインが滑らかになり、体を傾けたりジャンプしたりしても、肘や膝が自然な形を保ちます。",
+    "Los hombros, brazos y piernas tienen contornos más suaves. Al inclinarse o saltar, los codos y las rodillas conservan su forma natural.",
+    "Os contornos dos ombros, braços e pernas ficaram mais suaves. Os cotovelos e joelhos mantêm a forma natural nas inclinações e nos saltos.",
+    "Les contours des épaules, des bras et des jambes sont plus fluides. Les coudes et les genoux gardent leur forme naturelle dans les virages et les sauts.",
+    "Schultern, Arme und Beine haben weichere Konturen. Ellbogen und Knie behalten beim Neigen und Springen ihre natürliche Form.",
+    "Kontur bahu, lengan, dan kaki lebih halus. Siku dan lutut tetap terlihat alami saat pembalap mencondongkan badan dan melompat.",
+    "Đường nét vai, tay và chân mượt mà hơn. Khuỷu tay và đầu gối giữ hình dáng tự nhiên khi nghiêng người và bật nhảy.",
+    "Mabega, mikono na miguu vina mikunjo laini zaidi. Viwiko na magoti hubaki na umbo la asili wakati wa kuinama na kuruka.",
+    "Siffar kafaɗu da hannaye da ƙafafu ta ƙara laushi. Gwiwar hannu da ta ƙafa na riƙe kamanninsu na asali yayin karkata da tsalle.",
+    "أصبحت خطوط الكتفين والذراعين والساقين أكثر سلاسة. ويحافظ المرفقان والركبتان على شكلهما الطبيعي عند الميل والقفز.",
+    "خطوط الكتفين والدراعين والرجلين بقت أنعم. الكواع والركب بتحافظ على شكلها الطبيعي وقت الميل والنط.",
+    "کندھوں، بازوؤں اور ٹانگوں کی بناوٹ زیادہ ہموار ہو گئی ہے۔ جھکنے اور چھلانگ لگانے کے دوران کہنیوں اور گھٹنوں کی قدرتی شکل برقرار رہتی ہے۔",
+    "कंधों, बाँहों और पैरों की रूपरेखा अब ज़्यादा सहज है। झुकने और छलाँग लगाने पर कोहनियाँ और घुटने अपना स्वाभाविक आकार बनाए रखते हैं।",
+    "खांदे, हात आणि पाय यांच्या रेषा अधिक सुबक झाल्या आहेत. झुकताना आणि उडी मारताना कोपर आणि गुडघ्यांचा नैसर्गिक आकार टिकून राहतो.",
+    "কাঁধ, হাত ও পায়ের রেখা আরও মসৃণ হয়েছে। ঝোঁকা ও লাফ দেওয়ার সময় কনুই ও হাঁটুর স্বাভাবিক আকৃতি বজায় থাকে।",
+    "భుజాలు, చేతులు, కాళ్ల ఆకృతులు మరింత సున్నితంగా కనిపిస్తాయి. వంగినప్పుడు, దూకినప్పుడు మోచేతులు, మోకాళ్లు సహజ ఆకృతిని నిలుపుకుంటాయి.",
+    "Shoulder, hand and leg don smooth well. Elbow and knee still keep their natural shape when di rider bend or jump."
+  ],
+  [
     "В гонке и повторе шлем, перчатки и костюм сохраняют такую же детализацию, как в гараже, даже на лёгкой графике.",
     "In races and replays, the helmet, gloves and suit keep their garage detail even on Lite graphics.",
     "即使使用轻量画质，比赛和回放中的头盔、手套和赛车服也和车库中一样精细。",
