@@ -59,8 +59,8 @@ SeaRace.SheetScroll = class SheetScroll {
     this.refresh();
     const behavior = this.app.reduced ? "instant" : "smooth";
     if (this.next) {
-      // Keep consecutive pages overlapping below the controls table header.
-      const heading = this.next.querySelector(".keyhead");
+      // Keep consecutive pages overlapping below a pinned heading.
+      const heading = this.next.querySelector(".keyhead, .update-days");
       const available = this.next.clientHeight - (heading?.offsetHeight || 0);
       this.next.scrollBy({ top: Math.ceil(0.86 * available), behavior });
     } else for (const el of this.overflow) el.scrollTo({ top: 0, behavior });

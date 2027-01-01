@@ -155,6 +155,7 @@ SeaRace.Panels = (() => {
             '<button class="sheet-next" data-action="sheetPage" hidden></button>',
           );
         this.pager.watch(".sheet-main");
+        if (screen === "updates") this.bindUpdateDays(sheet);
       }
       this.panel.querySelectorAll('input[type="range"]').forEach(SeaRace.Choices.range);
       this.drawRoute();
@@ -576,15 +577,51 @@ SeaRace.Panels = (() => {
         sub("standings", "Зачёт сезона", "trophy"),
       );
     }
+    bindUpdateDays(sheet) {
+      const list = sheet.querySelector(".sheet-main");
+      const days = [...sheet.querySelectorAll(".update-days button")];
+      const entries = [...sheet.querySelectorAll(".changes article")];
+      const top = (i) => entries[i].offsetTop - entries[0].offsetTop;
+      let current = 0;
+      function select(i) {
+        if (i === current) return;
+        days[current].removeAttribute("aria-current");
+        days[i].setAttribute("aria-current", "location");
+        days[i].scrollIntoView({ block: "nearest", inline: "nearest" });
+        current = i;
+      }
+      days.forEach((day, i) => {
+        day.addEventListener("click", () => {
+          list.scrollTop = top(i);
+          select(i);
+        });
+      });
+      list.addEventListener("scroll", () => {
+        // The last group can be shorter than the viewport.
+        const y = list.scrollTop + 1;
+        if (y + list.clientHeight >= list.scrollHeight) return select(entries.length - 1);
+        let i = current;
+        while (i > 0 && top(i) > y) i--;
+        while (i + 1 < entries.length && top(i + 1) <= y) i++;
+        select(i);
+      }, { passive: true });
+    }
     updates() {
+      const dates = new Intl.DateTimeFormat(SeaRace.i18n.locale(), {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      });
+      const days = SeaRace.updates
+        .map(({ date }, i) => {
+          const when = dates.format(new Date(date + "T12:00:00Z"));
+          return `<button id="day-${date}" aria-controls="changes-${date}"${i ? "" : ' aria-current="location"'}>
+            <time datetime="${date}">${when}</time></button>`;
+        })
+        .join("");
       const entries = SeaRace.updates
-        .map(({ date, sections }, i) => {
-          const when = new Date(date + "T12:00:00Z").toLocaleDateString(SeaRace.i18n.locale(), {
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-            timeZone: "UTC",
-          });
+        .map(({ date, sections }) => {
           const topics = sections
             .map(
               ({ title, changes, versions }) => `<section>
@@ -593,13 +630,15 @@ SeaRace.Panels = (() => {
             </section>`,
             )
             .join("");
-          return `<article aria-labelledby="day-${date}"><div class="update-meta" id="day-${date}"><time datetime="${date}">${when}</time>${i === 0 ? "<b>Новое</b>" : ""}</div>
-            ${topics}</article>`;
+          return `<article id="changes-${date}" aria-labelledby="day-${date}">${topics}</article>`;
         })
         .join("");
       return frame(
         "Обновления",
-        `<div class="changes">${entries}</div>`,
+        `<div class="changes">
+          <nav class="update-days" aria-labelledby="heading">${days}</nav>
+          <div class="update-list">${entries}</div>
+        </div>`,
         `<span>Версия игры</span> <bdi dir="ltr">${SeaRace.version}</bdi>`,
         "",
         "updates",
