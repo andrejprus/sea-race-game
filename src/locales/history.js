@@ -3,6 +3,33 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "40 новых городов", "40 new cities", "40 座新城市", "新たに40都市", "40 ciudades nuevas", "40 novas cidades", "40 nouvelles villes",
+    "40 neue Städte", "40 kota baru", "40 thành phố mới", "Miji mipya 40", "Sabbin birane 40", "٤٠ مدينة جديدة",
+    "٤٠ مدينة جديدة", "40 نئے شہر", "40 नए शहर", "४० नवी शहरे", "৪০টি নতুন শহর", "40 కొత్త నగరాలు", "40 new cities",
+  ],
+  [
+    "В Латвии, Эстонии, Украине и Беларуси появилось по 10 трасс. Нажмите на флаг страны в списке или найдите город по номеру от 111 до 150. В сезоне теперь 32 кубка.",
+    "Latvia, Estonia, Ukraine and Belarus each have 10 new courses. Tap a country flag in the list or search by course number from 111 to 150. The season now has 32 cups.",
+    "拉脱维亚、爱沙尼亚、乌克兰和白俄罗斯各新增 10 条赛道。在列表中点按国旗，或输入 111 至 150 的赛道编号查找城市。赛季现有 32 项杯赛。",
+    "ラトビア、エストニア、ウクライナ、ベラルーシに各10コースを追加。一覧の国旗をタップするか、111～150のコース番号で都市を検索できます。シーズンは全32カップになりました。",
+    "Letonia, Estonia, Ucrania y Bielorrusia tienen 10 circuitos nuevos cada una. Toca una bandera en la lista o busca un número del 111 al 150. Ahora hay 32 copas por temporada.",
+    "Letônia, Estônia, Ucrânia e Bielorrússia receberam 10 pistas cada. Toque na bandeira do país na lista ou procure uma pista pelo número de 111 a 150. Agora são 32 copas por temporada.",
+    "La Lettonie, l’Estonie, l’Ukraine et la Biélorussie ont chacune 10 nouveaux circuits. Touchez un drapeau dans la liste ou cherchez un numéro de 111 à 150. La saison compte désormais 32 coupes.",
+    "Lettland, Estland, die Ukraine und Belarus haben je 10 neue Strecken. Tippe auf eine Landesflagge in der Liste oder suche nach einer Nummer von 111 bis 150. Die Saison umfasst jetzt 32 Cups.",
+    "Latvia, Estonia, Ukraina, dan Belarus masing-masing memiliki 10 lintasan baru. Ketuk bendera negara di daftar atau cari nomor 111 sampai 150. Kini ada 32 piala per musim.",
+    "Latvia, Estonia, Ukraina và Belarus mỗi nước có thêm 10 đường đua. Chạm vào quốc kỳ trong danh sách hoặc tìm theo số từ 111 đến 150. Mỗi mùa giải hiện có 32 cúp.",
+    "Latvia, Estonia, Ukraine na Belarus zimepata njia 10 mpya kila moja. Gusa bendera kwenye orodha au tafuta kwa nambari kuanzia 111 hadi 150. Sasa kuna vikombe 32 katika msimu.",
+    "An ƙara sabbin hanyoyi 10 a kowace ƙasa daga cikin Latvia, Estoniya, Yukaran da Belarus. Taɓa tutar ƙasa a jerin ko bincika lamba daga 111 zuwa 150. Yanzu kakar tana da kofuna 32.",
+    "أضفنا ١٠ مسارات في كل من لاتفيا وإستونيا وأوكرانيا وبيلاروس. اضغط على علم الدولة في القائمة أو ابحث عن رقم من ١١١ إلى ١٥٠. يضم الموسم الآن ٣٢ كأسًا.",
+    "ضيفنا ١٠ حلبات في كل بلد من لاتفيا وإستونيا وأوكرانيا وبيلاروس. دوس على علم البلد في القائمة أو دوّر برقم من ١١١ لـ١٥٠. الموسم بقى فيه ٣٢ كاس.",
+    "لٹویا، ایسٹونیا، یوکرین اور بیلاروس میں 10، 10 نئے ٹریک شامل ہوئے ہیں۔ فہرست میں ملک کے جھنڈے پر ٹیپ کریں یا 111 سے 150 تک کسی نمبر سے تلاش کریں۔ اب سیزن میں 32 کپ ہیں۔",
+    "लातविया, एस्टोनिया, यूक्रेन और बेलारूस में 10-10 नए ट्रैक हैं। सूची में देश का झंडा छुएँ या 111 से 150 तक का कोई नंबर खोजें। अब सीज़न में 32 कप हैं।",
+    "लाटव्हिया, एस्टोनिया, युक्रेन आणि बेलारूस या प्रत्येक देशात १० नवे मार्ग आहेत. यादीतील देशाच्या ध्वजावर टॅप करा किंवा १११ ते १५० मधील क्रमांक शोधा. हंगामात आता ३२ चषक आहेत.",
+    "লাতভিয়া, এস্তোনিয়া, ইউক্রেন ও বেলারুশে ১০টি করে নতুন ট্র্যাক এসেছে। তালিকায় দেশের পতাকায় ট্যাপ করুন অথবা ১১১ থেকে ১৫০ পর্যন্ত নম্বর দিয়ে খুঁজুন। এখন মরসুমে ৩২টি কাপ রয়েছে।",
+    "లాట్వియా, ఎస్టోనియా, ఉక్రెయిన్, బెలారస్‌లలో ఒక్కో దేశానికి 10 కొత్త ట్రాక్‌లు వచ్చాయి. జాబితాలో దేశ జెండాను నొక్కండి లేదా 111 నుంచి 150 వరకు నంబర్‌తో వెతకండి. ఇప్పుడు సీజన్‌లో 32 కప్పులు ఉన్నాయి.",
+    "Latvia, Estonia, Ukraine and Belarus get 10 new tracks each. Tap di country flag for di list or find track by number from 111 to 150. Di season get 32 cups now.",
+  ],
+  [
     "Лофотены и Ставангер",
     "Lofoten and Stavanger",
     "罗弗敦与斯塔万格",

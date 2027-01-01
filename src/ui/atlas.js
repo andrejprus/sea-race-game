@@ -81,11 +81,54 @@ SeaRace.atlas = (() => {
   }
   const normalized = (s) => s.toLowerCase().normalize("NFKD")
     .replace(/[\u0300-\u036f\u064b-\u065f]/g, "").replace(/[٠-٩۰-۹०-९০-৯౦-౯]/g, asciiDigit);
-  function terms(track) {
-    const { id, name, country, cup } = track;
-    return normalized([id, name, SeaRace.i18n.t(name), country, countryName(country),
-      countryName(country,"ru"), countryName(country,"en"), country === "lt" ? "Lietuva" : "",
-      calendar[cup].name, SeaRace.i18n.t(calendar[cup].name)].join(" "));
+  // A local spelling remains searchable when the interface is in another
+  // language. The locale table supplies the names shown to the player.
+  const countryAliases = {
+    lt: "Lietuva", lv: "Latvija Latviya Latviju Латвию", ee: "Eesti Estonija Estoniya Estoniju Эстонию",
+    ua: "Україна Ukraina Ukrainu Украину",
+    by: "Белоруссия Белорусия Белоруссию Belorussia Belarusija Belorusija Belorusiju Bielarus",
+  };
+  const cityAliases = {
+    jurmala: "Yurmala", liepaja: "Liepaya", jekabpils: "Йекабпилс Yekabpils",
+    tallinn: "Таллинн Tallin", parnu: "Pyarnu", voru: "Вору", viljandi: "Vilyandi",
+    kyiv: "Київ Kiev", cherkasy: "Черкаси Cherkassy", kremenchuk: "Кременчук Kremenchug",
+    dnipro: "Дніпро Dnepr", zaporizhzhia: "Запоріжжя Zaporizhzhya Zaporozhye Zaporozhie",
+    kharkiv: "Харків Kharkov", lviv: "Львів Lvov", vinnytsia: "Вінниця Vinnitsa Vinnytsya",
+    mykolaiv: "Миколаїв Nikolaev Mykolayiv", odesa: "Одеса Odessa",
+    minsk: "Мінск", vitebsk: "Віцебск Viciebsk Vitsyebsk", polotsk: "Полацк Polatsk Polack",
+    mogilev: "Магілёў Mahiliou Mahilioŭ Mogilyov", gomel: "Homiel Homel",
+    bobruisk: "Бабруйск Babruisk Babruysk Bobruysk", pinsk: "Пінск", brest: "Брэст", grodno: "Гродна Hrodna",
+  };
+  function searchIndex() {
+    // Match a whole place before matching fragments of a cup title. For
+    // example, "Гродно" is one city, "От Гомеля до Гродно" is a full cup.
+    const exact = new Map();
+    const text = tracks.map(({ id, index, name, country, cup }) => {
+      const aliases = [countryAliases[country], cityAliases[id]].filter(Boolean).join(" ").split(" ");
+      const labels = [id, name, SeaRace.i18n.t(name), country, countryName(country),
+        countryName(country,"ru"), countryName(country,"en"), ...aliases].filter(Boolean).map(normalized);
+      for (const word of labels) {
+        if (!exact.has(word)) exact.set(word,new Set());
+        exact.get(word).add(index);
+      }
+      return labels.join(" ") + " " + normalized(calendar[cup].name + " " + SeaRace.i18n.t(calendar[cup].name));
+    });
+    return query => {
+      const whole = exact.get(query);
+      if (whole) return i => whole.has(i);
+      const parts = query.split(/\s+/);
+      return i => parts.every(part => /^#?\d+$/.test(part)
+        ? i + 1 === Number(part.replace("#","")) : text[i].includes(part));
+    };
+  }
+  function pageButton(t) {
+    const group = tracks.slice(t.index,t.index+10);
+    const range = serial(t) + "–" + (t.index+group.length);
+    const button = '<button type="button" data-start="' + t.index + '"';
+    if (!group.every(track => track.country === t.country)) return button + ">" + range + "</button>";
+    const label = countryName(t.country) + " · " + range;
+    return button + ' class="country-jump" aria-label="' + label + '">' +
+      flag(t) + host(t) + '<bdi dir="ltr">' + range + '</bdi></button>';
   }
   function row(track, selected, config, profile) {
     const id = track.index;
@@ -96,7 +139,7 @@ SeaRace.atlas = (() => {
       ${SeaRace.Choices.silhouette(id,config,profile)}${icon("check",16)}</button>`;
   }
   // Draw only the inspected route at full size. The list uses lightweight
-  // spline outlines, so opening the atlas does not compile 110 physics meshes.
+  // spline outlines, so opening the atlas does not compile every physics mesh.
   function chart(track, config, profile) {
     const id = track.index;
     const weather = SeaRace.weather.presets[track.weather];
@@ -132,7 +175,7 @@ SeaRace.atlas = (() => {
     anchor.setAttribute("aria-expanded","true");
     anchor.setAttribute("aria-controls",d.id);
     // Keep the search terms out of HTML. Only trusted static catalog data is rendered.
-    const keys = tracks.map(terms);
+    const matches = searchIndex();
     const pages = tracks.filter(t => t.index % 10 === 0);
     const {profile} = chooser.app;
     const hint = SeaRace.i18n.t("Город, страна или номер");
@@ -146,9 +189,7 @@ SeaRace.atlas = (() => {
         </div>
         <button type="button" class="dismiss" aria-label="Закрыть">${icon("close",21)}</button>
       </header>
-      <nav aria-label="Трасса" dir="ltr">${pages.map(t =>
-        `<button type="button" data-start="${t.index}">${serial(t)}–${Math.min(t.index + 10,tracks.length)}</button>`
-      ).join("")}</nav>
+      <nav aria-label="Трасса" dir="ltr">${pages.map(pageButton).join("")}</nav>
       <div class="chart-body">
         <aside aria-hidden="true"></aside>
         <div class="choice-list" id="course-list" role="listbox" aria-label="Трасса">
@@ -165,6 +206,8 @@ SeaRace.atlas = (() => {
     let inspected = null, current = null, visible = rows;
     const entries = tracks.map(t => [String(t.index),t.name]);
     if (SeaRace.VenueUI?.filter && config.mode !== "demo") {
+      // A city can be selected before the first region has been chosen.
+      chooser.region ??= "all";
       chooser.filter = SeaRace.VenueUI.filter(chooser,d,entries,rows,nav);
       input.setAttribute("aria-controls",list.id);
     }
@@ -191,10 +234,9 @@ SeaRace.atlas = (() => {
     }
     function search() {
       const query = normalized(input.value).trim();
-      const parts = query.split(/\s+/);
+      const match = matches(query);
       visible = rows.filter((item,i) => {
-        item.hidden = !parts.every(part => /^#?\d+$/.test(part)
-          ? i + 1 === Number(part.replace("#","")) : keys[i].includes(part));
+        item.hidden = !match(i);
         return !item.hidden && item.isConnected;
       });
       reset.hidden = !input.value;
