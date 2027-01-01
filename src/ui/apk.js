@@ -44,6 +44,14 @@ SeaRace.apk = (() => {
     return info;
   }
 
+  function refreshLanguage(panel) {
+    const version = panel.querySelector("#apk-version");
+    if (!version?.dataset.version) return;
+    const size = Number(version.dataset.bytes);
+    const mb = size ? " · " + SeaRace.i18n.decimal(size / 1000000, 2) + " MB" : "";
+    version.textContent = "v" + version.dataset.version + mb;
+  }
+
   function bind(panel) {
     const button = panel.querySelector(".primary");
     const version = panel.querySelector("#apk-version");
@@ -57,13 +65,14 @@ SeaRace.apk = (() => {
     });
     if (location.protocol === "file:") return;
     metadata().then(({ versionName, size }) => {
-      const mb = size ? " · " + (size / 1000000).toFixed(2) + " MB" : "";
+      version.dataset.version = versionName;
+      if (size) version.dataset.bytes = size;
       if (/^[0-9]{2}\.[0-9]{2}$/.test(versionName)) filename = "sea-stack-sprint-" + versionName + ".apk";
-      version.textContent = "v" + versionName + mb;
+      if (version.isConnected) refreshLanguage(panel);
     }).catch(() => {
       // A server without byte ranges can still serve the download.
     });
   }
 
-  return { sheet, bind };
+  return { sheet, bind, refreshLanguage };
 })();

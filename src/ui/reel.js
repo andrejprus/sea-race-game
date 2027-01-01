@@ -199,7 +199,7 @@ SeaRace.Reel = (() => {
           break;
         case "rate":
           this.clip.rate = rates[(rates.indexOf(this.clip.rate) + 1) % rates.length];
-          this.speed.textContent = String(this.clip.rate).replace(".", ",") + "×";
+          this.speed.textContent = SeaRace.i18n.decimal(this.clip.rate) + "×";
           break;
         case "photo":
           this.photo();

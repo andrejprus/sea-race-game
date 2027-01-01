@@ -412,6 +412,17 @@
   .route-picker .host-flag { font-size: 12px }
 }
 @media (max-width: 369px) {
+  /* Share one column between the number and flag, leaving the full
+     height and the rest of the width for the course and country. */
+  .route-picker .course-id {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 3px 7px;
+  }
+  .route-picker .course-copy { grid-area: 1 / 2 / 3 / 3 }
+  .route-picker :is(.course-no, .host-flag) { grid-column: 1; justify-self: center }
+  .route-picker .course-no { align-self: end }
+  .route-picker .host-flag { align-self: start }
   #options.atlas { --pad-x: 8px }
   #options.atlas nav button { font-size: 11px }
   #options.atlas .choice-list button { grid-template-columns: minmax(0,1fr) 39px 15px }

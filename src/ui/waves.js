@@ -11,7 +11,7 @@ SeaRace.WaveView = (() => {
     "#f77554","#eaa6fc","#ffdc82","#ffe18f","#50deff","#ea8fc8","#ffb95a","#ffffa1",
   ];
   const labels = ["Уровень, м","Подъём, м/с","Плавучесть, Н","Сопротивление, Н","Тангаж, °","Крен, °"];
-  const f=(v,d=2)=>Number.isFinite(v)?v.toFixed(d):"—";
+  const f=(v,d=2)=>SeaRace.i18n.decimal(v, d);
   const triple=(a,b,c)=>[a,b,c].map(x=>f(x)).join("  ");
   const modes=["Плавание","Водоизмещение","Переход","Глиссирование","Полёт","Трамплин"];
   const percent=value=>f(100*value,1)+"%";

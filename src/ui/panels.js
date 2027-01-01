@@ -12,10 +12,16 @@ SeaRace.Panels = (() => {
   const check = (key, label, on) =>
     `<label class="row"><span>${label}</span><input type="checkbox" class="switch" data-option="${key}" ${on ? "checked" : ""}></label>`;
   const credits = (amount) => `<span class="credits">${number(amount)} <span>CR</span></span>`;
+  function pointsLabel(value, bonus = false) {
+    const form = SeaRace.i18n.plural(value);
+    const key = form === "one" ? "{score} очко" : form === "few" ? "{score} очка" : "{score} очков";
+    const score = `<bdi dir="ltr">${bonus ? "+" : ""}${number(value)}</bdi>`;
+    return SeaRace.i18n.fill(key, { score });
+  }
   function stuntResult({ stats }) {
     if (!stats?.trickAttempts) return "";
     const combo = stats.bestCombo > 1 ? ` · Комбо ×${stats.bestCombo}` : "";
-    return `<p class="build-caption">Трюки · ${number(stats.trickPoints)} очков${combo}</p>`;
+    return `<p class="build-caption">Трюки · ${pointsLabel(stats.trickPoints)}${combo}</p>`;
   }
   function board(rows, config, order = false) {
     return `<ol class="board">${rows
@@ -55,7 +61,7 @@ SeaRace.Panels = (() => {
       ? ["clear", "rain", "storm", "clear"].map(id =>
         `<i data-sky="${id}" role="img" aria-label="${SeaRace.weather.presets[id].name}">${SeaRace.Choices.weatherIcon(id, 17)}</i>`
       ).join(" → ")
-      : `${w.name} · ${Math.round(w.wind)} м/с`;
+      : `${w.name} · ${SeaRace.i18n.decimal(w.wind)} м/с`;
     const career = config.mode === "career";
     return `<div class="location course-chart">
       <div><span class="eyebrow">${hydro ? "Полигон · 40 зон" : career
@@ -116,7 +122,7 @@ SeaRace.Panels = (() => {
       const read =
         value === undefined || done || g.key === "clean"
           ? g.title
-          : g.label + " · " + Math.min(g.target, Math.floor(value * 10) / 10) + "/" + g.target + g.unit;
+          : g.label + " · " + SeaRace.i18n.decimal(Math.min(g.target, Math.floor(value * 10) / 10)) + "/" + SeaRace.i18n.decimal(g.target) + g.unit;
       return `<li class="row ${done ? "done" : ""}"><b>${read}</b>${done ? icon("check", 17) : credits(g.reward)}</li>`;
     });
     return `<section class="tasks"><button class="row" data-action="tasks" aria-expanded="false">
@@ -340,7 +346,7 @@ SeaRace.Panels = (() => {
         ["Время круга", seconds(r.time)],
         ["Макс. скорость", number(r.speed) + " км/ч"],
         ["0–80 км/ч", r.split ? seconds(r.split) : "—"],
-        ["В заносе", r.drift.toFixed(1) + " с"],
+        ["В заносе", SeaRace.i18n.decimal(r.drift, 1) + " с"],
       ]);
       let note =
         "<p>Смени сборку и пройди ту же трассу. Результаты можно сравнить до закрытия игры.</p>";
@@ -351,7 +357,9 @@ SeaRace.Panels = (() => {
         const title =
           lapDiff < 0.01
             ? "То же время"
-            : (r.time < prev.time ? "Быстрее" : "Медленнее") + " на " + lapDiff.toFixed(2) + " с";
+            : SeaRace.i18n.fill(r.time < prev.time ? "Быстрее на {time} с" : "Медленнее на {time} с", {
+                time: SeaRace.i18n.decimal(lapDiff, 2),
+              });
         note = `<div class="summary"><p>${title}</p><p class="build-caption">Прошлый тест · ${SeaRace.DriveReview.nameOf(prev)} · ${seconds(prev.time)}</p>
         <p>Разница в скорости · ${Math.round(speed) > 0 ? "+" : ""}${number(speed)} км/ч</p></div>`;
       }
@@ -411,7 +419,7 @@ SeaRace.Panels = (() => {
       body += stuntResult(s) + tasks(p, c, s);
       if (career) {
         const lines =
-          `<p>+${r.points} очков · ${r.totalPlace} место в сезоне</p>` +
+          `<p>${pointsLabel(r.points, true)} · ${r.totalPlace} место в сезоне</p>` +
           (r.cupFinished
             ? `<p>Кубок «${cups[SeaRace.tracks[c.index].cup]}» · ${r.cupPlace} место</p>`
             : "") +
@@ -563,7 +571,7 @@ SeaRace.Panels = (() => {
         ["Подиумы", s.podiums],
         ["Кубки", s.cups],
         ["Чемпионства", s.championships],
-        ["Дистанция", (s.meters / 1000).toFixed(1) + " км"],
+        ["Дистанция", SeaRace.i18n.decimal(s.meters / 1000, 1) + " км"],
         ["В заносе", number(s.drift) + " с"],
         ["Прыжки", s.jumps],
         ["Макс. скорость", number(s.topSpeed) + " км/ч"],
@@ -629,13 +637,51 @@ SeaRace.Panels = (() => {
         select(i);
       }, { passive: true });
     }
-    updates() {
-      const dates = new Intl.DateTimeFormat(SeaRace.i18n.locale(), {
+    // A profile update in another tab can change language while a sheet
+    // stays open. Date, file size and points were formatted before insertion.
+    refreshLanguage(screen) {
+      if (screen === "apk") return SeaRace.apk.refreshLanguage(this.panel);
+      if (screen === "updates") {
+        const dates = this.updateDates();
+        for (const time of this.panel.querySelectorAll(".update-days time"))
+          time.textContent = dates.format(new Date(time.dateTime + "T12:00:00Z"));
+        return;
+      }
+      if (screen !== "result" && screen !== "settings") return;
+      const tab = this.panel.querySelector('[role="tab"][aria-selected="true"]')?.id.slice(4);
+      const content = ".sheet-main:not([hidden])";
+      const top = this.panel.querySelector(content)?.scrollTop || 0;
+      const active = this.panel.querySelector(":focus");
+      const expanded = this.panel.querySelector('.tasks [aria-expanded="true"]');
+      const layout = this.panel.className;
+      this.render(screen, tab);
+      // A settings preview can still be active while another tab writes.
+      this.panel.className = layout;
+      const tasks = expanded && this.panel.querySelector('[data-action="tasks"]');
+      if (tasks) {
+        tasks.setAttribute("aria-expanded", "true");
+        tasks.nextElementSibling.hidden = false;
+      }
+      const list = this.panel.querySelector(content);
+      if (list) list.scrollTop = top;
+      if (active) {
+        const controls = this.panel.querySelectorAll("button, input");
+        const match = [...controls].find((el) => active.id ? el.id === active.id
+          : active.dataset.option ? el.dataset.option === active.dataset.option
+          : active.dataset.action && el.dataset.action === active.dataset.action && el.dataset.value === active.dataset.value);
+        match?.focus({ preventScroll: true });
+      }
+    }
+    updateDates() {
+      return new Intl.DateTimeFormat(SeaRace.i18n.locale(), {
         day: "numeric",
         month: "long",
         year: "numeric",
         timeZone: "UTC",
       });
+    }
+    updates() {
+      const dates = this.updateDates();
       const days = SeaRace.updates
         .map(({ date }, i) => {
           const when = dates.format(new Date(date + "T12:00:00Z"));

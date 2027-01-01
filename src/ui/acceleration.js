@@ -69,7 +69,7 @@ SeaRace.AccelerationView = (() => {
       ctx.textAlign = "left";
       ctx.fillText(SeaRace.i18n.t(row[0]), 0, top + 14, 205);
       ctx.textAlign = "right";
-      ctx.fillText(value(0).toFixed(j < 2 ? 1 : 0) + " " + row[1], 303, top + 14);
+      ctx.fillText(SeaRace.i18n.decimal(value(0), j < 2 ? 1 : 0) + " " + row[1], 303, top + 14);
       ctx.fillStyle = "#bfe8ff33";
       ctx.fillRect(0, y(0), 304, 1);
       for (let i = 0; i <= 5; i++) ctx.fillRect(i * 60.5, top + 21, .5, 40);
@@ -142,7 +142,7 @@ SeaRace.AccelerationView = (() => {
         const [,indices,unit,digits,scale = 1] = metrics[j];
         const str = indices.map(n => {
           const v = log.data[i+n] * scale;
-          return Number.isFinite(v) ? v.toFixed(digits) : "—";
+          return SeaRace.i18n.decimal(v, digits);
         }).join(" / ") + " " + unit;
         if (this.outputs[j].textContent !== str) this.outputs[j].textContent = str;
       }

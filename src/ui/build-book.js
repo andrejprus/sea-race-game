@@ -6,7 +6,7 @@ SeaRace.BuildBook = (() => {
   const cr = (value) => `<span class="credits">${number(value)} <span>CR</span></span>`;
   const power = (id, parts) => {
     const s = fleet.spec(id, parts);
-    return `${number(s.power)} л. с. · ${(s.top * 3.6).toFixed(1)} км/ч`;
+    return `${number(s.power)} л. с. · ${SeaRace.i18n.decimal(s.top * 3.6, 1)} км/ч`;
   };
 
   return class BuildBook extends SeaRace.WorkshopSheet {

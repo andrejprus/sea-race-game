@@ -82,9 +82,10 @@ SeaRace.Garage = (() => {
           change > 1e-8
             ? `<i class="delta ${direction}" style="left:${start}%;width:${change}%"></i>`
             : "";
-        return `<li aria-label="${label}. Установлено ${old}${unit}${delta ? `. После замены ${value}${unit}` : ""}">
+        const next = SeaRace.i18n.decimal(value) + unit;
+        return `<li aria-label="${label}. Установлено ${SeaRace.i18n.decimal(old)}${unit}${delta ? `. После замены ${next}` : ""}">
           <div><span>${label}</span>
-          ${delta ? `<em class="${direction}">${diff > 0 ? "+" : ""}${diff}</em>` : ""}<b>${value}${unit}</b></div>
+          ${delta ? `<em class="${direction}">${diff > 0 ? "+" : ""}${SeaRace.i18n.decimal(diff)}</em>` : ""}<b>${next}</b></div>
           <span class="bar" aria-hidden="true"><i class="base" style="width:${start}%"></i>${delta}</span></li>`;
       })
       .join("")}</ul>`;

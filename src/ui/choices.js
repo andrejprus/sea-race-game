@@ -58,7 +58,7 @@ SeaRace.Choices = (() => {
       if (id === "dynamic") return "Ясно → Ливень → Гроза → Ясно";
       const w = SeaRace.weather.presets[id];
       const heading = SeaRace.ui.windHeading(SeaRace.weather.at(id, 0), startYaw);
-      return `Старт · ${heading} · ${String(w.wind).replace(".", ",")} м/с`;
+      return `Старт · ${heading} · ${SeaRace.i18n.decimal(w.wind)} м/с`;
     }
     if (key === "laps") return "";
     return subtitles[key]?.[id] || "";
@@ -122,15 +122,18 @@ SeaRace.Choices = (() => {
     return `<i>${glyph(key, value)}</i><span>${names[key][value]}</span>${chevron}`;
   }
   const caption = (key,id) => key === "index" ? SeaRace.atlas.label(id) : names[key][id];
+  // Let assistive technology read the same localized preset and wave height
+  // as the visible control, even after an in-place language change.
+  const linkedLabel = (key) => key === "language" || key === "waveCourse";
   function trigger(key, value, label = null) {
     const aria =
-      key === "language"
-        ? 'id="language-value" aria-labelledby="language-label language-value"'
+      linkedLabel(key)
+        ? `id="${key}-value" aria-labelledby="${key}-label ${key}-value"`
         : `aria-label="${labels[key]} · ${caption(key,value)}"`;
     const button = `<button type="button" class="setting-choice" value="${value}" data-option="${key}" data-action="choose" data-value="${key}"
        ${aria} aria-haspopup="dialog" aria-expanded="false">${content(key, String(value))}</button>`;
     if (key === "index") return button;
-    if (key === "language") label = `<span id="language-label">${labels[key]}</span>`;
+    if (linkedLabel(key)) label = `<span id="${key}-label">${labels[key]}</span>`;
     return `<div class="row">${label ?? `<span>${labels[key]}</span>`}${button}</div>`;
   }
   // On phones and Macs the native scrollbar normally disappears at rest.
@@ -252,7 +255,7 @@ SeaRace.Choices = (() => {
       if (el.value === id) return;
       el.value = id;
       el.innerHTML = content(key, id);
-      if (key !== "language") el.setAttribute("aria-label", labels[key] + " · " + caption(key,id));
+      if (!linkedLabel(key)) el.setAttribute("aria-label", labels[key] + " · " + caption(key,id));
       this.app.audio.play("select");
       this.app.option(key, id);
       if (key === "camera")

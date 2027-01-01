@@ -21,11 +21,11 @@ SeaRace.SpeedView = (() => {
     }
     ctx.clearRect(0,0,320,124);
     ctx.font="20px system-ui";ctx.fillStyle="#abc9de";
-    ctx.fillText(xmin.toFixed(0),4,118);
+    ctx.fillText(SeaRace.i18n.decimal(xmin, 0),4,118);
     ctx.textAlign="right";
-    ctx.fillText(xmax.toFixed(0)+SeaRace.i18n.t(xcol ? " км/ч" : " с"),316,118);
+    ctx.fillText(SeaRace.i18n.decimal(xmax, 0)+SeaRace.i18n.t(xcol ? " км/ч" : " с"),316,118);
     ctx.textAlign="left";
-    ctx.fillText(ymax.toFixed(1),4,20);
+    ctx.fillText(SeaRace.i18n.decimal(ymax, 1),4,20);
     const y=v=>90-63*(v-ymin)/(ymax-ymin);
     ctx.fillStyle="#4a6577";ctx.fillRect(0,y(0),320,1.5);
     ctx.lineWidth=3;ctx.strokeStyle=colors[col];ctx.beginPath();
@@ -80,10 +80,10 @@ SeaRace.SpeedView = (() => {
       this.session=s; el.hidden=false;
       this.next=s.clock+.1;
       this.save.disabled=!log.count;
-      el.querySelector("strong").textContent=(log.count ? log.at(log.count-1,1) : 0).toFixed(1);
+      el.querySelector("strong").textContent=SeaRace.i18n.decimal(log.count ? log.at(log.count-1,1) : 0, 1);
       el.querySelector("section span").textContent=SeaRace.fleet.vehicles[b.vehicle].name;
       const last=v.incidents.at(-1);
-      el.querySelector("footer").textContent=last ? last.time.toFixed(2)+" с · "+last.stage+" · "+last.reason :
+      el.querySelector("footer").textContent=last ? SeaRace.i18n.decimal(last.time, 2)+" с · "+last.stage+" · "+last.reason :
         "Защита "+b.drive.emergency_velocity_limit+" м/с · "+v.alarms+" сраб.";
       const n=log.count-1;
       if(n<0){
@@ -92,7 +92,7 @@ SeaRace.SpeedView = (() => {
       }else if(this.plots.hidden){
         order.forEach((col,j)=>{
           const val=log.at(n,col);
-          this.values[j].textContent=col===10 && !val?"—":val.toFixed(col===22||col===23?3:col===32||Math.abs(val)>=1000?0:1);
+          this.values[j].textContent=col===10 && !val?"—":SeaRace.i18n.decimal(val, col===22||col===23?3:col===32||Math.abs(val)>=1000?0:1);
         });
       }else this.charts.forEach((ctx,i)=>plot(ctx,log,i+1));
     }

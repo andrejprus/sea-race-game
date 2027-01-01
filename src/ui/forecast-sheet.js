@@ -89,7 +89,7 @@ SeaRace.ForecastSheet = (() => {
       const w = presets[this.previewWeather];
       const start = this.slot * this.period;
       this.el.querySelector(".sky-now").innerHTML =
-        `<strong>${w.name}</strong><span>${String(w.wind).replace(".", ",")} м/с</span>
+        `<strong>${w.name}</strong><span>${SeaRace.i18n.decimal(w.wind)} м/с</span>
          <span>${time(start)} – ${time(start + this.period)}</span>`;
       for (const button of this.el.querySelectorAll("[data-arg]")) {
         const { cmd, arg } = button.dataset;

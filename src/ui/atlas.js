@@ -115,7 +115,7 @@ SeaRace.atlas = (() => {
       <div class="chart-title">${flag(track)}<div><h4>${track.name}</h4>${host(track)}</div></div>
       <div class="chart-info">
         <span>${icon("flag",18)}<bdi>${number(length)} м</bdi></span>
-        <span>${SeaRace.Choices.weatherIcon(track.weather,19)}${weather.name} · ${weather.wind} м/с</span>
+        <span>${SeaRace.Choices.weatherIcon(track.weather,19)}${weather.name} · ${SeaRace.i18n.decimal(weather.wind)} м/с</span>
       </div>
       ${id < 50 ? '<small class="chart-note">Вымышленная трасса</small>' : ""}`;
   }

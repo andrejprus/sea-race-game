@@ -59,7 +59,7 @@ SeaRace.BrakingView = (() => {
       g.textAlign="left";
       g.fillText(SeaRace.i18n.t(meta[0]),0,top+14,207);
       g.textAlign="right";
-      g.fillText((scatter?high:value(0)).toFixed(1)+" "+meta[1],298,top+14);
+      g.fillText(SeaRace.i18n.decimal(scatter?high:value(0), 1)+" "+meta[1],298,top+14);
       g.fillStyle="#bfe8ff38";
       g.fillRect(0,y(0),298,1);
       for(let i=0;i<=6;i++)g.fillRect(i*49.5,top+21,.6,42);
@@ -132,7 +132,7 @@ SeaRace.BrakingView = (() => {
       const state=log.state(i);
       this.status.textContent=state.replace(/[A-Za-z]+/g, key=>states[key] || key);
       rows.forEach(([,indices,unit,digits=1,scale=1],j)=>{
-        const value=indices.map(k=>(log.data[i+k]*scale).toFixed(digits)).join(" / ")+" "+unit;
+        const value=indices.map(k=>SeaRace.i18n.decimal(log.data[i+k]*scale, digits)).join(" / ")+" "+unit;
         if(this.outputs[j].textContent!==value)this.outputs[j].textContent=value;
       });
     }

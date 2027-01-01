@@ -84,7 +84,7 @@ SeaRace.CornerView = (() => {
     ["Возврат руля после посадки","time_s","landing","с"],
   ];
   const colors=["#54edd9","#ffbd6b","#96beff","#ff8c99"];
-  const fmt=(n,d=2)=>Number.isFinite(n)?n.toFixed(Math.abs(n)>100?0:d):"—";
+  const fmt=(n,d=2)=>SeaRace.i18n.decimal(n, Math.abs(n)>100?0:d);
   function value(log,key,d){
     const n=log.value(0,key),states=SeaRace.CornerLog.states[key];
     if(states)return names[states[n]]??"—";

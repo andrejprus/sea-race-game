@@ -141,7 +141,7 @@ SeaRace.knockoutView = (() => {
     return `<div class="location course-chart">
       <div>
         <div class="ko-best"><span>Лучший результат</span>${medal(p.data.knockout.best[c.index])}</div>
-        <p class="small">${c.forecast ? "Старт · " : ""}${weather.name} · ${String(weather.wind).replace(".", ",")} м/с${c.reverse ? " · Реверс" : ""}</p>
+        <p class="small">${c.forecast ? "Старт · " : ""}${weather.name} · ${SeaRace.i18n.decimal(weather.wind)} м/с${c.reverse ? " · Реверс" : ""}</p>
         <p class="small">Круг · <span id="routeLength"></span></p>
         <button class="ko-quote" data-action="koPrizes" aria-expanded="false" aria-haspopup="dialog">
           За победу <b aria-live="polite">${firstPrize(p, c)}</b>${icon("right", 17)}
@@ -171,8 +171,8 @@ SeaRace.knockoutView = (() => {
   }
   function gapText(gap) {
     if (gap === 0) return "0 м";
-    if (gap < 0.1) return "< 0,1 м";
-    return (gap < 10 ? gap.toFixed(1).replace(".", ",") : number(gap)) + " м";
+    if (gap < 0.1) return "< " + SeaRace.i18n.decimal(0.1) + " м";
+    return (gap < 10 ? SeaRace.i18n.decimal(gap, 1) : number(gap)) + " м";
   }
   function finish(s, credits) {
     const { knockout: k } = s.race;

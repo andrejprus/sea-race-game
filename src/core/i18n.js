@@ -38,6 +38,25 @@ SeaRace.i18n = (() => {
   let language = "ru";
   let dictionary = tables.get(language);
   const locale = () => locales[language] || language;
+  // Reuse the active locale's formatters for live HUD readings. Leave
+  // timestamps, file formats, simulation values and persistent IDs untouched.
+  const formats = new Map();
+  let rules;
+  function decimal(value, digits) {
+    if (!Number.isFinite(value)) return "—";
+    if (!formats.has(digits)) {
+      formats.set(digits, new Intl.NumberFormat(locale(), {
+        useGrouping: false,
+        minimumFractionDigits: digits ?? 0,
+        maximumFractionDigits: digits ?? 3,
+      }));
+    }
+    return formats.get(digits).format(value);
+  }
+  function plural(value) {
+    rules ??= new Intl.PluralRules(locale());
+    return rules.select(value);
+  }
   const cyrillic = /[а-яё]/i;
   const fragments = new Map();
   const sentences = [];
@@ -49,6 +68,8 @@ SeaRace.i18n = (() => {
     const names = [], pattern = parts.map((part, i) => {
       if (!(i % 2)) return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       names.push(part);
+      // Wave test presets keep their original, fixed-precision names in data.
+      if (part === "height") return "(\\d+,\\d{2})";
       return "(.{1,128}?)";
     });
     sentences.push({ source, names, first: parts[0], last: parts.at(-1), match: new RegExp("^" + pattern.join("") + "$", "u") });
@@ -69,7 +90,10 @@ SeaRace.i18n = (() => {
       const fields = form.match.exec(key);
       if (!fields) continue;
       const values = {};
-      form.names.forEach((name, i) => { values[name] = t(fields[i + 1]); });
+      form.names.forEach((name, i) => {
+        const field = fields[i + 1];
+        values[name] = name === "height" ? decimal(Number(field.replace(",", ".")), 2) : t(field);
+      });
       return fill(form.source, values);
     }
   }
@@ -78,7 +102,7 @@ SeaRace.i18n = (() => {
     for (const [source, ...values] of rows) {
       codes.forEach((code, index) => tables.get(code).set(source, values[index]));
       if (source.includes("{")) {
-        if (!source.startsWith("{place}")) sentence(source);
+        if (!source.startsWith("{place}") && !source.startsWith("{score}")) sentence(source);
         continue;
       }
       // Short phrases can also be used next to a changing lap, name or time.
@@ -172,6 +196,8 @@ SeaRace.i18n = (() => {
     if (code === language) return;
     language = code;
     dictionary = tables.get(code);
+    formats.clear();
+    rules = undefined;
     if (typeof document === "undefined") return;
     observer?.disconnect();
     document.documentElement.lang = code;
@@ -187,5 +213,5 @@ SeaRace.i18n = (() => {
       subtree: true, childList: true, characterData: true, attributeFilter: attrs,
     });
   }
-  return { names, flags, valid, add, use, t, fill, locale, write, original, refresh, get language() { return language; } };
+  return { names, flags, valid, add, use, t, fill, locale, decimal, plural, write, original, refresh, get language() { return language; } };
 })();

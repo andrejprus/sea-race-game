@@ -33,7 +33,7 @@ SeaRace.DriveReview = (() => {
         ({ ramp, air, distance, start, land }, i) =>
           `<button type="button" class="flight" data-cmd="landing" data-arg="${i}" aria-pressed="false">
          <span>Трамплин ${ramp + 1}</span>
-         <b>${distance.toFixed(1)} м · ${air.toFixed(2)} с</b>
+         <b>${SeaRace.i18n.decimal(distance, 1)} м · ${SeaRace.i18n.decimal(air, 2)} с</b>
          <span>${number(start.speed)} ${icon("right", 15)} ${number(land.speed)} км/ч</span>
        </button>`,
       )

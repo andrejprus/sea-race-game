@@ -153,7 +153,8 @@
         }
         if (!adopted) return;
         const settings = this.profile.settings;
-        if (settings.language !== before.language) SeaRace.i18n.use(settings.language);
+        const languageChanged = settings.language !== before.language;
+        if (languageChanged) SeaRace.i18n.use(settings.language);
         if (settings.helmTilt !== before.helmTilt || settings.helmStick !== before.helmStick)
           this.input.helm.configure(false);
         if (this.session && settings.stabilization !== before.stabilization)
@@ -161,7 +162,7 @@
         this.audio.apply();
         this.dirty = true;
         // Let the action that noticed the change finish first.
-        queueMicrotask(() => this.redraw(before.vehicle));
+        queueMicrotask(() => this.redraw(before.vehicle, languageChanged));
       };
       window.addEventListener("storage", () => this.profile.sync());
       window.addEventListener("focus", () => this.profile.sync());
@@ -179,7 +180,7 @@
         if (problem) SeaRace.ui.text(warning, problem);
       }
     }
-    redraw(vehicle) {
+    redraw(vehicle, languageChanged) {
       this.toolbar();
       const busy = this.menu.loading || this.choices.dialog || this.sheet;
       // The bench catches up once its window closes or it is restored.
@@ -188,6 +189,7 @@
       if (this.screen === "garage") this.garage.follow(vehicle);
       else if (choose.includes(this.screen)) this.show(this.screen);
       else if (this.screen === "stats" || this.screen === "standings") this.panels.render(this.screen);
+      else if (languageChanged) this.panels.refreshLanguage(this.screen);
     }
 
     initializeRenderer() {

@@ -121,7 +121,11 @@ public final class GameActivity extends Activity {
     }
 
     void message(String text) {
-        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
+        if (isFinishing() || isDestroyed()) return;
+        UpdateText.notice(game, text, localized -> {
+            if (foreground == this && !isFinishing() && !isDestroyed())
+                Toast.makeText(this, localized, Toast.LENGTH_SHORT).show();
+        });
     }
 
     // Defer a pending install until the player has returned from a race.
@@ -129,9 +133,9 @@ public final class GameActivity extends Activity {
     void offer(boolean manual) {
         if (!ready || foreground != this || !Updates.pending(this) || (prompted && !manual)) return;
         game.removeCallbacks(retry);
-        game.evaluateJavascript("['home','apk'].includes(document.body.dataset.screen)", menu -> {
+        UpdateText.prompt(game, copy -> {
             if (foreground != this || !Updates.pending(this) || (prompted && !manual)) return;
-            if (!"true".equals(menu)) {
+            if (copy == null) {
                 game.postDelayed(retry, 15000);
                 return;
             }
@@ -141,11 +145,11 @@ public final class GameActivity extends Activity {
                 return;
             }
             prompted = true;
-            String detail = permitted ? "Установить новую версию игры?"
-                    : "Разреши Sea Stack Sprint устанавливать обновления в настройках Android. После этого вернись в игру.";
-            new AlertDialog.Builder(this).setTitle("Обновление загружено").setMessage(detail)
-                    .setNegativeButton("Позже", null)
-                    .setPositiveButton(permitted ? "Установить" : "Настройки", (dialog, which) -> {
+            AlertDialog prompt = new AlertDialog.Builder(this)
+                    .setTitle(copy.get(UpdateText.TITLE))
+                    .setMessage(copy.get(permitted ? UpdateText.QUESTION : UpdateText.PERMISSION))
+                    .setNegativeButton(copy.get(UpdateText.LATER), null)
+                    .setPositiveButton(copy.get(permitted ? UpdateText.INSTALL : UpdateText.SETTINGS), (dialog, which) -> {
                         if (permitted) Updates.install(this, true);
                         else {
                             Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -158,7 +162,10 @@ public final class GameActivity extends Activity {
                                 message("Установка приложений запрещена на этом устройстве.");
                             }
                         }
-                    }).show();
+                    }).create();
+            prompt.getWindow().getDecorView().setLayoutDirection(
+                    copy.rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+            prompt.show();
         });
     }
 }

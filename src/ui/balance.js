@@ -44,7 +44,7 @@ SeaRace.BalanceView = (() => {
     "#ffc181",
     "#8debd0",
   ];
-  const f = (v, digits = 1) => v.toFixed(digits);
+  const f = (v, digits = 1) => SeaRace.i18n.decimal(v, digits);
   const angle = (n) => f((Math.atan2(Math.sin(n), Math.cos(n)) * 180) / Math.PI) + "°";
   const triple = (p, k = 1) => [p.x, p.y, p.z].map((v) => f(v * k)).join("  ");
   function options(s, check) {

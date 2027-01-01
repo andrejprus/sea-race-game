@@ -103,4 +103,7 @@
 .wave-picker nav button:is(:hover,:focus-visible) { background: #225d72; }
 .wave-picker .choice-list { touch-action: pan-y; }
 .wave-picker [data-choice] span,
-.setting-choice[data-option="waveCourse"] span { overflow-wrap: anywhere; }
+.setting-choice[data-option="waveCourse"] span {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}

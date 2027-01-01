@@ -12,7 +12,7 @@ SeaRace.ui = (() => {
     );
   };
   const timeDelta = (ticks) =>
-    (ticks < 0 ? "−" : ticks > 0 ? "+" : "") + (Math.abs(ticks) / 100).toFixed(2) + " с";
+    (ticks < 0 ? "−" : ticks > 0 ? "+" : "") + SeaRace.i18n.decimal(Math.abs(ticks) / 100, 2) + " с";
   const number = (n) => Math.round(n).toLocaleString(SeaRace.i18n.locale());
   const text = SeaRace.i18n.write;
   const landings = { level: "Ровно", bow: "Носом", stern: "Кормой", side: "Бортом" };
@@ -260,7 +260,7 @@ SeaRace.ui = (() => {
     wind(weather, rider) {
       const { windX, windZ, gust } = weather;
       const speed = Math.hypot(windX, windZ);
-      text(this.windSpeed, speed.toFixed(1).replace(".", ","));
+      text(this.windSpeed, SeaRace.i18n.decimal(speed, 1));
       vane(this.windVane, windX, windZ, speed, "Ветер дует");
       if (!rider) return;
       this.heading = windHeading(weather, rider.yaw, this.heading);
@@ -275,7 +275,7 @@ SeaRace.ui = (() => {
       const hidden = current < (this.currentMeter.hidden ? 1 : 0.85);
       if (this.currentMeter.hidden !== hidden) this.currentMeter.hidden = hidden;
       if (!this.currentMeter.hidden) {
-        text(this.currentSpeed, current.toFixed(1).replace(".", ","));
+        text(this.currentSpeed, SeaRace.i18n.decimal(current, 1));
         vane(this.currentVane, currentX, currentZ, current, "Течение");
       }
     }
@@ -311,7 +311,7 @@ SeaRace.ui = (() => {
         const hit = event.contact;
         const label = hit?.rebound ? "Отскок" : landings[hit?.kind] || "Прыжок";
         if (event.ramp != null)
-          this.message(s, `${label} · ${event.distance.toFixed(1)} м  /  ${event.air.toFixed(2)} с`, 1.3);
+          this.message(s, `${label} · ${SeaRace.i18n.decimal(event.distance, 1)} м  /  ${SeaRace.i18n.decimal(event.air, 2)} с`, 1.3);
         else if (hit) {
           const angle = hit.kind === "side" ? hit.roll : hit.pitch;
           this.message(s, `${label} · ${Math.round(Math.abs(angle) * 180 / Math.PI)}°`, 1.1);
@@ -399,7 +399,7 @@ SeaRace.ui = (() => {
           text(this.trackName, w.name);
         }
         const left = Math.max(0, this.ko.next - s.race.time);
-        text(this.timer, (Math.ceil(left * 10 - 1e-6) / 10).toFixed(1).replace(".", ",") + " с");
+        text(this.timer, SeaRace.i18n.decimal(Math.ceil(left * 10 - 1e-6) / 10, 1) + " с");
         text(this.lap, this.ko.round + "/5");
         this.hud.classList.toggle("last-seconds", left <= 5 + 1e-7);
         this.timer.style.setProperty("--time-left", left / this.ko.period);
@@ -411,7 +411,7 @@ SeaRace.ui = (() => {
       text(
         this.drift,
         r.jump > 0.049
-          ? `↑ ${r.jump.toFixed(1)} м`
+          ? `↑ ${SeaRace.i18n.decimal(r.jump, 1)} м`
           : r.reverse
             ? "Реверс"
             : r.drift > 0.46
@@ -497,7 +497,7 @@ SeaRace.ui = (() => {
       // keep the button available without promising a zero-second pickup.
       if (r.fallen) {
         const left = Math.ceil((r.remountAt - s.race.time) * 10 - 1e-6);
-        const eta = left > 0 && Number.isFinite(left) ? (left / 10).toFixed(1) + " с" : "…";
+        const eta = left > 0 && Number.isFinite(left) ? SeaRace.i18n.decimal(left / 10, 1) + " с" : "…";
         this.recover.classList.add("pickup");
         text(this.recover, "На трассу · " + eta);
       } else if (this.recover.classList.contains("pickup")) {

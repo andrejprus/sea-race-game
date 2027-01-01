@@ -74,7 +74,7 @@ SeaRace.TrickView = (() => {
           button.classList.toggle("dim", !ready && pose?.key !== key);
         }
       }
-      write(this.value, time.toFixed(1) + " с");
+      write(this.value, SeaRace.i18n.decimal(time, 1) + " с");
       const action = turn && !turn.done ? turn : pose && !pose.done ? pose : null;
       const progress = action ? action.progress : moves.length ? 1 : time / (time + b.airTime);
       this.bar.style.transform = "scaleX(" + progress + ")";

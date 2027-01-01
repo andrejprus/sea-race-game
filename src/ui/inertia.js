@@ -28,7 +28,7 @@ SeaRace.InertiaView = (() => {
     ["Capsized", "Переворот"],
     ["Recovering", "Восстанавливается"],
   ];
-  const number = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : "—");
+  const number = (v, d = 1) => SeaRace.i18n.decimal(v, d);
   const triple = (v, d) => number(v.x, d) + "  " + number(v.y, d) + "  " + number(v.z, d);
   const deg = (a) => number((Math.atan2(Math.sin(a), Math.cos(a)) * 180) / Math.PI) + "°";
   function rows(b, k, race) {
