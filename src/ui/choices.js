@@ -20,6 +20,8 @@ SeaRace.Choices = (() => {
     edgeFilter: "Сглаживание",
     refraction: "Преломление",
     caustics: "Блики на дне",
+    reflections: "Отражения на воде",
+    shadows: "Тени на трассе",
     camera: "Камера",
   };
   const lightNames = { auto: "Авто", off: "Выкл.", low: "Экономно", high: "Максимум" };

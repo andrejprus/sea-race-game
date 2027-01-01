@@ -220,7 +220,7 @@ SeaRace.finishes = (() => {
       float facing=sat(dot(N,V));
       float wrap=smoothstep(-.47,.94,dot(N,sun));
       float rim=pow(1.-facing,2.52);
-      float lit=detailTier==0. && !studio?1.:visibility(p,.00086);
+      float lit=shadowTexel==0. && !studio?1.:visibility(p,.00086);
       float along=dot(T,H)+.29*lift;
       float primary=along+.058-.06*wet,secondary=along-.251;
       float silk=pow(sat(1.-primary*primary),42.+wet*38.);

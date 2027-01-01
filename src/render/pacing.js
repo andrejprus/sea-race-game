@@ -129,7 +129,7 @@ SeaRace.pacing = (() => {
   const memoryKey = "sea-stack-sprint.graphics.v1";
   const presets = ["auto", "lite", "low", "medium", "high", "ultra"];
 
-  const lightKeys = ["bloom", "edgeFilter", "refraction", "caustics"];
+  const lightKeys = ["bloom", "edgeFilter", "refraction", "caustics", "reflections", "shadows"];
   const lightModes = ["auto", "off", "low", "high"];
   function lightLevel(setting, enabled, base = 0) {
     if (setting === "off") return 0;

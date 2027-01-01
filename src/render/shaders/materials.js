@@ -177,7 +177,7 @@ SeaRace.shaders.solidFragment =
   // needs less directional contrast because it already contains shading.
   vec3 skinLight(vec3 pigment,vec3 N,vec3 V,float portrait,float iris,float roughness){
     float nl=dot(N,sun);
-    float vis=studio ? 1.-shelter : detailTier==0. ? 1.:visibility(p,.00063+.00048*(1.-sat(nl)));
+    float vis=studio ? 1.-shelter : shadowTexel==0. ? 1.:visibility(p,.00063+.00048*(1.-sat(nl)));
     float power=1.-.44*RAIN-.32*SNOW-.51*NIGHT;
     float wrap=smoothstep(-.62,.96,nl);
     float up=.5+.5*N.y;
@@ -559,8 +559,8 @@ SeaRace.shaders.solidFragment =
 
     float lambert=max(0.,dot(N,sun));
     float spec=max(0.,dot(N,normalize(sun+V)));
-    float visible=detailTier==0. && !studio ? 1. : visibility(p,.00038+.00068*(1.-lambert));
-    if(!studio && detailTier>0.){
+    float visible=shadowTexel==0. && !studio ? 1. : visibility(p,.00038+.00068*(1.-lambert));
+    if(!studio && shadowTexel>0.){
       float edge=shadowEdge((lightVP*vec4(p,1.)).xyz*.5+.5);
       if(edge>.38)visible-=smoothstep(.38,.498,edge)*(1.-coastlineSun(p,N,1.));
     }

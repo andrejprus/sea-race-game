@@ -115,6 +115,7 @@
     `
     ${shaders.waterDetail?.uniforms ?? ""}
     uniform sampler2D mirrored,coast;
+    uniform float mirrorDetail;
     uniform sampler2D limitMap;
     uniform vec4 limitInfo;
     uniform vec3 limitLight;
@@ -285,8 +286,8 @@
       float calm=hullWater*(1.-wake.b)*close;
       vec2 mirrorUV=projected+smear*(1.-.67*calm);
       ${shaders.waterDetail?.mirror ?? ""}
-      vec3 reflection=detailTier==0. ? skyGradient(R) : texture(mirrored,clamp(mirrorUV,.002,.998)).rgb;
-      if (detailTier>.25) {
+      vec3 reflection=mirrorDetail==0. ? skyGradient(R) : texture(mirrored,clamp(mirrorUV,.002,.998)).rgb;
+      if (mirrorDetail>.25) {
         vec2 spread=vec2(.00067,.0029)*(.39+micro*4.+wake.b);
         vec3 blur=texture(mirrored,clamp(mirrorUV+spread,.002,.998)).rgb+
                   texture(mirrored,clamp(mirrorUV-spread,.002,.998)).rgb;
@@ -296,7 +297,7 @@
       reflection=mix(reflection,skyGradient(R),smoothstep(.477,.55,edge));
       vec3 shore=texture(coast,x/640.+.5+(a.r-.5)*.004).rgb;
 
-      float lit=detailTier==0. ? 1. : waterLight(p,d.ab-.5);
+      float lit=shadowTexel==0. ? 1. : waterLight(p,d.ab-.5);
       float swell=(p.y-seaLevel)/max(.4,WAVE);
       float crest=smoothstep(-.82,.77,swell+N.x*.37+N.z*.47);
       float fleck=(a.r+b.r-.97)*.22;
