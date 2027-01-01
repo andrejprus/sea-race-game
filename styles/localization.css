@@ -45,11 +45,11 @@ html:is(:lang(hi), :lang(mr), :lang(te), :lang(bn), [dir="rtl"]) :is(h2, h3, .ey
   font-style: normal;
   line-height: 1.5;
 }
-html[dir="rtl"] :is(body, #touch, .parts-groups, .part-groups, .parts-grid, .credits, #timer, #lap, #position, kbd, input[type="range"]) {
+html[dir="rtl"] :is(body, #touch, .parts-groups, .part-groups, .parts-grid, #timer, #lap, #position, kbd, input[type="range"]) {
   /* Do not swap steering controls, the course, timelines or physical gauges. */
   direction: ltr;
 }
-html[dir="rtl"] :is(.sheet, .mode-surface, .home-links, dialog, .hint, #notice, #toast, .garage-tabs, .build-caption, .counter) {
+html[dir="rtl"] :is(.sheet, .mode-surface, .home-links, dialog, .hint, #notice, #toast, .garage-tabs, .build-caption, .view-target > div, .counter) {
   direction: rtl;
 }
 html[dir="rtl"] :is(.sheet header [data-action="back"], .mode-surface [data-icon="next"], .sheet .action.primary > svg:last-child) {
@@ -89,10 +89,19 @@ html[dir="rtl"] :is(.bars .bar, .lap-speed, .lap-sectors, .sky-timeline, .sky-st
 html[dir="rtl"] :is(.lap-sectors > *, .plot-ends span, .speed-key) {
   direction: rtl;
 }
-html[dir="rtl"] :is(.bars em, .time-delta, .ko-prize-body td, .parts-pager [role="status"],
+html[dir="rtl"] :is(.credits, .bars em, .time-delta, .ko-prize-body td, .parts-pager [role="status"],
     .sky-now span:last-child, .flight span:last-child) {
   direction: ltr;
   unicode-bidi: isolate;
+}
+/* The pause speed has its unit in a separate <small>. Let the unit set
+   the reading direction. The same rule keeps a trailing % on the right. */
+html[dir="rtl"] :is(.pause-metrics dd, .bars b) {
+  unicode-bidi: plaintext;
+}
+/* A signed speed difference is followed by a translated unit outside bdi. */
+html[dir="rtl"] .drive-result .summary bdi[dir="ltr"] {
+  unicode-bidi: embed;
 }
 html[dir="rtl"] :is(.speed-key > span, .lap-clock > span:first-child, .bars div span) {
   margin-right: 0;

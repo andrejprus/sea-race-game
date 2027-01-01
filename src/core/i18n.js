@@ -36,6 +36,7 @@ SeaRace.i18n = (() => {
   const locales = { zh: "zh-Hans", pt: "pt-BR", arz: "ar-EG", pcm: "en-NG" };
   const tables = new Map(Object.keys(names).map((code) => [code, new Map()]));
   let language = "ru";
+  let rtl = false;
   let dictionary = tables.get(language);
   const locale = () => locales[language] || language;
   // Reuse the active locale's formatters for live HUD readings. Leave
@@ -145,14 +146,21 @@ SeaRace.i18n = (() => {
   // and a paused race switch several times without translating a translation.
   const originals = new WeakMap();
   const attrs = ["aria-label", "aria-description", "aria-valuetext", "data-hint", "placeholder", "title"];
+  // Keep the sign, digits and Latin unit together, including Arabic-Indic
+  // decimals. A range like 0–80 also reads left to right before an Arabic unit.
+  const quantity = /[+−-]?\p{Nd}+(?:[.,\u066b\u066c–]\p{Nd}+)* (?:CR|hp|kg|km\/h|m\/s²?)(?!\p{L})|\p{Nd}+–\p{Nd}+/gu;
   function localize(node, attr = "") {
     const current = attr ? node.getAttribute(attr) : node.data;
     if (!current) return;
     let fields = originals.get(node);
     const prev = fields?.[attr];
     const source = prev?.shown === current ? prev.source : current;
-    if (!cyrillic.test(source)) return;
-    const shown = t(source);
+    if (!cyrillic.test(source) && !source.includes(" CR")) return;
+    let shown = t(source);
+    // Apply LRI/PDI to display text only. Source strings, names marked
+    // translate="no" and accessible labels keep their original characters.
+    if (rtl && !attr && node.parentElement?.dir !== "ltr")
+      shown = shown.replace(quantity, "\u2066$&\u2069");
     if (current === shown) return;
     if (!fields) originals.set(node, (fields = {}));
     fields[attr] = { source, shown };
@@ -195,13 +203,14 @@ SeaRace.i18n = (() => {
     code = valid(code) ? code : "ru";
     if (code === language) return;
     language = code;
+    rtl = ["ar", "arz", "ur"].includes(code);
     dictionary = tables.get(code);
     formats.clear();
     rules = undefined;
     if (typeof document === "undefined") return;
     observer?.disconnect();
     document.documentElement.lang = code;
-    document.documentElement.dir = ["ar", "arz", "ur"].includes(code) ? "rtl" : "ltr";
+    document.documentElement.dir = rtl ? "rtl" : "ltr";
     visit(document.querySelector("title"));
     visit(document.body);
     SeaRace.atlas?.refreshLanguage?.();
