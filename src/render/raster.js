@@ -70,20 +70,60 @@ SeaRace.Raster = (() => {
       });
     }
     surface.positions = compact.slice(0, cursor);
+    return compact;
+  }
+
+  // Group neighbouring colours and normals before writing the eleven skies.
+  // The bin affects order only. All shading still uses the original floats.
+  const spread = Uint16Array.from({ length: 16 }, (_, i) =>
+    (i & 1) | ((i & 2) << 2) | ((i & 4) << 4) | ((i & 8) << 6));
+  const bins = new Uint32Array(4096);
+  const bin = (x) => spread[Math.min(15, Math.max(0, x | 0))];
+  function shadeOrder(v, slots, index, scratch) {
+    if (slots.length < 512) return slots;
+    const n = slots.length;
+    const order = new Uint32Array(n);
+    const code = new Uint32Array(n);
+    for (let i = 0; i < n; i++) {
+      const k = slots[i] * 10;
+      const normal = bin(8 + v[k + 3] * 8) | (bin(8 + v[k + 4] * 8) << 1) |
+        (bin(8 + v[k + 5] * 8) << 2);
+      const rgb = bin(v[k + 6] * 16) | (bin(v[k + 7] * 16) << 1) | (bin(v[k + 8] * 16) << 2);
+      code[i] = (rgb << 12) | normal;
+      order[i] = i;
+    }
+    // Two stable counting passes. Reuse the hash table as temporary space.
+    for (let shift = 0; shift <= 12; shift += 12) {
+      const from = shift ? scratch : order, to = shift ? order : scratch;
+      bins.fill(0);
+      for (let i = 0; i < n; i++) bins[(code[i] >>> shift) & 4095]++;
+      for (let i = 1; i < bins.length; i++) bins[i] += bins[i - 1];
+      for (let i = n - 1; i >= 0; i--) {
+        const key = from[i];
+        to[--bins[(code[key] >>> shift) & 4095]] = key;
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      scratch[order[i]] = i;
+      order[i] = slots[order[i]];
+    }
+    for (let i = 0; i < index.length; i++) index[i] = scratch[index[i]];
+    return order;
   }
 
   // Flat triangles with identical normal, RGB and material always receive
   // the same light. Share their palette slot across all weather presets.
   // Positions, UVs and reflection normals remain indexed by the original face.
-  function shadeSlots(surface, v, faces) {
+  function shadeSlots(surface, v, faces, multiple) {
     const count = faces.length / 3;
     if (count < 96 || !(v instanceof Float32Array)) return null;
     const bits = new Uint32Array(v.buffer, v.byteOffset, v.length);
-    const limit = Math.min(65536, Math.floor(count / 2));
+    const limit = multiple ? Math.floor(count * .85) : Math.min(65536, Math.floor(count / 2));
     const keys = new Uint32Array(limit);
     const table = new Uint32Array(2 ** Math.ceil(Math.log2(2 * limit)));
     const mask = table.length - 1;
-    const index = limit <= 256 ? new Uint8Array(count) : new Uint16Array(count);
+    const index = limit <= 256 ? new Uint8Array(count) :
+      limit <= 65536 ? new Uint16Array(count) : new Uint32Array(count);
     let size = 0;
     for (let i = 0; i < count; i++) {
       const vertex = faces[i * 3], k = vertex * 10;
@@ -98,15 +138,78 @@ SeaRace.Raster = (() => {
         slot = (slot + 1) & mask;
       }
       if (!table[slot]) {
-        // Keep the dense format if even a single sky would use more memory.
+        // A single sky cannot amortize a wide index over several palettes.
         if (size === limit) return null;
         keys[size++] = vertex;
         table[slot] = size;
       }
       index[i] = table[slot] - 1;
     }
-    surface.shadeIndex = index;
-    return keys.subarray(0, size);
+    const slots = keys.subarray(0, size);
+    const result = multiple ? shadeOrder(v, slots, index, table) : slots;
+    surface.shadeIndex = size <= 256 && index.BYTES_PER_ELEMENT > 1 ? new Uint8Array(index) :
+      size <= 65536 && index.BYTES_PER_ELEMENT > 2 ? new Uint16Array(index) : index;
+    return result;
+  }
+
+  // Preview only. Most neighbours differ mainly in brightness. Store the
+  // green delta and the differences relative to it, or fall back to RGB.
+  // Keep the paint sentinel (zero) distinct from opaque black (0xff000000).
+  function packSky(colours) {
+    if (colours.length < 32) return colours;
+    const bytes = new Uint8Array(colours.byteLength);
+    let p = 0, last = 0xff000000;
+    for (let i = 0; i < colours.length; i++) {
+      const rgb = colours[i];
+      if (rgb === last) {
+        let more = 0;
+        while (more < 61 && colours[i + 1] === last) { i++; more++; }
+        bytes[p++] = 192 + more;
+      } else if (!rgb) {
+        bytes[p++] = 254;
+      } else {
+        const g = ((rgb >>> 8) & 255) - ((last >>> 8) & 255);
+        const r = (rgb & 255) - (last & 255) - g;
+        const b = ((rgb >>> 16) & 255) - ((last >>> 16) & 255) - g;
+        if (g >= -4 && g < 4 && r >= -2 && r < 2 && b >= -2 && b < 2) {
+          bytes[p++] = ((g + 4) << 4) | ((r + 2) << 2) | (b + 2);
+        } else if (g >= -32 && g < 32 && r >= -8 && r < 8 && b >= -8 && b < 8) {
+          bytes[p++] = 160 + g;
+          bytes[p++] = ((r + 8) << 4) | (b + 8);
+        } else {
+          bytes[p++] = 255;
+          bytes[p++] = rgb;
+          bytes[p++] = rgb >>> 8;
+          bytes[p++] = rgb >>> 16;
+        }
+        last = rgb;
+      }
+    }
+    return p < bytes.length ? bytes.slice(0, p) : colours;
+  }
+
+  function expandSky(bytes, result) {
+    let i = 0, last = 0xff000000;
+    for (let p = 0; p < bytes.length;) {
+      const code = bytes[p++];
+      if (code < 128) {
+        last += ((code >> 4) - 4) * 0x010101 + ((code >> 2) & 3) - 2 + ((code & 3) - 2) * 65536;
+      } else if (code < 192) {
+        const pair = bytes[p++];
+        last += (code - 160) * 0x010101 + (pair >> 4) - 8 + ((pair & 15) - 8) * 65536;
+      } else if (code < 254) {
+        const end = i + code - 191;
+        while (i < end) result[i++] = last;
+        continue;
+      } else if (code === 254) {
+        result[i++] = 0;
+        continue;
+      } else {
+        last = 0xff000000 + bytes[p++] + bytes[p++] * 256 + bytes[p++] * 65536;
+      }
+      result[i++] = last;
+    }
+    return result;
   }
 
   function lighting(v, faces, weather, slots) {
@@ -115,33 +218,33 @@ SeaRace.Raster = (() => {
     const light = weather.palette[3];
     const dim = weather.night ? 0.24 : 1 - weather.clouds * 0.28;
     for (let i = 0; i < colours.length; i++) {
-      const k = (slots ? slots[i] : faces[i * 3]) * 10;
-      const mat = v[k + 9];
-      const incidence = Math.max(0, v[k + 3] * sun[0] + v[k + 4] * sun[1] + v[k + 5] * sun[2]);
-      const ambient = (0.52 + 0.17 * v[k + 4]) * (weather.night ? 0.47 : 1);
+      const k = faces ? (slots ? slots[i] : faces[i * 3]) * 10 + 3 : i * 7;
+      const mat = v[k + 6];
+      const incidence = Math.max(0, v[k] * sun[0] + v[k + 1] * sun[1] + v[k + 2] * sun[2]);
+      const ambient = (0.52 + 0.17 * v[k + 1]) * (weather.night ? 0.47 : 1);
       const key = incidence * 0.74 * dim;
       const glow = mat === 5 || mat === 13;
       if (mat === 29) {
-        const slope = v[k + 4];
+        const slope = v[k + 1];
         const sheen = 80 * Math.max(0, 1 - Math.abs(slope - 0.16) * 11);
         const shade = clamp(0.61 + slope * 1.6, 0.24, 1.1) * 255;
         colours[i] = pack(
-          v[k + 6] * shade + sheen * 0.73,
-          v[k + 7] * shade + sheen * 0.9,
-          v[k + 8] * shade + sheen,
+          v[k + 3] * shade + sheen * 0.73,
+          v[k + 4] * shade + sheen * 0.9,
+          v[k + 5] * shade + sheen,
         );
         continue;
       }
       if ((mat >= 23 && mat <= 26) || mat === 30) {
         const key = mat === 23 ? 0.8 + 0.35 * incidence : mat >= 26 ? 0.71 + 0.51 * incidence : 1;
-        colours[i] = pack(v[k + 6] * 255 * key, v[k + 7] * 255 * key, v[k + 8] * 255 * key);
+        colours[i] = pack(v[k + 3] * 255 * key, v[k + 4] * 255 * key, v[k + 5] * 255 * key);
         continue;
       }
       const r = glow ? 1.46 : ambient * 0.92 + light[0] * key;
       const g = glow ? 1.32 : ambient + light[1] * key;
       const b = glow ? 1.24 : ambient * 1.14 + light[2] * key;
       // A zero denotes a paint zone to be filled at draw time.
-      colours[i] = v[k + 6] < 0 ? 0 : pack(v[k + 6] * 255 * r, v[k + 7] * 255 * g, v[k + 8] * 255 * b);
+      colours[i] = v[k + 3] < 0 ? 0 : pack(v[k + 3] * 255 * r, v[k + 4] * 255 * g, v[k + 5] * 255 * b);
     }
     return colours;
   }
@@ -200,11 +303,26 @@ SeaRace.Raster = (() => {
         xyz[i * 3 + 1] = coast ? Math.max(-0.04, v[k + 1]) : v[k + 1];
         xyz[i * 3 + 2] = v[k + 2];
       }
+      const scratch = packGroups(this, xyz, f);
       const ids = preview ? Object.keys(SeaRace.weather.presets) : weather.front?.plan.ids;
-      const slots = shadeSlots(this, v, f);
+      const slots = shadeSlots(this, v, f, !!ids);
       if (ids) {
+        this.shadeCount = slots ? slots.length : f.length / 3;
+        // The group buffer has room for nine floats per face. Reuse it for
+        // seven lighting inputs per slot so eleven skies can read linearly.
+        const linear = preview && slots && slots.length >= 512;
+        if (linear) {
+          for (let i = 0; i < slots.length; i++) {
+            const start = slots[i] * 10 + 3;
+            for (let j = 0; j < 7; j++) scratch[i * 7 + j] = v[start + j];
+          }
+        }
         this.skies = new Map();
-        for (const id of new Set(ids)) this.skies.set(id, lighting(v, f, SeaRace.weather.presets[id], slots));
+        for (const id of new Set(ids)) {
+          const sky = SeaRace.weather.presets[id];
+          const colours = linear ? lighting(scratch, null, sky, slots) : lighting(v, f, sky, slots);
+          this.skies.set(id, preview ? packSky(colours) : colours);
+        }
         this.select(weather, preview);
       } else this.shades = lighting(v, f, weather, slots);
       // Four bytes per face, only for the race environment. Keep normals
@@ -226,14 +344,24 @@ SeaRace.Raster = (() => {
       }
       this.matrix = mesh.matrix;
       if (this.monitors) this.indices = f;
-      packGroups(this, xyz, f);
     }
-    // A race or replay can only visit its own set of skies. Drop all the
-    // other light buffers when the preview ends, retaining the geometry.
+    // Decode at selection time only. A preview reuses one scratch palette.
+    // The race keeps just the distinct, ready-to-draw skies in its forecast.
     select(weather, preview) {
-      this.palettes = weather.front?.plan.ids.map((id) => this.skies.get(id));
-      this.shades = this.palettes?.[0] ?? this.skies.get(weather.id);
-      if (!preview) this.skies = null;
+      const read = (id) => {
+        const sky = this.skies.get(id);
+        if (!(sky instanceof Uint8Array)) return sky;
+        const colours = expandSky(sky, this.previewBuffer ?? new Uint32Array(this.shadeCount));
+        if (preview && !weather.front) this.previewBuffer = colours;
+        else {
+          this.previewBuffer = null;
+          if (!preview) this.skies.set(id, colours);
+        }
+        return colours;
+      };
+      this.palettes = weather.front?.plan.ids.map(read);
+      this.shades = this.palettes?.[0] ?? read(weather.id);
+      if (!preview) this.skies = this.previewBuffer = null;
     }
   }
 

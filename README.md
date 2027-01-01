@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 05.86](https://github.com/andrejprus/sea-race-game/releases/latest) · Капли на объективе в Firefox**
+**[Версия 05.87](https://github.com/andrejprus/sea-race-game/releases/latest) · Память при выборе погоды**
 
-В дождь и после прыжков Firefox отрисовывает капли с меньшей нагрузкой. Их форма и преломление света сохранились.
+В режиме Canvas предпросмотр трассы занимает меньше памяти. Сразу доступны все 11 вариантов освещения. После старта остаются только нужные для заезда.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->
