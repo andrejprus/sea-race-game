@@ -5,7 +5,7 @@
 SeaRace.LensFilm = (() => {
   const { clamp, random, TAU } = SeaRace.math;
   const capacity = 46, sprayLimit = 18, rate = 60;
-  const blank = () => ({ trace: new Float32Array(32), cycle: NaN });
+  const blank = () => ({ trace: new Float32Array(32), path: new Float32Array(7), cycle: NaN });
   const stamp = t => Math.floor(t * rate + 1e-7);
 
   function wet(d, t, x, y, radius, source, r) {
@@ -15,6 +15,7 @@ SeaRace.LensFilm = (() => {
     d.y = y;
     d.dx = d.dy = d.vx = d.vy = 0;
     d.pullX = d.pullY = d.recoil = 0;
+    d.joinRadius = d.lobe = d.reach = 0;
     d.r = d.radius = radius;
     d.area = radius * radius;
     d.phase = r() * TAU;
@@ -39,6 +40,12 @@ SeaRace.LensFilm = (() => {
     const relax = .14 + .3 * Math.max(0, 1 - age * 5);
     d.vx += (yaw * fall - d.vx) * relax;
     d.vy += (fall - d.vy) * relax;
+    // Keep the outside contact line pinned while the centre of mass moves
+    // towards it. Carry both ends with the flow of the larger drop.
+    if (d.joinRadius) {
+      d.joinX -= d.pullX * .24;
+      d.joinY -= d.pullY * .24;
+    }
     d.dx += dt * d.vx + d.pullX * .24;
     d.dy += dt * d.vy + d.pullY * .24;
     d.pullX *= .76;
@@ -58,6 +65,16 @@ SeaRace.LensFilm = (() => {
 
   function absorb(a, b, x, y, t) {
     const share = b.area / (a.area + b.area);
+    // Transfer the entire wet area once. Render the smaller footprint as
+    // part of its new owner for a fraction of a second. If a cloud of
+    // mist hits at once, keep the largest remaining contact.
+    if (!a.joinRadius || b.radius > a.joinRadius * (1 - (t - a.joinTime) / a.joinLife)) {
+      a.joinTime = t;
+      a.joinLife = .095 + Math.min(.145, 7 * b.radius);
+      a.joinX = x;
+      a.joinY = y;
+      a.joinRadius = b.radius;
+    }
     a.area += b.area;
     a.pullX += x * share;
     a.pullY += y * share;
@@ -75,7 +92,19 @@ SeaRace.LensFilm = (() => {
       this.drops = [];
       this.rain = Array.from({ length: 26 }, blank);
       this.rnd = random(432951);
+      this.pattern = 0;
       this.clock = null;
+    }
+    // The race and its replay share a course, direction and weather seed.
+    // Keep lens randomness independent of the water and racing simulation.
+    course(frame) {
+      const index = frame.track?.index ?? frame.index;
+      if (index == null) return;
+      const seed = Math.imul(index + 1, 0x9e3779b1) ^ Math.imul(frame.weatherSeed ?? frame.seed ?? 0, 0x85ebca6b)
+        ^ (frame.reverse ? 0x27d4eb2d : 0);
+      if (this.pattern === seed) return;
+      this.pattern = seed;
+      this.rnd = random(seed ^ 432951);
     }
     reset() {
       while (this.drops.length) this.pool.push(this.drops.pop());
@@ -150,6 +179,7 @@ SeaRace.LensFilm = (() => {
           d.radius = d.r;
           d.area = d.r * d.r;
           d.spent = false;
+          d.joinRadius = d.lobe = d.reach = 0;
           d.head = d.samples = d.dx = d.dy = d.pullX = d.pullY = d.recoil = 0;
         }
       }
@@ -185,13 +215,21 @@ SeaRace.LensFilm = (() => {
     }
 
     shower(i, t, wind) {
-      const d = this.rain[i], period = 2.21 + (i * .6713 % 1) * 2.66;
-      const phase = t / period + i * .38197, cycle = Math.floor(phase);
+      const d = this.rain[i];
+      if (d.pattern !== this.pattern) {
+        d.pattern = this.pattern;
+        d.cycle = NaN;
+        const r = random(this.pattern ^ Math.imul(i + 1, 0x7feb352d));
+        d.period = 2.21 + 2.66 * r();
+        d.offset = r();
+      }
+      const period = d.period;
+      const phase = t / period + d.offset, cycle = Math.floor(phase);
       const age = phase - cycle;
       if (cycle !== d.cycle) {
-        const r = random(Math.imul(19471 + cycle, 1597334677) ^ Math.imul(i + 1, 3812015801));
+        const r = random(this.pattern ^ Math.imul(19471 + cycle, 1597334677) ^ Math.imul(i + 1, 3812015801));
         const mass = r() ** 2;
-        wet(d, (cycle - i * .38197) * period, .027 + .946 * r(), .03 + .77 * r(), .002 + .0145 * mass, "rain", r);
+        wet(d, (cycle - d.offset) * period, .027 + .946 * r(), .03 + .77 * r(), .002 + .0145 * mass, "rain", r);
         d.cycle = cycle;
         d.life = period;
         d.energy = .27 + .47 * r();
@@ -200,9 +238,11 @@ SeaRace.LensFilm = (() => {
       }
       const run = clamp((age - d.hold) / (1 - d.hold));
       d.dy = run * run * d.gravity;
-      d.dx = d.dy * (.18 * d.skew + wind + .128 * Math.sin(d.phase + 3.4 * run));
+      d.wind = .18 * d.skew + wind;
+      const slope = d.wind + .128 * Math.sin(d.phase + 3.4 * run);
+      d.dx = d.dy * slope;
       d.vy = 2 * run * d.gravity / (period * (1 - d.hold));
-      d.vx = d.vy * (.18 * d.skew + wind);
+      d.vx = d.vy * (slope + .2176 * run * Math.cos(d.phase + 3.4 * run));
       return d;
     }
   };

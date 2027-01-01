@@ -42,6 +42,7 @@ SeaRace.Effects = (() => {
     }
     spray(s, impact) {
       if (!(impact > 0) || s.profile.settings.reduced) return;
+      if (s.config) this.lens.film.course(s.config);
       const m = s.player?.body;
       const gain = s.race?.water?.config.wave_spray_intensity ?? 1;
       this.addDrops(s.clock, Math.sqrt(impact) * gain, (m?.starboardWet || 0) - (m?.portWet || 0));
@@ -130,6 +131,7 @@ SeaRace.Effects = (() => {
         t = frame.t,
         motion = !frame.reduceMotion;
       const b = frame.mode === "race" ? frame.racers[0] : null;
+      if (motion && (b || w.rain)) this.lens.film.course(frame);
       const fast = b ? clamp((b.speed - 18) / 24) : 0;
       const boost = b ? fast * (.28 + .72 * b.turbo) : 0;
       const rider = b || (frame.mode === "reel" ? frame.racers[frame.follow ?? 0] : null);
