@@ -233,6 +233,7 @@ SeaRace.pacing = (() => {
     reset() {
       this.streak = this.period = 0;
       this.busy = this.misses = 0;
+      this.lateMask = this.lateCount = 0;
       this.gridSamples = this.gridBusy = 0;
       this.cooldown = .15;
       this.count = this.total = this.observed = this.slow = 0;
@@ -314,6 +315,24 @@ SeaRace.pacing = (() => {
           this.reset();
           return;
         }
+      }
+      // On a 60 Hz screen a run of 33.3 ms intervals is already a missed
+      // refresh every other frame. Six of eight such intervals justify
+      // one cheaper preset. Leave pixel density and Lite to the usual
+      // checks. Count browser pulses, never gaps we scheduled ourselves.
+      if (automatic && racing && !this.relief && this.level > 2 &&
+          this.target >= 50 && (!limit || limit >= 50)) {
+        const late = Number(pulse > 1 / 32);
+        this.lateCount += late - (this.lateMask >> 7);
+        this.lateMask = ((this.lateMask << 1) & 255) | late;
+        if (this.lateCount >= 6) {
+          this.level = this.level > initial ? initial : 2;
+          this.fresh = false;
+          this.reset();
+          return;
+        }
+      } else {
+        this.lateMask = this.lateCount = 0;
       }
       if (this.cooldown > 0) {
         this.cooldown -= seconds;
