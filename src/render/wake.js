@@ -109,6 +109,8 @@ SeaRace.WakeSystem = (() => {
       // budget stays bounded regardless of which camera is selected.
       this.focus = focus;
       this.emitted = 0;
+      this.effectStream = null;
+      this.nextEffect = 0;
       this.air?.clear();
       this.eddyCount = this.bubbleCount = 0;
       this.foamLife = TRACK_LIFE;
@@ -245,12 +247,30 @@ SeaRace.WakeSystem = (() => {
       a.speed = 5.6 + .27 * b.id;
     }
 
+    waterEffects(stream, t) {
+      if (this.effectStream !== stream) {
+        this.effectStream = stream;
+        this.nextEffect = 0;
+      }
+      this.nextEffect = Math.max(this.nextEffect, stream.first);
+      while (this.nextEffect < stream.count) {
+        const event = stream.at(this.nextEffect);
+        if (event.t > t + .00003) break;
+        this.nextEffect++;
+        if (t - event.t > 1.4) continue;
+        if (event.kind === "splash") this.riderBurst(event, -1, event.t);
+        else this.impacts.ripple(event, event.t);
+      }
+    }
+
     update(racers, t, dt, weather) {
       const config = racers[0]?.water?.config;
       this.currents(racers[0]?.water, racers[this.focus]);
       this.foamLife = clamp(config?.wave_foam_lifetime ?? TRACK_LIFE, .001, TRACK_LIFE * 4);
       this.impacts.trim(t);
       this.air?.trim(t);
+      const effects = racers[0]?.water?.effects;
+      if (effects) this.waterEffects(effects, t);
       for (const b of racers) {
         const trail = this.trails[b.id];
         if (b.fallen && b.jointPose) this.swimmer(b, t, weather);

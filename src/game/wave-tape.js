@@ -22,6 +22,7 @@ SeaRace.WaveTape = (() => {
       this.count = 0;
       const water = race.water;
       water.local.onAdd = w => this.packet(w);
+      water.onEffect = event => (this.effects ??= new SeaRace.water.WaterEffects(1024)).push(event);
       this.capture(0,race);
     }
     packet(w) {
@@ -81,6 +82,7 @@ SeaRace.WaveTape = (() => {
       out.jets=extract(this.jets,this.racers*2);
       out.rails=extract(this.rails,this.racers*3);
       out.events=this.range(clip.origin*SeaRace.pacing.tick+3,clip.end+3);
+      out.effects=this.effects?.range(clip.origin*SeaRace.pacing.tick+3,clip.end+3);
       out.count=out.events.length/stride;
       return out;
     }
@@ -110,7 +112,9 @@ SeaRace.WaveTape = (() => {
       this.field.moorings=new Map();
       for (const p of this.track.ramps || [])
         this.field.moorings.set(p,{v:0,pitchRate:0,rollRate:0,step:SeaRace.pacing.tick});
-      this.list=this.record.range(Math.max(history.origin*SeaRace.pacing.tick,history.end-(history.size-1)*SeaRace.pacing.tick)+3,history.end+3);
+      const start=Math.max(history.origin*SeaRace.pacing.tick,history.end-(history.size-1)*SeaRace.pacing.tick)+3;
+      this.list=this.record.range(start,history.end+3);
+      this.effects=this.record.effects?.range(start,history.end+3);
       this.weather={regions:new Float64Array(this.field.regions.length)};
       this.last=Math.round(history.end/SeaRace.pacing.tick)-this.origin;
       this.first=Math.max(0,this.last-this.record.size+1);
@@ -123,6 +127,8 @@ SeaRace.WaveTape = (() => {
     }
     seek() {
       this.field.local.update(-1);
+      this.field.effects=null;
+      this.nextEffect=0;
       this.offset=0;
     }
     levels(tick) {
@@ -166,6 +172,15 @@ SeaRace.WaveTape = (() => {
       for (const f of w.moorings.values()) {
         f.time=t;
         f.y=get(i++); f.pitch=get(i++); f.roll=get(i++);
+      }
+      if(this.effects){
+        const target=w.effects??=new SeaRace.water.WaterEffects(48);
+        while(this.nextEffect<this.effects.count){
+          const event=this.effects.at(this.nextEffect);
+          if(event.t>t+.00003)break;
+          this.nextEffect++;
+          if(event.t>=t-1.4)target.push(event);
+        }
       }
       const events=this.list;
       while(this.offset<events.length && events[this.offset+2] <= t+.00003) {

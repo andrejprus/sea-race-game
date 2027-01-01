@@ -467,13 +467,27 @@
       }
     }
 
-    impact(x,z,t,energy,dx=0,dz=0,type="impact") {
+    impact(x,z,t,energy,dx=0,dz=0,type="impact",radius) {
       const c=this.c;
       if(!c.impact_wave_enabled || !Number.isFinite(energy) || energy<=0) return;
       const q=clamp(Math.sqrt(energy/c.impact_wave_reference_energy));
       const a=curve(c.impact_wave_energy_curve,q), len=Math.hypot(dx,dz)||1;
-      const wavelength=c.impact_length_min+(c.impact_length_max-c.impact_length_min)*q;
+      const wavelength=radius==null ? c.impact_length_min+(c.impact_length_max-c.impact_length_min)*q :
+        clamp(2*radius,c.impact_length_min,c.impact_length_max);
       return this.add(x,z,t,a,wavelength,dx/len,dz/len,type==="landing"?type:"impact");
+    }
+
+    // Generic traffic supplies its speed through the water. A rider has a
+    // separate source below, including pump, trim and hull displacement.
+    passingWake(x,z,t,fx,fz,speed) {
+      const c=this.c;
+      if(!c.wake_wave_enabled || speed<c.wake_min_speed)return;
+      const q=clamp(speed/30);
+      const a=.12*curve(c.wake_wave_amplitude_curve,q);
+      const width=.55*curve(c.wake_width_curve,q);
+      const length=curve(c.wake_wave_wavelength_curve,q);
+      const half=clamp(.5*speed*c.wake_wave_emission_interval*c.wake_overlap,.6,4);
+      return this.add(x,z,t,a,length,fx,fz,"wake",width,half);
     }
 
     emitWake(r,t) {

@@ -425,6 +425,34 @@
     return cells;
   }
 
+  // Visual events have their own bounded stream. A slow reader can miss
+  // old spray, but a burst never evicts a physical packet from a replay.
+  class WaterEffects {
+    constructor(limit) {
+      this.limit=limit;
+      this.items=[];
+      this.count=0;
+    }
+    get first() { return Math.max(0,this.count-this.limit); }
+    at(i) { return i>=this.first&&i<this.count ? this.items[i%this.limit] : undefined; }
+    push(event) {
+      const i=this.count++%this.limit;
+      Object.assign(this.items[i]??={},event);
+    }
+    range(start,end) {
+      const out=new WaterEffects(this.limit);
+      for(let i=this.first;i<this.count;i++){
+        const event=this.at(i);
+        if(event.t>=start-1.4 && event.t<=end+.00003)out.push(event);
+      }
+      return out;
+    }
+  }
+  W.WaterEffects=WaterEffects;
+  const positive=v=>Number.isFinite(v)&&v>0;
+  const validPoint=p=>Number.isFinite(p?.x)&&Number.isFinite(p.z)&&Math.abs(p.x)+Math.abs(p.z)<1e8;
+  const vector=v=>Number.isFinite(v?.x)&&Number.isFinite(v.z)&&Number.isFinite(v.y??0);
+
   class Surface {
     constructor(track={},options={}) {
       const c=this.config=W.settings(track,options);
@@ -669,6 +697,45 @@
     }
     get_water_density(p) { return this.sample(p.x,p.z,this.time,this.scratch).density; }
     get_water_turbulence(p,t) { return this.sample(p.x,p.z,t,this.scratch).turbulence; }
+    get_water_foam(p,t) { return this.sample(p.x,p.z,t,this.scratch).foam; }
+    // A force in newtons acting through the source radius in metres does
+    // F*r joules of work. Scalar forces radiate equally in every direction.
+    add_water_impulse(p,force,radius=1) {
+      if(!validPoint(p)||!positive(radius))return;
+      const directed=vector(force);
+      const magnitude=directed ? Math.hypot(force.x,force.y??0,force.z) : force;
+      if(!positive(magnitude))return;
+      const r=clamp(radius,.02,8);
+      return this.local.impact(p.x,p.z,this.time,magnitude*r,directed?force.x:0,directed?force.z:0,"impact",r);
+    }
+    add_water_wake(p,direction,speed) {
+      if(!validPoint(p)||!vector(direction)||!positive(speed))return;
+      const n=Math.hypot(direction.x,direction.z);
+      if(!positive(n))return;
+      return this.local.passingWake(p.x,p.z,this.time,direction.x/n,direction.z/n,speed);
+    }
+    add_water_splash(p,velocity,volume,t=this.time) {
+      if(!vector(velocity)||!positive(volume))return;
+      // Volume in cubic metres. The plume reaches full size at 40 litres.
+      const gain=Math.sqrt(clamp(volume/.04));
+      return this.visual("splash",p,t,gain,0,velocity);
+    }
+    add_water_ripple(p,amplitude,radius,t=this.time) {
+      if(!positive(amplitude)||!positive(radius))return;
+      return this.visual("ripple",p,t,clamp(amplitude/.12),clamp(radius,.035,3));
+    }
+    visual(kind,p,t,gain,radius,v) {
+      if(!validPoint(p)||!Number.isFinite(t)||Math.abs(t)>1e8)return;
+      const effects=this.effects??=new WaterEffects(48);
+      if(t<effects.at(effects.count-1)?.t)return;
+      const s=this.sample(p.x,p.z,t,this.scratch);
+      const event={kind,x:p.x,z:p.z,y:s.height,t,gain,radius,
+        vx:clamp(v?.x??0,-60,60),vz:clamp(v?.z??0,-60,60),normal:Math.min(20,Math.abs(v?.y??0)),
+        currentX:s.currentX,currentZ:s.currentZ};
+      effects.push(event);
+      this.onEffect?.(event);
+      return true;
+    }
     sample_water_surface(p,t,out) { return this.sample(p.x,p.z,t,out); }
     sample_water_surface_batch(positions,t,results=[]) {
       for(let i=0;i<positions.length;i++) results[i]=this.sample_water_surface(positions[i],t,results[i]);

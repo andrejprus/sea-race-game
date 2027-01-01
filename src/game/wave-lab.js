@@ -262,7 +262,10 @@ SeaRace.waveLab = (() => {
     if(t<p.next||Math.abs(p.x-b.x)>75||Math.abs(p.z-b.z)>75)return;
     const {x,z,rx,rz,n}=p;
     if(n===20||n===21){
-      water.impact(x,z,t,44000,rx,rz,"impact");
+      if(water.impact(x,z,t,44000,rx,rz,"impact")){
+        water.add_water_splash(p,{x:2*rx,y:5,z:2*rz},.022,t);
+        water.add_water_ripple(p,.08,.56,t);
+      }
       p.next=t+1.6;
       return;
     }
@@ -293,7 +296,10 @@ SeaRace.waveLab = (() => {
     water.nextSource = t+(n===18 ? 1.32 : 2.45);
     const {x,z,rx,rz} = source;
     if (n===19) {
-      water.impact(x,z,t,42000,rx,rz,"impact");
+      if(water.impact(x,z,t,42000,rx,rz,"impact")){
+        water.add_water_splash(source,{x:1.6*rx,y:4.5,z:1.6*rz},.02,t);
+        water.add_water_ripple(source,.075,.5,t);
+      }
       return;
     }
     // A repeatable transverse pass. Reuse the race packet propagator.

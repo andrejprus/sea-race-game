@@ -33,6 +33,7 @@ SeaRace.ImpactWaves = (() => {
       b.currentX = hit.currentX ?? 0;
       b.currentZ = hit.currentZ ?? 0;
       b.force = hit.gain;
+      b.radius = hit.radius || 0;
       b.surface = hit.y;
       b.lift = entry && hit.gain > .12 ? Math.min(4.8, .62 + .42 * (hit.normal ?? 0) + 1.24 * hit.gain) : 0;
       b.stretch = entry ? .82 * clamp(speed / 9) : .14;
@@ -86,7 +87,7 @@ SeaRace.ImpactWaves = (() => {
         const age = t - b.t;
         if (age <= 0 || age >= b.life) continue;
         const carry = .07 * (1 - Math.exp(-5 * age));
-        const radius = .11 + .16 * b.force + (.69 + 1.45 * b.force) * age;
+        const radius = (b.radius || .11 + .16 * b.force) + (.69 + 1.45 * b.force) * age;
         const intensity = 1.22 * b.force * (1 - age / b.life) ** 1.5 * clamp(age / .045);
         draw(b, b.x + b.vx * carry + b.currentX * age, b.z + b.vz * carry + b.currentZ * age,
           age, radius, 1 + b.stretch * Math.exp(-3.2 * age), intensity);

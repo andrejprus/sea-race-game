@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 06.11](https://github.com/andrejprus/sea-race-game/releases/latest) · Меньше работы за краями кадра**
+**[Версия 06.12](https://github.com/andrejprus/sea-race-game/releases/latest) · Всплески в испытаниях волн**
 
-В WebGL 2 игра пропускает буи и детали гидроциклов, которые целиком вышли за край кадра. Для теней и отражений видимость проверяется отдельно.
+В испытаниях отражения всплеск и расходящийся круг показывают, откуда пошла волна. При перемотке повтора они появляются в том же месте.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->
