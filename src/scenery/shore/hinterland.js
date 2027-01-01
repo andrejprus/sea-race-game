@@ -335,5 +335,5 @@
       budget-=(m.batch.length-start)/3;
     };
   }
-  Object.assign(atlas,{dress,ecology});
+  Object.assign(atlas,{dress,ecology,coppice,clump});
 })();

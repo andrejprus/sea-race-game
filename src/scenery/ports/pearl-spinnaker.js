@@ -803,6 +803,6 @@
   atlas.add("spinnaker",{
     main:clubhousePier,shore:sailsBay,barrier:sailMark,
     emblem(m){catamaran(m.at(0,.412,0,.23),red,false);},
-    view:{distance:68,x:1.19}
+    view:{distance:68,x:1.19,angle:-.14}
   });
 })();

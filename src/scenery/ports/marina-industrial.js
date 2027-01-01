@@ -1273,6 +1273,6 @@
 
   atlas.add("industrial",{
     main:port,shore:portShore,emblem:transmission,barrier:hook,
-    view:{distance:71,x:-.63}
+    view:{distance:71,x:-.63,angle:-.14}
   });
 })();
