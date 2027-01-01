@@ -129,6 +129,15 @@ SeaRace.pacing = (() => {
   const memoryKey = "sea-stack-sprint.graphics.v1";
   const presets = ["auto", "lite", "low", "medium", "high", "ultra"];
 
+  const lightKeys = ["bloom", "edgeFilter", "refraction", "caustics"];
+  const lightModes = ["auto", "off", "low", "high"];
+  function lightLevel(setting, enabled, base = 0) {
+    if (setting === "off") return 0;
+    if (setting === "low") return 1;
+    if (setting === "high") return 2;
+    return enabled ? 2 : base;
+  }
+
   // With the FPS overlay enabled, keep just the latest long intervals.
   // Attribute each gap to the PREVIOUS callback and the wait that followed.
   // This measures main-thread work, not presentation time on the GPU.
@@ -338,5 +347,5 @@ SeaRace.pacing = (() => {
       this.count = this.total = this.observed = this.slow = 0;
     }
   }
-  return { Poses, Governor, FrameLimit, frameRates, tick, orientation, presets, stalls, recordFrame };
+  return { Poses, Governor, FrameLimit, frameRates, lightKeys, lightModes, lightLevel, tick, orientation, presets, stalls, recordFrame };
 })();

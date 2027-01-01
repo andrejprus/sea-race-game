@@ -820,6 +820,7 @@
           this.governor.struggling = 0;
           this.dirty = true;
         }
+        if (SeaRace.pacing.lightKeys.includes(key)) this.dirty = true;
         if (key === "lensDrops" || key === "sprayDensity") {
           if (key === "lensDrops" && !val) this.effects.clearLens();
           this.dirty = true;
@@ -962,6 +963,7 @@
         waveDetail: settings.waveDetail,
         waveShake: settings.waveShake/100,
         lensDrops: settings.lensDrops,
+        lightSettings: settings,
         fixedResolution: automatic && settings.dynamicResolution === false && !capture && frame.mode !== "garage",
         motionBlur: settings.motionBlur / 100,
         turboBlur: settings.turboBlur / 100,

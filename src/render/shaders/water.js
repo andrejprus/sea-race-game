@@ -308,9 +308,11 @@
       sea*=mix(.69,1.,lit)*(1.-.26*shore.b);
       // Refracted bands cross in the shallows. Smooth them out at a
       // distance and in the aerated core of the wake.
-      float band=abs(d.r-small.g+.22*(b.r-.5));
-      float caustic=(1.-smoothstep(.008,.066,band))*detail*lit*shoal;
-      sea+=vec3(.09,.19,.16)*caustic*(1.-NIGHT)*(1.-wake.b);
+      if(waterFeatures.y>0.) {
+        float band=abs(d.r-small.g+.22*(b.r-.5));
+        float caustic=(1.-smoothstep(.008,.066,band))*detail*lit*shoal;
+        sea+=vec3(.09,.19,.16)*caustic*(1.-NIGHT)*(1.-wake.b);
+      }
       sea+=vec3(.018,.138,.121)*wake.r*(.64+.36*small.g);
       ${shaders.waterDetail?.body ?? ""}
       vec3 col=mix(sea,reflection,fresnel);

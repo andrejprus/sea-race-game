@@ -16,9 +16,15 @@ SeaRace.Choices = (() => {
     quality: "Графика",
     waveDetail: "Детализация волн",
     fpsLimit: "Лимит FPS",
+    bloom: "Свечение",
+    edgeFilter: "Сглаживание",
+    refraction: "Преломление",
+    caustics: "Блики на дне",
     camera: "Камера",
   };
+  const lightNames = { auto: "Авто", off: "Выкл.", low: "Экономно", high: "Максимум" };
   const names = {
+    ...Object.fromEntries(SeaRace.pacing.lightKeys.map(key => [key, lightNames])),
     get language() {
       return SeaRace.i18n.names;
     },
@@ -106,6 +112,8 @@ SeaRace.Choices = (() => {
   const weatherIcon = (id, size = 18) =>
     icon({ dynamic: "reverse", clear: "sun", breeze: "wave", rain: "cloud", storm: "bolt", night: "moon" }[id] ?? id, size);
   function glyph(key, id) {
+    if (SeaRace.pacing.lightKeys.includes(key))
+      return icon({ auto: "settings", off: "close", low: "wave", high: "sun" }[id], 18);
     if (key === "fpsLimit") return icon("clock", 18);
     if (key === "difficulty" || key === "quality" || key === "waveDetail") {
       const keys = Object.keys(names[key]);
@@ -135,7 +143,8 @@ SeaRace.Choices = (() => {
   const caption = (key,id) => key === "index" ? SeaRace.atlas.label(id) : names[key][id];
   // Let assistive technology read the same localized preset and wave height
   // as the visible control, even after an in-place language change.
-  const linkedLabel = (key) => key === "language" || key === "waveCourse" || key === "waveDetail" || key === "fpsLimit";
+  const linkedLabel = (key) => key === "language" || key === "waveCourse" || key === "waveDetail" || key === "fpsLimit"
+    || SeaRace.pacing.lightKeys.includes(key);
   function trigger(key, value, label = null) {
     const aria =
       linkedLabel(key)
@@ -339,7 +348,7 @@ SeaRace.Choices = (() => {
       });
       const title = languages
         ? `${globe}<h3 id="option-title">Выберите язык</h3>`
-        : `<div><div class="eyebrow">${key === "camera" || key === "quality" || key === "waveDetail" || key === "fpsLimit" ? "Изображение" : "Параметры гонки"}</div><h3 id="option-title">${labels[key]}</h3></div>`;
+        : `<div><div class="eyebrow">${key === "camera" || key === "quality" || key === "waveDetail" || key === "fpsLimit" || SeaRace.pacing.lightKeys.includes(key) ? "Изображение" : "Параметры гонки"}</div><h3 id="option-title">${labels[key]}</h3></div>`;
       d.innerHTML = `<header>${title}
         <button type="button" aria-label="Закрыть" class="dismiss">${icon("close", 17)}</button></header>
         <div class="choice-list" role="listbox" aria-label="${labels[key]}">${rows.join("")}</div>`;

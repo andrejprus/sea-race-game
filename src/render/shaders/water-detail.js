@@ -68,7 +68,7 @@ SeaRace.shaders.waterDetail = (() => {
 
   // The opaque scene is still in the back buffer. Reuse the RGB texture
   // owned by the glow pass, which resolves it again after the water.
-  function prepare(sea, glow, tier, shadows, trails) {
+  function prepare(sea, glow, tier, shadows, trails, settings) {
     // Reuse the last recorded wet contact. The two sides can carry very
     // different loads in a turn, including when seeking through a replay.
     for (let i = 0; i < shadows.length; i++) {
@@ -82,15 +82,17 @@ SeaRace.shaders.waterDetail = (() => {
         sea.vec4(key, power * point.port.load, power * point.starboard.load, point.arm, point.radius);
       }
     }
-    const high = tier > .5;
-    if (high) {
+    const refraction = SeaRace.pacing.lightLevel(settings?.refraction, tier > .5);
+    const caustics = SeaRace.pacing.lightLevel(settings?.caustics, tier > 0, 1);
+    sea.vec2("waterFeatures", refraction, caustics);
+    if (refraction) {
       const gl = sea.gl, { width, height } = gl.canvas;
-      glow.allocate(width, height);
+      const scene = glow.through(width, height);
       gl.activeTexture(gl.TEXTURE6);
-      gl.bindTexture(gl.TEXTURE_2D, glow.frame);
+      gl.bindTexture(gl.TEXTURE_2D, scene);
       gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
     }
-    sea.int("throughWater", high ? 6 : 0);
+    sea.int("throughWater", refraction ? 6 : 0);
     sea.int("sediment", 17);
   }
 
@@ -98,6 +100,7 @@ SeaRace.shaders.waterDetail = (() => {
     uniform sampler2D ripples, throughWater, sediment;
     uniform mat4 VP;
     uniform vec4 railLoad[6];
+    uniform vec2 waterFeatures;
   `;
   const normals = `
       // Directional wavelets travel over the displaced surface at different
@@ -152,7 +155,7 @@ SeaRace.shaders.waterDetail = (() => {
       vec3 ray=refract(-V,N,.7502);
       float run=min(5.,max(.01,seaState.x))/max(.35,-ray.y);
       float caustics=0.;
-      if(detailTier>.0) {
+      if(waterFeatures.y>1.5) {
         vec2 bottom=x+ray.xz*run;
         float shift=.7502*min(seaState.x,4.)*inversesqrt(.4372+.5628*sun.y*sun.y);
         vec2 rayMap=(bottom+sun.xz*shift-transport*.11)*.151;
@@ -203,7 +206,7 @@ SeaRace.shaders.waterDetail = (() => {
   const through = `
       // Locate the bed along the refracted view ray. Bound the displacement
       // and reject foreground discontinuities when only screen colour exists.
-      if(detailTier>.5 && transmission>.005) {
+      if(waterFeatures.x>0. && transmission>.005) {
         vec2 at=gl_FragCoord.xy/vec2(textureSize(throughWater,0));
         vec4 clip=VP*vec4(p+ray*min(2.8,run),1.);
         vec2 offset=clip.xy/max(.01,clip.w)*.5+.5-at;
@@ -221,7 +224,8 @@ SeaRace.shaders.waterDetail = (() => {
           vec2 bank=x+ray.xz*run;
           float lod=max(0.,log2(max(.001,footprint)*119.));
           vec3 grain=textureLod(sediment,turn*bank*.305,lod).rgb;
-          float rippleBed=textureLod(sediment,bank.yx*.106,max(0.,lod-1.5)).g;
+          float rippleBed=waterFeatures.x>1.5 ?
+            textureLod(sediment,bank.yx*.106,max(0.,lod-1.5)).g : .5;
           grain=clamp(2.4*grain+vec3(rippleBed)-vec3(1.69,1.58,1.43),.12,1.);
           vec3 bed=grain*mix(vec3(.86,.95,1.),sunColor,.43);
           bed*=mix(vec3(1.),vec3(.21,.32,.54),NIGHT);

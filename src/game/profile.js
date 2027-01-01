@@ -49,6 +49,7 @@ SeaRace.profile = (() => {
     dynamicResolution: true,
     lensDrops: true,
     sprayDensity: 100,
+    ...Object.fromEntries(SeaRace.pacing.lightKeys.map(key => [key, "auto"])),
     motionBlur: 0,
     turboBlur: 85,
     mph: false,
@@ -121,6 +122,8 @@ SeaRace.profile = (() => {
     settings.difficulty = SeaRace.difficulty.get(s.difficulty).id;
     for (const key of ["quality", "waveDetail"])
       if (SeaRace.pacing.presets.includes(s[key])) settings[key] = s[key];
+    for (const key of SeaRace.pacing.lightKeys)
+      if (SeaRace.pacing.lightModes.includes(s[key])) settings[key] = s[key];
     if (SeaRace.pacing.frameRates.includes(s.fpsLimit)) settings.fpsLimit = s.fpsLimit;
     if (SeaRace.mass.selectable(s.riderMass)) settings.riderMass = s.riderMass;
     if (typeof s.stabilization === "string" && Object.hasOwn(SeaRace.balanceControl.profiles, s.stabilization))
@@ -416,6 +419,7 @@ SeaRace.profile = (() => {
       if (key === "difficulty" && !Object.hasOwn(difficulties, value)) return false;
       if ((key === "quality" || key === "waveDetail") && !SeaRace.pacing.presets.includes(value))
         return false;
+      if (SeaRace.pacing.lightKeys.includes(key) && !SeaRace.pacing.lightModes.includes(value)) return false;
       if (key === "fpsLimit" && !SeaRace.pacing.frameRates.includes(value)) return false;
       if (key === "riderMass" && !SeaRace.mass.selectable(value)) return false;
       if ((key === "volume" || key.endsWith("Volume")) && !(value >= 0 && value <= 1)) return false;

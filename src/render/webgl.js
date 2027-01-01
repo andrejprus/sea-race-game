@@ -562,7 +562,7 @@ SeaRace.WebGLRenderer = (() => {
       for (const b of shadows) {
         sea.vec4("hulls[" + shadows.indexOf(b) + "]", b.x, b.z, Math.sin(b.yaw), Math.cos(b.yaw));
       }
-      shaders.waterDetail?.prepare(sea, this.glow, this.q.detail, shadows, wake.trails);
+      shaders.waterDetail?.prepare(sea, this.glow, this.q.detail, shadows, wake.trails, frame.lightSettings);
       this.sheet.draw();
       gl.depthMask(false);
       if (frame.ghost) {
@@ -601,7 +601,7 @@ SeaRace.WebGLRenderer = (() => {
       gl.depthMask(true);
       gl.disable(gl.BLEND);
       this.glow.run(frame);
-      if (frame.quality !== "lite") this.sunFlare.paint(frame, camera, projection, this.glow.frame);
+      if (frame.quality !== "lite") this.sunFlare.paint(frame, camera, projection, this.glow.resolved);
       return camera;
     }
   }

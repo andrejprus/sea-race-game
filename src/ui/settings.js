@@ -53,6 +53,9 @@ SeaRace.Settings = (() => {
           range("waterVolume", "Вода и погода", Math.round(100 * s.waterVolume)) +
           range("fxVolume", "Сигналы и эффекты", Math.round(100 * s.fxVolume)) +
           range("musicVolume", "Громкость музыки", Math.round(100 * s.musicVolume))),
+        !app.renderer || app.renderer.backend?.gl
+          ? block("WebGL 2", "wave", SeaRace.pacing.lightKeys.map(key => pick(key, s[key])).join(""))
+          : "",
       ],
       controls: SeaRace.Helm.options(s, toggle, pick, block, range),
       telemetry: [

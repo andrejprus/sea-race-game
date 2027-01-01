@@ -388,7 +388,7 @@ SeaRace.Refraction = (() => {
       const { gl, program: p } = this;
       const { width, height } = gl.canvas;
       // Reuse the glow resolve when available. Never read pixels on the CPU.
-      const resolved = this.glow.frame;
+      const resolved = this.glow.resolved;
       gl.activeTexture(gl.TEXTURE0 + 6);
       if (this.image && (resolved || this.width !== width || this.height !== height)) {
         gl.deleteTexture(this.image);
