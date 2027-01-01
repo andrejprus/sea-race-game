@@ -36,13 +36,22 @@ public final class GameActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
+        final boolean olderEngine = olderWebView(settings.getUserAgentString());
+        // Old emulator graphics drivers can leave the composited canvas
+        // blank even when WebGL reports a complete frame.
+        if (olderEngine && android.os.Build.VERSION.SDK_INT <= 28
+                && ("ranchu".equals(android.os.Build.HARDWARE) || "goldfish".equals(android.os.Build.HARDWARE))) {
+            game.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        }
         game.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 String path = uri.getPath();
                 if (uri.toString().startsWith(ORIGIN + "/") && path != null && !path.contains("..")) {
                     try {
-                        InputStream data = getAssets().open(path.substring(1));
+                        // Keep the same URL and origin for profiles and offline updates.
+                        String entry = olderEngine && "/index.html".equals(path) ? "webview/index.html" : path.substring(1);
+                        InputStream data = getAssets().open(entry);
                         String type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(
                                 MimeTypeMap.getFileExtensionFromUrl(uri.toString()));
                         if (path.endsWith(".js")) type = "application/javascript";
@@ -72,6 +81,14 @@ public final class GameActivity extends Activity {
         });
         game.loadUrl(ORIGIN + "/index.html" + (offline ? "?debug=1" : ""));
         if (!offline) UpdateJob.schedule(this);
+    }
+
+    // Android permits the WebView package to update independently of the OS.
+    // Match the rendering engine, including a factory image with no network.
+    private static boolean olderWebView(String agent) {
+        if (agent == null) return false;
+        java.util.regex.Matcher version = java.util.regex.Pattern.compile("Chrome/([0-9]{1,4})\\.").matcher(agent);
+        return version.find() && Integer.parseInt(version.group(1)) < 105;
     }
 
     public final class Archive {

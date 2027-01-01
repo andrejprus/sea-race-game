@@ -4,6 +4,16 @@
   // One overlay avoids native browser tooltips, including buttons inside
   // a horizontally scrolling equipment rail and next to the window edge.
   const tip = document.createElement("div");
+  // Old system WebViews throw on :focus-visible. Keep touch focus from
+  // opening a keyboard hint over the next button on these engines.
+  const nativeFocus = globalThis.CSS?.supports?.("selector(:focus-visible)");
+  let keyboard = false;
+  if (!nativeFocus) {
+    document.addEventListener("keydown", () => { keyboard = true; }, true);
+    document.addEventListener("pointerdown", () => { keyboard = false; }, true);
+  }
+  SeaRace.focusVisible = node => nativeFocus ? node.matches(":focus-visible") :
+    keyboard && node === document.activeElement;
   tip.className = "hint";
   tip.setAttribute("aria-hidden", "true");
   tip.hidden = true;
@@ -62,7 +72,7 @@
     if (!fromKeyboard && owner && !owner.contains(e.relatedTarget)) hide();
   });
   document.addEventListener("focusin", (e) => {
-    if (!e.target.matches("[data-hint]:focus-visible")) return;
+    if (!e.target.hasAttribute("data-hint") || !SeaRace.focusVisible(e.target)) return;
     show(e.target, true);
     e.target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
   });
@@ -71,7 +81,7 @@
   document.addEventListener(
     "scroll",
     () => {
-      if (owner && (!tip.hidden || !owner.matches(":hover, :focus-visible"))) hide();
+      if (owner && (!tip.hidden || (!owner.matches(":hover") && !SeaRace.focusVisible(owner)))) hide();
     },
     true,
   );

@@ -81,6 +81,43 @@ def packaged_version(files):
     return current[1]
 
 
+def webview_assets(files):
+    """Derive the old WebView entry point from the same ordered script list."""
+    html = files["index.html"].decode("utf-8")
+    scripts = re.compile(r'<script defer src="((?:src|assets)/[\w./-]+\.js)"></script>')
+    paths = scripts.findall(html)
+    if not paths or len(paths) != len(set(paths)) or html.count("<script") != len(paths):
+        raise SystemExit("Expected unique deferred game scripts for the offline WebView")
+    links = re.compile(r'<link rel="stylesheet" href="(styles/[\w./-]+\.css)">')
+    styles = links.findall(html)
+    if not styles or len(styles) != len(set(styles)):
+        raise SystemExit("Expected ordered styles for the offline WebView")
+    text = {p: files[p].decode("utf-8") for p in paths}
+    payload = {"scripts": text, "styles": "\n".join(files[p].decode("utf-8") for p in styles)}
+    built = json.loads(subprocess.check_output(
+        ["node", ROOT / "tools/android-webview.mjs"],
+        input=json.dumps(payload, ensure_ascii=False).encode("utf-8")))
+    lowered = built["scripts"]
+    if not lowered or not lowered.keys() <= text.keys():
+        raise SystemExit("Unexpected legacy WebView resources")
+    extra = {"webview/" + p: data.encode("utf-8") for p, data in lowered.items()}
+    extra["webview/bridge.js"] = (ANDROID / "webview/bridge.js").read_bytes()
+    extra["webview/screen.css"] = built["css"].encode("utf-8") + (ANDROID / "webview/screen.css").read_bytes()
+    html = links.sub(lambda match: '<link rel="stylesheet" href="webview/screen.css">' if match[1] == styles[0] else "", html)
+
+    def script(match):
+        path = match[1]
+        if path in lowered:
+            path = "webview/" + path
+        prefix = ""
+        if match[1] == paths[0]:
+            prefix = '<script defer src="webview/bridge.js"></script>\n'
+        return prefix + '<script defer src="' + path + '"></script>'
+
+    extra["webview/index.html"] = scripts.sub(script, html).encode("utf-8")
+    return extra
+
+
 def build(code, name, files, *, debug_dir=None):
     debug = debug_dir is not None
     files = dict(files)
@@ -92,6 +129,7 @@ def build(code, name, files, *, debug_dir=None):
     missing = sorted(set(resources) - files.keys())
     if missing:
         raise SystemExit("Missing APK resources: " + ", ".join(missing))
+    files.update(webview_assets(files))
     if debug:
         folder = Path(debug_dir).resolve()
         if (ROOT / "tests").resolve() not in folder.parents:
@@ -145,11 +183,14 @@ def build(code, name, files, *, debug_dir=None):
             if ("name='dev.prus.searace.qa'" not in info or "application-debuggable" not in info
                     or "android.permission." in info or "dev.prus.searace.GameActivity" not in info):
                 raise SystemExit("Unexpected debug manifest")
-            with zipfile.ZipFile(tmp / "signed.apk") as apk:
-                for path, data in files.items():
-                    if data != apk.read("assets/" + path):
-                        raise SystemExit("Invalid asset " + path)
-                print(f"Verified {len(files)} local resources, isolated QA package, no permissions")
+        # Check both entry points, including the derived WebView resources,
+        # after signing and before moving the APK into the release folder.
+        with zipfile.ZipFile(tmp / "signed.apk") as apk:
+            for path, data in files.items():
+                if data != apk.read("assets/" + path):
+                    raise SystemExit("Invalid asset " + path)
+            suffix = ", isolated QA package, no permissions" if debug else ""
+            print(f"Verified {len(files)} local resources{suffix}")
         (tmp / "signed.apk").replace(output)
     print(output)
     return output

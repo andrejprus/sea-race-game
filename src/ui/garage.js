@@ -757,7 +757,7 @@ SeaRace.Garage = (() => {
       this.sync();
       this.motion.select(this);
       const focus = document.activeElement;
-      const refocus = this.el.contains(focus) && focus.matches(":focus-visible");
+      const refocus = this.el.contains(focus) && SeaRace.focusVisible(focus);
       const p = this.p,
         m = this.vehicle;
       const { scroll = 0, parts } = position;

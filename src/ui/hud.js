@@ -357,8 +357,8 @@ SeaRace.ui = (() => {
             [
               { opacity: 0, transform: "scale(1.7)" },
               { opacity: 1, transform: "scale(1)", offset: 0.29 },
-              { opacity: 1 },
-              { opacity: 0 },
+              { opacity: 1, transform: "scale(1)" },
+              { opacity: 0, transform: "scale(1)" },
             ],
             { duration: count === "Старт!" ? 710 : 990, easing: "ease-out" },
           );
