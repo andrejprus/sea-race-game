@@ -149,9 +149,16 @@ public final class GameActivity extends Activity {
     void message(String text) {
         if (isFinishing() || isDestroyed()) return;
         UpdateText.notice(game, text, localized -> {
-            if (foreground == this && !isFinishing() && !isDestroyed())
+            if (foreground == this && !Updates.racing && !isFinishing() && !isDestroyed())
                 Toast.makeText(this, localized, Toast.LENGTH_SHORT).show();
         });
+    }
+
+    // An accepted install can be interrupted before Android takes over.
+    // A postponed confirmation is still owed, unlike a dismissed prompt.
+    void deferInstall() {
+        prompted = false;
+        if (!Updates.racing) offer(false);
     }
 
     // Defer a pending install until the player has returned from a race.

@@ -171,7 +171,7 @@ final class Updates {
             main.post(() -> {
                 GameActivity game = GameActivity.foreground;
                 if (game != null) {
-                    if (manual && message != null) game.message(message);
+                    if (manual && !racing && message != null) game.message(message);
                     game.offer(manual);
                 } else if (!racing && pending(c) && canAutoInstall(c)) {
                     install(c, false);
@@ -189,15 +189,40 @@ final class Updates {
         state(c).edit().remove("pending").remove("confirm").apply();
     }
 
+    static void abandon(PackageInstaller installer, int id) {
+        if (id < 0) return;
+        try {
+            installer.abandonSession(id);
+        } catch (IllegalStateException | SecurityException e) {
+            // The system can remove a session before the callback arrives.
+            Log.w("SeaUpdate", "Session no longer available", e);
+        }
+    }
+
+    private static void defer() {
+        main.post(() -> {
+            GameActivity game = GameActivity.foreground;
+            if (game != null) game.deferInstall();
+        });
+    }
+
     static void install(Context context, boolean interactive) {
         Context c = context.getApplicationContext();
         worker.execute(() -> {
             if (!pending(c) || (!interactive && !canAutoInstall(c))) return;
+            if (racing) {
+                defer();
+                return;
+            }
             PackageInstaller installer = c.getPackageManager().getPackageInstaller();
             int id = -1;
             try {
                 File file = staged(c);
                 validate(c, file, state(c).getLong("pending", 0));
+                if (racing) {
+                    defer();
+                    return;
+                }
                 for (PackageInstaller.SessionInfo info : installer.getMySessions()) {
                     if (info.isActive()) return;
                     // Discard an unfinished write left by an interrupted process.
@@ -220,14 +245,22 @@ final class Updates {
                     Intent result = new Intent(c, InstallResult.class);
                     int flags = PendingIntent.FLAG_UPDATE_CURRENT;
                     if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
-                    session.commit(PendingIntent.getBroadcast(c, id, result, flags).getIntentSender());
+                    PendingIntent callback = PendingIntent.getBroadcast(c, id, result, flags);
+                    // Finish any local write, but do not hand the session to
+                    // Android once play has started. Keep the validated APK.
+                    if (racing) {
+                        abandon(installer, id);
+                        defer();
+                        return;
+                    }
+                    session.commit(callback.getIntentSender());
                 }
             } catch (Exception e) {
                 Log.w("SeaUpdate", "Install failed", e);
-                if (id >= 0 && installer.getSessionInfo(id) != null) installer.abandonSession(id);
+                abandon(installer, id);
                 if (e instanceof SecurityException) clear(c);
                 main.post(() -> {
-                    if (GameActivity.foreground != null)
+                    if (!racing && GameActivity.foreground != null)
                         GameActivity.foreground.message("Не удалось установить обновление.");
                 });
             }
