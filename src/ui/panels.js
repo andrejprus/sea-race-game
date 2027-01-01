@@ -652,7 +652,8 @@ SeaRace.Panels = (() => {
     }
     bindUpdateDays(sheet) {
       const list = sheet.querySelector(".sheet-main");
-      const days = [...sheet.querySelectorAll(".update-days button")];
+      const nav = sheet.querySelector(".update-days");
+      const days = [...nav.querySelectorAll("button")];
       const entries = [...sheet.querySelectorAll(".changes article")];
       this.offerWebUpdate(entries[0]);
       const top = (i) => entries[i].offsetTop - entries[0].offsetTop;
@@ -661,7 +662,13 @@ SeaRace.Panels = (() => {
         if (i === current) return;
         days[current].removeAttribute("aria-current");
         days[i].setAttribute("aria-current", "location");
-        days[i].scrollIntoView({ block: "nearest", inline: "nearest" });
+        // scrollIntoView also scrolls the enclosing sheet and cancels its
+        // animated return to the newest entry at the first day boundary.
+        const start = days[i].offsetTop;
+        const end = start + days[i].offsetHeight;
+        if (!i) nav.scrollTop = 0;
+        else if (start < nav.scrollTop) nav.scrollTop = start;
+        else if (end > nav.scrollTop + nav.clientHeight) nav.scrollTop = end - nav.clientHeight;
         current = i;
       }
       days.forEach((day, i) => {
