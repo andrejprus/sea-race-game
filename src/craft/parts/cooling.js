@@ -13,7 +13,7 @@
   const radial = (a, r, t, d) => add(polar(a, r, d), polar(a + Math.PI / 2, t));
 
   tools.coolingParts = ({
-    turned, hose, bolt, pair, impeller, alloy, gold, copper, ice, cobalt, cyan,
+    turned, hose, bolt, pair, mirror, impeller, alloy, gold, copper, ice, cobalt, cyan,
     pink, violet, teal, amber, mint, orange,
   }) => {
     const { hull, trim, carbon, rubber, graphite, inset, bright, metal, enamel } = p;
@@ -23,7 +23,7 @@
     // outboard from the centre of its exchanger. The saddle is cut to fit
     // the local rail on each mould. The outboard spacers clear the floats,
     // foil tips, induction pipes and the deeply flared sides of later hulls.
-    function fixture(m, mount, id, [z, y, depth]) {
+    function fixture(m, mount, id, [z, y, depth], bank) {
       const aft = z < -400, fore = z > 450;
       const large = (id >= 21 && id <= 23) || id >= 38;
       const foil = (id >= 9 && id <= 11) || id === 30 || id === 31;
@@ -110,7 +110,38 @@
         rod(add(end, [0, 0, -11]), add(end, [0, 0, 9]), aft ? 15 : 23, paint, 8);
         stud(add(end, [0, 0, 9]), aft ? 8 : 11);
       }
-      return { m, at, rod, pipe, stud, turn, fan, extrude, plate, bar, rail, foot };
+      // Narrow saddles reach the ridge above each case. The fore and aft
+      // carriers turn along the hull outside the factory fairings instead
+      // of passing a strut through a foil or a stabilising float.
+      function saddle(target, paint, half = 39) {
+        const [s, h, d] = target;
+        // The return line passes behind the engine's forward support.
+        const centre = bank < 0 ? Math.min(-34, z) : z;
+        const station = aft ? -242 + s * .26 : fore ? 47 + s * .46 : (centre + s) * .71;
+        const height = 461;
+        const start = (station - z) / scale;
+        const rise = (height - y) / scale;
+        // A rider's shin sweeps farther out in a sliding landing than
+        // in a straight jump. Keep the inner face clear on narrow decks.
+        const bottom = (356 - y) / scale;
+        const back = (Math.max(557, beam - 119) - x) / scale;
+        const face = (Math.max(580, beam - 76) - x) / scale;
+        const pin = (back + face) / 2;
+        const width = Math.min(half, 32);
+        plate([[start - width, bottom], [start + width, bottom], [start + width, rise - 9],
+          [start + width - 12, rise + 14], [start - width + 12, rise + 14], [start - width, rise - 9]],
+          back, face, graphite, rubber);
+        const swivel = aft ? [start - 38, (427 - y) / scale, s < 0 ? 13 : -45]
+          : fore ? [start + 113, (579 - y) / scale, (s < 0 ? 2 : 57) + (foil ? 64 : 0)] : target;
+        const [a, b, c] = swivel;
+        extrude([[start - width + 4, rise - 18, pin], [start + width - 4, rise - 18, pin],
+          [a + 13, b - 14, c], [a - 13, b - 14, c]], [0, 29, 0], paint, hull);
+        if (aft || fore) rod(swivel, target, 16, metal, 6);
+        else rod([start, rise + 7, pin], [s, h + 8, d], 9, metal, 6);
+        rod([s, h, d - 11], [s, h, d + 9], aft ? 15 : 23, paint, 8);
+        stud([s, h, d + 9], aft ? 8 : 11);
+      }
+      return { m, at, rod, pipe, stud, turn, fan, extrude, plate, bar, rail, foot: bank ? saddle : foot };
     }
     const mul2 = ([a, b], t) => [a * t, b * t];
 
@@ -849,9 +880,336 @@
       for (const k of sides) bar([0, -12], [k * 123, 49], 33, -29, 21, alloy);
     }
 
+    // Flux F2. An expansion chamber and a separate glass level column.
+    // The two elbows follow opposite ends of the pressure vessel.
+    function expansion({ foot, turn, rod, pipe, bar, stud }) {
+      foot([12, -105, -58], cobalt);
+      turn([22, 0, 0], up, [[-142, 45], [-116, 87], [-77, 109], [-32, 111],
+        [-19, 105], [28, 102], [73, 88], [96, 42], [126, 36], [131, 46],
+        [156, 46], [166, 37]], [steelBlue, cobalt, cyan, bright, metal, brine,
+        cobalt, steelBlue, gold, alloy, bright, hull], 16);
+      stud([22, 167, 0], 24, up);
+      rod([-129, -86, 18], [-129, 83, 18], 21, ice, 10);
+      for (const k of sides) {
+        rod([-129, 67 * k, 18], [-129, 93 * k, 18], 30, copper);
+        pipe([[-129, 87 * k, 18], [-129, 103 * k, 18], [-113, 114 * k, 18],
+          [-80, 114 * k, 18], [-47, 86 * k, 18], [-41, 58 * k, 18]], 14, cobalt);
+        bar([-98, 56 * k], [-39, 39 * k], 12, 12, 29, alloy);
+      }
+      for (let j = -2; j <= 2; j++) rod([-142, j * 19, 36], [-123, j * 19, 36], 4, trim, 6);
+      rod([-61, 0, 103], [103, 0, 103], 8, bright, 6);
+      pipe([[80, -58, 31], [138, -76, 31], [162, -65, 24], [170, -32, 20],
+        [170, 22, 0], [148, 48, 0], [101, 48, 0]], 17, copper);
+    }
+
+    // Chill C4. The impeller feeds a growing spiral with a tangential
+    // outlet and an offset flange. The vane tips stay behind the rim.
+    function scroll({ foot, rod, turn, fan, pipe, bar, stud }) {
+      foot([0, -61, -49], teal);
+      turn([0, 0, -38], out, [[-31, 72], [-17, 107], [33, 108], [42, 94]],
+        [alloy, brine, bright, steelBlue], 16);
+      fan([0, 0, 62], out, 92, 9, teal, cyan);
+      const coils = arc(24, t => polar(t * 5.85 - 4.29, 88 + 39 * t, 3));
+      pipe(coils, 24, teal, 8);
+      pipe([coils.at(-1), [-46, 127, 3], [-107, 125, 3], [-134, 111, 3],
+        [-145, 87, 3], [-145, 49, 3]], 29, teal, 10);
+      turn([-145, 62, 3], up, [[-76, 29], [-59, 39], [-51, 35], [-16, 29], [-5, 35],
+        [14, 35], [24, 28]], [metal, gold, alloy, bright, cobalt, metal, hull], 10);
+      bar([-145, -3], [-72, -53], 41, -26, 13, steelBlue, hull);
+      for (const a of ring(7, a => a)) {
+        rod(polar(a, 65, -16), polar(a, 104, 13), 14, alloy);
+        stud(polar(a, 88, 59), 7);
+      }
+    }
+
+    // Chill C6. Two counterflow stacks of chevron plates share an
+    // insulated keel. A copper balance pipe runs over the folded tips.
+    function chevrons({ foot, plate, bar, rod, pipe, stud }) {
+      for (const k of sides) {
+        foot([111 * k, -78, -31], violet);
+        const q = (s, h) => [s * k, h];
+        const outline = [q(0, -109), q(161, -64), q(199, 98), q(171, 126), q(0, 42)];
+        plate(outline, -66, 0, inset, violet);
+        for (let i = 0; i < 7; i++) {
+          bar(q(0, -96 + i * 21), q(158 + 5 * i, -51 + i * 27), 11, -7, 42,
+            i === 6 ? pink : bright, steelBlue);
+        }
+        bar(outline[1], outline[2], 22, -34, 57, violet, alloy);
+        pipe([[k * 171, -45, 37], [k * 177, -66, 37], [k * 171, -96, 31],
+          [k * 145, -117, 11], [k * 78, -117, 11], [k * 20, -92, 11]], 13, cobalt);
+        for (const j of [1, 2]) stud([...outline[j], 57]);
+      }
+      rod([0, -119, 18], [0, 59, 18], 30, violet);
+      pipe([[-171, 89, -23], [-164, 125, -23], [-139, 144, -23], [-92, 144, -23],
+        [0, 104, -23], [92, 144, -23], [139, 144, -23], [164, 125, -23], [171, 89, -23]], 13, copper);
+    }
+
+    // Polar P9. Strainer basket with crossing stainless straps, a
+    // removable bronze lid and a drain valve below the filter element.
+    function basket({ foot, turn, rod, pipe, stud }) {
+      foot([0, -66, -53], brine);
+      turn([0, 0, 0], up, [[-157, 36], [-137, 36], [-124, 26], [-106, 28], [-94, 77],
+        [-74, 84], [88, 111], [95, 131], [119, 132], [134, 120], [150, 48]],
+        [gold, alloy, graphite, steelBlue, bright, brine, metal, copper, gold, alloy, cobalt], 12);
+      for (const a of ring(12, a => a)) {
+        const on = (a, r, h) => [r * Math.sin(a), h, r * Math.cos(a)];
+        for (const k of sides) {
+          const strand = arc(6, t => on(a + k * t * 1.03, 85 + 27 * t, -80 + t * 169));
+          pipe(strand, 6, k < 0 ? alloy : bright, 5);
+        }
+        stud(on(a, 96, 139), 9, up);
+      }
+      rod([-62, -143, 0], [62, -143, 0], 11, copper);
+      pipe([[-42, 141, 0], [-42, 167, 0], [-27, 180, 0],
+        [27, 180, 0], [42, 167, 0], [42, 141, 0]], 13, gold);
+      pipe([[-79, 45, -8], [-136, 45, -8], [-159, 19, -8],
+        [-159, -47, -8], [-126, -75, -8], [-64, -75, -8]], 16, teal);
+    }
+
+    // Cryo C10. Graduated metering valves sit on a drilled common rail.
+    // The outlet tubes share a rising top header behind the handwheels.
+    function valves({ foot, turn, rod, pipe, bar, stud }) {
+      for (const k of sides) foot([122 * k, -91, -29], steelBlue);
+      turn([0, -89, 0], bow, [[-208, 24], [-192, 36], [-174, 36], [-168, 29],
+        [168, 29], [174, 36], [192, 36], [208, 24]], [alloy, bright, gold, brine, gold, bright, alloy, hull]);
+      bar([-152, -42], [153, -42], 24, -45, 28, steelBlue);
+      const header = [];
+      for (let i = 0; i < 4; i++) {
+        const z = i * 95 - 142, h = 3 + i * 32;
+        turn([z, 0, 0], up, [[-89, 24], [-68, 34], [-48, 34], [-43, 26], [h, 26],
+          [h + 8, 39], [h + 36, 39], [h + 48, 22], [h + 63, 16]],
+          [cobalt, alloy, gold, metal, bright, brine, steelBlue, gold, hull], 10);
+        const c = [z, h + 18, 30];
+        turn(c, out, [[-24, 21], [10, 25], [19, 26], [22, 16]], [alloy, copper, gold, trim], 10);
+        rod([z - 29, h + 6, 51], [z + 29, h + 30, 51], 8, cyan, 7);
+        stud([z, h + 18, 56], 8);
+        header.push([z, h + 53, -3]);
+      }
+      pipe(header, 11, copper);
+      pipe([[142, 135, -3], [176, 142, -3], [188, 130, -3],
+        [188, -36, -3], [176, -62, -3], [146, -79, -3]], 12, gold);
+    }
+
+    // Cryo C11. A tapered air chest. Each shutter steps farther out
+    // towards the air stream, with a pivot shaft at the fold.
+    function airChest({ foot, plate, extrude, bar, pipe, rod, stud }) {
+      const edge = [[-191, -72], [-158, -117], [137, -117], [195, 59], [152, 108], [-66, 126]];
+      plate(edge, -74, 9, inset, steelBlue);
+      for (const k of sides) {
+        foot([109 * k, -86, -49], cobalt);
+        pipe([[126 * k, -82, -16], [162 * k, -119, -16], [204 * k, -119, -16],
+          [222 * k, -92, -16], [222 * k, -12, -16], [185 * k, 14, -16], [113 * k, 14, -16]],
+          14, copper);
+      }
+      for (let j = 0; j < 5; j++) {
+        const a = -160 + 24 * j, b = 139 + j * 7, h = -89 + j * 41;
+        rod([a - 11, h + 11, 12], [b + 14, h + 11, 12], 8, metal, 6);
+        extrude([[a, h + 12, 4], [b, h + 12, 4], [b - 7, h - 9, 61],
+          [a - 11, h - 9, 61]], [0, 8, 1], j % 2 ? ice : cyan, cobalt);
+      }
+      edge.forEach((v, i) => {
+        bar(v, edge[(i + 1) % edge.length], 18, -33, 48, cobalt, alloy);
+        stud([...v, 49], 8);
+      });
+    }
+
+    // Cryo C12. Three accumulator diaphragms around a central regulator.
+    // Staggering their depths leaves room for the brass ring manifold.
+    function accumulator({ foot, turn, plate, bar, pipe, stud }) {
+      foot([0, -73, -52], cobalt);
+      const axes = ring(3, a => a + Math.PI / 2);
+      plate(axes.map(a => polar(a, 135)), -61, -9, steelBlue, graphite);
+      for (const [j, a] of axes.entries()) {
+        const pos = polar(a, 103), depth = j * 11;
+        turn(pos, out, [[-75, 38], [-53, 65], [-29, 68], [-25, 73], [5, 73], [9, 68],
+          [26 + depth, 65], [43 + depth, 48], [48 + depth, 29], [47 + depth, 19]],
+          [metal, steelBlue, bright, cyan, alloy, j === 0 ? brine : cobalt, metal, bright, gold, hull], 14);
+        stud(add(pos, [0, 0, 49 + depth]), 11);
+        for (const t of [-1, 1]) {
+          bar(radial(a, 49, 25 * t), radial(a, 93, 68 * t), 13, -31, 31, alloy);
+        }
+        pipe(arc(8, t => polar(a + .48 + t * 1.14, 111 + Math.sin(t * Math.PI) * 17, -8)), 13, copper);
+      }
+      turn([0, 0, 0], out, [[-58, 36], [46, 41], [56, 35], [56, 27], [42, 19]],
+        [alloy, gold, bright, graphite, ice], 10);
+    }
+
+    // Frost F14. A flat copper evaporator with sprung radial clips.
+    // The inner end feeds a bulkhead union, the outer end a dryer.
+    function spiral({ foot, turn, bar, rod, pipe, stud }) {
+      foot([-69, -79, -31], steelBlue);
+      foot([131, -74, -25], teal);
+      turn([-45, 0, 0], out, [[-58, 94], [-46, 134], [-17, 139], [0, 139],
+        [3, 127], [-11, 121]], [alloy, steelBlue, teal, bright, metal, hull], 18);
+      const end = -.44, turns = 4;
+      const coil = arc(turns * 11, t => add([-45, 0, 3], polar(end + t * turns * tau, 23 + t * 95)));
+      pipe(coil, 9, copper, 6);
+      for (const a of ring(4, a => a + .68)) {
+        const tip = add([-45, 0, 0], polar(a, 131));
+        bar([-45, 0], tip, 11, 8, 20, alloy);
+        stud([tip[0], tip[1], 21], 9);
+      }
+      rod([-45, 0, -12], [-45, 0, 32], 26, gold, 8);
+      turn([141, 0, 0], up, [[-132, 21], [-103, 37], [-64, 37], [-57, 29],
+        [64, 29], [73, 37], [106, 37], [118, 22]], [alloy, bright, cobalt, teal, gold, metal, bright, trim]);
+      pipe([coil.at(-1), [78, -21, 21], [109, -12, 21], [141, -12, 5]], 11, gold);
+      pipe([[141, 101, 0], [141, 131, 0], [121, 145, 0], [69, 145, 0],
+        [51, 135, 0], [32, 90, 0]], 13, teal);
+    }
+
+    // Boreal B17. A canted fan pivots between two cheeks. Two guard
+    // rails meet just ahead of the spinner and tie into the pivot pins.
+    function pivot({ foot, fan, bar, plate, turn, rod, pipe, stud }) {
+      fan([0, 7, 42], [0, .41, 1], 141, 6, cobalt, mint);
+      bar([-173, -116], [173, -116], 33, -49, 18, steelBlue, alloy);
+      for (const k of sides) {
+        const z = 167 * k;
+        foot([z, -107, -28], steelBlue);
+        plate([[z - 24, -127], [z + 24, -127], [z + 17, 34], [z - 17, 34]], -39, 51, brine, hull);
+        turn([z, 4, 17], [k, 0, 0], [[-51, 15], [-14, 23], [12, 24],
+          [16, 33], [36, 33], [43, 26]], [metal, gold, alloy, cobalt, bright, trim], 10);
+        stud([z + 43 * k, 4, 17], 12, [k, 0, 0]);
+        const guard = arc(12, t => {
+          const a = Math.PI * t;
+          return [170 * Math.cos(a), 86 * k * Math.sin(a) + 4, 48 + (63 - 38 * k) * Math.sin(a)];
+        });
+        pipe(guard, 8, bright, 6);
+      }
+      rod([0, -89, 150], [0, 92, 72], 8, gold, 6);
+      stud([0, 3, 113], 13);
+    }
+
+    // Tundra T18. A stepped dry cooler with long and short cores, each
+    // fed through a drilled cover, inside a single square copper return.
+    function dryCooler({ foot, plate, bar, rod, pipe, turn, stud }) {
+      for (const k of sides) {
+        const z = k * 83, h = k === 1 ? 122 : 53;
+        foot([z, -87, -29], alloy);
+        const edge = [[z - 71, -106], [z + 71, -106], [z + 71, h - 26],
+          [z + 46, h], [z - 46, h], [z - 71, h - 26]];
+        plate(edge, -59, 13, graphite, steelBlue);
+        edge.forEach((v, i) => bar(v, edge[(i + 1) % edge.length], 14, -29, 42, orange, alloy));
+        for (let j = -2; j <= 2; j++) {
+          for (let y = -75; y < h - 15; y += 31) {
+            const s = z + 24 * j;
+            rod([s, y, 5], [s, y, 32], 11, j % 2 ? alloy : bright, 6, 8);
+          }
+        }
+        for (const i of [0, 1, 3, 4]) stud([...edge[i], 43], 8);
+        turn([z, h, -9], up, [[-19, 21], [9, 29], [24, 29], [32, 19]],
+          [steelBlue, metal, gold, trim], 10);
+      }
+      pipe([[-83, 74, -9], [-83, 107, -9], [-72, 131, -9], [-23, 154, -9],
+        [42, 154, -9], [83, 141, -9]], 13, copper);
+      pipe([[-126, -19, -11], [-184, -19, -11], [-201, -38, -11],
+        [-201, -103, -11], [-181, -126, -11], [176, -126, -11], [199, -105, -11],
+        [199, -40, -11], [181, -16, -11], [139, -16, -11]], 17, gold);
+    }
+
+    // Brine B19. A countercurrent heat exchanger. Interleaved banks
+    // carry hot and cold coolant across opposite faces of the core.
+    function lattice({ foot, turn, bar, pipe, rod, stud }) {
+      for (const k of sides) {
+        const z = 167 * k;
+        foot([z, -82, -23], violet);
+        turn([z, 0, 0], up, [[-135, 23], [-126, 41], [-87, 41], [-82, 33],
+          [82, 33], [87, 42], [121, 42], [135, 27]],
+          [bright, violet, gold, alloy, gold, violet, bright, steelBlue], 10);
+        rod([-171, 94 * k, -6], [171, 94 * k, -6], 21, steelBlue);
+        bar([-167, k * 112], [167, k * 112], 12, 9, 23, bright);
+        for (const h of [-94, 94]) stud([z, h, 42], 13);
+        for (let i = 0; i < 5; i++) {
+          const a = i * 58 - 116;
+          const pt = (s, y) => [a + s * k, y, 19 * k];
+          pipe([pt(-27, -98), pt(-27, -63), pt(27, 63), pt(27, 98)], 13,
+            k > 0 ? copper : cyan, 7);
+        }
+      }
+      rod([-166, 0, 0], [166, 0, 0], 10, metal, 6);
+      pipe([[-167, 107, 5], [-167, 143, 5], [-161, 156, 5], [-117, 156, 5],
+        [-86, 145, 5], [-71, 107, 5]], 11, gold);
+    }
+
+    // Blizzard B22. An exposed regulator spring on an inclined relief
+    // valve. The vertical feed cylinder ends in a polished glass cap.
+    function relief({ foot, turn, bar, pipe, rod, stud }) {
+      foot([116, -104, -25], brine);
+      foot([-74, -104, -25], cobalt);
+      bar([-137, -109], [155, -109], 44, -51, 41, cobalt, hull);
+      const axis = [-.34, 1, 0];
+      turn([-55, 0, 0], axis, [[-139, 34], [-115, 59], [-78, 59], [-64, 42], [-48, 42],
+        [-41, 22], [83, 22], [88, 85], [111, 85], [116, 68], [159, 38], [169, 23]],
+        [steelBlue, gold, alloy, cobalt, metal, steelBlue, alloy, bright, brine, cobalt, metal, hull], 14);
+      const spring = arc(59, t => {
+        const a = 5 * tau * t, s = 47 * Math.cos(a), h = 146 * t - 55;
+        return [-55 + (s - .34 * h) * .947, (h + .34 * s) * .947, 47 * Math.sin(a)];
+      });
+      pipe(spring, 9, copper, 6);
+      turn([115, 0, 0], up, [[-122, 34], [-56, 44], [-44, 35], [42, 35],
+        [53, 49], [68, 49], [83, 44], [96, 29], [102, 14]],
+        [alloy, bright, teal, metal, cobalt, bright, mint, ice, bright], 12);
+      rod([91, 61, 38], [139, 61, 38], 9, bright, 6);
+      for (const z of [-92, 59, 134]) stud([z, -109, 41]);
+      pipe([[115, -45, 0], [162, -45, 0], [181, -35, 0], [188, 9, 0],
+        [179, 32, 0], [149, 51, 0]], 13, gold);
+      pipe([[95, 82, 0], [57, 91, 0], [11, 92, 0], [-32, 104, 0]], 14, teal);
+    }
+
+    // Petal P23. A low swept intake folds into a tall return elbow.
+    // The lip and throat have different centres, leaving a deep recess
+    // around the guide vanes and an exposed seam on the trailing edge.
+    function ram({ m, at, foot, rod, pipe, plate, turn, stud }) {
+      foot([116, -74, -24], steelBlue);
+      foot([-106, -83, -33], brine);
+      const aperture = [[-186, -48], [-142, -121], [113, -102], [181, 7],
+        [134, 133], [61, 118], [-141, 23]];
+      const loops = [[.59, 49, -74], [.96, 0, 7], [1, 0, 41], [.95, 0, 56],
+        [.84, 0, 57], [.67, 25, -13]].map(([r, z, d]) => aperture.map(([s, h]) => [s * r + z, h * r, d]));
+      m.face(loops[0].map(at), hull, [-1, 0, 0]);
+      const paints = [steelBlue, teal, bright, mint, brine];
+      for (let j = 0; j < paints.length; j++) {
+        const a = loops[j], b = loops[j + 1];
+        for (let i = 0; i < a.length; i++) {
+          const next = (i + 1) % a.length;
+          m.face([a[i], b[i], b[next], a[next]].map(at), paints[j]);
+        }
+      }
+      m.face(loops.at(-1).map(at), inset, [1, 0, 0]);
+      for (let j = 0; j < 5; j++) {
+        const z = j * 48 - 97;
+        const upper = 16 + 22 * j;
+        plate([[z - 11, -92], [z + 2, -92], [z + 22, upper], [z + 12, upper]],
+          -34, 41, j % 2 ? alloy : bright, steelBlue);
+      }
+      for (const [s, h] of aperture) stud([s * .9, h * .9, 57], 7);
+      turn([133, -4, -26], up, [[-125, 36], [-98, 56], [-75, 43],
+        [121, 34], [134, 48], [158, 47], [166, 35]], [alloy, gold, steelBlue, gold, teal, bright, hull], 10);
+      rod([-143, -78, -16], [144, -65, -16], 27, alloy);
+      pipe([[133, 138, -27], [78, 138, -27], [-124, 61, -27],
+        [-154, 43, -27], [-164, 0, -27], [-137, -27, -16]], 14, copper);
+    }
+
+    // Rime R26. The six lobes distribute return water in three pairs.
+    // A bronze bypass links each pair around the central turbine.
+    function distributor({ foot, fan, turn, rod, bar, pipe, stud }) {
+      for (const k of sides) foot([69 * k, -91, -46], brine);
+      turn([0, 0, 0], out, [[-75, 88], [-54, 118], [-29, 122], [-16, 105], [5, 96]],
+        [alloy, brine, bright, cobalt, hull], 18);
+      fan([0, 0, 58], out, 93, 10, cobalt, ice);
+      for (const [i, a] of ring(6, a => a).entries()) {
+        const at = (r, b = 0, d = 0) => radial(a, r, b, d);
+        bar(at(61), at(153), 56, -52, 16, steelBlue, alloy);
+        turn(at(135), out, [[-67, 24], [-45, 37], [15, 37], [24, 43],
+          [43, 42], [57, 34], [57, 21], [45, 19]],
+          [alloy, brine, bright, i % 2 ? teal : cobalt, metal, cyan, steelBlue, trim], 10);
+        stud(at(135, 0, 46), 11);
+        rod(at(76, 0, 33), at(106, 0, 30), 10, gold);
+        const line = arc(10, t => polar(a + t * tau / 6, 141 + 31 * Math.sin(t * Math.PI), -7));
+        pipe(line, 12, i % 2 ? teal : copper);
+      }
+    }
+
     // Hull station, vertical datum and stand-off from the waist rail.
-    // The small expansion systems and several axial units fit a single
-    // side. The wide delivery systems split into two parallel circuits.
     const drawings = [
       null,
       [-129, 505, 94, crossflow], [-814, 343, 170, condenser],
@@ -870,13 +1228,38 @@
       [1051, 559, 205, biplane], [45, 593, 192, annulus],
       [81, 572, 183, glacier],
     ];
-    const single = new Set([2, 4, 6, 9, 10, 11, 12, 14, 17, 18, 19, 22, 23, 26]);
-    const one = (mesh, mount, level, id) => {
-      const drawing = drawings[level];
-      drawing[3](fixture(mesh, mount, id, drawing));
+    // The primary loop retains its original centre and service view.
+    // Each second loop has a separate station, standoff and inspection mark.
+    const returns = {
+      2: [109, 598, 182, expansion, 1.24, .33],
+      4: [-133, 597, 171, scroll, 1.873, .319],
+      6: [107, 596, 153, chevrons, 1.952, .39],
+      9: [-117, 632, 219, basket, 1.18, .388],
+      10: [112, 594, 188, valves, 1.922, .276],
+      11: [-19, 602, 164, airChest, 1.225, .358],
+      12: [-151, 589, 207, accumulator, 1.293, .278],
+      14: [157, 604, 163, spiral, 1.86, .331],
+      17: [-99, 593, 195, pivot, 1.25, .48],
+      18: [123, 581, 169, dryCooler, 1.972, .29],
+      19: [-116, 602, 175, lattice, 1.179, .319],
+      22: [-143, 591, 182, relief, 1.892, .29],
+      23: [134, 579, 198, ram, 1.21, .29],
+      26: [-125, 629, 187, distributor, 1.809, .318],
     };
+    (race.partSides ??= {}).cooling = drawings.map((_, n) => {
+      if (!returns[n]) return;
+      const [z, y, depth, , angle, pitch] = returns[n];
+      return [[-.68 - depth / 1000, .66 + y / 1000, z / 1000, -angle, pitch]];
+    });
+    const build = (mesh, mount, drawing, id, bank) => drawing[3](fixture(mesh, mount, id, drawing, bank));
+    const one = (mesh, mount, level, id) => build(mesh, mount, drawings[level], id, returns[level] ? 1 : 0);
+    const other = mirror((mesh, mount, level, id) => build(mesh, mount, returns[level], id, -1));
     const twin = pair(one);
-    return (mesh, mount, level, id) => (single.has(level) ? one : twin)(mesh, mount, level, id);
+    return (mesh, mount, level, id) => {
+      if (!returns[level]) return twin(mesh, mount, level, id);
+      one(mesh, mount, level, id);
+      other(mesh, mount, level, id);
+    };
   };
 
   (race.partViews ??= {}).cooling = [
