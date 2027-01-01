@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 05.75](https://github.com/andrejprus/sea-race-game/releases/latest) · Анимация гонщиков**
+**[Версия 05.76](https://github.com/andrejprus/sea-race-game/releases/latest) · Сейшелы и Маврикий**
 
-Игра быстрее рассчитывает движения рук, ног и экипировки в поворотах и прыжках. Позы и освещение остались прежними.
+На Сейшелах у пирса плывут морские черепахи. На Маврикии шестерни сахарной фабрики вращаются навстречу друг другу, а по рельсам едет вагонетка с тростником.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->
