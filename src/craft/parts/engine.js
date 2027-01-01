@@ -855,6 +855,270 @@
       pulley(m, move(c, X, .086), X, .093, gold);
     }
 
+    // The asymmetric engines carry their service equipment separately.
+    // Dimensions on each casting run fore, up and out from the hood socket.
+    // A lower, shorter socket keeps the rear corner clear of the rider's knee.
+    function auxiliary(draw, paint, side, y, z, width, height, angle, pitch) {
+      const fit = (m, mount) => {
+        cradle(m, mount, y, z, width, height, .429, paint);
+        draw(m, (s, h, d) => [.429 + d, y + h, z + s]);
+      };
+      const install = side === 1 ? fit : kit.mirror(fit);
+      install.views = [[side * .522, y + .685, z, side * angle, pitch]];
+      return install;
+    }
+
+    // Straight-through intake. Three bent injector pipes from an upper
+    // metering rail enter the plenum through separate brass union nuts.
+    function injectors(m, at) {
+      cover(m, at(0, -.025, .097), X, .165, .06, .121, cobalt, alloy);
+      drum(m, at(0, .107, .045), Z, [[-.155, .023], [-.126, .037], [.126, .037],
+        [.151, .029]], [gold, cobalt, gold, p.trim]);
+      for (const i of [-1, 0, 1]) {
+        const z = .097 * i;
+        line(m, [at(z, .106, .052), at(z, .115, .117), at(z, .094, .144),
+          at(z, .042, .146), at(z, .005, .125), at(z, -.012, .086)], .016, p.metal, gold);
+        m.tube(at(z, .068, .046), at(z, .039, .046), .029, gold, 6);
+        m.tube(at(z, .049, .046), at(z, .014, .046), .019, p.graphite);
+      }
+    }
+
+    // Single turbine. A spring-loaded relief valve with a visible stem.
+    function relief(m, at) {
+      const c = at(.045, 0, .069);
+      drum(m, c, Y, [[-.111, .049], [-.09, .07], [-.047, .07], [-.036, .046],
+        [.076, .046], [.083, .087], [.105, .086], [.131, .053], [.146, .026]],
+        [p.trim, copper, gold, p.carbon, p.metal, scarlet, copper, p.bright, gold]);
+      for (const h of [-.024, .006, .036, .066])
+        m.tube(at(.045, h, .069), at(.045, h + .013, .069), .055, gold, 10);
+      drum(m, at(-.093, .045, .081), Y, [[-.089, .03], [-.036, .044], [.038, .046],
+        [.045, .049], [.068, .033]], [p.trim, scarlet, p.bright, copper, gold], 10);
+      m.tube(at(-.093, .109, .081), at(-.093, .16, .081), .012, p.bright);
+      m.tube(at(-.093, .158, .081), at(.045, .14, .07), .016, p.trim);
+      for (const s of signs) bolt(m, at(-.024 + s * .069, .164 - s * .009, .075), Y);
+      line(m, [at(-.093, .033, .117), at(-.093, .02, .153), at(-.076, -.047, .16),
+        at(-.027, -.068, .146), at(.045, -.07, .099)], .019, scarlet, gold);
+    }
+
+    // Compressor drive. A flyball governor, with a sliding collar and
+    // opposed bronze weights supported by the two forks of the yoke.
+    function governor(m, at) {
+      cover(m, at(0, -.042, .113), X, .117, .067, .138, violet, p.trim, gold);
+      pulley(m, at(0, -.045, .149), X, .058, gold);
+      drum(m, at(0, 0, .051), Y, [[.007, .057], [.034, .062], [.045, .019],
+        [.17, .019], [.173, .037], [.192, .033]], [alloy, gold, p.bright, gold, violet, p.trim], 10);
+      for (const s of signs) {
+        const hub = at(s * .109, .096, .051);
+        for (const x of [.03, .072]) {
+          m.tube(at(0, .177, x), at(s * .102, .096, x), .009, gold, 6);
+          m.tube(at(0, .051, x), at(s * .106, .098, x), .008, p.metal, 6);
+        }
+        m.blob(hub, [.039, .042, .04], copper, 10, 5);
+        bolt(m, move(hub, X, .039), X, .015);
+      }
+    }
+
+    // Compound turbo. Two compact intercooler cores with opposing rake.
+    function cores(m, at) {
+      for (const s of signs) {
+        const face = (z, h, d) => at(s * (.071 + h * .21) + z, h, d);
+        casting(m, chamfer(.062, .128, .02), face, [[-.017, .8], [.022, 1], [.106, 1],
+          [.119, .9]], [p.hull, s < 0 ? orange : cobalt, p.metal, p.inset]);
+        for (let j = -3; j <= 3; j++) {
+          const h = j * .028;
+          m.extrude([face(-.053, h - .007, .114), face(.053, h - .007, .114),
+            face(.053, h + .007, .114), face(-.053, h + .007, .114)], [.019, .008, 0], p.bright, alloy);
+        }
+      }
+      hose(m, [at(-.096, .106, .061), at(-.096, .145, .062), at(-.064, .165, .062),
+        at(.064, .165, .062), at(.096, .145, .062), at(.096, .106, .061)], .024, copper, 7);
+    }
+
+    // Rotary motor. A crescent counterweight sits off the shaft centre.
+    function eccentric(m, at) {
+      const c = at(0, 0, .087);
+      drum(m, c, X, [[-.112, .091], [-.084, .143], [-.028, .143], [-.017, .155],
+        [0, .151], [0, .129], [-.022, .124]], [p.hull, orange, alloy, copper, p.bright, p.trim, p.inset], 24);
+      const sector = (a, r, d) => at(r * Math.cos(a), r * Math.sin(a), d);
+      for (let i = 0; i < 10; i++) {
+        const a = i * .316 - .887, b = a + .316;
+        m.extrude([sector(a, .036, .061), sector(a, .116, .061), sector(b, .116, .061),
+          sector(b, .036, .061)], [.065, 0, 0], i % 2 ? orange : copper, p.trim);
+        if (i % 2) bolt(m, sector(a + .158, .093, .127), X);
+      }
+      pulley(m, at(-.038, -.027, .121), X, .065, gold);
+    }
+
+    // Cascade. The stepped valve block meters the three induction stages.
+    function metering(m, at) {
+      cover(m, at(0, -.036, .114), X, .175, .058, .139, p.graphite, cobalt);
+      for (let j = -1; j <= 1; j++) {
+        const z = j * .109, h = .123 - j * .058;
+        drum(m, at(z, 0, .069), Y, [[.006, .047], [.033, .051], [.042, .035],
+          [h, .035], [h + .014, .049], [h + .036, .043], [h + .041, .023]],
+          [cobalt, p.bright, cyan, alloy, cobalt, p.bright, p.hull], 10);
+        bolt(m, at(z, h + .043, .069), Y);
+        m.tube(at(z, -.035, .105), at(z, -.035, .143), .032, p.metal, 6, .024);
+      }
+      m.tube(at(-.149, -.035, .146), at(.149, -.035, .146), .013, copper);
+    }
+
+    // Axial drive. An open radial diffuser with fixed, twisted guide vanes.
+    function diffuser(m, at) {
+      const c = at(0, 0, .144), axis = unit([1, .2, -.22]);
+      const section = frame(c, axis);
+      drum(m, c, axis, [[-.183, .091], [-.117, .088], [-.097, .129], [-.071, .123],
+        [-.032, .139], [-.018, .151], [0, .151], [0, .124], [-.061, .104]],
+        [p.hull, p.metal, cobalt, alloy, cyan, p.bright, cobalt, p.trim, p.inset], 20);
+      impeller(m, move(c, axis, -.06), axis, .108, 13, cyan);
+      for (const a of radial(5, a => a)) {
+        m.tube(section(.021 * Math.cos(a), .021 * Math.sin(a), -.014),
+          section(.139 * Math.cos(a + .36), .139 * Math.sin(a + .36), -.008), .008, p.metal, 6);
+      }
+      m.tube(move(c, axis, -.06), move(c, axis, .016), .034, cobalt, 10, .026);
+      bolt(m, move(c, axis, .017), axis, .015);
+    }
+
+    // Cyclone. Seven contacts feed the seven cylinders from one magneto.
+    function magneto(m, at) {
+      drum(m, at(0, 0, .141), X, [[-.17, .104], [-.115, .132], [-.08, .129],
+        [-.072, .077], [-.016, .075], [0, .055]], [p.trim, scarlet, gold, p.carbon, p.metal, copper], 18);
+      const socket = (a, r, x) => at(r * Math.cos(a), r * Math.sin(a), x);
+      for (const a of radial(7, a => a)) {
+        m.tube(socket(a, .111, .047), socket(a, .111, .109), .02, p.enamel);
+        m.tube(socket(a, .111, .099), socket(a, .111, .131), .016, gold);
+        hose(m, [socket(a, .111, .122), socket(a, .11, .143), socket(a + .074, .089, .156),
+          socket(a + .219, .06, .144), socket(a + .268, .049, .118)], .009, scarlet, 6);
+      }
+      bolt(m, at(0, 0, .143), X, .029);
+    }
+
+    // Meridian. A slanted injection pump with three brass plunger barrels.
+    function injectionPump(m, at) {
+      cover(m, at(0, -.021, .1), X, .18, .078, .119, cobalt, p.carbon, orange);
+      const dir = unit([.25, 1, .37]);
+      for (const i of [-1, 0, 1]) {
+        const a = at(i * .102 - .021, .012, .041);
+        drum(m, a, dir, [[0, .04], [.062, .042], [.072, .03], [.12, .029],
+          [.124, .041], [.146, .038]], [alloy, p.bright, copper, gold, orange, p.trim], 8);
+        line(m, [move(a, dir, .134), move(a, dir, .181), add(a, [.063, .173, .093]),
+          add(a, [.116, .154, .098]), add(a, [.124, .022, .027]), add(a, [.04, -.043, .013])], .011, gold);
+        bolt(m, at(i * .102, -.031, .103), X, .019);
+      }
+    }
+
+    // Deltic. Cut-away gear chest exposing the offset reduction train.
+    function reduction(m, at) {
+      cover(m, at(0, .011, .068), X, .183, .124, .101, p.carbon, violet, gold);
+      for (const [z, y, r, n] of [[-.063, .011, .092, 14], [.092, -.011, .051, 8]]) {
+        const tooth = (a, d, x) => at(z + d * Math.cos(a), y + d * Math.sin(a), x);
+        drum(m, at(z, y, .122), X, [[-.069, r * .6], [-.044, r], [0, r], [0, r * .72],
+          [-.016, r * .67]], [p.trim, copper, gold, alloy, p.trim], n * 2);
+        for (const a of radial(n, a => a)) {
+          const t = a + (n === 8 ? .41 : 0), b = .97 / n;
+          m.extrude([tooth(t - b * 1.7, r - .004, .086), tooth(t - b, r + .011, .086),
+            tooth(t + b, r + .011, .086), tooth(t + b * 1.7, r - .004, .086)],
+          [.035, 0, 0], gold, copper);
+        }
+        m.tube(at(z, y, .103), at(z, y, .137), r * .392, alloy, 10);
+        bolt(m, at(z, y, .139), X, .017);
+      }
+    }
+
+    // Viper. Four inclined velocity stacks opposite the tuned headers.
+    function trumpets(m, at) {
+      const axis = unit([1, .371, -.146]);
+      cover(m, at(0, 0, .088), X, .189, .078, .106, scarlet, p.carbon);
+      for (let i = 0; i < 4; i++) {
+        const z = -.144 + i * .096;
+        bell(m, at(z, .038, .147), axis, .048, scarlet, copper, 12);
+        bolt(m, at(z, -.04, .09), X);
+      }
+      m.tube(at(-.159, -.057, .093), at(.159, -.057, .093), .009, p.bright);
+    }
+
+    // Anvil. A second eccentric operates the upright oil pump. Its upper
+    // sleeve rides between two polished guide rods below the delivery cap.
+    function oilPump(m, at) {
+      cover(m, at(0, -.042, .09), X, .117, .075, .13, p.trim, copper);
+      pulley(m, at(-.02, -.042, .134), X, .072, copper);
+      drum(m, at(.023, .008, .076), Y, [[0, .046], [.051, .067], [.086, .068],
+        [.097, .056], [.15, .057], [.161, .074], [.189, .069]], [p.trim, copper, gold, alloy, gold, copper, p.hull]);
+      for (const s of signs) m.tube(at(.023 + .068 * s, .016, .081), at(.023 + .068 * s, .193, .081), .01, p.bright);
+      const pin = at(-.054, -.027, .153), head = at(.023, .108, .153);
+      m.tube(pin, head, .014, p.metal);
+      for (const q of [pin, head]) {
+        m.tube(move(q, X, -.037), move(q, X, .009), .021, copper);
+        bolt(m, move(q, X, .011), X);
+      }
+    }
+
+    // Helios. Graduated copper fins shield a recessed golden heat sink.
+    function sink(m, at) {
+      const rim = [[-.173, -.046], [-.131, -.083], [.112, -.124], [.175, -.048],
+        [.152, .06], [.021, .126], [-.141, .079]];
+      casting(m, rim, at, [[-.024, .75], [.03, 1], [.092, 1], [.113, .94], [.113, .86], [.071, .78]],
+        [p.hull, copper, gold, p.bright, alloy, p.inset]);
+      for (let j = -3; j <= 3; j++) {
+        const z = j * .038, h = .096 - Math.abs(j) * .014;
+        m.extrude([at(z - .012, -h - z * .15, .063), at(z + .012, h - z * .15, .063),
+          at(z + .026, h * .76, .13), at(z - .005, -h * .74, .141)], [0, 0, .011], gold, copper);
+        m.tube(at(z - .002, -h * .75, .141), at(z + .031, h * .77, .132), .005, amber, 6);
+      }
+      line(m, [at(-.131, .042, .038), at(-.193, .058, .044), at(-.186, .117, .071),
+        at(-.124, .138, .081), at(.054, .115, .076), at(.108, .053, .049)], .014, copper, gold);
+    }
+
+    // Pulsar. The hybrid's capacitor bank supplies this open-armature motor.
+    function armature(m, at) {
+      const c = at(0, 0, .079);
+      drum(m, c, Z, [[-.167, .045], [-.143, .095], [-.11, .095], [-.09, .053],
+        [.09, .053], [.11, .095], [.143, .095], [.167, .045]],
+        [alloy, violet, p.metal, p.carbon, p.metal, violet, alloy, p.trim], 14);
+      const helix = Array.from({ length: 85 }, (_, i) =>
+        at(.185 * (i / 84 - .5), .063 * Math.sin(i * tau / 12), .079 + .063 * Math.cos(i * tau / 12)));
+      hose(m, helix, .011, copper, 6);
+      for (const s of signs) {
+        const z = s * .129;
+        m.tube(at(z, .073, .081), at(z, .143, .081), .019, p.enamel);
+        bolt(m, at(z, .147, .081), Y, .018);
+        m.tube(at(-.131, s * .059, .143), at(.131, s * .059, .143), .008, pink);
+      }
+      m.tube(at(-.137, .134, .081), at(.137, .134, .081), .011, gold);
+    }
+
+    // Talon. Three high-pressure feeds sweep over a mechanical regulator.
+    function manifold(m, at) {
+      cover(m, at(0, -.043, .088), X, .149, .055, .115, orange, p.graphite, gold);
+      drum(m, at(.031, .012, .069), Y, [[-.032, .054], [.027, .057], [.082, .041],
+        [.097, .075], [.131, .074], [.145, .049]], [alloy, copper, gold, orange, p.metal, p.trim], 12);
+      bolt(m, at(.031, .158, .069), Y, .025);
+      for (let j = -1; j <= 1; j++) {
+        const z = j * .036, x = .127 + .025 * j;
+        line(m, [at(.031 + z, .112, .094), at(.031 + z, .142, x), at(-.021 + z, .183, x),
+          at(-.108 + z, .148, x), at(-.117 + z, .041, x), at(-.069 + z, -.046, .069)], .015, j ? copper : p.bright, gold);
+      }
+    }
+
+    const auxiliaries = {
+      2: auxiliary(injectors, cobalt, 1, .627, .459, .133, .079, 1.21, .46),
+      3: auxiliary(relief, scarlet, -1, .656, .384, .112, .092, 1.92, .36),
+      4: auxiliary(governor, violet, 1, .635, .469, .109, .072, 1.33, .29),
+      5: auxiliary(cores, orange, -1, .674, .372, .109, .078, 1.91, .39),
+      6: auxiliary(eccentric, orange, 1, .682, .396, .103, .096, 1.28, .31),
+      7: auxiliary(metering, cobalt, -1, .641, .407, .137, .081, 1.85, .39),
+      10: auxiliary(diffuser, cyan, 1, .681, .383, .113, .096, 1.96, .31),
+      15: auxiliary(magneto, scarlet, -1, .693, .461, .118, .097, 1.23, .36),
+      16: auxiliary(injectionPump, cobalt, 1, .627, .415, .133, .079, 1.96, .4),
+      17: auxiliary(reduction, violet, -1, .657, .44, .145, .106, 1.245, .33),
+      19: auxiliary(trumpets, scarlet, 1, .66, .441, .141, .079, 1.952, .39),
+      20: auxiliary(oilPump, copper, -1, .648, .467, .114, .089, 1.276, .32),
+      21: auxiliary(sink, gold, 1, .679, .445, .13, .086, 1.941, .413),
+      23: auxiliary(armature, violet, -1, .682, .387, .129, .086, 1.118, .43),
+      25: auxiliary(manifold, orange, 1, .652, .43, .132, .075, 1.913, .44),
+    };
+    (race.partSides ??= {}).engine = race.partViews.engine.map((_, n) => auxiliaries[n]?.views);
+
     const builds = [null, pair(gills), port(straight), turbine, port(belted), twins,
       port(rotary), cascade, eight, hybrid, port(axial), three, pair(blower), pair(twelve), boxer,
       cyclone, port(meridian), delta, magnetar, port(viper), anvil, port(helios), pair(typhoon),
@@ -862,6 +1126,7 @@
     return (mesh, mount, level, id) => {
       const shortBay = id === 30 || id === 31 || id === 35;
       builds[level](mesh, shortBay ? { ...mount, shortBay } : mount);
+      auxiliaries[level]?.(mesh, mount);
     };
   };
 })();
