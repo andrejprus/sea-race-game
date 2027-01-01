@@ -256,6 +256,7 @@ SeaRace.WaveView = (() => {
       const read=name=>log.value(log.count-1,log.columns.indexOf(name));
       const vector=prefix=>triple(read(prefix+"X"),read(prefix+"Y"),read(prefix+"Z"));
       const timing=name=>read(name)<0?"—":f(read(name),3);
+      const count=name=>read(name)<0?"—":read(name);
       const mode=modes[read("waterMode")]||"—";
       const zone=zoneName(s.zone);
       const profile=SeaRace.waveLab.profiles[field.profile]||"Заданный профиль";
@@ -340,6 +341,16 @@ SeaRace.WaveView = (() => {
         "На кадр, мс",
         "Физика  "+timing("physicsFrameMs"),
         "CPU  "+timing("cpuFrameMs")+"   GPU  "+timing("gpuFrameMs"),
+        ...(log.meter ? [
+          "FPS  "+count("renderFPS"),
+          "Время кадра  "+timing("frameMs"),
+          "Вода на CPU  "+timing("waterRenderCpuMs"),
+          "Вызовы отрисовки  "+count("drawCalls"),
+          "Треугольники  "+count("triangles"),
+          "Активные частицы  "+count("liveParticles"),
+          "Размер кадра  "+count("renderWidth")+"×"+count("renderHeight"),
+          "Узлы сетки воды  "+count("waterSamples")+" / "+count("waterNodes"),
+        ] : []),
         "Память JS  "+(read("heapBytes")<0?"—":f(read("heapBytes")/1048576,1)+" МиБ"),
         "Буфер  "+f(log.values.byteLength/1048576,2)+" МиБ",
         "Сетка − расчёт, мм  "+(log.error===null?"—":f(log.error*1000,3)),

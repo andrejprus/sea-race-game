@@ -116,6 +116,7 @@ SeaRace.SunFlare = (() => {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
       gl.bindVertexArray(this.screen.vao);
+      SeaRace.device.meter?.draw(gl, gl.TRIANGLES, 3, n);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, n);
       gl.bindVertexArray(null);
       gl.disable(gl.BLEND);

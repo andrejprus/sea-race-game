@@ -181,9 +181,12 @@ SeaRace.CanvasWorld = (() => {
       this.scenery(frame, cam);
       this.props(frame, cam);
       this.pack(frame, cam);
+      const meter = SeaRace.device.meter;
+      const surfaceStart = meter ? performance.now() : 0;
       this.water.trails(wake, frame);
       this.water.paint(this.target, frame, cam, basis, projection, reflect ? this.mirror : null);
       if (wake.air?.count) this.water.bubbles(this.target, frame, projection, wake.air);
+      if (meter) meter.waterMs = performance.now() - surfaceStart;
       this.target.present(ctx);
     }
   }

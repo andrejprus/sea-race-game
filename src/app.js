@@ -991,13 +991,21 @@
         this.wake.setDensity(density * spray);
       }
       const diagnostics=this.screen==="race" && !capture ? this.session?.waveLog : null;
-      const camera = this.renderer.render(frame, paused ? 0 : (frame.motionDt ?? dt),diagnostics);
-      if (this.reel && !capture) this.audio.studio?.playback(frame,this.reel.clip);
-      if (!camera) return;
-      const celebrate =
-        this.screen === "result" && (!this.session.result?.knockout || this.session.result.place === 1);
-      this.effects.draw(frame, celebrate ? this.finishedTime : 0, camera, this.renderer.canvas,
-        this.renderer.backend.refraction);
+      const meter = diagnostics?.meter;
+      meter?.begin(this.renderer.backend);
+      let camera, complete = false;
+      try {
+        camera = this.renderer.render(frame, paused ? 0 : (frame.motionDt ?? dt),diagnostics);
+        if (this.reel && !capture) this.audio.studio?.playback(frame,this.reel.clip);
+        if (!camera) return;
+        const celebrate =
+          this.screen === "result" && (!this.session.result?.knockout || this.session.result.place === 1);
+        this.effects.draw(frame, celebrate ? this.finishedTime : 0, camera, this.renderer.canvas,
+          this.renderer.backend.refraction);
+        complete = true;
+      } finally {
+        meter?.finish(diagnostics, this.renderer.backend, frame, elapsed, this.governor.fps, complete);
+      }
       this.cornerView.drawScene?.(this.session,camera,frame.racers[0],this.screen==="race"&&!capture);
       if (this.screen === "race" && !capture)
         this.inertiaView.draw(this.session, camera, frame.racers[0], settings.inertiaDebug);

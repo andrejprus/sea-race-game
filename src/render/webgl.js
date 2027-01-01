@@ -539,6 +539,8 @@ SeaRace.WebGLRenderer = (() => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, w, h);
       const vp = this.drawScene(frame, objects, camera, projection);
+      const meter = SeaRace.device.meter;
+      const surfaceStart = meter ? performance.now() : 0;
       const mesh = this.waterGrid.update(frame, vp);
       this.sheet.update(mesh.vertices, mesh.count);
       gl.enable(gl.BLEND);
@@ -586,6 +588,7 @@ SeaRace.WebGLRenderer = (() => {
       }
       shaders.waterDetail?.prepare(sea, this.glow, this.q.detail, shadows, wake.trails, frame.lightSettings);
       this.sheet.draw();
+      if (meter) meter.waterMs = performance.now() - surfaceStart;
       gl.depthMask(false);
       if (frame.ghost) {
         const ship = frame.ghost;

@@ -67,7 +67,7 @@ public final class GameActivity extends Activity {
                 offer(false);
             }
         });
-        game.loadUrl(ORIGIN + "/index.html");
+        game.loadUrl(ORIGIN + "/index.html" + (offline ? "?debug=1" : ""));
         if (!offline) UpdateJob.schedule(this);
     }
 

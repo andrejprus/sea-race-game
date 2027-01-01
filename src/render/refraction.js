@@ -412,6 +412,7 @@ SeaRace.Refraction = (() => {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.bindVertexArray(this.quad.vao);
+      SeaRace.device.meter?.draw(gl, gl.TRIANGLE_STRIP, this.quad.count, n);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, this.quad.count, n);
       gl.bindVertexArray(null);
       gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, null);

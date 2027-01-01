@@ -1,5 +1,83 @@
 "use strict";
 
+// Extra frame counters are opt-in, independent of the existing wave
+// overlay. Do not query GPU state or copy pixels to measure scene work.
+SeaRace.FrameMeter = class FrameMeter {
+  static requested = !!globalThis.location && new URLSearchParams(location.search).get("debug") === "1";
+  static columns = [
+    "frameMs", "renderFPS", "waterRenderCpuMs", "drawCalls", "triangles",
+    "liveParticles", "renderWidth", "renderHeight", "waterNodes", "waterSamples",
+  ];
+
+  constructor(columns) {
+    this.offset = columns.length;
+    columns.push(...FrameMeter.columns);
+    this.written = 0;
+  }
+  begin(backend) {
+    this.gl = backend.gl;
+    this.drawCalls = this.triangles = 0;
+    this.waterMs = -1;
+    SeaRace.device.meter = this;
+  }
+  draw(gl, mode, count, instances = 1) {
+    if (this.gl !== gl) return;
+    this.drawCalls++;
+    if (mode === gl.TRIANGLES) this.triangles += Math.floor(count / 3) * instances;
+    else if (mode === gl.TRIANGLE_STRIP || mode === gl.TRIANGLE_FAN)
+      this.triangles += Math.max(0, count - 2) * instances;
+  }
+  multi(gl, sizes, ranges) {
+    if (this.gl !== gl) return;
+    // One WEBGL_multi_draw submission can contain several disjoint
+    // ranges of an indexed scenery mesh. Each has its own primitive count.
+    this.drawCalls++;
+    for (let i = 0; i < ranges; i++) this.triangles += Math.floor(sizes[i] / 3);
+  }
+  particles(wake, t) {
+    // The spray ring can be full of expired particles. Follow the lifetime
+    // check in the vertex shader and count live bubbles, even off camera.
+    let live = 0;
+    const drops = wake.particles;
+    for (let i = 0, end = wake.count * 12; i < end; i += 12) {
+      const age = t - drops[i + 3];
+      if (age >= 0 && age < drops[i + 7]) live++;
+    }
+    const air = wake.air;
+    if (air) for (let i = 0; i < air.count; i++) {
+      const p = air.pool[(i + air.start) % air.pool.length];
+      if (t >= p.t && t - p.t < p.life) live++;
+    }
+    return live;
+  }
+  finish(log, backend, frame, elapsed, fps, complete) {
+    SeaRace.device.meter = null;
+    const gpu = !!backend.gl && backend.gl === this.gl;
+    this.gl = null;
+    if (!complete || log.count === this.written) return;
+    const grid = gpu ? backend.waterGrid : backend.raceWorld?.water.grid;
+    const live = this.particles(backend.wake, frame.t);
+    const stride = log.columns.length;
+    // A held frame can contain several 12 Hz samples. Backfill all of
+    // them with the same render totals, including across a ring wrap.
+    for (let j = Math.max(this.written, log.count - log.capacity); j < log.count; j++) {
+      let i = (j % log.capacity) * stride + this.offset;
+      const a = log.values;
+      a[i++] = elapsed > 0 ? 1000 * elapsed : -1;
+      a[i++] = fps || -1;
+      a[i++] = this.waterMs;
+      a[i++] = gpu ? this.drawCalls : -1;
+      a[i++] = gpu ? this.triangles : -1;
+      a[i++] = live;
+      a[i++] = backend.canvas.width;
+      a[i++] = backend.canvas.height;
+      a[i++] = grid?.count ?? -1;
+      a[i++] = grid?.evaluations ?? -1;
+    }
+    this.written = log.count;
+  }
+};
+
 // Diagnostic capture is opt-in. Use simulation time, never the number of
 // rendered frames. Store 2 minutes at 12 Hz in a fixed-size ring.
 SeaRace.WaveLog = class WaveLog {
@@ -29,6 +107,7 @@ SeaRace.WaveLog = class WaveLog {
     for (let i=0;i<player.body.points.length;i++)
       this.columns.push("draft"+i,"buoyancy"+i,"drag"+i,"fraction"+i,"volume"+i,
         "wettedArea"+i,"projectedArea"+i,"lift"+i,"dragForward"+i,"dragLateral"+i,"slam"+i);
+    if (SeaRace.FrameMeter.requested) this.meter = new SeaRace.FrameMeter(this.columns);
     this.capacity = 1440;
     this.values = new Float32Array(this.capacity*this.columns.length);
     this.count = 0;
@@ -150,6 +229,7 @@ SeaRace.WaveLog = class WaveLog {
       a[i++]=q.fraction; a[i++]=q.volume; a[i++]=q.wettedArea; a[i++]=q.projectedArea;
       a[i++]=q.lift; a[i++]=q.dragForward; a[i++]=q.dragLateral; a[i++]=q.slam;
     }
+    if (this.meter) a.fill(-1, i, i + SeaRace.FrameMeter.columns.length);
   }
   endFrame(first) {
     // A catch-up frame may have more than one sample. All belong to
@@ -172,6 +252,7 @@ SeaRace.WaveLog = class WaveLog {
       points:session.player.body.points.map(q=>q.name), immersionConfig:session.player.body.immersionConfig,
       waterModes:SeaRace.WaveLog.modes, stateBits:SeaRace.WaveLog.states,
       unavailablePerformanceValue:-1,
+      ...(this.meter ? {graphics:"Rendered frame interval, recent FPS, CPU time for the water mesh and surface pass. WebGL submissions and triangles before clipping. Live spray and bubbles, buffer pixels and water grid vertices (total and evaluated)."} : {}),
       axes:"World XYZ for vectors, hull XYZ for CG and CB, azimuth from +Z towards +X. Signed headingAngle and travelAngle in radians. Stationary travel angle, dry CB and absent wavelengths or periods use zero.",
       timings:"Player samples in ms. Planing and impact included in buoyancy. Full physics frame, previous CPU frame and last available GPU query in ms. Heap is estimated JS heap in bytes.",
       profile:water.profile, config:water.config, components:water.components, local:water.locals,

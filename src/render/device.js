@@ -214,6 +214,7 @@ SeaRace.device = (() => {
       }
       if (ranges) {
         gl.bindVertexArray(this.vao);
+        SeaRace.device.meter?.multi(gl, sizes, ranges);
         if (ranges === 1) gl.drawElements(gl.TRIANGLES, sizes[0], this.indexType, offsets[0]);
         else multi.multiDrawElementsWEBGL(gl.TRIANGLES, sizes, 0, this.indexType, offsets, 0, ranges);
       }
@@ -221,6 +222,7 @@ SeaRace.device = (() => {
     draw(mode = this.gl.TRIANGLES, start = 0, count = this.count) {
       const gl = this.gl;
       gl.bindVertexArray(this.vao);
+      SeaRace.device.meter?.draw(gl, mode, count);
       if (this.indexBuffer) gl.drawElements(mode, count, this.indexType, start * this.indexBytes);
       else gl.drawArrays(mode, start, count);
     }
@@ -370,5 +372,5 @@ SeaRace.device = (() => {
     return texture(gl, 2, size, size, rgba);
   }
 
-  return { Program, Mesh, Target, texture, noise, coast };
+  return { Program, Mesh, Target, texture, noise, coast, meter: null };
 })();
