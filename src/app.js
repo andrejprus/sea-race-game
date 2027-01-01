@@ -298,6 +298,25 @@
       }
       const { track, race } = SeaRace.Session.prepare(config, true);
       this.preview = { track, race, config, racers: race.racers, t: 0 };
+      if (!this.gridReady && !this.gridPending && window.requestIdleCallback) {
+        this.gridPending = window.requestIdleCallback(() => {
+          this.gridPending = 0;
+          if (!document.hidden && this.preview) this.prepareGrid(this.preview.config);
+        });
+      }
+    }
+
+    // The first powered tick compiles the response of the hull and the
+    // opponent controls. Run it once in the selection screen's idle time
+    // or, on a quick launch, before the countdown. This temporary grid
+    // owns its water and ramps. Never step the preview or the live race.
+    prepareGrid(config) {
+      if (this.gridReady || config.mode === "trial" || config.mode === "demo") return;
+      const { race } = SeaRace.Session.prepare(config);
+      const weather = SeaRace.weather.at(config.weather, 0);
+      const input = { throttle: 1, brake: 0, steer: 0 };
+      for (let i = 0; i < 4; i++) race.step(SeaRace.pacing.tick, input, weather);
+      this.gridReady = true;
     }
     toggleCameraPreview(moving = false) {
       const open = !this.cameraPreview;
@@ -424,6 +443,7 @@
         updated.water={wave_seed:Math.floor(Math.random()*2147483647)};
       if (!demo && config.mode !== "career") this.profile.save();
       this.session?.saveSpeed();
+      this.prepareGrid(updated);
       this.session = new SeaRace.Session(
         updated,
         this.profile,
