@@ -258,6 +258,10 @@ SeaRace.WebGLRenderer = (() => {
           program.vec3("paint", item.paint);
           paint = item.paint;
         }
+        if (vp && item.mesh.extent) {
+          const rise = mirrorLevel !== null && plane !== null ? 2 * (mirrorLevel - plane) : 0;
+          if (item.mesh.outside(vp, item.model, rise)) continue;
+        }
         program.matrix("model", item.model);
         if (item.transparent) {
           const gl = this.gl;

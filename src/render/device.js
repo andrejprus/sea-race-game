@@ -128,10 +128,27 @@ SeaRace.device = (() => {
     return false;
   }
 
+  // A boat part or a moving landmark can be used with several different
+  // transforms in one pass. Keep just the local centre and half extents.
+  function rigidBounds(vertices) {
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity;
+    let x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < vertices.length; i += 10) {
+      const x = vertices[i], y = vertices[i + 1], z = vertices[i + 2];
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+    }
+    return [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2,
+      (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2];
+  }
+  const worldBox = new Float64Array(6);
+
   class Mesh {
     static scenery(gl, data) {
-      const mesh = new Mesh(gl, data);
-      if (!data.matrix && !data.veil && data.indices?.length >= 1200) {
+      const tiled = !data.matrix && !data.veil && data.indices?.length >= 1200;
+      const mesh = new Mesh(gl, data, undefined, false, !tiled && !data.veil);
+      if (tiled) {
         mesh.bounds = sceneryBounds(data.vertices, data.indices);
         const blocks = mesh.bounds.length / 6;
         if (blocks > 2) {
@@ -146,11 +163,13 @@ SeaRace.device = (() => {
       }
       return mesh;
     }
-    constructor(gl, { vertices, indices, rest }, layout = [3, 3, 3, 1], dynamic = false) {
+    constructor(gl, { vertices, indices, rest }, layout = [3, 3, 3, 1], dynamic = false, rigid = true) {
       this.gl = gl;
       this.vao = gl.createVertexArray();
       this.buffer = gl.createBuffer();
       this.stride = layout.reduce((a, b) => a + b, 0);
+      if (rigid && !dynamic && !rest && this.stride === 10 && indices?.length && vertices.length)
+        this.extent = rigidBounds(vertices);
       gl.bindVertexArray(this.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
       gl.bufferData(gl.ARRAY_BUFFER, vertices, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
@@ -186,6 +205,8 @@ SeaRace.device = (() => {
     }
     update(vertices, n, first = 0) {
       if (!n) return;
+      if (this.extent) this.extent = null;
+      if (this.bounds) this.bounds = null;
       const gl = this.gl;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
       const start = first * this.stride;
@@ -196,6 +217,19 @@ SeaRace.device = (() => {
         start,
         n * this.stride,
       );
+    }
+    outside(vp, model, rise = 0) {
+      const e = this.extent;
+      // Transform with absolute axes for reflections and non-uniform scale.
+      // Wind displacement happens in world space, after the model matrix.
+      for (let j = 0; j < 3; j++) {
+        const x = model[j], y = model[j + 4], z = model[j + 8];
+        const c = model[j + 12] + x * e[0] + y * e[1] + z * e[2] + (j === 1 ? rise : 0);
+        const r = Math.abs(x) * e[3] + Math.abs(y) * e[4] + Math.abs(z) * e[5] + .5;
+        worldBox[j] = c - r;
+        worldBox[j + 3] = c + r;
+      }
+      return outside(vp, worldBox, 0);
     }
     drawVisible(vp) {
       const { bounds, gl, count, multi, offsets, sizes } = this;
