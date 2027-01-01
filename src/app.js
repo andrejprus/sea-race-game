@@ -46,6 +46,9 @@
       this.audio = new SeaRace.AudioEngine(this.profile.settings);
       this.governor = new SeaRace.pacing.Governor(storage);
       this.frameLimit = new SeaRace.pacing.FrameLimit();
+      if (location.hostname === "appassets.androidplatform.net" && globalThis.SeaArchive) {
+        window.addEventListener("seathermal", e => this.governor.setPressure(e.detail));
+      }
       this.effects = new SeaRace.Effects(byId("atmosphere"));
       this.garage = new SeaRace.Garage(this);
       this.hud = new HUD();
@@ -949,7 +952,7 @@
         this.governor.configure(this.renderer.name, innerWidth, innerHeight, devicePixelRatio || 1);
       if (capture) this.last = null;
       else if (!paused)
-        this.governor.sample(dt, automatic, this.screen === "race" && !this.session.prestart, elapsed, pulse, settings.fpsLimit);
+        this.governor.sample(dt, automatic, this.screen === "race" && !this.session.prestart, elapsed, pulse, this.governor.limit(settings));
       const demoDt = this.cameraDemo?.advance(dt) ?? 0;
       const frame = this.compose(paused ? 0 : dt);
       if (!capture && audible) {
@@ -1040,7 +1043,7 @@
       this.audio.studio?.frame(this);
       const updated = measure ? performance.now() : 0;
       const gate = this.frameLimit;
-      const limit = this.profile.settings.fpsLimit;
+      const limit = this.governor.limit(this.profile.settings);
       if (limit || gate.rate) {
         const idle = !this.graphics || this.renderer.loss || this.cameraPreview ||
           (this.session?.paused && !this.reel && this.screen !== "garage") || this.reel?.settled;

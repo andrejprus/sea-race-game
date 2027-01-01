@@ -17,6 +17,7 @@ import java.util.Collections;
 public final class GameActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
     private WebView game;
+    private ThermalWatch thermal;
     private boolean offline;
     private boolean ready, prompted, requestingPermission;
     static GameActivity foreground; // Only accessed on the main thread.
@@ -26,6 +27,7 @@ public final class GameActivity extends Activity {
         offline = "dev.prus.searace.qa".equals(getPackageName());
         if (offline) WebView.setWebContentsDebuggingEnabled(true);
         game = new WebView(this);
+        if (android.os.Build.VERSION.SDK_INT >= 29) thermal = new ThermalWatch(game);
         game.addJavascriptInterface(new Archive(), "SeaArchive");
         setContentView(game);
         WebSettings settings = game.getSettings();
@@ -64,6 +66,7 @@ public final class GameActivity extends Activity {
 
             @Override public void onPageFinished(WebView view, String url) {
                 ready = true;
+                if (thermal != null) thermal.refresh();
                 offer(false);
             }
         });
@@ -113,6 +116,7 @@ public final class GameActivity extends Activity {
         foreground = this;
         immersive();
         game.onResume();
+        if (thermal != null) thermal.resume();
         game.removeCallbacks(tick);
         if (!offline && !Updates.racing) game.post(tick);
         if (requestingPermission) {
@@ -125,6 +129,7 @@ public final class GameActivity extends Activity {
     @Override public void onPause() {
         game.removeCallbacks(tick);
         game.removeCallbacks(retry);
+        if (thermal != null) thermal.pause();
         game.onPause();
         foreground = null;
         super.onPause();
@@ -135,6 +140,7 @@ public final class GameActivity extends Activity {
         game.removeCallbacks(tick);
         game.removeCallbacks(retry);
         game.removeJavascriptInterface("SeaArchive");
+        if (thermal != null) thermal.pause();
         game.destroy();
         super.onDestroy();
     }

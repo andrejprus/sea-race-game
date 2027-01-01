@@ -198,6 +198,7 @@ SeaRace.pacing = (() => {
       this.relief = false;
       this.fps = this.struggling = 0;
       this.target = 60;
+      this.pressure = 0;
       this.reset();
     }
     // A hint, never a dependency of the player profile. Check only on a
@@ -223,7 +224,7 @@ SeaRace.pacing = (() => {
     }
     remember() {
       const code = this.relief ? -1 : this.level;
-      if (!this.device || code === this.saved || this.stable < 3) return;
+      if (this.pressure || !this.device || code === this.saved || this.stable < 3) return;
       this.saved = code;
       try {
         this.storage?.setItem(memoryKey, JSON.stringify({ ...this.device, level: this.level, relief: this.relief }));
@@ -237,16 +238,32 @@ SeaRace.pacing = (() => {
       this.count = this.total = this.observed = this.slow = 0;
       this.stable = this.headroom = 0;
     }
+    // A temporary Android ceiling. Keep the saved tier and the player's
+    // own settings separate from the current thermal limit.
+    setPressure(level) {
+      if ((level !== 0 && level !== 1 && level !== 2) || level === this.pressure) return;
+      this.pressure = level;
+      this.struggling = 0;
+      this.reset();
+    }
+    limit(settings) {
+      const rate = settings.fpsLimit;
+      if (!this.pressure || settings.quality !== "auto") return rate;
+      const ceiling = this.pressure === 2 ? 30 : 60;
+      return Math.min(rate || ceiling, ceiling);
+    }
     read(setting) {
-      if (setting === "lite" || (setting === "auto" && this.relief)) return { quality: "lite", resolution: .72 };
-      const [quality, resolution] = setting === "auto" ? steps[this.level] : [setting, 1];
+      const auto = setting === "auto";
+      if (setting === "lite" || (auto && (this.relief || this.pressure === 2))) return { quality: "lite", resolution: .72 };
+      const level = this.pressure ? Math.min(this.level, 3) : this.level;
+      const [quality, resolution] = auto ? steps[level] : [setting, 1];
       return { quality, resolution };
     }
     // The countdown has no powered hulls or opponent steering yet.
     // A steady refresh rate there can mask a lack of room for both at GO.
     // Count work inside callbacks, excluding the wait for the next refresh.
     gridLoad(ms) {
-      if (this.relief) return;
+      if (this.relief || this.pressure === 2) return;
       if (ms > 500 / this.target) this.gridBusy++;
       if (++this.gridSamples < 18) return;
       if (this.gridBusy >= 14) {
@@ -279,6 +296,7 @@ SeaRace.pacing = (() => {
       if (!(seconds > 0.0001 && seconds <= 0.25)) return;
       // Count displayed frames for the meter, but use actual browser delays
       // to avoid treating a deliberate skip as GPU overload.
+      if (this.pressure === 2) automatic = false;
       if (this.target < 60) this.noteCadence(pulse, false);
       // At the start and in crowded turns a half-second average can
       // hide a train of missed frames. Require four busy intervals and
@@ -314,11 +332,11 @@ SeaRace.pacing = (() => {
       this.fps = Math.round(this.count / this.observed);
       if (automatic) {
         const overloaded = this.slow > 1 && (frequency < minimum || this.slow > this.count * .29);
-        const spare = frequency > target * .95 && this.slow <= this.count * .055;
+        const spare = !this.pressure && frequency > target * .95 && this.slow <= this.count * .055;
         const level = this.level;
         const relief = this.relief;
         // Only offer to pin Lite after sustained trouble in a live race.
-        if (racing) this.struggling = level === 0 && frequency < 26 && overloaded
+        if (racing) this.struggling = !this.pressure && level === 0 && frequency < 26 && overloaded
           ? this.struggling + this.total : 0;
         this.headroom = spare ? this.headroom + this.total : 0;
         if (overloaded && frequency < 29.5 && level <= initial) {
