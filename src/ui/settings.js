@@ -30,6 +30,7 @@ SeaRace.Settings = (() => {
           toggle("reduced", "Меньше движения")),
         block("Изображение", "camera",
           pick("quality", s.quality) + pick("waveDetail", s.waveDetail) +
+          pick("fpsLimit", s.fpsLimit) +
           pick("camera", s.camera) +
           range("motionBlur", "Размытие в движении", s.motionBlur, 0, 100, 5) +
           range("turboBlur", "Размытие на турбо", s.turboBlur, 0, 100, 5) +

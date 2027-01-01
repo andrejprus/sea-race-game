@@ -15,6 +15,18 @@
   gap: 9px;
   letter-spacing: 0.035em;
 }
+.race-options.limit-picker .choice-list {
+  max-height: none;
+}
+.race-options.limit-picker [data-choice]:not([data-choice="0"]) span,
+.setting-choice[data-option="fpsLimit"]:not([value="0"]) span {
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}
+html[dir="rtl"] .limit-picker [data-choice] span {
+  text-align: right;
+}
 .race-options .wave-spacing {
   white-space: nowrap;
 }

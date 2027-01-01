@@ -15,6 +15,7 @@ SeaRace.Choices = (() => {
     laps: "Круги",
     quality: "Графика",
     waveDetail: "Детализация волн",
+    fpsLimit: "Лимит FPS",
     camera: "Камера",
   };
   const names = {
@@ -31,6 +32,7 @@ SeaRace.Choices = (() => {
     laps: { 1: "1", 2: "2", 3: "3", 4: "4", 5: "5", 7: "7" },
     quality: { auto: "Авто", lite: "Лёгкая", low: "Экономная", medium: "Средняя", high: "Высокая", ultra: "Ультра" },
     get waveDetail() { return this.quality; },
+    fpsLimit: Object.fromEntries(SeaRace.pacing.frameRates.map(n => [n, n ? n + " FPS" : "Без лимита"])),
     camera: ["Обычная", "Ближняя", "Дальняя"],
   };
   const subtitles = {
@@ -104,6 +106,7 @@ SeaRace.Choices = (() => {
   const weatherIcon = (id, size = 18) =>
     icon({ dynamic: "reverse", clear: "sun", breeze: "wave", rain: "cloud", storm: "bolt", night: "moon" }[id] ?? id, size);
   function glyph(key, id) {
+    if (key === "fpsLimit") return icon("clock", 18);
     if (key === "difficulty" || key === "quality" || key === "waveDetail") {
       const keys = Object.keys(names[key]);
       if (id === "auto") return icon("settings", 18);
@@ -132,7 +135,7 @@ SeaRace.Choices = (() => {
   const caption = (key,id) => key === "index" ? SeaRace.atlas.label(id) : names[key][id];
   // Let assistive technology read the same localized preset and wave height
   // as the visible control, even after an in-place language change.
-  const linkedLabel = (key) => key === "language" || key === "waveCourse" || key === "waveDetail";
+  const linkedLabel = (key) => key === "language" || key === "waveCourse" || key === "waveDetail" || key === "fpsLimit";
   function trigger(key, value, label = null) {
     const aria =
       linkedLabel(key)
@@ -318,6 +321,7 @@ SeaRace.Choices = (() => {
       const d = document.createElement("dialog");
       this.dialog = d;
       d.className = "picker-popup race-options";
+      if (key === "fpsLimit") d.classList.add("limit-picker");
       if (key === "difficulty") d.classList.add("difficulty-picker");
       d.id = "options";
       d.setAttribute("aria-labelledby", "option-title");
@@ -335,7 +339,7 @@ SeaRace.Choices = (() => {
       });
       const title = languages
         ? `${globe}<h3 id="option-title">Выберите язык</h3>`
-        : `<div><div class="eyebrow">${key === "camera" || key === "quality" || key === "waveDetail" ? "Изображение" : "Параметры гонки"}</div><h3 id="option-title">${labels[key]}</h3></div>`;
+        : `<div><div class="eyebrow">${key === "camera" || key === "quality" || key === "waveDetail" || key === "fpsLimit" ? "Изображение" : "Параметры гонки"}</div><h3 id="option-title">${labels[key]}</h3></div>`;
       d.innerHTML = `<header>${title}
         <button type="button" aria-label="Закрыть" class="dismiss">${icon("close", 17)}</button></header>
         <div class="choice-list" role="listbox" aria-label="${labels[key]}">${rows.join("")}</div>`;

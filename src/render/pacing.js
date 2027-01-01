@@ -147,6 +147,40 @@ SeaRace.pacing = (() => {
   }
   let lastStart, lastUpdated, lastEnd;
 
+  const frameRates = Object.freeze([0, 30, 60, 90, 120]);
+
+  // Accumulate display time only. Inputs, audio and physics still run on
+  // every animation callback. Carry fractional frames across refreshes
+  // (e.g. 60 FPS on 144 Hz), never try to replay a missed presentation.
+  class FrameLimit {
+    constructor() {
+      this.rate = this.credit = this.pending = this.longest = 0;
+      this.elapsed = this.pulse = 0;
+    }
+    due(seconds, rate, force = false) {
+      if (!(seconds > 0)) {
+        this.rate = rate;
+        this.credit = this.pending = this.longest = this.elapsed = this.pulse = 0;
+        return true;
+      }
+      this.pending += seconds;
+      this.longest = Math.max(this.longest, seconds);
+      if (!rate || this.rate !== rate || force || seconds > .25) {
+        this.rate = rate;
+        this.credit = 0;
+      } else {
+        this.credit += seconds * rate;
+        const whole = Math.floor(this.credit + 1e-7);
+        if (!whole) return false;
+        this.credit -= whole;
+      }
+      this.elapsed = this.pending;
+      this.pulse = this.longest;
+      this.pending = this.longest = 0;
+      return true;
+    }
+  }
+
   class Governor {
     constructor(storage = null) {
       this.storage = storage;
@@ -232,18 +266,20 @@ SeaRace.pacing = (() => {
         this.reset();
       }
     }
-    sample(seconds, automatic, racing = true, elapsed = seconds) {
+    sample(seconds, automatic, racing = true, elapsed = seconds, pulse = seconds, limit = 0) {
       if (!(seconds > 0.0001 && seconds <= 0.25)) return;
-      if (this.target < 60) this.noteCadence(seconds, false);
+      // Count displayed frames for the meter, but use actual browser delays
+      // to avoid treating a deliberate skip as GPU overload.
+      if (this.target < 60) this.noteCadence(pulse, false);
       // At the start and in crowded turns a half-second average can
       // hide a train of missed frames. Require four busy intervals and
       // two distinct misses in the last four. A single stall or a stable
       // 30 Hz display must not force Lite.
-      if (!automatic || !racing || this.relief || seconds <= 1 / 38) {
+      if (!automatic || !racing || this.relief || pulse <= 1 / 38) {
         this.busy = this.misses = 0;
       } else {
         this.busy = Math.min(4, this.busy + 1);
-        this.misses = ((this.misses << 1) & 15) | Number(seconds > 1 / 29.5);
+        this.misses = ((this.misses << 1) & 15) | Number(pulse > 1 / 29.5);
         if (this.busy === 4 && (this.misses & (this.misses - 1))) {
           this.relief = this.level <= initial;
           this.level = this.relief ? 0 : initial;
@@ -261,14 +297,15 @@ SeaRace.pacing = (() => {
       // The physics cap and quality filter must not hide a long pause
       // from the FPS display.
       this.observed += elapsed;
-      const minimum = Math.max(29.5, Math.min(47, this.target * .88));
-      this.slow += Number(seconds > 1 / minimum);
+      const target = limit ? Math.min(limit, this.target) : this.target;
+      const minimum = Math.max(29.5, Math.min(47, target * .88));
+      this.slow += Number(pulse > 1 / minimum);
       if (this.total < .55) return;
       const frequency = this.count / this.total;
       this.fps = Math.round(this.count / this.observed);
       if (automatic) {
         const overloaded = this.slow > 1 && (frequency < minimum || this.slow > this.count * .29);
-        const spare = frequency > this.target * .95 && this.slow <= this.count * .055;
+        const spare = frequency > target * .95 && this.slow <= this.count * .055;
         const level = this.level;
         const relief = this.relief;
         // Only offer to pin Lite after sustained trouble in a live race.
@@ -293,7 +330,7 @@ SeaRace.pacing = (() => {
           this.reset();
         } else {
           this.stable = overloaded && level > 0 ? 0 : this.stable + this.total;
-          this.remember();
+          if (!limit) this.remember();
         }
       } else {
         this.struggling = this.stable = this.headroom = 0;
@@ -301,5 +338,5 @@ SeaRace.pacing = (() => {
       this.count = this.total = this.observed = this.slow = 0;
     }
   }
-  return { Poses, Governor, tick, orientation, presets, stalls, recordFrame };
+  return { Poses, Governor, FrameLimit, frameRates, tick, orientation, presets, stalls, recordFrame };
 })();

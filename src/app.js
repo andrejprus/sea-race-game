@@ -45,6 +45,7 @@
       this.wake = new SeaRace.WakeSystem();
       this.audio = new SeaRace.AudioEngine(this.profile.settings);
       this.governor = new SeaRace.pacing.Governor(storage);
+      this.frameLimit = new SeaRace.pacing.FrameLimit();
       this.effects = new SeaRace.Effects(byId("atmosphere"));
       this.garage = new SeaRace.Garage(this);
       this.hud = new HUD();
@@ -810,11 +811,11 @@
       else if (key === "laps") this.options.laps = +value;
       else {
         const numeric = Object.hasOwn(SeaRace.steering.ranges, key) || Object.hasOwn(SeaRace.cameraSettings.ranges, key)
-          || ["waveShake", "motionBlur", "turboBlur", "camera", "riderMass"].includes(key);
+          || ["waveShake", "motionBlur", "turboBlur", "camera", "riderMass", "fpsLimit"].includes(key);
         const volume = key === "volume" || key.endsWith("Volume");
         const val = volume ? value / 100 : numeric ? Number(value) : value;
         this.profile.set(key, val);
-        if (key === "quality" || key === "waveDetail") {
+        if (key === "quality" || key === "waveDetail" || key === "fpsLimit") {
           this.governor.reset();
           this.governor.struggling = 0;
           this.dirty = true;
@@ -922,7 +923,7 @@
         ghost: s.ghost,
       };
     }
-    draw(dt, capture = false, elapsed = dt) {
+    draw(dt, capture = false, elapsed = dt, pulse = dt) {
       const render = this.graphics && !this.renderer.loss;
       const settings = this.profile.settings;
       const paused = !!this.cameraPreview || (this.session?.paused && !this.reel && this.screen !== "garage");
@@ -943,7 +944,7 @@
         this.governor.configure(this.renderer.name, innerWidth, innerHeight, devicePixelRatio || 1);
       if (capture) this.last = null;
       else if (!paused)
-        this.governor.sample(dt, automatic, this.screen === "race" && !this.session.prestart, elapsed);
+        this.governor.sample(dt, automatic, this.screen === "race" && !this.session.prestart, elapsed, pulse, settings.fpsLimit);
       const demoDt = this.cameraDemo?.advance(dt) ?? 0;
       const frame = this.compose(paused ? 0 : dt);
       if (!capture && audible) {
@@ -1017,7 +1018,14 @@
       this.update(dt, input);
       this.audio.studio?.frame(this);
       const updated = measure ? performance.now() : 0;
-      this.draw(dt, false, elapsed);
+      const gate = this.frameLimit;
+      const limit = this.profile.settings.fpsLimit;
+      if (limit || gate.rate) {
+        const idle = !this.graphics || this.renderer.loss || this.cameraPreview ||
+          (this.session?.paused && !this.reel && this.screen !== "garage") || this.reel?.settled;
+        if (!gate.due(elapsed, idle ? 0 : limit, this.dirty)) return;
+        this.draw(Math.min(.25, gate.elapsed), false, gate.elapsed, Math.min(.25, gate.pulse));
+      } else this.draw(dt, false, elapsed);
       if (log || measure || grid) {
         const end = performance.now();
         if (log) log.cpuFrameMs = end - start;
