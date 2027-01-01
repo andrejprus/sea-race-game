@@ -280,13 +280,16 @@
     rig(aft,p,junk?0xfa4f28:canvas,junk?19.81:20.412,11.31,junk?3.5:5.72,junk);
     rig(fore,p,junk?0xe42f1a:0xfff5dd,junk?15.29:16.108,11.26,junk?3.916:4.83,junk);
     line(m,[0,16.54,10.289],[0,23.12,-2.899],.051,gunmetal,M.fabric);
-    line(m,[0,17.402,10.289],[0,1.536,24.676],.051,gunmetal,M.fabric);
+    const mast=[0,17.402,10.289],bow=[0,1.536,24.676];
+    line(m,mast,bow,.051,gunmetal,M.fabric);
     if(!junk){
-      const jib=(a,b)=>[.593*sin(a*PI)*(1-b),2.71+(13.328-1.21*a)*b+.453*a,
-        11.036+(11.807*a)*(1-b)-.147*b];
+      // The curved foot fans out from one head on the forestay. A strip
+      // of quads folds back on itself where the upper edge narrows.
+      const stayAt=y=>mast[2]+(bow[2]-mast[2])*(mast[1]-y)/(mast[1]-bow[1]);
+      const head=[0,16.038,stayAt(16.038)],tack=stayAt(3.163);
+      const foot=a=>[.593*sin(a*PI),2.71+.453*a,11.036+(tack-11.036)*a];
       for(let j=0;j<7;j++){
-        const a=j/7,b=(j+1)/7;
-        m.quad(jib(a,0),jib(b,0),jib(b,1),jib(a,1),j===6?c:0xedddbb,M.fabric);
+        m.tri(foot(j/7),foot((j+1)/7),head,j===6?c:0xedddbb,M.fabric);
       }
     }
     // Thwart seats, breastwork and canvas hatches.

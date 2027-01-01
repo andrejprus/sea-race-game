@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 06.24](https://github.com/andrejprus/sea-race-game/releases/latest) · К последнему обновлению**
+**[Версия 06.25](https://github.com/andrejprus/sea-race-game/releases/latest) · Передний парус шхуны**
 
-В конце истории нажмите «Наверх» один раз. Лента прокрутится до свежего выпуска без остановок на промежуточных датах.
+У причала и в море передний парус шхуны теперь натянут вдоль троса. У верхнего угла больше нет перевёрнутых складок.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->
