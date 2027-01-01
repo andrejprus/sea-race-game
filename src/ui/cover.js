@@ -78,13 +78,15 @@ SeaRace.covers = (() => {
   function pick(current) {
     // A link to a specific shot never advances the player's regular sequence.
     const photo = typeof location !== "undefined" ? new URLSearchParams(location.search).get("photo") : null;
-    const requested = /^[0-9]{1,3}$/.test(photo) && Number(photo);
-    if (!current && requested && requested <= count) return requested;
-    const series = photo === "lt" || requested > 200 && requested <= count ? lithuania : ids;
+    const requested = /^[0-9]{1,3}$/.test(photo) && Number(photo) <= count ? Number(photo) : 0;
+    // No frame yet means a first attempt or a timeout. Frame zero is the
+    // WebP fallback, so a broken deep link must let the tour continue.
+    if (current === undefined && requested) return requested;
+    const series = photo === "lt" || requested > 200 ? lithuania : ids;
     const key = series === ids ? "sea-stack-sprint.covers.v1" : "sea-stack-sprint.covers.lt.v1";
     const saved = history(key, series);
     const shown = saved ?? [];
-    const previous = course(current || shown[shown.length - 1]);
+    const previous = course(current || requested || shown[shown.length - 1]);
     // Introduce the new host once, including on an existing 200-photo install.
     const debut = series === ids && saved && !current && !shown.some(id => id > 200);
     if (shown.length === series.length) shown.length = 0;

@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "На медленном соединении меню дожидается следующей фотографии. Если связь прервалась или вы свернули вкладку, показ продолжится с выбранного кадра.",
+    "On slow connections the menu waits for the next photo to load. If you lose your connection or switch tabs, the slideshow resumes with the photo it was loading.",
+    "网速较慢时，菜单会等待下一张照片加载完成。网络中断或切换标签页后，恢复播放时会接着显示之前正在加载的照片。",
+    "回線が遅いときは、次の写真が読み込まれるまでメニューの写真は切り替わりません。通信の切断やタブの切り替え後は、読み込み中だった写真から再開します。",
+    "Si la conexión es lenta, el menú espera a que se cargue la siguiente foto. Si pierdes la conexión o cambias de pestaña, la secuencia se reanuda con la foto que se estaba cargando.",
+    "Se a conexão estiver lenta, o menu espera a próxima foto carregar. Se a conexão cair ou você mudar de aba, a sequência continua com a foto que estava carregando.",
+    "Si la connexion est lente, le menu attend que la photo suivante se charge. En cas de coupure ou de changement d’onglet, le diaporama reprend avec la photo en cours de chargement.",
+    "Bei langsamer Verbindung wartet das Menü, bis das nächste Foto geladen ist. Nach einem Verbindungsabbruch oder Tabwechsel geht es mit dem Foto weiter, das gerade geladen wurde.",
+    "Saat koneksi lambat, menu menunggu foto berikutnya selesai dimuat. Jika koneksi terputus atau kamu berpindah tab, tayangan berlanjut dari foto yang sedang dimuat.",
+    "Khi mạng chậm, menu sẽ chờ tải xong ảnh tiếp theo. Nếu bạn mất kết nối hoặc chuyển thẻ, trình chiếu sẽ tiếp tục từ ảnh đang tải.",
+    "Mtandao ukiwa wa polepole, menyu husubiri picha inayofuata ipakiwe. Muunganisho ukikatika au ukibadili kichupo, onyesho litaendelea na picha iliyokuwa ikipakiwa.",
+    "Idan intanet ta yi jinkiri, menu zai jira hoto na gaba ya gama lodawa. Idan haɗi ya katse ko ka sauya shafin burauza, za a ci gaba da nuna hoton da ake lodawa.",
+    "عندما يكون الاتصال بطيئًا، تنتظر القائمة اكتمال تحميل الصورة التالية. إذا انقطع الاتصال أو انتقلت إلى علامة تبويب أخرى، يُستأنف العرض من الصورة التي كان يجري تحميلها.",
+    "لو النت بطيء، القايمة بتستنى الصورة اللي بعدها تحمّل. لو النت قطع أو غيّرت التبويب، العرض بيكمّل من الصورة اللي كانت بتحمّل.",
+    "انٹرنیٹ سست ہو تو مینو اگلی تصویر لوڈ ہونے کا انتظار کرتا ہے۔ کنکشن منقطع ہونے یا ٹیب بدلنے کے بعد سلسلہ اسی تصویر سے جاری ہوگا جو لوڈ ہو رہی تھی۔",
+    "इंटरनेट धीमा हो तो मेन्यू अगली फ़ोटो लोड होने तक इंतज़ार करता है। कनेक्शन टूटने या टैब बदलने पर स्लाइडशो उसी फ़ोटो से फिर शुरू होता है जो लोड हो रही थी।",
+    "इंटरनेटचा वेग कमी असल्यास मेनू पुढील फोटो लोड होईपर्यंत थांबतो. कनेक्शन तुटल्यास किंवा टॅब बदलल्यास लोड होत असलेल्या फोटोपासून स्लाइडशो पुन्हा सुरू होतो.",
+    "ইন্টারনেট ধীর হলে মেনু পরের ছবি লোড হওয়া পর্যন্ত অপেক্ষা করে। সংযোগ বিচ্ছিন্ন হলে বা ট্যাব বদলালে যে ছবি লোড হচ্ছিল, সেখান থেকেই স্লাইডশো আবার শুরু হয়।",
+    "ఇంటర్నెట్ నెమ్మదిగా ఉంటే, తర్వాతి ఫొటో లోడ్ అయ్యేవరకు మెనూ వేచి ఉంటుంది. కనెక్షన్ తెగినా లేదా ట్యాబ్ మార్చినా, లోడ్ అవుతున్న ఫొటో నుంచే స్లైడ్‌షో మళ్లీ మొదలవుతుంది.",
+    "If internet slow, di menu go wait make di next foto load. If network cut or you change tab, di fotos go continue from di one wey bin dey load.",
+  ],
+  [
     "Каньон шаров и Северный дозор",
     "Balloon Canyon and Northern Watch",
     "热气球峡谷与北方哨站",

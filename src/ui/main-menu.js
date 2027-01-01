@@ -27,10 +27,14 @@ SeaRace.MainMenu = class MainMenu {
         const type = id ? "image/avif" : "image/webp";
         blob = URL.createObjectURL(bytes.type === type ? bytes : bytes.slice(0, bytes.size, type));
       }
-      const image = new Image();
-      image.src = blob || url;
-      await MainMenu.decode(image);
-      if (image.naturalWidth && !signal.aborted) return image;
+      if (!signal.aborted) {
+        const image = new Image();
+        image.src = blob || url;
+        // Aborting fetch alone cannot interrupt decode() or a file URL.
+        const cancelled = new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
+        await Promise.race([MainMenu.decode(image), cancelled]);
+        if (image.naturalWidth && !signal.aborted) return image;
+      }
     } catch {
       // Keep the displayed frame when a transfer or a decode fails.
     }
@@ -48,30 +52,28 @@ SeaRace.MainMenu = class MainMenu {
     document.getElementById("cover").classList.remove("no-photo");
   }
 
+  // Give subsequent shots the same transfer budget as the first one.
+  // The menu has its own, shorter deadline for unlocking the controls.
+  static async loadPhoto(ids, controller, priority) {
+    const timer = setTimeout(() => controller.abort(), 30000);
+    try {
+      for (const id of ids) {
+        if (controller.signal.aborted) break;
+        const image = await MainMenu.photograph(id, controller.signal, priority);
+        if (image) return { id, image };
+      }
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   static prepareArt() {
     const cover = document.getElementById("coverArt");
     const logo = document.querySelector(".wordmark img");
-    const controller = new AbortController();
-    const photo = async () => {
-      for (const id of [SeaRace.covers.pick(), 0]) {
-        if (controller.signal.aborted) break;
-        const image = await MainMenu.photograph(id, controller.signal, "high");
-        if (image) {
-          MainMenu.showPhoto(id, image);
-          return;
-        }
-      }
-    };
-    // The image competes with the deferred scripts on a cold connection.
-    // Its download may outlive the menu's separate five-second wait.
-    let timer;
-    const deadline = new Promise(resolve => {
-      timer = setTimeout(() => {
-        controller.abort();
-        resolve();
-      }, 30000);
+    const picture = MainMenu.loadPhoto([SeaRace.covers.pick(), 0], new AbortController(), "high").then(photo => {
+      if (photo) MainMenu.showPhoto(photo.id, photo.image);
     });
-    const picture = Promise.race([photo(), deadline]).finally(() => clearTimeout(timer));
     const ready = Promise.allSettled([picture, MainMenu.decode(logo)]);
     return { cover, logo, picture, ready };
   }
@@ -84,28 +86,32 @@ SeaRace.MainMenu = class MainMenu {
     clearTimeout(this.photoTimer);
     this.photoRequest?.abort();
     this.photoRequest = null;
-    if (this.loading || this.waitingForPhoto || document.hidden || document.body.dataset.screen !== "home") return;
-    if (navigator.connection?.saveData || (!returning && !this.motionAllowed())) return;
-    // Leave the initial cover in place through the loading spray. Let quick
-    // trips across several panels settle before starting another download.
-    this.photoTimer = setTimeout(() => this.rotatePhoto(), returning ? 650 : 12000);
+    if (this.loading || this.waitingForPhoto || document.body.dataset.screen !== "home" ||
+        navigator.connection?.saveData || (!returning && !this.motionAllowed())) {
+      this.photoDue = 0;
+      return;
+    }
+    // Keep the deadline while away. On resume, catch up by one shot only.
+    const now = Date.now();
+    if (returning || !this.photoDue) this.photoDue = now + (returning ? 650 : 12000);
+    if (document.hidden || this.offline) return;
+    this.photoTimer = setTimeout(() => this.rotatePhoto(), Math.max(0, this.photoDue - now));
   }
 
   async rotatePhoto() {
     const request = new AbortController();
     this.photoRequest = request;
-    const timeout = setTimeout(() => request.abort(), 8000);
-    const current = Number(document.getElementById("coverArt").dataset.frame);
-    const id = this.pendingPhoto ?? SeaRace.covers.pick(current);
-    this.pendingPhoto = id;
-    const image = await MainMenu.photograph(id, request.signal, "low");
-    clearTimeout(timeout);
+    const frame = document.getElementById("coverArt").dataset.frame;
+    const id = this.pendingPhoto ??= SeaRace.covers.pick(frame === undefined ? undefined : Number(frame));
+    const photo = await MainMenu.loadPhoto([id], request, "low");
     if (this.photoRequest !== request) {
-      if (image?.src.startsWith("blob:")) URL.revokeObjectURL(image.src);
+      if (photo?.image.src.startsWith("blob:")) URL.revokeObjectURL(photo.image.src);
       return;
     }
+    this.photoRequest = null;
     this.pendingPhoto = null;
-    if (image) this.replacePhoto(id, image);
+    this.photoDue = 0;
+    if (photo) this.replacePhoto(id, photo.image);
     this.schedulePhoto();
   }
 
@@ -148,6 +154,21 @@ SeaRace.MainMenu = class MainMenu {
     const reset = () => this.schedulePhoto();
     document.addEventListener("visibilitychange", reset);
     this.reduced.addEventListener?.("change", reset);
+    if (location.protocol !== "file:" && location.hostname !== "appassets.androidplatform.net") {
+      const network = () => {
+        this.offline = !navigator.onLine;
+        reset();
+      };
+      window.addEventListener("offline", network);
+      window.addEventListener("online", network);
+    }
+    const connection = navigator.connection;
+    let saving = connection?.saveData;
+    connection?.addEventListener?.("change", () => {
+      if (connection.saveData === saving) return;
+      saving = connection.saveData;
+      reset();
+    });
     for (const button of home.querySelectorAll(".modes button")) {
       const surface = document.createElement("span");
       surface.className = "mode-surface";
