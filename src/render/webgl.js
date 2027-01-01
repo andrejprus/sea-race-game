@@ -595,7 +595,7 @@ SeaRace.WebGLRenderer = (() => {
       for (const b of shadows) {
         sea.vec4("hulls[" + shadows.indexOf(b) + "]", b.x, b.z, Math.sin(b.yaw), Math.cos(b.yaw));
       }
-      shaders.waterDetail?.prepare(sea, this.glow, this.q.detail, shadows, wake.trails, frame.lightSettings);
+      shaders.waterDetail?.prepare(sea, this.glow, this.q.detail, shadows, wake.trails, frame.lightSettings, projection);
       this.sheet.draw();
       if (meter) meter.waterMs = performance.now() - surfaceStart;
       gl.depthMask(false);

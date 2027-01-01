@@ -68,7 +68,7 @@ SeaRace.shaders.waterDetail = (() => {
 
   // The opaque scene is still in the back buffer. Reuse the RGB texture
   // owned by the glow pass, which resolves it again after the water.
-  function prepare(sea, glow, tier, shadows, trails, settings) {
+  function prepare(sea, glow, tier, shadows, trails, settings, projection) {
     // Reuse the last recorded wet contact. The two sides can carry very
     // different loads in a turn, including when seeking through a replay.
     for (let i = 0; i < shadows.length; i++) {
@@ -87,20 +87,44 @@ SeaRace.shaders.waterDetail = (() => {
     sea.vec2("waterFeatures", refraction, caustics);
     if (refraction) {
       const gl = sea.gl, { width, height } = gl.canvas;
-      const scene = glow.through(width, height);
+      const scene = glow.through(width, height, refraction > 1);
       gl.activeTexture(gl.TEXTURE6);
       gl.bindTexture(gl.TEXTURE_2D, scene);
       gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
     }
     sea.int("throughWater", refraction ? 6 : 0);
+    const depth = refraction && glow.opaque.depth;
+    sea.int("sceneDepth", depth ? glow.opaque.unit : 0);
+    sea.float("depthScale", depth ? -.5 * projection[14] : 0);
     sea.int("sediment", 17);
   }
 
   const uniforms = `
     uniform sampler2D ripples, throughWater, sediment;
+    uniform highp sampler2D sceneDepth;
+    uniform float depthScale;
     uniform mat4 VP;
     uniform vec4 railLoad[6];
     uniform vec2 waterFeatures;
+
+    // Depth is A - B / clip.w. Recover the distance beyond this water
+    // fragment in metres, without canceling two large world positions.
+    float waterPath(float z,float distanceToEye) {
+      float dz=z-gl_FragCoord.z;
+      float span=depthScale*gl_FragCoord.w;
+      return min(1000.,distanceToEye*max(0.,dz)/max(.0000001,span-dz));
+    }
+
+    // The resolved colour sample is bilinear. It is unsafe to borrow that
+    // colour if even one of its four source pixels is above the surface.
+    float nearestOpaque(vec2 uv,ivec2 size) {
+      ivec2 lo=ivec2(floor(uv*vec2(size)-.5));
+      ivec2 hi=clamp(lo+1,ivec2(0),size-1);
+      lo=clamp(lo,ivec2(0),size-1);
+      vec2 a=vec2(texelFetch(sceneDepth,lo,0).r,texelFetch(sceneDepth,hi,0).r);
+      vec2 b=vec2(texelFetch(sceneDepth,ivec2(lo.x,hi.y),0).r,texelFetch(sceneDepth,ivec2(hi.x,lo.y),0).r);
+      return min(min(a.x,a.y),min(b.x,b.y));
+    }
   `;
   const normals = `
       // Directional wavelets travel over the displaced surface at different
@@ -208,8 +232,11 @@ SeaRace.shaders.waterDetail = (() => {
       // Locate the bed along the refracted view ray. Bound the displacement
       // and reject foreground discontinuities when only screen colour exists.
       if(waterFeatures.x>0. && transmission>.005) {
-        vec2 at=gl_FragCoord.xy/vec2(textureSize(throughWater,0));
-        vec4 clip=VP*vec4(p+ray*min(2.8,run),1.);
+        ivec2 size=textureSize(throughWater,0);
+        vec2 at=gl_FragCoord.xy/vec2(size);
+        float straight=1000.;
+        if(depthScale>0.) straight=waterPath(texelFetch(sceneDepth,ivec2(gl_FragCoord.xy),0).r,dist);
+        vec4 clip=VP*vec4(p+ray*min(min(2.8,run),straight),1.);
         vec2 offset=clip.xy/max(.01,clip.w)*.5+.5-at;
         offset=offset/(1.+10.*length(offset));
         offset*=smoothstep(.0,.105,min(at.x,1.-at.x))*smoothstep(.0,.105,min(at.y,1.-at.y));
@@ -217,10 +244,24 @@ SeaRace.shaders.waterDetail = (() => {
         vec3 sampleBed=textureLod(throughWater,at+offset,0.).rgb;
         vec3 delta=sampleBed-base;
         float valid=1.-smoothstep(.08,.52,dot(delta,delta));
+        float submerged=0.,travel=run;
+        if(depthScale>0.) {
+          float bent=waterPath(nearestOpaque(at+offset,size),dist);
+          valid*=smoothstep(.005,.12,min(straight,bent));
+          // Keep the solid part of a hull, piling or shoal in front of the
+          // procedural bed. Only absorb light over the submerged distance.
+          float objectDistance=mix(straight,bent,valid);
+          submerged=1.-smoothstep(.9,1.1,objectDistance/max(.04,run));
+          travel=min(run,objectDistance);
+        }
         vec3 behind=base+delta*valid;
+        if(submerged>.002) {
+          vec3 loss=exp(-bedAbsorption*travel);
+          behind=mix(behind,mix(shallow,behind,loss),submerged);
+        }
         // The procedural banks do not always have a bottom mesh. Limit
         // sand to charted shallows, letting boats and opaque banks occlude it.
-        float clearPath=shoal*(1.-occlusion)*(1.-wake.b)*(1.-.86*shore.b);
+        float clearPath=shoal*(1.-occlusion)*(1.-wake.b)*(1.-.86*shore.b)*(1.-submerged);
         if(clearPath>.002) {
           vec2 bank=x+ray.xz*run;
           float lod=max(0.,log2(max(.001,footprint)*119.));

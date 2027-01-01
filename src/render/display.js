@@ -43,11 +43,9 @@ SeaRace.Display = class Display {
   init() {
     let gl;
     try {
-      gl = this.canvas.getContext("webgl2", {
-        alpha: false,
-        antialias: true,
-        powerPreference: "high-performance",
-      });
+      const options = { alpha: false, antialias: true, powerPreference: "high-performance" };
+      gl = this.canvas.getContext("webgl2", { ...options, stencil: true }) ||
+        this.canvas.getContext("webgl2", options);
       if (gl) {
         this.backend = new SeaRace.WebGLRenderer(gl, this.wake);
         return;

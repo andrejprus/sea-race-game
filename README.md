@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 06.15](https://github.com/andrejprus/sea-race-game/releases/latest) · Новые версии в главном меню**
+**[Версия 06.16](https://github.com/andrejprus/sea-race-game/releases/latest) · Подводные части корпусов**
 
-На сайте открытое главное меню раз в минуту проверяет, вышла ли новая версия, даже если фотографии не меняются или не загрузились.
+При высоком качестве преломления волны меньше искажают края гидроциклов у самой воды. Сквозь подводный борт больше не просвечивает песок.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->

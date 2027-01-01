@@ -113,6 +113,7 @@ SeaRace.Glow = (() => {
     constructor(gl, screen) {
       this.gl = gl;
       this.screen = screen;
+      this.opaque = new SeaRace.SceneDepth(gl);
       Object.assign(this, Program.batch(gl, {
         collect: ["glints", fullScreen, collect],
         blur: ["lens diffusion", fullScreen, gaussian],
@@ -132,6 +133,7 @@ SeaRace.Glow = (() => {
     }
     release() {
       this.trim(0);
+      this.opaque.release();
       if (this.frame) this.gl.deleteTexture(this.frame);
       this.frame = this.resolved = null;
       this.underwater = false;
@@ -148,8 +150,10 @@ SeaRace.Glow = (() => {
     }
     // The pre-water texture can share storage with the finished frame.
     // It must never be shown as the source of a lens droplet or sun flare.
-    through(w, h) {
+    through(w, h, depth) {
       this.allocate(w, h);
+      if (depth) this.opaque.resolve(w, h);
+      else this.opaque.release();
       this.underwater = true;
       this.resolved = null;
       return this.frame;
@@ -160,6 +164,7 @@ SeaRace.Glow = (() => {
       const edges = SeaRace.pacing.lightLevel(frame.lightSettings?.edgeFilter, grade);
       const shared = this.underwater;
       this.underwater = false;
+      if (!shared) this.opaque.release();
       this.trim(bloom);
       if (!grade && !bloom && !edges) {
         if (!shared) this.release();
