@@ -432,6 +432,12 @@ SeaRace.WebGLRenderer = (() => {
       const basis = view(eye, aim, mirror ? -camera.roll : camera.roll);
       const vp = multiply(projection, basis.matrix);
       gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
+      if (camera.seabed && !this.glow.opaque.enabled) {
+        // Without scene depth, the volume cannot distinguish distant land
+        // above the waves from nearby fish. Use deep water as the backdrop.
+        gl.clearBufferfv(gl.COLOR, 0, [...frame.weather.palette[4], 1]);
+        return vp;
+      }
       gl.disable(gl.DEPTH_TEST);
       if (frame.mode !== "garage") {
         const sky = this.environment(programs.sky, frame, eye);
@@ -524,6 +530,11 @@ SeaRace.WebGLRenderer = (() => {
       const camera = (frame.previewCamera ?? this.camera).update(frame, dt, this.scene);
       if (frame.mode === "reel" && frame.orbit?.height < .4)
         SeaRace.Underwater.lower(frame, camera);
+      const simpleBed = frame.quality === "lite" || frame.quality === "low";
+      if (this.reef && (!camera.seabed || this.reef.parcel.simple !== simpleBed)) {
+        this.reef.dispose();
+        this.reef = null;
+      }
       if (this.dive && !camera.dive) {
         this.dive.release(frame.mode !== "reel");
         if (frame.mode !== "reel") this.dive = null;
@@ -565,6 +576,10 @@ SeaRace.WebGLRenderer = (() => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, w, h);
       const vp = this.drawScene(frame, objects, camera, projection);
+      if (camera.seabed) {
+        this.reef ??= new SeaRace.Reef(gl, simpleBed);
+        this.reef.draw(frame, camera, vp);
+      }
       const meter = SeaRace.device.meter;
       const surfaceStart = meter ? performance.now() : 0;
       const mesh = this.waterGrid.update(frame, vp);

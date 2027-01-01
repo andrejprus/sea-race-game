@@ -21,14 +21,23 @@ SeaRace.Underwater = (() => {
     eye[2] -= dz * approach;
     const sea = frame.water.sample(eye[0], eye[2], frame.t);
     const column = sea.waterColumn ?? (sea.depth + sea.height - frame.water.config.base_water_height);
-    const gap = Math.max(Math.min(.42, .16 - column),
-      mix(eye[1] - sea.height, height + .02, step((.4 - height) / .4)));
+    camera.seabed = !!frame.orbit.seabed && column >= .55;
+    const gap = camera.seabed ? -Math.max(.18, column - 1.26) :
+      Math.max(Math.min(.42, .16 - column),
+        mix(eye[1] - sea.height, height + .02, step((.4 - height) / .4)));
     eye[1] = sea.height + gap;
     camera.waterGap = gap;
     camera.underwater = gap < 0;
     camera.dive = step((.105 - gap) / .21);
-    // Look up towards the window through which the rider can be seen.
     const span = radius * (1 - approach);
+    if (camera.seabed) {
+      camera.currentX = sea.currentX || 0;
+      camera.currentZ = sea.currentZ || 0;
+      camera.aim[1] = eye[1] - .12 * span;
+      camera.fov = Math.min(1.63, camera.fov * 1.15);
+      return;
+    }
+    // Look up towards the window through which the rider can be seen.
     camera.aim[1] = mix(camera.aim[1], Math.max(camera.aim[1], eye[1] + 1.11 * span), step((.05 - gap) / 1.02));
   }
 
@@ -73,7 +82,7 @@ SeaRace.Underwater = (() => {
     uniform vec3 eye, forward, right, up, deep, shoal, sun, daylight, extinction, horizon, zenith;
     uniform vec2 zRange, drift;
     uniform vec4 lens;
-    uniform float t, gap, detail, light, caustics, refractLight, motion;
+    uniform float t, gap, detail, light, caustics, refractLight, motion, bedView;
     out vec4 result;
     float sat(float x){return clamp(x,0.,1.);}
     float square(float x){return x*x;}
@@ -153,7 +162,8 @@ SeaRace.Underwater = (() => {
       float object=zRange.x>0.?depthAt(at)*length(raw):span/max(.12,length(ray.xz));
       // The spray rail meets a thin, aerated surface. Resolve this join
       // on the near side so a grazing view does not split the hull.
-      float inside=zRange.x>0.?1.-smoothstep(reach-.025,reach+.23,object):0.;
+      float inside=zRange.x>0.?1.-smoothstep(reach-.025,reach+.23,object):
+        bedView*(1.-smoothstep(.0,.48,ray.y));
       float lengthWet=min(reach,object);
       // Snell's window. Outside the critical angle air is invisible.
       // At the rim use the refracted direction only where it projects
@@ -200,8 +210,11 @@ SeaRace.Underwater = (() => {
       source=mix(source,direct,inside);
       vec3 wet=eye+ray*lengthWet;
       float travel=max(0.,lengthWet);
-      vec3 transmittance=exp(-extinction*(travel+.25*max(0.,-gap)));
-      vec3 tint=mix(deep*.56,shoal,.1+.36*sat(.45+ray.y))*exp(-.14*max(0.,-gap));
+      // The bottom camera has its own short-range light. Attenuate the
+      // return path to the lens even far below the sunlit layer.
+      float column=bedView>.5?min(5.,max(0.,-gap)):max(0.,-gap);
+      vec3 transmittance=exp(-extinction*(travel+.25*column));
+      vec3 tint=mix(deep*.56,shoal,.1+.36*sat(.45+ray.y))*exp(-.14*column);
       vec3 water=mix(tint,source,transmittance);
       if(detail>.1) {
         if(light>.001) {
@@ -280,7 +293,8 @@ SeaRace.Underwater = (() => {
       p.vec3("up", basis.up);
       p.vec4("lens", projection[0], projection[5], projection[8], projection[9]);
       p.float("gap", camera.waterGap);
-      p.float("t", frame.t);
+      p.float("bedView", camera.seabed ? 1 : 0);
+      p.float("t", camera.seabed && frame.reduceMotion ? 0 : frame.t);
       const a = frame.weather;
       p.vec2("drift", a.streamX || 0, a.streamZ || 0);
       p.vec3("deep", a.palette[4]);

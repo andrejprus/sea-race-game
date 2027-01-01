@@ -51,6 +51,28 @@
   width: min(745px, 94vw);
   gap: 9px;
 }
+.reel-bed {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  min-height: 36px;
+  max-width: calc(100% - 88px);
+  padding: 6px 16px;
+  color: white;
+  background: #031426e8;
+  border: 1px solid var(--spray);
+  border-radius: 18px;
+  font-weight: 700;
+  transition: filter .12s;
+}
+.reel-bed:active:not(:disabled) {
+  transform: none;
+  filter: brightness(.9);
+}
+.reel-bed[aria-pressed="true"] {
+  color: #031426;
+  background: var(--spray);
+}
 .reel-angles,
 .reel-zoom,
 .timeline,

@@ -87,6 +87,7 @@ SeaRace.Reel = (() => {
         </header>
         ${this.subjects()}
         <footer class="reel-controls">
+          <button class="reel-bed" data-action="seabed" hidden aria-pressed="false" aria-label="Камера у дна">Дно</button>
           <div class="reel-angles">
             ${this.decision()}
             <nav aria-label="Камера">${Object.entries(shots)
@@ -105,6 +106,8 @@ SeaRace.Reel = (() => {
           </div>
         </footer>`;
       this.orbit.attach(byId("viewfinder"));
+      this.bed = el.querySelector('[data-action="seabed"]');
+      this.showBed = false;
       this.slider = byId("seek");
       this.play = el.querySelector('[data-action="playback"]');
       this.speed = el.querySelector('[data-action="rate"]');
@@ -188,7 +191,14 @@ SeaRace.Reel = (() => {
             button.setAttribute("aria-pressed", button.dataset.value === value);
           this.app.dirty = true;
           break;
+        case "seabed":
+          if (!this.bed.hidden) {
+            this.showBed = !this.showBed;
+            this.app.dirty = true;
+          }
+          break;
         case "shot":
+          this.showBed = false;
           this.orbit.mark(value);
           this.app.panel
             .querySelectorAll('[data-action="shot"]')
@@ -208,6 +218,11 @@ SeaRace.Reel = (() => {
     }
     update() {
       const { time, start, end, playing } = this.clip;
+      const hideBed = this.orbit.goal.height >= -.12 || this.app.renderer.name !== "WebGL 2";
+      if (hideBed) this.showBed = false;
+      if (hideBed !== this.bed.hidden) this.bed.hidden = hideBed;
+      if (String(this.showBed) !== this.bed.getAttribute("aria-pressed"))
+        this.bed.setAttribute("aria-pressed", String(this.showBed));
       this.slider.value = end === start ? 0 : Math.round((2000 * (time - start)) / (end - start));
       SeaRace.Choices.range(this.slider);
       this.label.textContent = seconds(time);
@@ -234,6 +249,8 @@ SeaRace.Reel = (() => {
       // eliminations retain their real finish flags in the sampled history.
       if (this.mark) sampled.racers[this.mark.out].finishTime = null;
       this.update();
+      const orbit = this.orbit.update(dt, this.app.reduced);
+      if (this.showBed) orbit.seabed = true;
       return {
         ...this.session.config,
         ...sampled,
@@ -242,7 +259,7 @@ SeaRace.Reel = (() => {
         track: this.session.track,
         gates: this.session.circuit?.gates,
         colors: this.colors,
-        orbit: this.orbit.update(dt, this.app.reduced),
+        orbit,
       };
     }
     photo() {
