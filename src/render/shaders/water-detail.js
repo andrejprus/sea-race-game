@@ -1,52 +1,16 @@
 "use strict";
 
 SeaRace.shaders.waterDetail = (() => {
-  // One periodic texture for all wavelengths. Integer wave numbers give
-  // seamless derivatives at the wrap. RG are two slopes, B is elevation
-  // and A is distance to the edges of a patch of bubbles.
+  // Raw RGBA8 keeps numerical slopes and foam gaps intact even in older
+  // WebViews. Uploading an image can premultiply the slope by the foam mask.
   function spectrum() {
-    const random = SeaRace.math.random(47221);
-    const size = 256, count = size * size;
-    const pixels = new Uint8ClampedArray(4 * count);
-    const height = new Float32Array(count);
-    const sin = Float32Array.from({ length: size }, (_, i) => Math.sin(2 * Math.PI * i / size));
-    for (let i = 0; i < 40; ++i) {
-      const angle = random() * Math.PI;
-      const k = 7 * 4 ** random();
-      const dx = Math.round(k * Math.cos(angle));
-      const dz = Math.round(k * Math.sin(angle));
-      const strength = 15 / k;
-      let phase = Math.floor(random() * size);
-      for (let z = 0; z < size; ++z) {
-        for (let x = 0; x < size; ++x)
-          height[z * size + x] += sin[(phase + x * dx) & 255] * strength;
-        phase += dz;
-      }
-    }
-    const cells = Float32Array.from({ length: 32 * 32 * 2 }, random);
-    for (let z = 0; z < size; ++z) {
-      for (let x = 0; x < size; ++x) {
-        const i = z * size + x;
-        const u = x / 8, v = z / 8;
-        let first = 8, second = 8;
-        for (let y = (v | 0) - 1; y <= (v | 0) + 1; y++) {
-          for (let j = (u | 0) - 1; j <= (u | 0) + 1; j++) {
-            const c = 2 * ((y & 31) * 32 + (j & 31));
-            const dx = j - u + cells[c], dz = y - v + cells[c + 1];
-            const d = dx * dx + dz * dz;
-            second = Math.min(second, Math.max(first, d));
-            first = Math.min(first, d);
-          }
-        }
-        const dx = height[((x + 1) & 255) + z * size] - height[((x - 1) & 255) + z * size];
-        const dz = height[x + ((z + 1) & 255) * size] - height[x + ((z - 1) & 255) * size];
-        pixels[4 * i] = 128 - dx * 21;
-        pixels[4 * i + 1] = 128 - dz * 21;
-        pixels[4 * i + 2] = 128 + height[i] * 8;
-        pixels[4 * i + 3] = 355 * (Math.sqrt(second) - Math.sqrt(first));
-      }
-    }
-    return new Uint8Array(pixels.buffer);
+    const data = SeaRace.seaDetail;
+    if (!data) return null;
+    if (Uint8Array.fromBase64) return Uint8Array.fromBase64(data);
+    const binary = atob(data);
+    const pixels = new Uint8Array(binary.length);
+    for (let i = 0; i < pixels.length; ++i) pixels[i] = binary.charCodeAt(i);
+    return pixels;
   }
 
   // Keep the sand fixed in the world. The waves change the point at
@@ -73,7 +37,10 @@ SeaRace.shaders.waterDetail = (() => {
     // The first sixteen units are shared by the scene and workshop.
     // This immutable tile lives with the context, like the noise map.
     const unit = 16;
-    SeaRace.device.texture(gl, unit, 256, 256, spectrum(), true);
+    const tile = spectrum();
+    // A cached page can briefly lack the material script during an update.
+    if (tile) SeaRace.device.texture(gl, unit, 256, 256, tile, true);
+    else SeaRace.device.texture(gl, unit, 1, 1, new Uint8Array([128, 128, 128, 255]), true);
     // At low camera angles a texel can stretch far along the view ray.
     const filter = gl.getExtension("EXT_texture_filter_anisotropic");
     if (filter) gl.texParameterf(gl.TEXTURE_2D, filter.TEXTURE_MAX_ANISOTROPY_EXT, 2);
@@ -86,6 +53,7 @@ SeaRace.shaders.waterDetail = (() => {
   // one texel so its innermost loop can read both with a single lookup.
   function canvasSpectrum() {
     const tile = spectrum();
+    if (!tile) return null;
     const table = new Uint32Array(256 * 256);
     for (let z = 0; z < 256; z++) {
       for (let x = 0; x < 256; x++) {

@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 05.84](https://github.com/andrejprus/sea-race-game/releases/latest) · Вода после смены разрешения**
+**[Версия 05.85](https://github.com/andrejprus/sea-race-game/releases/latest) · Подготовка ряби и пены**
 
-После поворота экрана или смены качества графики вода теперь видна целиком с первого кадра.
+Игра быстрее подготавливает воду к первому кадру. На ряби видны короткие гребни, а по краям пены — мелкие пузырьки.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->
