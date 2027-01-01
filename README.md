@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 05.85](https://github.com/andrejprus/sea-race-game/releases/latest) · Подготовка ряби и пены**
+**[Версия 05.86](https://github.com/andrejprus/sea-race-game/releases/latest) · Капли на объективе в Firefox**
 
-Игра быстрее подготавливает воду к первому кадру. На ряби видны короткие гребни, а по краям пены — мелкие пузырьки.
+В дождь и после прыжков Firefox отрисовывает капли с меньшей нагрузкой. Их форма и преломление света сохранились.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->

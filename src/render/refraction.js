@@ -9,6 +9,7 @@ SeaRace.Refraction = (() => {
   const capacity = 72, stride = 32;
   const defaultHorizon = [.62, .86, 1];
   const vertex = `
+    layout(location = 0) in vec2 corner;
     struct Contact {
       vec4 box, form, lens, lobe, thread, first, last, bounds;
     };
@@ -24,7 +25,6 @@ SeaRace.Refraction = (() => {
       thread = d.thread;
       first = d.first;
       last = d.last;
-      vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
       local = mix(d.bounds.xy, d.bounds.zw, corner);
       gl_Position = vec4((box.xy + local * box.zw) * 2. - 1., 0., 1.);
     }
@@ -247,6 +247,11 @@ SeaRace.Refraction = (() => {
       this.gl = gl;
       this.glow = glow;
       this.program = new SeaRace.device.Program(gl, "water on lens", vertex, fragment);
+      // Share four corners across all drops. With no source at location 0,
+      // Firefox has to emulate a vertex array for every instanced draw.
+      this.quad = new SeaRace.device.Mesh(gl, {
+        vertices: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]),
+      }, [2]);
       this.contacts = new Float32Array(stride * capacity);
       this.buffer = gl.createBuffer();
       const p = this.program.program;
@@ -406,8 +411,9 @@ SeaRace.Refraction = (() => {
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.bindVertexArray(this.quad.vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, this.quad.count, n);
       gl.bindVertexArray(null);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
       gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, null);
       gl.disable(gl.BLEND);
       gl.enable(gl.DEPTH_TEST);
