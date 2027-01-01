@@ -125,6 +125,59 @@ SeaRace.shaders.waterDetail = (() => {
       vec2 b=vec2(texelFetch(sceneDepth,ivec2(lo.x,hi.y),0).r,texelFetch(sceneDepth,ivec2(hi.x,lo.y),0).r);
       return min(min(a.x,a.y),min(b.x,b.y));
     }
+
+    // Trace short upward rays through the opaque frame. Project a direction,
+    // not two distant world positions. Clip w varies linearly in metres.
+    // The alpha tells the caller how much of the planar fallback to replace.
+    vec4 screenMirror(vec3 ray,float distanceToEye,float roughness) {
+      float weight=smoothstep(.04,.22,ray.y)*(1.-smoothstep(.15,.38,roughness))
+                  *(1.-smoothstep(12.,38.,distanceToEye));
+      if(weight<.01) return vec4(0.);
+      vec4 dir=VP*vec4(ray,0.);
+      if(dir.w<=.08) return vec4(0.);
+      ivec2 size=textureSize(sceneDepth,0);
+      vec2 start=gl_FragCoord.xy/vec2(size);
+      vec2 slope=.5*dir.xy-(start-.5)*dir.w;
+      float origin=1./gl_FragCoord.w;
+      float span=depthScale*gl_FragCoord.w;
+      float lo=0.,hi=.18;
+      for(int i=0;i<10;i++) {
+        float w=origin+dir.w*hi;
+        vec2 uv=start+slope*(hi/w);
+        if(max(abs(uv.x-.5),abs(uv.y-.5))>=.499) break;
+        ivec2 pixel=ivec2(uv*vec2(size));
+        float z=texelFetch(sceneDepth,pixel,0).r;
+        float denom=span-(z-gl_FragCoord.z);
+        if(w*denom>=depthScale) {
+          // Keep the first crossing. A nearer occluder must mask the
+          // reflection, even if a second object lies further down the ray.
+          for(int j=0;j<3;j++) {
+            float t=.5*(lo+hi);
+            float testW=origin+dir.w*t;
+            vec2 testUV=start+slope*(t/testW);
+            ivec2 testPixel=ivec2(testUV*vec2(size));
+            float d=texelFetch(sceneDepth,testPixel,0).r;
+            float testDenom=span-(d-gl_FragCoord.z);
+            if(testW*testDenom>=depthScale) {
+              hi=t; w=testW; uv=testUV; pixel=testPixel; denom=testDenom;
+            } else lo=t;
+          }
+          float excess=w-depthScale/denom;
+          float tolerance=.082+.033*hi;
+          float edge=max(abs(uv.x-.5),abs(uv.y-.5));
+          weight*=1.-smoothstep(.43,.495,edge);
+          weight*=1.-smoothstep(tolerance*.3,tolerance,excess);
+          weight*=smoothstep(.03,.16,hi*ray.y)*(1.-smoothstep(7.,14.,hi));
+          weight*=smoothstep(.08,.38,dir.w);
+          // Fetch the same pixel as the accepted depth. Filtering across a
+          // silhouette would pull the colour of the sky or seabed into it.
+          return vec4(texelFetch(throughWater,pixel,0).rgb,.68*weight);
+        }
+        lo=hi;
+        hi=hi*1.45+.16;
+      }
+      return vec4(0.);
+    }
   `;
   const normals = `
       // Directional wavelets travel over the displaced surface at different
@@ -172,6 +225,12 @@ SeaRace.shaders.waterDetail = (() => {
       // wave faces. Preserve as much of the hull's reflection as possible.
       mirrorUV+=tilt*vec2(.046,.127)*(.17+.83*close)*(1.-.87*calm);
       float spark=pow(sat(1.11-nv),3.)*sat(.47+1.61*dot(-ripple,ahead));
+  `;
+  const screen = `
+      if(detailTier==1. && mirrorDetail==1. && depthScale>0.) {
+        vec4 local=screenMirror(R,dist,micro);
+        reflection=mix(reflection,local.rgb,local.a);
+      }
   `;
   const body = `
       // Follow Snell's law into the water (air / water = 1 / 1.333).
@@ -300,5 +359,5 @@ SeaRace.shaders.waterDetail = (() => {
       surface=mix(surface,foamLight*mix(vec3(1.),skyLight,.15),.79);
     }
   `;
-  return { initialize, prepare, canvasSpectrum, uniforms, normals, contact, mirror, body, sun, foam, through, sheet };
+  return { initialize, prepare, canvasSpectrum, uniforms, normals, contact, mirror, screen, body, sun, foam, through, sheet };
 })();

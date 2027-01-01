@@ -302,15 +302,21 @@
       float calm=hullWater*(1.-wake.b)*close;
       vec2 mirrorUV=projected+smear*(1.-.67*calm);
       ${shaders.waterDetail?.mirror ?? ""}
-      vec3 reflection=mirrorDetail==0. ? skyGradient(R) : texture(mirrored,clamp(mirrorUV,.002,.998)).rgb;
-      if (mirrorDetail>.25) {
-        vec2 spread=vec2(.00067,.0029)*(.39+micro*4.+wake.b);
-        vec3 blur=texture(mirrored,clamp(mirrorUV+spread,.002,.998)).rgb+
-                  texture(mirrored,clamp(mirrorUV-spread,.002,.998)).rgb;
-        reflection=mix(reflection,.5*blur,.24+.34*micro);
-      }
+      vec3 reflection=skyGradient(R);
+      // Fade to the sky before even the widest blur tap reaches the
+      // border. Stretching a clamped texel creates streaks in tight turns.
       float edge=max(abs(mirrorUV.x-.5),abs(mirrorUV.y-.5));
-      reflection=mix(reflection,skyGradient(R),smoothstep(.477,.55,edge));
+      if(mirrorDetail>0. && edge<.484) {
+        vec3 plane=textureLod(mirrored,mirrorUV,0.).rgb;
+        if(mirrorDetail>.25) {
+          vec2 spread=vec2(.00067,.0029)*(.39+micro*4.+wake.b);
+          vec3 blur=textureLod(mirrored,mirrorUV+spread,0.).rgb+
+                    textureLod(mirrored,mirrorUV-spread,0.).rgb;
+          plane=mix(plane,.5*blur,.24+.34*micro);
+        }
+        reflection=mix(plane,reflection,smoothstep(.432,.484,edge));
+      }
+      ${shaders.waterDetail?.screen ?? ""}
       reflection*=mix(1.,waterResponse.w,nv);
       vec3 shore=texture(coast,x/640.+.5+(a.r-.5)*.004).rgb;
 

@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 06.28](https://github.com/andrejprus/sea-race-game/releases/latest) · Больше деталей на экране**
+**[Версия 06.29](https://github.com/andrejprus/sea-race-game/releases/latest) · Отражения на ближних волнах**
 
-В гараже группы деталей занимают три ряда вместо четырёх, если хватает ширины для всех названий. При 1366 × 768 в русской версии сразу видно восемь двигателей вместо шести.
+При повороте камеры отражения больше не растягиваются у края экрана. На «Ультра» с полными отражениями и преломлением на воде лучше видны очертания ближайших объектов.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->
