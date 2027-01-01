@@ -47,7 +47,7 @@ SeaRace.CanvasWorld = (() => {
         arch: new Surface(course.gantry(track.width, track), weather, false, preview, true),
         markers: course.markers(track),
         props: Object.fromEntries(
-          ["buoy", "sign", "lamp", "ramp", "chargePylon", "lightning", "passMarker", ...Object.keys(SeaRace.hazardMeshes)].map((k) => [
+          ["buoy", "buoyFar", "sign", "lamp", "ramp", "rampFar", "chargePylon", "lightning", "passMarker", ...Object.keys(SeaRace.hazardMeshes)].map((k) => [
             k,
             new Surface(course[k](track), weather, false, preview, true),
           ]),

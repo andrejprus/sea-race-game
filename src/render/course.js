@@ -31,6 +31,20 @@ SeaRace.course = (() => {
           z + (i & 4 ? 0.5 : -0.5) * d,
         ]);
       }
+      this.faces(corners, color, mat);
+    }
+
+    beam(a, b, side, w, d, color, mat = 4) {
+      const axis = subtract(b, a), z = normalize(cross(side, axis)), x = normalize(cross(axis, z));
+      const corners = [];
+      for (let i = 0; i < 8; i++) {
+        const u = (i & 1 ? .5 : -.5) * w, v = (i & 4 ? .5 : -.5) * d;
+        corners.push((i & 2 ? b : a).map((p, k) => p + u * x[k] + v * z[k]));
+      }
+      this.faces(corners, color, mat);
+    }
+
+    faces(corners, color, mat) {
       for (const face of [
         [0, 2, 3, 1],
         [4, 5, 7, 6],
@@ -43,11 +57,11 @@ SeaRace.course = (() => {
       }
     }
 
-    ring(y1, y2, r1, r2, color, material = 2, x = 0, slices = 24) {
+    ring(y1, y2, r1, r2, color, material = 2, x = 0, slices = 24, z = 0) {
       const point = (i, r, y) => [
         x + Math.cos((i / slices) * TAU) * r,
         y,
-        Math.sin((i / slices) * TAU) * r,
+        z + Math.sin((i / slices) * TAU) * r,
       ];
       for (let i = 0; i < slices; i++) {
         this.quad(
@@ -65,13 +79,18 @@ SeaRace.course = (() => {
     }
   }
 
-  function buoy() {
+  function buoy(far) {
     const m = new Builder();
     // A rounded rubber fender, a retroreflective belt and a guarded
     // fresnel lantern. The moulding stays inside the original hit radius.
-    const bands = [
+    const bands = far ? [
+      [-.63, .37], [.102, .735, rubber, 3], [.214, .663, rubber, 3],
+      [.35, .675, amber], [.53, .606, white], [.56, .59, dark],
+      [.945, .285, amber], [1.01, .16, dark], [1.19, .16, reflector, 5], [1.242, .001, dark],
+    ] : [
       [-.63, .37], [-.08, .641, rubber, 3], [.011, .714, rubber, 3],
-      [.102, .735, rubber, 3], [.18, .71, rubber, 3], [.214, .663, rubber, 3],
+      [.06, .735, rubber, 3], [.073, .717, dark], [.098, .717, dark],
+      [.112, .735, rubber, 3], [.18, .71, rubber, 3], [.214, .663, rubber, 3],
       [.217, .638, steel, 4], [.32, .67, amber],
       [.35, .675, dark], [.38, .67, white], [.53, .606, white],
       [.56, .59, dark], [.89, .325, amber], [.945, .285, reflector],
@@ -81,15 +100,28 @@ SeaRace.course = (() => {
     ];
     for (let i = 1; i < bands.length; i++) {
       const [y0, r0] = bands[i - 1], [y, r, color, mat] = bands[i];
-      m.ring(y0, y, r0, r, color, mat);
+      m.ring(y0, y, r0, r, color, mat, 0, far ? 12 : 24);
     }
     for (let j = 0; j < 8; j++) {
       const a = TAU * j / 8;
       const at = (u, r, y) => [Math.cos(a + u) * r, y, Math.sin(a + u) * r];
       m.quad(at(-.078,.592,.575),at(-.078,.36,.867),
         at(.078,.36,.867),at(.078,.592,.575),j%2 ? white : dark);
+      if (far) continue;
       m.box(.173*Math.cos(a),1.1,.173*Math.sin(a),.024,.185,.024,dark,4);
       m.box(.271*Math.cos(a),.953,.271*Math.sin(a),.046,.044,.046,steel,4);
+      if (j % 2 === 0) {
+        // Four lifting grips pitched out from the cone between the reflectors.
+        const lug = u => at(.393 + u, .553, .746);
+        const radial = [Math.cos(a+.393), 0, Math.sin(a+.393)];
+        for (const s of [-1, 1]) {
+          m.beam(at(.393 + s*.18, .46, .684), lug(s*.17), [0,1,0], .046, .044, steel);
+        }
+        m.beam(lug(-.196), lug(.196), radial, .049, .053, rubber, 3);
+      }
+    }
+    if (!far) {
+      for (const y of [1.067, 1.122]) m.ring(y, y+.009, .161, .161, dark, 4);
     }
     return m.finish();
   }
@@ -405,6 +437,13 @@ SeaRace.course = (() => {
     const sample = {};
     const { markers, arch, start } = scene;
     const near = (p, r) => (p.x - camera.eye[0]) ** 2 + (p.z - camera.eye[2]) ** 2 < r * r;
+    // At a tight field of view, small objects stay legible from further away.
+    // Keep full geometry for photographs and use the same choice in the mirror.
+    const detail = frame.quality === "lite" ? 9 : frame.quality === "low" ? 12 :
+      frame.quality === "medium" ? 15 : frame.quality === "ultra" ? 21 : 18;
+    const range = detail / Math.max(.22, Math.tan((camera.fov || 1) * .5));
+    const distant = (x, y, z, r) => !frame.capture &&
+      (x-camera.eye[0])**2 + (y-camera.eye[1])**2 + (z-camera.eye[2])**2 > r*r;
     const target = racers[frame.passTarget];
     if (target && target.id && target.finishTime === null && near(target, 84)) {
       const dx = camera.eye[0] - target.x,
@@ -446,7 +485,7 @@ SeaRace.course = (() => {
       }
       const y = floating ? buoy.hullY : sample.height;
       list.push({
-        mesh: props.buoy, waterline: y,
+        mesh: props.buoyFar && distant(x, y+.5, z, range) ? props.buoyFar : props.buoy, waterline: y,
         model: transform(
           x,
           y - 0.05,
@@ -477,7 +516,8 @@ SeaRace.course = (() => {
       const model = transform(ramp.x, y, ramp.z, ramp.yaw,
         SeaRace.ramps.roll(ramp, t, frame.water), SeaRace.ramps.pitch(ramp, t, frame.water));
       for (let k = 4; k < 7; k++) model[k] *= ramp.heightScale ?? 1;
-      list.push({ mesh: props.ramp, waterline: y - SeaRace.ramps.defaults.freeboard, model });
+      const mesh = props.rampFar && distant(ramp.x, y+1, ramp.z, range*2.65) ? props.rampFar : props.ramp;
+      list.push({ mesh, waterline: y - SeaRace.ramps.defaults.freeboard, model });
     }
     for (const gate of frame.gates || []) {
       const ahead = gate.distance - racers[frame.follow ?? 0].progress;
@@ -513,9 +553,11 @@ SeaRace.course = (() => {
     limitStrength,
     limitLight,
     ramp: () => SeaRace.buildRamp(Builder),
+    rampFar: () => SeaRace.buildRamp(Builder, true),
     place,
     markers,
-    buoy,
+    buoy: () => buoy(false),
+    buoyFar: () => buoy(true),
     gantry,
     lamp,
     sign,

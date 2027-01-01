@@ -51,10 +51,12 @@ SeaRace.WebGLRenderer = (() => {
       this.rimData = new Float32Array(64 * 6 * 8);
       this.rims = new Mesh(gl, { vertices: this.rimData }, [4, 4], true);
       this.buoy = new Mesh(gl, course.buoy());
+      this.buoyFar = new Mesh(gl, course.buoyFar());
       this.pier = new Mesh(gl, course.pier());
       this.cargo = new Mesh(gl, course.cargo());
       this.sign = new Mesh(gl, course.sign());
       this.ramp = new Mesh(gl, course.ramp());
+      this.rampFar = new Mesh(gl, course.rampFar());
       this.lamp = new Mesh(gl, course.lamp());
       this.chargePylon = new Mesh(gl, course.chargePylon());
       this.lightning = new Mesh(gl, course.lightning());
@@ -267,7 +269,7 @@ SeaRace.WebGLRenderer = (() => {
         }
       };
       for (const {mesh,model:m} of objects) {
-        if (mesh === this.buoy) add(m[12],m[14],.73);
+        if (mesh === this.buoy || mesh === this.buoyFar) add(m[12],m[14],.73);
         else if (mesh === this.cargo) add(m[12],m[14],.57);
         else if (mesh === this.chargePylon) add(m[12],m[14],.38);
         else if (mesh === this.sign) {
