@@ -29,7 +29,8 @@ SeaRace.Settings = (() => {
           toggle("mph", "Спидометр в милях в час") +
           toggle("reduced", "Меньше движения")),
         block("Изображение", "camera",
-          pick("quality", s.quality) + pick("camera", s.camera) +
+          pick("quality", s.quality) + pick("waveDetail", s.waveDetail) +
+          pick("camera", s.camera) +
           range("motionBlur", "Размытие в движении", s.motionBlur, 0, 100, 5) +
           range("turboBlur", "Размытие на турбо", s.turboBlur, 0, 100, 5) +
           range("waveShake", "Тряска на волнах", s.waveShake, 0, 100, 5) +

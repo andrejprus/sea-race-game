@@ -63,15 +63,20 @@ SeaRace.WebGLRenderer = (() => {
       this.scene = null;
     }
 
-    quality(key) {
+    quality(key, waveDetail = key) {
+      if (!this.waterGrid || this.waterGrid.quality !== waveDetail) {
+        const grid = new SeaRace.WaterGrid(waveDetail);
+        const sheet = new Mesh(this.gl, grid, [3, 2, 3], true);
+        this.sheet?.dispose();
+        this.waterGrid = grid;
+        this.sheet = sheet;
+      }
       const q = qualityOptions[key] || qualityOptions.medium;
       if (q === this.q) return;
       this.q = q;
       if (!q.detail) this.sunMap.resize(1);
       this.workshopLight.trim(q.detail);
-      for (const mesh of [this.sheet, this.reflection, this.shadow, this.field]) mesh?.dispose();
-      this.waterGrid = new SeaRace.WaterGrid(key);
-      this.sheet = new Mesh(this.gl, this.waterGrid, [3, 2, 3], true);
+      for (const mesh of [this.reflection, this.shadow, this.field]) mesh?.dispose();
       this.reflection = new Target(this.gl, 1, q.reflect, Math.round(q.reflect * 0.6));
       this.shadow = new Target(this.gl, 3, q.shadow, q.shadow);
       this.field = new Target(this.gl, 4, q.wake, q.wake, false);
@@ -457,7 +462,7 @@ SeaRace.WebGLRenderer = (() => {
     render(frame, dt) {
       const { gl, canvas, programs, wake } = this;
       if (gl.isContextLost()) return;
-      this.quality(frame.quality);
+      this.quality(frame.quality, SeaRace.WaterGrid.detail(frame));
       const garage = frame.mode === "garage";
       const fitting = garage && frame.rider;
       // Keep the governor's last race scale for the next start. A close

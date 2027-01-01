@@ -14,6 +14,7 @@ SeaRace.Choices = (() => {
     waveProfile: "Вода",
     laps: "Круги",
     quality: "Графика",
+    waveDetail: "Детализация волн",
     camera: "Камера",
   };
   const names = {
@@ -29,6 +30,7 @@ SeaRace.Choices = (() => {
     stabilization: { arcade: "Аркадный", balanced: "Сбалансированный", simulation: "Симуляция" },
     laps: { 1: "1", 2: "2", 3: "3", 4: "4", 5: "5", 7: "7" },
     quality: { auto: "Авто", lite: "Лёгкая", low: "Экономная", medium: "Средняя", high: "Высокая", ultra: "Ультра" },
+    get waveDetail() { return this.quality; },
     camera: ["Обычная", "Ближняя", "Дальняя"],
   };
   const subtitles = {
@@ -53,6 +55,12 @@ SeaRace.Choices = (() => {
     },
   };
   const info = (key, id, startYaw) => {
+    if (key === "waveDetail") {
+      if (id === "auto") return "По уровню графики";
+      const step = SeaRace.WaterGrid.spacing(id) * 100;
+      const distance = step.toLocaleString(SeaRace.i18n.locale(), { style: "unit", unit: "centimeter", maximumFractionDigits: 1 });
+      return `<span>Шаг сетки у корпуса</span> <bdi class="wave-spacing">${distance}</bdi>`;
+    }
     if(key==="waveCourse"&&+id===SeaRace.waveLab.circuit)return "Весь круг, девять трамплинов";
     if (key === "weather") {
       if (id === "dynamic") return "Ясно → Ливень → Гроза → Ясно";
@@ -96,7 +104,7 @@ SeaRace.Choices = (() => {
   const weatherIcon = (id, size = 18) =>
     icon({ dynamic: "reverse", clear: "sun", breeze: "wave", rain: "cloud", storm: "bolt", night: "moon" }[id] ?? id, size);
   function glyph(key, id) {
-    if (key === "difficulty" || key === "quality") {
+    if (key === "difficulty" || key === "quality" || key === "waveDetail") {
       const keys = Object.keys(names[key]);
       if (id === "auto") return icon("settings", 18);
       const n = key === "difficulty" ? keys.length : keys.length - 1;
@@ -124,7 +132,7 @@ SeaRace.Choices = (() => {
   const caption = (key,id) => key === "index" ? SeaRace.atlas.label(id) : names[key][id];
   // Let assistive technology read the same localized preset and wave height
   // as the visible control, even after an in-place language change.
-  const linkedLabel = (key) => key === "language" || key === "waveCourse";
+  const linkedLabel = (key) => key === "language" || key === "waveCourse" || key === "waveDetail";
   function trigger(key, value, label = null) {
     const aria =
       linkedLabel(key)
@@ -327,7 +335,7 @@ SeaRace.Choices = (() => {
       });
       const title = languages
         ? `${globe}<h3 id="option-title">Выберите язык</h3>`
-        : `<div><div class="eyebrow">${key === "camera" || key === "quality" ? "Изображение" : "Параметры гонки"}</div><h3 id="option-title">${labels[key]}</h3></div>`;
+        : `<div><div class="eyebrow">${key === "camera" || key === "quality" || key === "waveDetail" ? "Изображение" : "Параметры гонки"}</div><h3 id="option-title">${labels[key]}</h3></div>`;
       d.innerHTML = `<header>${title}
         <button type="button" aria-label="Закрыть" class="dismiss">${icon("close", 17)}</button></header>
         <div class="choice-list" role="listbox" aria-label="${labels[key]}">${rows.join("")}</div>`;

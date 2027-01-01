@@ -204,8 +204,9 @@ SeaRace.CanvasSea = (() => {
     // skyline reflection below then costs no per-pixel spectrum evaluations.
     surface(target, frame) {
       const { width: W, height: H } = target.image;
-      if (!this.grid || this.grid.quality !== frame.quality) {
-        this.grid = new SeaRace.WaterGrid(frame.quality);
+      const detail = SeaRace.WaterGrid.detail(frame);
+      if (!this.grid || this.grid.quality !== detail) {
+        this.grid = new SeaRace.WaterGrid(detail);
         this.projected = new Float32Array(this.grid.count * 3);
       }
       const m = target.vp;

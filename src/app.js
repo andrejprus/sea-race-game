@@ -814,7 +814,7 @@
         const volume = key === "volume" || key.endsWith("Volume");
         const val = volume ? value / 100 : numeric ? Number(value) : value;
         this.profile.set(key, val);
-        if (key === "quality") {
+        if (key === "quality" || key === "waveDetail") {
           this.governor.reset();
           this.governor.struggling = 0;
           this.dirty = true;
@@ -954,6 +954,7 @@
         capture,
         reduceMotion: this.reduced,
         cameraSettings: settings,
+        waveDetail: settings.waveDetail,
         waveShake: settings.waveShake/100,
         motionBlur: settings.motionBlur / 100,
         turboBlur: settings.turboBlur / 100,

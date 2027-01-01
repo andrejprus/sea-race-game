@@ -14,6 +14,15 @@ SeaRace.WaterGrid = (() => {
   const stride = 8; // x, height, z, gradient x/z, depth, foam, turbulence
 
   class WaterGrid {
+    // This controls drawing only. Hull contacts always query the surface
+    // at the original physics coordinates, independent of this mesh.
+    static detail(frame) {
+      return Object.hasOwn(tiers, frame.waveDetail) ? frame.waveDetail : frame.quality;
+    }
+    static spacing(quality) {
+      return tiers[quality][1];
+    }
+
     constructor(quality) {
       const [n, spacing, growth] = tiers[quality] || tiers.medium;
       this.quality = quality;

@@ -7,11 +7,19 @@
 }
 .settings-sheet header .action.primary {
   width: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
   margin-inline-start: auto;
   min-height: 42px;
   padding: 8px 22px;
   gap: 9px;
   letter-spacing: 0.035em;
+}
+.race-options .wave-spacing {
+  white-space: nowrap;
+}
+.race-options .wave-spacing::before {
+  content: "· ";
 }
 .settings-tabs {
   flex: none;
@@ -150,6 +158,20 @@
   }
   .settings-sheet h2 {
     font-size: 20px;
+  }
+}
+@media (max-width: 359px) {
+  .settings-sheet header {
+    gap: 7px;
+  }
+  .settings-sheet header .action.primary {
+    padding-inline: 9px;
+  }
+  .settings-sheet header .action.primary svg {
+    display: none;
+  }
+  .settings-sheet h2 {
+    font-size: 18px;
   }
 }
 @media (max-height: 520px) {

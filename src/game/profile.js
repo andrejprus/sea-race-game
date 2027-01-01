@@ -27,6 +27,7 @@ SeaRace.profile = (() => {
     sound: true,
     music: false,
     quality: "auto",
+    waveDetail: "auto",
     camera: 0,
     reduced: false,
     autoOrbit: true,
@@ -114,7 +115,8 @@ SeaRace.profile = (() => {
       if (typeof s[key] === "boolean") settings[key] = s[key];
     }
     settings.difficulty = SeaRace.difficulty.get(s.difficulty).id;
-    if (SeaRace.pacing.presets.includes(s.quality)) settings.quality = s.quality;
+    for (const key of ["quality", "waveDetail"])
+      if (SeaRace.pacing.presets.includes(s[key])) settings[key] = s[key];
     if (SeaRace.mass.selectable(s.riderMass)) settings.riderMass = s.riderMass;
     if (typeof s.stabilization === "string" && Object.hasOwn(SeaRace.balanceControl.profiles, s.stabilization))
       settings.stabilization = s.stabilization;
@@ -406,7 +408,7 @@ SeaRace.profile = (() => {
       if (key === "vehicle" && (!validId(value) || !this.data.garage[value])) return false;
       if (key === "language" && !SeaRace.i18n.valid(value)) return false;
       if (key === "difficulty" && !Object.hasOwn(difficulties, value)) return false;
-      if (key === "quality" && !SeaRace.pacing.presets.includes(value))
+      if ((key === "quality" || key === "waveDetail") && !SeaRace.pacing.presets.includes(value))
         return false;
       if (key === "riderMass" && !SeaRace.mass.selectable(value)) return false;
       if ((key === "volume" || key.endsWith("Volume")) && !(value >= 0 && value <= 1)) return false;
