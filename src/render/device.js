@@ -384,22 +384,27 @@ SeaRace.device = (() => {
     return texture(gl, 0, size, size, pixels, true);
   }
 
-  function coast(gl, shores) {
+  function coast(gl, shores, extent = 640) {
     const size = 1024,
-      extent = 640,
       k = size / extent;
     const rgba = new Uint8Array(size * size * 4);
     for (const { x, z, r } of shores) {
-      const cx = x * k + size / 2,
-        cz = z * k + size / 2;
+      // Sample at texel centres, as in the shader. Keep the signed distance
+      // to the nearest bank in the unused alpha channel (±6 metres).
+      const cx = x * k + (size - 1) / 2,
+        cz = z * k + (size - 1) / 2;
       const margin = (r + 14) * k;
       for (let j = Math.max(0, Math.floor(cz - margin)); j < Math.min(size, cz + margin); j++) {
+        const dz = j - cz, zz = dz * dz;
         for (let i = Math.max(0, Math.floor(cx - margin)); i < Math.min(size, cx + margin); i++) {
-          const d = Math.hypot(i - cx, j - cz) / k - r;
+          const dx = i - cx;
+          const d = Math.sqrt(dx * dx + zz) / k - r;
+          if (d >= 14) continue;
           const index = (j * size + i) * 4;
           rgba[index] = Math.max(rgba[index], clamp(1 - d / 14) * 255);
           rgba[index + 1] = Math.max(rgba[index + 1], clamp(1 - d / 3.5) * 255);
           rgba[index + 2] = Math.max(rgba[index + 2], clamp(1 - d / 1.1) * 255);
+          rgba[index + 3] = Math.max(rgba[index + 3], Math.round(clamp(.5 - d / 12) * 255));
         }
       }
     }

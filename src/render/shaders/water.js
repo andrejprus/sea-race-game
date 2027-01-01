@@ -271,6 +271,30 @@
       return mix(illumination,farLight,smoothstep(.36,.497,edge));
     }
 
+    // Shore distance is positive seaward. Let a broken band arrive from
+    // open water, fold over the edge and thin out as the wash recedes.
+    float swash(vec4 bank,vec2 x,vec2 grains,float shoal,float swell,
+                float nearWater,float footprint) {
+      float wash=bank.g*(.75+.17*grains.y);
+      if(detailTier<=0. || bank.a<=.01 || nearWater<=0. || footprint>=.46)
+        return wash;
+      float metres=6.-12.*bank.a+.85*(grains.y-.5);
+      float phase=t*1.72+dot(x,vec2(.107,-.093))+.91*(grains.x-.5)+.46*swell;
+      float surge=.5+.5*cos(phase);
+      float incoming=.5+.5*sin(phase);
+      float strength=min(1.7,WAVE);
+      float reach=(1.68+.86*shoal)*(.74+.34*strength);
+      float front=surge*reach-.27-.3*swell;
+      float gap=metres-front;
+      float crest=1.-smoothstep(.03,.46+.32*incoming+footprint,abs(gap));
+      float washback=(1.-smoothstep(.0,1.9,-gap))*smoothstep(-.15,.12,-gap);
+      float edge=(.24+.52*incoming)*crest+.46*(1.-incoming)*washback;
+      float spent=bank.g*(.27+.29*(1.-surge)+.18*grains.x);
+      float near=nearWater*(1.-smoothstep(.12,.46,footprint));
+      float zone=smoothstep(-1.6,-.25,metres)*(1.-smoothstep(4.4,5.3,metres));
+      return mix(wash,spent+edge*(.68+.24*strength),near*zone);
+    }
+
     void main() {
       vec2 x=p.xz;
       vec3 V=eye-p;
@@ -353,7 +377,11 @@
       }
       ${shaders.waterDetail?.screen ?? ""}
       reflection*=mix(1.,waterResponse.w,nv);
-      vec3 shore=texture(coast,x/640.+.5+(a.r-.5)*.004).rgb;
+      vec2 coastUV=x/640.;
+      vec4 shore=texture(coast,coastUV+.5);
+      // The texture clamps at its edge. Do not extend an island out to sea.
+      float chart=1.-smoothstep(.495,.5,max(abs(coastUV.x),abs(coastUV.y)));
+      shore.rgb*=chart;
 
       float lit=shadowTexel==0. ? 1. : waterLight(p,d.ab-.5);
       float swell=(p.y-seaLevel)/max(.4,WAVE);
@@ -390,7 +418,8 @@
       // Foam ramps have a ragged perimeter and a lace-like network of holes.
       float cells=.64*a.r+.47*b.r+.44*d.r+.26*small.r;
       float pores=abs(d.r-.5)+.46*abs(small.r-.5);
-      float froth=wake.g*.875+shore.g*(.85+.28*sin(t*1.84+a.r*9.));
+      float froth=wake.g*.875+swash(shore,x,vec2(a.r,.64*b.r+.36*d.r),
+                                    shoal,swell,close*chart,footprint);
       float steep=smoothstep(.085,.23,length(slope)+.034*(d.r-.5));
       float breaking=smoothstep(.29,.64,swell)*steep*sat((WAVE-.61)*1.08);
       float whiteCap=breaking*smoothstep(.29,.74,b.r+.32*(small.r-.5));

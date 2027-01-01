@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 06.34](https://github.com/andrejprus/sea-race-game/releases/latest) · Возврат к гонке**
+**[Версия 06.35](https://github.com/andrejprus/sea-race-game/releases/latest) · Прибой у берега**
 
-Если нажать «Продолжить» во время сбоя графики, после восстановления изображения на кнопке появится отсчёт. Гонка продолжится через три секунды. Повторное нажатие пропустит отсчёт.
+Пена набегает на берег и отступает вместе с волной. В шторм полоса прибоя становится шире.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->
