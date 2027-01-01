@@ -121,7 +121,26 @@ SeaRace.coastMaterials = (() => {
       N=relief(N,.045*seed+.11*(meadow-.4),.214);
     }
 
-    void terrain(inout vec3 c, inout vec3 N, inout float gloss, inout float exponent, float line) {
+    // Phase follows the incoming foam. A short rise and a longer drain leave
+    // a film after the breaker recedes, including when seeking in a replay.
+    float sandFilm(float dry,float grain,float bed) {
+      float h=p.y-seaLevel;
+      if(detailTier<=0. || h>=1.8 || h<-.2) return dry;
+      vec3 delta=p-eye;
+      float near=1.-smoothstep(2304.,12544.,dot(delta,delta));
+      if(near<=0.) return dry;
+      float pulse=t*1.72+dot(p.xz,vec2(.107,-.093))+.53*grain+.68*bed;
+      float age=fract(pulse*.15915494+.18)-.18;
+      float heat=(1.-NIGHT)*(1.-.77*CLOUDS)*(1.-RAIN);
+      float wash=smoothstep(-.18,0.,age);
+      float drain=smoothstep(0.,.82,age);
+      float water=wash*(1.-mix(drain*drain,drain,heat));
+      float reach=.36+.47*min(1.75,WAVE)+.17*bed-.09*grain;
+      float film=(1.-smoothstep(reach-.21,reach+.28,h))*water;
+      return dry*(1.-film*near);
+    }
+
+    void terrain(inout vec3 c, inout vec3 N, inout float gloss, inout float exponent, inout float line) {
       vec3 weights=N*N;
       weights*=weights;
       weights/=max(.01,weights.x+weights.y+weights.z);
@@ -175,6 +194,10 @@ SeaRace.coastMaterials = (() => {
         float grain=sand.g-.646;
         float collapse=bed-.646;
         float ridge=sin(terrainUV.x*3.47+terrainUV.y*5.87+landscape*11.);
+        if(material==9 && albedo.g<=albedo.r+.02) {
+          line=sandFilm(line,grain,collapse);
+          wet=max(.68*RAIN,1.-line);
+        }
         if(material==11){
           c*=.93+1.23*grain+.16*collapse+.08*landscape;
           c+=vec3(.04,.053,.069)*smoothstep(.12,.21,grain);

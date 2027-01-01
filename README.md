@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 06.35](https://github.com/andrejprus/sea-race-game/releases/latest) · Прибой у берега**
+**[Версия 06.36](https://github.com/andrejprus/sea-race-game/releases/latest) · Мокрый песок**
 
-Пена набегает на берег и отступает вместе с волной. В шторм полоса прибоя становится шире.
+После волны на песке остаётся тёмная блестящая полоса. На солнце она высыхает быстрее.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->
