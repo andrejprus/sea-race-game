@@ -6,6 +6,8 @@ import os
 import re
 import subprocess
 import time
+from contextlib import contextmanager
+from urllib.parse import urljoin, urlsplit
 
 
 REPOSITORY = "andrejprus/sea-race-game"
@@ -88,9 +90,10 @@ def check_asset(result, name, digest, size):
 def verify(sha, version, code, history, digest, size, token=None):
     tag = f"v{version}-{code}"
     result = request("GET", "/releases/latest", token)
+    if result["tag_name"] != tag:
+        raise ReleaseError(f"GitHub Releases показывает {result['tag_name']}, ожидается {tag}")
     ref = request("GET", "/git/ref/tags/" + tag, token)["object"]
-    if (result["tag_name"] != tag or result["draft"] or result["prerelease"] or
-            ref.get("type") != "commit" or ref["sha"] != sha or
+    if (result["draft"] or result["prerelease"] or ref.get("type") != "commit" or ref["sha"] != sha or
             result["body"].replace("\r\n", "\n") != notes(history, sha, version, code, digest)):
         raise ReleaseError("Тег или описание последнего релиза GitHub не совпадает с опубликованным коммитом")
     name = f"sea-stack-sprint-{version}-{code}.apk"
@@ -99,6 +102,64 @@ def verify(sha, version, code, history, digest, size, token=None):
         raise ReleaseError("В GitHub Releases отсутствует однозначный APK")
     check_asset(assets[0], name, digest, size)
     return WEB + "/releases/tag/" + tag
+
+
+@contextmanager
+def public_get(url):
+    """Follow ordinary GitHub links without sending a token or logging signed URLs."""
+    for _ in range(4):
+        parsed = urlsplit(url)
+        if parsed.scheme != "https" or parsed.netloc not in (
+                "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"):
+            raise ReleaseError("Недопустимый адрес загрузки GitHub")
+        connection = http.client.HTTPSConnection(parsed.netloc, timeout=60)
+        try:
+            path = parsed.path + ("?" + parsed.query if parsed.query else "")
+            connection.request("GET", path, headers={"User-Agent": "SeaStackSprint"})
+            response = connection.getresponse()
+            if response.status in (301, 302, 303, 307, 308) and response.getheader("Location"):
+                url = urljoin(url, response.getheader("Location"))
+                continue
+            if response.status != 200:
+                raise ReleaseError(f"Публичная ссылка GitHub вернула HTTP {response.status}")
+            yield url, response
+            return
+        finally:
+            connection.close()
+    raise ReleaseError("Слишком много перенаправлений в GitHub Releases")
+
+
+def verify_public(sha, version, code, history, digest, size, *, wait=False):
+    """The anonymous API and the public link can lag behind the publisher's view."""
+    delays = (0, 3, 7, 15, 30, 45, 60) if wait else (0,)
+    for delay in delays:
+        if delay:
+            print(f"Повторная проверка GitHub без входа через {delay} с")
+            time.sleep(delay)
+        try:
+            expected = verify(sha, version, code, history, digest, size)
+            with public_get(WEB + "/releases/latest") as (url, _):
+                if url != expected:
+                    raise ReleaseError("Ссылка на последний выпуск GitHub ведёт на другую версию")
+            asset = f"/releases/download/v{version}-{code}/sea-stack-sprint-{version}-{code}.apk"
+            actual = hashlib.sha256()
+            total = 0
+            with public_get(WEB + asset) as (_, response):
+                while total <= size:
+                    chunk = response.read(min(1024 * 1024, size + 1 - total))
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    actual.update(chunk)
+            if total != size or actual.hexdigest() != digest:
+                raise ReleaseError("Скачанный без входа APK GitHub не совпадает с файлом на сайте")
+            return expected
+        except (ReleaseError, OSError, http.client.HTTPException) as error:
+            # Retrying the public reads must never upload again or change a tag.
+            reason = str(error) if isinstance(error, ReleaseError) else "Ошибка соединения с GitHub"
+            if delay == delays[-1]:
+                raise ReleaseError(reason) from None
+            print(reason)
 
 
 def publish(git, sha, version, code, history, apk):

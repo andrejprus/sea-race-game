@@ -219,7 +219,9 @@ def publication_status(show_files):
     if state.get("commit") != sha or state.get("source") != "git" or state.get("apk") != digest:
         raise Refused("Выкладка этого коммита ещё не подтверждена журналом и SHA-256 APK")
     check_apk(apk, version, state.get("versionCode"), files)
-    url = github_release.verify(sha, version, state["versionCode"], history, digest, len(apk))
+    url = github_release.verify_public(sha, version, state["versionCode"], history, digest, len(apk))
+    if state.get("githubPending") or state.get("githubRelease") != url:
+        raise Refused("Выкладка ещё не подтверждена проверкой GitHub без входа")
     print("GitHub Releases", url)
     if head_sha() != sha:
         raise Refused("Во время проверки изменился HEAD")
@@ -458,6 +460,9 @@ def finish_release(pending, apk=None):
         check_apk(apk, version, code, {"src/game/updates.js": git("show", sha + ":src/game/updates.js")})
     print("Публикация GitHub Releases", version, "versionCode", code)
     url = github_release.publish(git, sha, version, code, history, apk)
+    print("Проверка GitHub без входа и скачивание APK", version)
+    if github_release.verify_public(sha, version, code, history, pending["apk"], len(apk), wait=True) != url:
+        raise Refused("Ссылка на последний выпуск GitHub не совпадает с опубликованной")
     print("Сверен релиз GitHub", url)
     save_state(commit=sha, versionCode=code, version=version, apk=pending["apk"],
                source="git", githubPending=None, githubRelease=url)
