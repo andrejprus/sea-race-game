@@ -23,10 +23,12 @@
         const speed=s*w.angular_frequency+w.q*w.sampleRate*Math.cos(theta);
         tx+=speed*w.fx; tz+=speed*w.fz;
       }
-      const inv=1/(a*d-b*b);
+      const jacobian=a*d-b*b, inv=1/jacobian;
       if(Math.abs(rx)+Math.abs(rz)<1e-9||n===9) {
         out.u=u; out.v=v; out.a=d*inv; out.b=-b*inv; out.d=a*inv;
         out.tx=tx; out.tz=tz;
+        // A shrinking horizontal area concentrates bubbles at the crest.
+        out.compression=Math.max(0,1-jacobian);
         return;
       }
       u-=(d*rx-b*rz)*inv; v-=(a*rz-b*rx)*inv;
@@ -183,6 +185,7 @@
     out.height=h; out.dx=dx; out.dz=dz; out.rate=rate-cx*dx-cz*dz;
     out.vx=vx; out.vz=vz;
     out.turbulence=s.turbulence;
+    out.compression=s.gerstner?point.compression:0;
     out.spray=s.spray; out.foam=s.foam;
   }
 
@@ -214,6 +217,7 @@
     }
     out.dirX=mix(out.dirX,other.dirX,k); out.dirZ=mix(out.dirZ,other.dirZ,k);
     out.turbulence=mix(out.turbulence,other.turbulence,k);
+    out.compression=mix(out.compression,other.compression,k);
     out.foam=mix(out.foam,other.foam,k); out.spray=mix(out.spray,other.spray,k);
   }
 

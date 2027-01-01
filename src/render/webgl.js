@@ -56,7 +56,7 @@ SeaRace.WebGLRenderer = (() => {
       this.veil = new Mesh(gl, this.sheets, [3, 2, 3], true);
       this.drops = new Mesh(gl, { vertices: wake.particles }, [4, 4, 4], true);
       this.ribbons = new Mesh(gl, { vertices: wake.ribbon }, [4, 4], true);
-      this.rimData = new Float32Array(64 * 6 * 8);
+      this.rimData = new Float32Array((64 + SeaRace.FoamField.quads) * 6 * 8);
       this.rims = new Mesh(gl, { vertices: this.rimData }, [4, 4], true);
       this.buoy = new Mesh(gl, course.buoy());
       this.buoyFar = new Mesh(gl, course.buoyFar());
@@ -282,7 +282,7 @@ SeaRace.WebGLRenderer = (() => {
       let i = 0;
       const data = this.rimData;
       const add = (x, z, radius) => {
-        if (Math.abs(x-center[0]) > 52 || Math.abs(z-center[1]) > 52 || i >= data.length) return;
+        if (Math.abs(x-center[0]) > 52 || Math.abs(z-center[1]) > 52 || i >= 64 * 6 * 8) return;
         const phase = time*2.9 + x*.43 + z*.21;
         for (const corner of [0,1,2,2,1,3]) {
           const u = (corner&1)*2-1, v = (corner&2)-1;
@@ -313,7 +313,9 @@ SeaRace.WebGLRenderer = (() => {
       field.bind();
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      const rims = this.floatRims(center, time, objects);
+      let rims = this.floatRims(center, time, objects);
+      const film = wake.playbackFoam || wake.foamFilm;
+      if (film && this.q.detail) rims = film.write(this.rimData, rims, center, time, this.q.detail);
       if (!rims && !wake.impacts.hits.length && !wake.impacts.ripples.length &&
           !wake.eddyCount && !wake.bubbleCount && !wake.trails.some(trail => trail.samples.length)) return;
       gl.disable(gl.DEPTH_TEST);

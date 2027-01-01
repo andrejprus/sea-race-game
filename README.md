@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 06.13](https://github.com/andrejprus/sea-race-game/releases/latest) · Цвет и прозрачность воды на трассах**
+**[Версия 06.14](https://github.com/andrejprus/sea-race-game/releases/latest) · Пена в кильватерном следе**
 
-У всех 150 трасс теперь свои оттенки глубины и мелководья. В лагунах лучше видно дно, в речной дельте вода мутнее. Ночью свечение больше не затемняет яркие края бликов.
+В WebGL со второго уровня графики течение и ветер уносят пену за гидроциклом. После сильной струи в спокойную погоду след виден до 30 секунд. При перемотке пена возвращается на своё место.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->

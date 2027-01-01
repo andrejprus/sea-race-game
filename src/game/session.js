@@ -51,6 +51,8 @@ SeaRace.Session = (() => {
       this.poses = new SeaRace.pacing.Poses(this.race.racers);
       this.history = new SeaRace.highlights.History(this.race.racers, this.race.knockout);
       this.history.waves = new SeaRace.WaveTape.Tape(this.history,this.race);
+      this.history.foamFilm = new SeaRace.FoamField(this.race.racers.length);
+      this.wake.foamFilm = this.history.foamFilm;
       if (this.race.knockout) this.roundClips = [];
       if (this.demo) this.trace = new SeaRace.DriveTrace(this.track.length, this.player);
       this.previous = this.demo ? library.get(config) : null;

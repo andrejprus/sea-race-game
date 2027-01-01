@@ -110,6 +110,8 @@ SeaRace.WakeSystem = (() => {
       this.focus = focus;
       this.emitted = 0;
       this.effectStream = null;
+      this.foamFilm = null;
+      if (!preserveHeads) this.playbackFoam = null;
       this.nextEffect = 0;
       this.air?.clear();
       this.eddyCount = this.bubbleCount = 0;
@@ -265,6 +267,7 @@ SeaRace.WakeSystem = (() => {
 
     update(racers, t, dt, weather) {
       const config = racers[0]?.water?.config;
+      const deposit = this.foamFilm?.begin(t);
       this.currents(racers[0]?.water, racers[this.focus]);
       this.foamLife = clamp(config?.wave_foam_lifetime ?? TRACK_LIFE, .001, TRACK_LIFE * 4);
       this.impacts.trim(t);
@@ -316,6 +319,7 @@ SeaRace.WakeSystem = (() => {
         }
         if (cut) trail.segment++;
         point.segment = trail.segment;
+        if (deposit) this.foamFilm.record(b, point, weather);
         trail.head = point;
         const prev = list[list.length - 1];
         if (!prev || point.segment !== prev.segment || t - prev.t >= Math.max(.024, this.foamLife / (MAX_SAMPLES - 1))) {

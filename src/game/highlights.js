@@ -310,6 +310,8 @@ SeaRace.highlights = (() => {
         clip.rivalMotion = extract(this.rivalMotion, this.rivalWidth);
       }
       if (this.waves) clip.waves = this.waves.clip(clip,extract);
+      // Wake timestamps include the three-second starting sequence.
+      if (this.foamFilm) clip.foamFilm = this.foamFilm.clip(clip.start+3, clip.end+3);
       return clip;
     }
   }
@@ -322,6 +324,7 @@ SeaRace.highlights = (() => {
       this.climate = session.climate ?? session.config.weather;
       this.racers = this.history.source.map((b) => ({ ...b }));
       this.wake = new SeaRace.WakeSystem();
+      this.wake.playbackFoam = history.foamFilm;
       this.braid = new SeaRace.Braid(true);
       this.cursor = null;
       this.time = this.history.end;

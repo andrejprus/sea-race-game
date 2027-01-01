@@ -23,6 +23,18 @@
     out vec4 result;
     void main(){
       float lateral=wake.x, age=wake.y, power=wake.z;
+      if(stamp.y < -4.5) {
+        // A film survives after the jet has subsided. Only write the
+        // foam channel, so this cannot leave a permanent trough.
+        vec2 uv=wake.xy;
+        float end=max(0.,1.-(1.-abs(uv.y))*wake.w);
+        float roll=sin(uv.y*4.*wake.w+stamp.x)+.43*sin(uv.y*11.-stamp.x);
+        float edge=length(vec2(uv.x+.14*roll,end));
+        float holes=.72+.18*cos(uv.x*9.+roll)+.1*sin(uv.y*17.+stamp.x);
+        float film=(1.-smoothstep(.19,.99,edge))*holes;
+        result=vec4(0.,power*film,0.,0.);
+        return;
+      }
       if(stamp.y < -1.5){
         // Local foam only. The physical surface, including its normal,
         // has already been sampled on the ocean grid.
