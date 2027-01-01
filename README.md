@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 05.77](https://github.com/andrejprus/sea-race-game/releases/latest) · Реюньон и Лиссабон**
+**[Версия 05.78](https://github.com/andrejprus/sea-race-game/releases/latest) · Стокгольм и Сингапур**
 
-На Реюньоне перо сейсмографа чертит огненную линию. В Лиссабоне у арки Руа-Аугушта появился жёлтый трамвай № 28.
+В Стокгольме под тремя золотыми коронами ратуши качаются колокола. В Сингапуре вдоль стеклянных башен поднимаются лифты, а на крыше разбит сад.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->
