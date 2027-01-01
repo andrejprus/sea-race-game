@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 06.31](https://github.com/andrejprus/sea-race-game/releases/latest) · Круги от брызг**
+**[Версия 06.32](https://github.com/andrejprus/sea-race-game/releases/latest) · Свет под водой**
 
-Крупные капли из боковых струй и брызг при приводнении оставляют на воде небольшие круги. Ветер сносит капли в полёте, а течение подхватывает круги.
+Солнечные блики ложатся на погружённые части опор, камней и гидроциклов. С глубиной они слабеют, ночью и в тени исчезают.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->

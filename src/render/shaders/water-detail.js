@@ -107,6 +107,25 @@ SeaRace.shaders.waterDetail = (() => {
     uniform vec4 railLoad[6];
     uniform vec2 waterFeatures;
 
+    // Trace sunlight back to the surface from the actual receiving depth.
+    // The light and viewing paths have different lengths and attenuation.
+    float focusedSun(vec2 bank,float depth,vec2 warp,float absorption,float footprint,
+                     vec3 sunlight,float phase) {
+      float path=depth*inversesqrt(.4372+.5628*sunlight.y*sunlight.y);
+      vec2 at=(bank+sunlight.xz*(.7502*path))*.151+warp;
+      float lod=max(0.,log2(max(.001,footprint)*38.66));
+      vec4 beams=textureLod(ripples,at,lod);
+      float crest=1.-smoothstep(.0,.44,beams.a);
+      float light=.54*crest*crest;
+      if(waterFeatures.y>1.5) {
+        vec2 crossWave=mat2(.8,.6,-.6,.8)*at*.64-beams.xy*.084+vec2(.013,-.012)*phase;
+        float lens=textureLod(ripples,crossWave,max(0.,lod-.64)).a;
+        float band=1.-smoothstep(.0,.38,lens);
+        light+=.38*band*band;
+      }
+      return light*exp(-absorption*path)*smoothstep(.012,.19,depth);
+    }
+
     // Depth is A - B / clip.w. Recover the distance beyond this water
     // fragment in metres, without canceling two large world positions.
     float waterPath(float z,float distanceToEye) {
@@ -237,17 +256,12 @@ SeaRace.shaders.waterDetail = (() => {
       // Project light arriving from the sun through a second wave layer.
       vec3 ray=refract(-V,N,.7502);
       float run=min(5.,max(.01,seaState.x))/max(.35,-ray.y);
+      float incident=waterResponse.z*lit*(1.-NIGHT)*(1.-.93*CLOUDS)
+                    *smoothstep(.02,.34,sun.y)*(1.-sat(wake.b+.54*wake.g));
+      vec2 beamWarp=longWave.xy*.043+N.xz*(.032+.01*min(2.,WAVE))-transport*.01661;
       float caustics=0.;
-      if(waterFeatures.y>1.5) {
-        vec2 bottom=x+ray.xz*run;
-        float shift=.7502*min(seaState.x,4.)*inversesqrt(.4372+.5628*sun.y*sun.y);
-        vec2 rayMap=(bottom+sun.xz*shift-transport*.11)*.151;
-        vec4 beams=texture(ripples,rayMap+longWave.xy*.043);
-        vec4 lens=texture(ripples,turn*rayMap*.64-beams.xy*.084+vec2(.013,-.012)*t);
-        caustics=.54*square(1.-smoothstep(.0,.44,beams.a))+
-                 .38*square(1.-smoothstep(.0,.38,lens.a));
-        caustics*=waterResponse.z;
-      }
+      if(waterFeatures.y>1.5 && shoal>0. && incident>.002)
+        caustics=incident*focusedSun(x+ray.xz*run,-ray.y*run,beamWarp,bedAbsorption.g,footprint,sun,t);
       float lightFace=dot(N.xz,sun.xz)+.52*longWave.z+.37*chop.z;
       float waveShade=sat(.53+1.54*lightFace+.4*(crest-.5));
       sea*=mix(vec3(.48,.53,.62),vec3(1.,1.02,1.04),waveShade);
@@ -257,7 +271,7 @@ SeaRace.shaders.waterDetail = (() => {
       sea+=vec3(.0,.003,.022)*shade*(1.-NIGHT*.64);
       sea+=lit*(1.-NIGHT)*(.23+.56*forwardScatter)*shallow*
         smoothstep(.11,.64,lightFace)*(.44+.58*crest);
-      sea+=caustics*shoal*lit*(1.-CLOUDS*.93)*(1.-wake.b)*(1.-NIGHT)*vec3(.11,.29,.21);
+      sea+=caustics*shoal*vec3(.11,.29,.21);
   `;
   const sun = `
       // Backlit facets catch a little sky around the direct solar highlight.
@@ -290,7 +304,10 @@ SeaRace.shaders.waterDetail = (() => {
   const through = `
       // Locate the bed along the refracted view ray. Bound the displacement
       // and reject foreground discontinuities when only screen colour exists.
-      if(waterFeatures.x>0. && transmission>.005) {
+      // Deep water can still be clear over the first few centimetres of
+      // a hull. Only use this shorter path when depth confirms a hit.
+      float surfaceView=min(.74,.58*waterResponse.y)*close*(1.-foam)*(1.-fresnel);
+      if(waterFeatures.x>0. && (transmission>.005 || (depthScale>0. && surfaceView>.015))) {
         ivec2 size=textureSize(throughWater,0);
         vec2 at=gl_FragCoord.xy/vec2(size);
         float straight=1000.;
@@ -310,13 +327,30 @@ SeaRace.shaders.waterDetail = (() => {
           // Keep the solid part of a hull, piling or shoal in front of the
           // procedural bed. Only absorb light over the submerged distance.
           float objectDistance=mix(straight,bent,valid);
-          submerged=1.-smoothstep(.9,1.1,objectDistance/max(.04,run));
-          travel=min(run,objectDistance);
+          // The sand texture has a 5 m parallax limit. Real geometry
+          // can lie deeper and must still lose light below that cutoff.
+          float column=min(24.,max(.01,seaState.x))/max(.35,-ray.y);
+          submerged=1.-smoothstep(.9,1.1,objectDistance/max(.04,column));
+          travel=min(column,objectDistance);
         }
         vec3 behind=base+delta*valid;
+        float visibility=transmission;
         if(submerged>.002) {
+          float nearHit=smoothstep(.005,.07,travel)*(1.-smoothstep(.45,3.8,travel));
+          visibility+=max(0.,surfaceView-visibility)*nearHit*submerged;
           vec3 loss=exp(-bedAbsorption*travel);
-          behind=mix(behind,mix(shallow,behind,loss),submerged);
+          vec3 receiver=behind;
+          if(waterFeatures.y>0. && incident>.002 && travel>.012) {
+            // A hull or piling intercepts the beam before it reaches the
+            // sand. Keep the same depth and foreground guard as refraction.
+            vec3 hit=mix(-V,ray,valid)*travel;
+            float beam=focusedSun(x+hit.xz,max(0.,-hit.y),beamWarp,bedAbsorption.g,footprint,sun,t);
+            // Concentrate the light on dark surfaces with a soft shoulder
+            // for pale stone and paint that is already close to white.
+            vec3 gain=3.*incident*beam*sunColor;
+            receiver*=(1.+gain)/(1.+gain*receiver);
+          }
+          behind=mix(behind,mix(shallow,receiver,loss),submerged);
         }
         // The procedural banks do not always have a bottom mesh. Limit
         // sand to charted shallows, letting boats and opaque banks occlude it.
@@ -330,11 +364,11 @@ SeaRace.shaders.waterDetail = (() => {
           grain=clamp(2.4*grain+vec3(rippleBed)-vec3(1.69,1.58,1.43),.12,1.);
           vec3 bed=grain*mix(vec3(.86,.95,1.),sunColor,.43);
           bed*=mix(vec3(1.),vec3(.21,.32,.54),NIGHT);
-          bed*=mix(.48,1.,lit)*(.83+.73*caustics*(1.-CLOUDS));
+          bed*=mix(.48,1.,lit)*.83+.73*caustics;
           vec3 filterWater=exp(-bedAbsorption*run);
           behind=mix(behind,mix(shallow,bed,filterWater),clearPath*.85);
         }
-        result=vec4(mix(haze(col,p),behind,transmission),1.);
+        result=vec4(mix(haze(col,p),behind,visibility),1.);
         return;
       }
   `;

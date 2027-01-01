@@ -370,7 +370,8 @@
       if(waterFeatures.y>0.) {
         float band=abs(d.r-small.g+.22*(b.r-.5));
         float caustic=(1.-smoothstep(.008,.066,band))*detail*lit*shoal;
-        sea+=vec3(.09,.19,.16)*caustic*waterResponse.z*(1.-NIGHT)*(1.-wake.b);
+        sea+=vec3(.09,.19,.16)*caustic*waterResponse.z*(1.-NIGHT)*(1.-wake.b)
+             *smoothstep(.02,.34,sun.y)*(1.-.93*CLOUDS);
       }
       sea+=vec3(.018,.138,.121)*wake.r*(.64+.36*small.g);
       ${shaders.waterDetail?.body ?? ""}
