@@ -1008,16 +1008,20 @@
       this.last = t;
       const log=this.screen==="race" && this.session?.waveLog;
       const measure = this.screen === "race" && this.profile.settings.fps;
-      const start = log || measure ? performance.now() : 0;
+      const grid = this.screen === "race" && this.session.prestart > 0 && this.session.prestart < 2.5 &&
+        this.profile.settings.quality === "auto" && this.session.race.racers.length > 1 &&
+        this.graphics && !this.renderer.loss;
+      const start = log || measure || grid ? performance.now() : 0;
       const input = this.input.read();
       this.update(dt, input);
       this.audio.studio?.frame(this);
       const updated = measure ? performance.now() : 0;
       this.draw(dt, false, elapsed);
-      if (log || measure) {
+      if (log || measure || grid) {
         const end = performance.now();
         if (log) log.cpuFrameMs = end - start;
         if (measure) SeaRace.pacing.recordFrame(start, updated, end, dt > 0);
+        if (grid && this.screen === "race" && this.session.prestart > 0) this.governor.gridLoad(end - start);
       }
     }
   }

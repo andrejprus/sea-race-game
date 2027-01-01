@@ -186,6 +186,7 @@ SeaRace.pacing = (() => {
     reset() {
       this.streak = this.period = 0;
       this.busy = this.misses = 0;
+      this.gridSamples = this.gridBusy = 0;
       this.cooldown = .15;
       this.count = this.total = this.observed = this.slow = 0;
       this.stable = this.headroom = 0;
@@ -194,6 +195,21 @@ SeaRace.pacing = (() => {
       if (setting === "lite" || (setting === "auto" && this.relief)) return { quality: "lite", resolution: .72 };
       const [quality, resolution] = setting === "auto" ? steps[this.level] : [setting, 1];
       return { quality, resolution };
+    }
+    // The countdown has no powered hulls or opponent steering yet.
+    // A steady refresh rate there can mask a lack of room for both at GO.
+    // Count work inside callbacks, excluding the wait for the next refresh.
+    gridLoad(ms) {
+      if (this.relief) return;
+      if (ms > 500 / this.target) this.gridBusy++;
+      if (++this.gridSamples < 18) return;
+      if (this.gridBusy >= 14) {
+        this.level = 0;
+        this.relief = true;
+        this.fresh = false;
+        this.reset();
+      }
+      this.gridSamples = this.gridBusy = 0;
     }
     // Learn a lower browser limit only from idle frames (menus, a paused race
     // or a still replay). Rendering at half speed on a busy GPU must not lower it.
