@@ -9,6 +9,8 @@ SeaRace.pacing = (() => {
     "z",
     "vx",
     "vz",
+    "fallVX",
+    "fallVZ",
     "speed",
     "lean",
     "steer",
@@ -103,6 +105,7 @@ SeaRace.pacing = (() => {
         }
         orientation(c, a.yaw, a.bank ?? 0, a.trim ?? 0, b.yaw, b.bank ?? 0, b.trim ?? 0, w);
         c.finishTime = b.finishTime;
+        c.onRamp = b.onRamp;
         c.boost = b.boost;
         c.lap = b.lap;
         c.outside = b.outside;

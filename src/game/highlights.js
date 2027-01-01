@@ -95,11 +95,16 @@ SeaRace.highlights = (() => {
         const frame = this.joints?.[a/stride];
         if (frame) {
           const next = this.joints[b/stride] ?? frame;
+          racer.fallVX = mix(frame.vx, next.vx, weight);
+          racer.fallVZ = mix(frame.vz, next.vz, weight);
           const pose = racer.jointPose ??= new Float32Array(frame.pose.length);
           for (let k=0;k<pose.length;k++)
             pose[k] = mix(frame.pose[k],next.pose[k],weight)/jointScale;
           racer.riderSplash = frame.splash;
-        } else racer.jointPose = racer.riderSplash = null;
+        } else {
+          racer.fallVX = racer.fallVZ = 0;
+          racer.jointPose = racer.riderSplash = null;
+        }
         const ga = jetStride * (a / stride),
           gb = jetStride * (b / stride);
         racer.nozzle = (mix(this.jets[ga], this.jets[gb], weight) - 128) / 254;
@@ -234,7 +239,10 @@ SeaRace.highlights = (() => {
           const pose = new Int16Array(b.jointPose.length);
           for (let k=0;k<pose.length;k++) pose[k]=Math.round(b.jointPose[k]*jointScale);
           // Immutable entries may be shared by clips after the ring wraps.
-          this.joints[slot/stride]={pose,splash:b.riderSplash && {...b.riderSplash}};
+          this.joints[slot/stride] = {
+            pose, vx: b.fallVX ?? 0, vz: b.fallVZ ?? 0,
+            splash: b.riderSplash && {...b.riderSplash},
+          };
         } else if (this.joints) this.joints[slot/stride]=null;
         if (b.fallen) {
           this.pitch ??= new Int16Array(this.size * racers.length);

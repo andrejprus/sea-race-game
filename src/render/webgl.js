@@ -279,7 +279,8 @@ SeaRace.WebGLRenderer = (() => {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       const rims = this.floatRims(center, time, objects);
-      if (!rims && !wake.impacts.hits.length && !wake.eddyCount && !wake.bubbleCount && !wake.trails.some(trail => trail.samples.length)) return;
+      if (!rims && !wake.impacts.hits.length && !wake.impacts.ripples.length &&
+          !wake.eddyCount && !wake.bubbleCount && !wake.trails.some(trail => trail.samples.length)) return;
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
       gl.blendEquation(gl.MAX);

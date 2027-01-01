@@ -79,7 +79,7 @@ SeaRace.replay = (() => {
       for (let i = 0; i < stride; i++) {
         const a = this.values[index + i],
           b = this.values[next + i];
-        if (fields[i] === "yaw") racer.yaw = a / 10000 + deltaAngle(a / 10000, b / 10000) * f;
+        if (fields[i] === "yaw") racer.yaw = a / 10000 + deltaAngle(a / 10000, b / 10000) * (distant ? 0 : f);
         else racer[fields[i]] = mix(a, b, distant ? 0 : f) / 100;
       }
       racer.steer = clamp(racer.lean, -1, 1);
