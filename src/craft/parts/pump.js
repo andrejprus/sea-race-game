@@ -22,7 +22,7 @@
     [317, -78, 169], [299, 74, 209], [286, -4, 269], [341, 16, 218],
     [251, -80, 290], [346, 107, 292], [280, 150, 310], [241, -22, 243],
     [339, -25, 197], [321, -16, 320], [350, 63, 190], [282, 38, 318],
-    [187, 155, 306], [326, -52, 253], [309, 48, 313],
+    [187, 155, 306], [326, -52, 253], [309, 48, 313], [303, 83, 336],
   ];
   race.pumpOutlets = outlets.map((v) => v && v.map((d) => d * .001));
 
@@ -58,6 +58,7 @@
     [-3.025, 1.607, .924, .732, -1.92, .399, 0],
     [2.887, 1.817, .988, .715, -1.897, .444, 0],
     [-2.902, 1.773, .893, .745, -1.869, .439, 0],
+    [2.945, 1.688, .963, .729, -1.893, .417, 0],
   ];
 
   tools.pumpParts = ({
@@ -686,6 +687,29 @@
             17 + r * scale * Math.sin(a), reach - h * scale];
           rod(at(99, 239), at(101, 43), 9 * scale, j % 2 ? gold : metal, 6 * scale, 6);
         }
+        break;
+      }
+      case 29: { // Triplex. Two gimballed jets with independent trim rams.
+        cast([101, 89, 16, .62], [72, 72, 16], graphite, teal, mint, 9, 7);
+        crossbar(245, 175, 176, 21, alloy);
+        crossbar(254, -89, 163, 16, carbon);
+        both(() => {
+          const point = (angle, r, h) => [x + r * Math.cos(angle), y + r * Math.sin(angle), d + h];
+          hoop((a, r, h) => point(a, 100 + r, h - 24), 10, 22, teal, bright);
+          for (let i = 0; i < 4; i++) {
+            const a = i * tau / 4;
+            rod(point(a, 74, -49), point(a, 111, -48), 12, alloy);
+            cap(point(a, 98, -3), 12, gold);
+          }
+          const pivot = [217, 189, 191];
+          rod([x, 179, d - 28], pivot, 17, metal);
+          piston([92, 178, 169], pivot, 24, copper);
+          piston([248, -89, 163], [x, -17, d - 31], 19, teal);
+          rod([245, 163, 175], [width - 22, 68, 193], 18, carbon, 23);
+          rod([250, -89, 162], [width - 28, -38, 196], 17, alloy);
+          line([[95, 177, 174], [129, 219, 211], [211, 227, 247], [x, 177, d - 49]], 9, mint);
+          cap(pivot, 21, gold);
+        });
         break;
       }
     }

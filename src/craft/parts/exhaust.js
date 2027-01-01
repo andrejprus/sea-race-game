@@ -44,6 +44,7 @@
     [2.628, 1.15, 1.6, 0.945, -1.738, 0.425, 0.413],
     [-2.974, 1.69, 1.726, 0.99, -1.73, 0.615, -0.003],
     [2.982, 1.781, 1.71, 0.954, -1.773, 0.575, -0.007],
+    [-2.793, 1.585, 1.549, .969, -1.817, .464, -.118],
   ];
 
   // Positions relative to the transom in millimetres. Positive d points
@@ -796,6 +797,28 @@
         for (const x of [-243, -176, -154, -45, 28, 139, 161, 228]) {
           rod([x, 475, 213], [x + 15, 475, 213], 24, x % 2 ? straw : oxide, 24, 12);
         }
+        break;
+      }
+      case 29: { // Siren. A triangular bundle of slash-cut hexagonal bells.
+        twin(() => {
+          const root = coupling(386, teal, bronze);
+          const junction = [438, 341, 154];
+          riser(root, junction, copper, 29);
+          const tips = [[384, 334, 289], [487, 322, 323], [449, 415, 257]];
+          for (const [j, q] of tips.entries()) {
+            const base = add(q, [0, 0, -89]);
+            rod(junction, base, 32, bronze, 36, 12);
+            collar(junction, base, 37, chrome, 11);
+            const bell = oval(q, 54, 51, 6, 1, -.12, -.39, Math.PI / 6);
+            tip(bell, 98, j === 2 ? graphite : teal, straw, oxide);
+          }
+          const band = [[328, 311, 171], [419, 269, 181], [536, 291, 198],
+            [529, 372, 182], [471, 461, 143], [406, 447, 141], [328, 311, 171]];
+          pipe(band, 9, chrome);
+          for (const q of [band[0], band[2], band[4]]) stud(q, 11);
+          rod([393, 229, 45], band[2], 12, alloy);
+          rod([379, 232, 46], band[0], 11, graphite);
+        });
         break;
       }
     }

@@ -827,6 +827,28 @@
       for (const k of sides) rod([k * 128, -132, -10], [k * 176, -90, -15], 16, gold);
     }
 
+    // Glacier G29. Two angled banks of exposed cooling fins feed the
+    // central fan. A copper header follows the top edge of each bank.
+    function glacier({ foot, fan, plate, bar, pipe, stud }) {
+      for (const k of sides) {
+        foot([k * 164, -87, -32], teal);
+        const q = (x, y) => [k * x, y];
+        const border = [q(49, 56), q(94, -98), q(207, -98), q(268, 71), q(232, 121)];
+        plate(border, -54, 11, inset, brine);
+        for (let j = 0; j < 8; j++) {
+          const x = 102 + j * 14;
+          bar(q(x, -82), q(x + 33, 55 + j * 7), 7, 9, 36, bright, steelBlue);
+        }
+        for (let j = 0; j < border.length; j++)
+          bar(border[j], border[(j + 1) % border.length], 15, -29, 42, teal, alloy);
+        pipe([[k * 61, 43, 35], [k * 112, 91, 43], [k * 231, 122, 43],
+          [k * 273, 76, 43], [k * 212, -81, 37], [k * 162, -94, 13]], 11, copper);
+        for (const x of [105, 187]) stud([k * x, -98, 43], 8);
+      }
+      fan([0, -12, 58], out, 105, 9, cobalt, mint);
+      for (const k of sides) bar([0, -12], [k * 123, 49], 33, -29, 21, alloy);
+    }
+
     // Hull station, vertical datum and stand-off from the waist rail.
     // The small expansion systems and several axial units fit a single
     // side. The wide delivery systems split into two parallel circuits.
@@ -846,6 +868,7 @@
       [-154, 611, 135, petals], [-765, 344, 171, diffuser],
       [979, 559, 209, harp], [169, 609, 182, trident],
       [1051, 559, 205, biplane], [45, 593, 192, annulus],
+      [81, 572, 183, glacier],
     ];
     const single = new Set([2, 4, 6, 9, 10, 11, 12, 14, 17, 18, 19, 22, 23, 26]);
     const one = (mesh, mount, level, id) => {
@@ -886,5 +909,6 @@
     [1.17, 1.72, 1.733, 1.255, 0.173, 0.387, 0.84],
     [1.86, 1.9, 1.8, 1.221, 1.123, 0.364, 0.92],
     [1.24, 1.93, 1.779, 1.228, 0.037, 0.32, 0.85],
+    [-1.367, 1.72, 1.884, 1.234, .069, .369, -.899],
   ];
 })();

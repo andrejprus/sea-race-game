@@ -61,7 +61,7 @@ SeaRace.BuildViewer = class BuildViewer {
     g.motion.select(g);
     const spec = SeaRace.fleet.spec(g.id, g.tuning);
     const detail = part.bonus
-      ? `${part.stat} · ${100 + g.tuning[key] * part.bonus}%`
+      ? `${part.stat} · ${SeaRace.i18n.decimal(100 + g.tuning[key] * part.bonus)}%`
       : `${spec.power} л. с. · ${SeaRace.i18n.decimal(spec.top * 3.6, 1)} км/ч`;
     g.el.querySelector(".view-target div").innerHTML =
       `<span>${part.name} · ${this.index + 1} / ${this.keys.length}</span>

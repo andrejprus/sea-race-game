@@ -21,6 +21,7 @@
     0xff3720, 0x00f5ac, 0x4166ff, 0xebff42, 0xff50c9, 0x22ebd0, 0x9687ff,
     0xffbd0a, 0xff1465, 0x0aff56, 0xff5d03, 0x009bff, 0xd436ff, 0xffde77,
     0x7153ff, 0xff8493, 0x52ffe1, 0xeb27b1, 0x76cfff, 0xff7858, 0x707fff, 0xff1435,
+    0x12ffbd,
   ];
   function colors(level) {
     const n = swatches[level];
@@ -708,6 +709,27 @@
       pin(342, 34, 31, 7, steel);
     }
 
+    // 29. Twin sonar pulses radiate from a recessed transducer. Separate
+    // light pipes pick up the signal along the curved rub rail.
+    function sonar({ foot, strip, guide, eye, arc, pin, light, lens, core, anodized }) {
+      for (const x of [-309, -95, 95, 309]) foot(x, 12, 6, 13);
+      strip([[-414, 6, 15], [-284, -9, 34], [-121, -35, 67], [0, -51, 84],
+        [121, -35, 67], [284, -9, 34], [414, 6, 15]], -2, 14, inset, nickel, carbon);
+      eye(0, 16, 39, 53, light, 20);
+      for (const s of signs) {
+        const a = s > 0 ? 0 : Math.PI;
+        for (let j = 0; j < 3; j++) {
+          const r = 83 + 34 * j, angle = .838 - .137 * j;
+          arc(0, 16, 20, r, a - angle, a + angle, 16, j === 1 ? core : light, 10, 78);
+        }
+        guide([[s * 153, 4, 21], [s * 207, 11, 20], [s * 229, 41, 20],
+          [s * 258, -12, 20], [s * 281, 12, 20], [s * 368, 12, 19]], 8, light, core);
+        pin(s * 386, 11, 15, 6, anodized);
+        const rim = [[s * 290, 22, 29], [s * 384, 17, 21]];
+        strip(s > 0 ? rim : rim.reverse(), 12, 21, lens, nickel, carbon, 2);
+      }
+    }
+
     function bow(draw) {
       return (m, mount, level) => {
         const [tip, , y] = mount.rail.at(-1);
@@ -737,6 +759,7 @@
       const row = sleeves[id < 24 ? Math.floor(id / 3) : id - 16] || sleeves[0];
       if (center > 1000) return id === 38 ? 52 : id === 39 || id >= 21 && id <= 23 ? 26 : 0;
       if (id === 36 && level === 21) return 166;
+      if (level === 29 && (id === 12 || id === 16 || id === 37)) return row[0] + 26;
       if (center > 700) return row[1];
       if (center < -940) return row[3];
       if (center < -650 && id !== 27 && id !== 36 && id !== 37 && !(id >= 18 && id <= 20)) return row[3];
@@ -760,7 +783,7 @@
         // A long casting spans several stations. Seat it beyond the
         // small chord between the curved rail and the straight lens back.
         const long = level === 1 || level === 3 || level === 11 || level === 15 ||
-          level === 17 || level === 23 || level === 26;
+          level === 17 || level === 23 || level === 26 || level === 29;
         const offset = 14 + (shim || (long ? 15 : 0));
         draw(optics(m, colors(level), () => [-offset, -rise]));
         for (let i = start; i < v.length; i += 10) {
@@ -785,6 +808,7 @@
       side(cinder, -966), bow(hydra), side(radian, 378), bow(solstice),
       side(cassini, -434), side(koi, 162), side(glimmer, -521), side(circuit, -126),
       bow(opal), side(comet, -897), side(lyra, 202), side(dragon, -24),
+      side(sonar, 123, 32),
     ];
     return (mesh, mount, level, id) => builds[level](mesh, mount, level, id);
   };
@@ -819,5 +843,6 @@
     [-1.728, 2.088, 1.049, 0.848, -0.963, 0.403, -0.785],
     [1.713, 1.407, 0.969, 0.879, 0.239, 0.369, 0.781],
     [-1.515, 2.103, 0.942, 0.883, -0.055, 0.343, -0.784],
+    [1.417, 1.968, 1.121, .888, .145, .358, .792],
   ];
 })();

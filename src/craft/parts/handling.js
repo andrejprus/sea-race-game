@@ -784,10 +784,29 @@
       line([[755, 97, -713], [784, 111, -630], [782, 115, -476], [760, 92, -344]], 12, gold);
     }
 
+    // 29. A box foil opens out from two pivots. A swept strut joins
+    // the tips and carries the actuator, clear of the lower blade.
+    function orca({ stud, foil, facet, cap, ram, line, rod }) {
+      for (const z of [-655, -285]) stud(723, 78, z, 32, teal);
+      facet(676, [[105, -727], [127, -606], [115, -258], [44, -181],
+        [11, -399], [22, -713]], 53, graphite, alloy);
+      foil([[704, 82, -685, -253, 25], [809, 99, -728, -391, 23],
+        [913, 77, -828, -581, 17]], teal, bright, false, gold);
+      foil([[672, 26, -639, -261, 19], [748, -84, -735, -399, 19],
+        [845, -125, -848, -578, 16], [913, -83, -850, -662, 11]], graphite, teal);
+      facet(901, [[82, -823], [95, -718], [73, -595], [-89, -681],
+        [-111, -805], [-62, -866]], 22, teal, bright);
+      line([[928, 53, -644], [928, -56, -707], [928, -76, -789]], 8, mint);
+      ram([731, 68, -279], [906, -55, -729], 23, copper);
+      rod([723, 59, -651], [906, -54, -763], 12, alloy);
+      for (const z of [-651, -284]) cap([735, 75, z], 29, gold);
+      cap([924, 12, -755], 36, gold);
+    }
+
     const designs = [
       null, sponson, canard, gull, keels, tandem, trimmer, rails, foilBox, sideRudder,
       slalom, comb, tandemFoil, active, dagger, halo, needle, gimbal, gecko, ripple,
-      torsion, stingray, rudder, spiral, glider, sailfish, compass, typhoon, peregrine,
+      torsion, stingray, rudder, spiral, glider, sailfish, compass, typhoon, peregrine, orca,
     ];
     return pair((mesh, mount, level) => designs[level](fixture(mesh, mount, level)));
   };
@@ -824,5 +843,6 @@
     [1.041, 1.51, 1.596, 0.712, 0.391, 0.284, 0.784],
     [-2.072, 1.69, 1.155, 0.625, -1.39, 0.322, -0.898],
     [1.025, 1.807, 1.409, 0.652, -0.617, 0.361, 0.936],
+    [-1.987, 1.69, 1.282, .672, -.548, .356, -.836],
   ];
 })();

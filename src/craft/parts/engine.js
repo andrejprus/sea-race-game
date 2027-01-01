@@ -64,6 +64,7 @@
     [-0.727, 1.12, 3.176, 1.646, 0.753, 0.37, 0],
     [-1.755, 1.67, 1.808, 1.338, 0.389, 0.301, -0.494],
     [1.289, 1.437, 2.604, 1.506, 0.578, 0.642, 0.298],
+    [1.265, 1.675, 2.031, 1.377, 0.443, 0.365, 0.513],
   ];
 
   tools.engineParts = (kit) => {
@@ -831,10 +832,33 @@
       })(m, mount);
     }
 
+    // 29. Five radial cylinders share a scalloped crankcase. Each
+    // cylinder has its own fin stack, rocker cover and copper return.
+    function tempest(m, mount) {
+      const base = cradle(m, mount, .683, .436, .149, .133, .446, teal);
+      const c = move(base, X, .067);
+      drum(m, c, X, [[-.083, .091], [-.043, .137], [.029, .137],
+        [.054, .115], [.06, .092]], [p.trim, cobalt, teal, p.bright, p.carbon], 20);
+      for (let j = 0; j < 5; j++) {
+        const a = j * tau / 5;
+        const axis = [0, Math.cos(a), Math.sin(a)], tangent = cross(X, axis);
+        const head = move(c, axis, .218);
+        m.tube(move(c, axis, .102), head, .047, alloy, 10, .061);
+        for (const d of [.144, .165, .186])
+          m.tube(move(c, axis, d), move(c, axis, d + .009), .065, p.bright, 10);
+        cover(m, head, axis, .069, .058, .026, teal, p.trim, ice);
+        const at = (u, v, d) => move(move(move(c, X, u), tangent, v), axis, d);
+        line(m, [at(.039, -.029, .094), at(.079, -.033, .117),
+          at(.078, -.036, .182), at(.044, -.032, .204)], .011, copper, gold);
+        m.tube(at(.045, .032, .094), at(.058, .036, .201), .009, p.metal, 6);
+      }
+      pulley(m, move(c, X, .086), X, .093, gold);
+    }
+
     const builds = [null, pair(gills), port(straight), turbine, port(belted), twins,
       port(rotary), cascade, eight, hybrid, port(axial), three, pair(blower), pair(twelve), boxer,
       cyclone, port(meridian), delta, magnetar, port(viper), anvil, port(helios), pair(typhoon),
-      pulsar, sentinel, port(talon), eclipse, pair(kestrel), leviathan];
+      pulsar, sentinel, port(talon), eclipse, pair(kestrel), leviathan, pair(tempest)];
     return (mesh, mount, level, id) => {
       const shortBay = id === 30 || id === 31 || id === 35;
       builds[level](mesh, shortBay ? { ...mount, shortBay } : mount);

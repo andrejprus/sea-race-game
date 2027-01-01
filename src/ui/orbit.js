@@ -47,6 +47,7 @@ SeaRace.Orbit = (() => {
   };
   const { mix, deltaAngle, clamp, smooth } = SeaRace.math;
   const fadeDuration = 0.28;
+  const tuningDistance = 4;
   class Orbit {
     static stations = {
       telemetry: "Серверная стойка",
@@ -66,11 +67,16 @@ SeaRace.Orbit = (() => {
     mark(key, level) {
       const [angle, distance, height, target, z, fov, x = 0] =
         SeaRace.partViews?.[key]?.[level] ?? marks[key] ?? marks.model;
+      // Pull back along the sight line, including on near-vertical views.
+      // Level zero uses the group's stock mark. Paint and gear share this
+      // orbit controller but never supply a tuning level.
+      this.tuning = Number.isInteger(level) && !!SeaRace.partViews?.[key];
+      const scale = this.tuning ? tuningDistance : 1;
       const close = ["helmet", "visor", "gloves"].includes(key);
       this.goal = {
         angle,
-        distance,
-        height,
+        distance: distance * scale,
+        height: this.tuning ? target + (height - target) * scale : height,
         target,
         z,
         x,
@@ -106,7 +112,22 @@ SeaRace.Orbit = (() => {
       this.spinning = active;
     }
     zoom(factor) {
-      this.goal.fov = clamp(this.goal.fov * factor, 0.265, 1.14);
+      const minFov = this.tuning ? 0.265 / tuningDistance : 0.265;
+      this.goal.fov = clamp(this.goal.fov * factor, minFov, 1.14);
+    }
+    tilt(dy) {
+      const g = this.goal;
+      if (!this.tuning) {
+        g.height = clamp(g.height + dy * 0.009, this.reel ? 0.4 : 0.8, this.reel ? 13 : 3.56);
+        return;
+      }
+      // Keep the new radius while dragging, even over the top of the hull.
+      const rise = g.height - g.target;
+      const radius = Math.hypot(g.distance, rise);
+      const pitch = clamp(Math.atan2(rise, g.distance) + dy * 0.0045,
+        Math.asin((0.8 - g.target) / radius), Math.PI / 2 - 0.02);
+      g.distance = radius * Math.cos(pitch);
+      g.height = g.target + radius * Math.sin(pitch);
     }
     get settled() {
       if (this.spinning || this.pointers.size) return false;
@@ -148,11 +169,7 @@ SeaRace.Orbit = (() => {
           this.zoom(dist / Math.max(1, pinch()));
         } else {
           this.goal.angle -= (e.clientX - old.x) * 0.011;
-          this.goal.height = clamp(
-            this.goal.height + (e.clientY - old.y) * 0.009,
-            this.reel ? 0.4 : 0.8,
-            this.reel ? 13 : 3.56,
-          );
+          this.tilt(e.clientY - old.y);
         }
       });
       for (const type of ["pointercancel", "pointerup", "lostpointercapture"]) {
@@ -203,7 +220,20 @@ SeaRace.Orbit = (() => {
       return this.view();
     }
     view() {
-      return { ...this.now, fov: 2 * Math.atan(Math.tan(this.now.fov * 0.5) * this.crop) };
+      const view = { ...this.now, fov: 2 * Math.atan(Math.tan(this.now.fov * 0.5) * this.crop) };
+      // Keep the eye inside the workshop, below the suspended lights.
+      // Only the backdrop expands. The hull, lift and turntable keep
+      // their real size, including while returning from a distant mark.
+      if (!this.reel && !this.station) {
+        const { distance, height, x, z } = view;
+        // Allow a full turn without resizing the room as the eye moves.
+        const radius = distance + Math.hypot(x, z);
+        const size = Math.max(radius / 6.35, height / 4.5);
+        if (size > 1) {
+          view.room = new Float32Array([size, 0, 0, 0, 0, size, 0, 0, 0, 0, size, 0, 0, 0, 0, 1]);
+        }
+      }
+      return view;
     }
     close() {
       this.observer?.disconnect();

@@ -48,6 +48,7 @@
     [-2.063, 2.122, 2.231, 1.422, -0.808, 0.467, -0.752],
     [1.809, 2.125, 2.294, 1.462, -0.843, 0.47, 0.743],
     [-1.893, 2.153, 2.238, 1.445, -0.869, 0.475, -0.762],
+    [1.961, 1.889, 2.139, 1.392, -.815, .413, .827],
   ];
 
   tools.turboParts = (kit) => {
@@ -907,6 +908,32 @@
     }
 
 
+    // B29. Two unequal pressure stages on a common casting. A curved
+    // transfer pipe runs over the smaller wheel to the main inlet.
+    function binary(m, mount) {
+      const base = foot(m, mount, -.792, .164, teal);
+      // Rivet the inset across the curved moulding on both sides.
+      for (const s of signs)
+        m.tube(move(base, Z, .047 * s), [mount.rail[3][1] + .016, .361, -.792 + .047 * s], .007, gold, 6);
+      cheek(m, .689, [[-1.026, .617], [-.91, .464], [-.665, .462], [-.53, .715],
+        [-.64, .902], [-.949, .864]], .101, p.carbon, teal);
+      for (const s of signs)
+        link(m, move(base, Z, .093 * s), [.733, .615, -.804 + .19 * s], .039, alloy, gold);
+      for (const [i, [z, y, r]] of [[-.923, .657, .176], [-.617, .768, .139]].entries()) {
+        const c = [.851, y, z], axis = unit([1, .201, i ? -.067 : -.29]);
+        const at = local(c, axis);
+        lathe(m, c, axis, [[-.155, r * .64], [-.078, r], [-.016, r],
+          [.009, r * .962], [.011, r * .832]], [p.trim, i ? copper : teal, p.bright, mint, p.inset]);
+        wheel(m, at(0, 0, .027), axis, r * .823, i ? cobalt : teal, gold, i ? 7 : 11, .56, paddles);
+        for (const a of polar(6, a => a))
+          bolt(m, at(.9 * r * Math.cos(a), .9 * r * Math.sin(a), .012), axis, .008);
+      }
+      line(m, [[.772, .766, -.976], [.748, .928, -.924], [.755, .985, -.784],
+        [.768, .947, -.654], [.769, .831, -.617]], .034, copper, alloy);
+      line(m, [[.76, .542, -.943], [.82, .466, -.851], [.818, .502, -.643],
+        [.771, .693, -.581]], .024, teal, p.metal);
+    }
+
     function port(build) {
       return (mesh, mount) => {
         const { vertices, indices } = mesh;
@@ -926,6 +953,7 @@
       delta, pair(wedge), butterflies, tandem, pair(canard), port(stacked), cascade, pair(annular),
       port(harrier), stinger, pair(dynamo), port(trident), pair(marlin), caldera, screws,
       quasar, port(fork), pair(orbital), port(cobra), pair(crosswind), corsair, pair(regent),
+      pair(binary),
     ];
     // Per-hull risers above the factory side cases, outside the rider's
     // footwell. The tallest racks carry a proportionally smaller power unit.

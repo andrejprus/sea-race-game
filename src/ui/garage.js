@@ -643,7 +643,7 @@ SeaRace.Garage = (() => {
                   ? wardrobe.series(i)?.palette[0]
                   : null;
           const bonus = data[key].bonus;
-          const rating = bonus ? (i ? "+" : "") + i * bonus + "%" : two(i + 1);
+          const rating = bonus ? (i ? "+" : "") + SeaRace.i18n.decimal(i * bonus) + "%" : two(i + 1);
           return `<button class="product ${i === this.level ? "picked" : ""}" data-action="try" data-value="${i}" aria-pressed="${i === this.level}">
          <span class="item-number${bonus ? " part-gain" : ""}" dir="ltr">${rating}</span>${hue ? `<i style="background:${hue}"></i>` : ""}
          <b>${name}</b>

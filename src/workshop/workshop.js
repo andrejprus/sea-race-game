@@ -608,23 +608,36 @@
     return batch;
   }
 
+  // Place the background in the same frame in both renderers. Only the
+  // animated fixtures need a matrix product on distant tuning views.
+  function backdrop(batch) {
+    const motion = batch.matrix;
+    batch.placement = (time, room) => {
+      if (!motion) return room ?? race.math.identity;
+      const local = motion(time);
+      return room ? race.math.multiply(room, local) : local;
+    };
+    return batch;
+  }
+  const fixed = () => race.math.identity;
+
   race.createWorkshop = function createWorkshop() {
     return {
       batches: [
-        floor(),
-        turntable(),
-        cradle(),
-        shell(),
-        ceiling(),
-        ...walls.map(wallEquipment),
-        cornerEquipment(),
-        crane(),
-        rotor(-1.172, 1),
-        rotor(1.172, -1),
-        hook(),
-        scanner(),
-        ...(rack ? [rack()] : []),
-        ...(harbour ? harbour() : []),
+        backdrop(floor()),
+        { ...turntable(), placement: fixed },
+        { ...cradle(), placement: fixed },
+        backdrop(shell()),
+        backdrop(ceiling()),
+        ...walls.map(wallEquipment).map(backdrop),
+        backdrop(cornerEquipment()),
+        backdrop(crane()),
+        backdrop(rotor(-1.172, 1)),
+        backdrop(rotor(1.172, -1)),
+        backdrop(hook()),
+        backdrop(scanner()),
+        ...(rack ? [backdrop(rack())] : []),
+        ...(harbour ? harbour().map(backdrop) : []),
       ],
     };
   };

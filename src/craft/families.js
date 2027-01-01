@@ -2273,7 +2273,8 @@
   // bolt-on pump stages. Its position is constant throughout the race.
   function jetMount(id, level = 0) {
     if (!validModel(id)) id = 0;
-    if (!Number.isInteger(level) || level < 0 || level > 28) level = 0;
+    const count = game.fleet?.catalog.pump.items.length ?? game.pumpOutlets?.length ?? 1;
+    if (!Number.isInteger(level) || level < 0 || level >= count) level = 0;
     const type = id % 3;
     const twin = type === 2;
     const size = twin ? 0.77 : 1;

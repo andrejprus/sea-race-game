@@ -100,6 +100,7 @@
     [0.742, 2.235, 2.485, 1.467, 1.7, 0.529, -0.047],
     [0.705, 1.946, 1.987, 1.364, 1.61, 0.562, -0.021],
     [-0.509, 2.34, 2.617, 1.39, 1.619, 0.547, -0.052],
+    [0.826, 1.962, 2.121, 1.362, 1.539, 0.437, 0.018],
   ];
 
   tools.noseParts = (kit) => {
@@ -837,6 +838,28 @@
       })(m);
     }
 
+    // 29. A raised bridge spans two projector nacelles. The gap below
+    // the bridge leaves the central ridge of the bonnet exposed.
+    function mariner(m) {
+      foot(m, 1.508, .724, .102, .084, teal);
+      pair(m => {
+        const arm = foil(m, [[0, .736, 1.412, 1.602, .035], [.104, .797, 1.43, 1.605, .042],
+          [.205, .801, 1.474, 1.618, .037], [.31, .741, 1.512, 1.659, .031]],
+          p.darkGlass, teal, p.bright, false);
+        rail(m, arm.map(row => row[4]), .009, mint, p.metal);
+        const shell = pod(m, [[1.274, .249, .767, .039, .035], [1.476, .299, .728, .102, .078],
+          [1.626, .323, .699, .111, .091], [1.734, .318, .676, .09, .08]],
+          teal, p.bright, p.carbon);
+        rail(m, shell.map(row => row[5]), .013, gold);
+        lamp(m, [.321, .677, 1.787], unit([.118, .031, 1]), .081, teal, mint, 18);
+        const wing = foil(m, [[.233, .667, 1.46, 1.724, .021], [.364, .658, 1.532, 1.793, .026],
+          [.477, .714, 1.637, 1.753, .013]], p.carbon, mint, p.bright);
+        rail(m, wing.map(row => row[5]), .009, ice);
+        strut(m, [.053, .672, 1.481], [.314, .634, 1.65], .022, alloy, gold);
+        pin(m, shell[2][3], X, p.trim, .017);
+      })(m);
+    }
+
     // The lower splitters and fenders index from the keel rather than the
     // fairing ridge. This also keeps their leading edge below the neon rail.
     function keel(build) {
@@ -857,7 +880,7 @@
       keel(katana), fit(ibis, .68), fit(aperture, .41), sirocco, keel(warden),
       fit(albatross, .23), fit(sawfish, .12), keel(fathom), fit(vela, .11),
       fit(chicane, .34), fit(shutter, .38), fit(aegis, .29), fit(cormorant, .47),
-      fit(sundial, .52), fit(valkyrie, .31)];
+      fit(sundial, .52), fit(valkyrie, .31), fit(mariner, .48)];
     return (mesh, mount, level, id) => builds[level](mesh, mount, id);
   };
 })();

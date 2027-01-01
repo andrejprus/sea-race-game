@@ -161,16 +161,16 @@ SeaRace.WebGLRenderer = (() => {
         this.dashboards = new SeaRace.Telemetry(this.gl);
         this.shop = SeaRace.createWorkshop().batches.map((b) => ({
           mesh: new Mesh(this.gl, b),
-          matrix: b.matrix,
+          placement: b.placement,
           harbour: b.harbour,
         }));
       }
       this.dashboards.update(readings);
       const craft = this.models.parts(frame.racers[0], frame.vehicle, frame.colors[0], frame);
-      const list = this.shop.map(({ mesh, matrix, harbour }) => ({
+      const list = this.shop.map(({ mesh, placement, harbour }) => ({
         mesh,
         harbour,
-        model: matrix ? matrix(frame.t) : identity,
+        model: placement(frame.t, frame.orbit?.room),
       }));
       return { list: list.concat(craft), craft };
     }

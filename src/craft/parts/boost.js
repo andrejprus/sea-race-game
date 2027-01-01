@@ -50,6 +50,7 @@
     [-1.32, 0.394, 2.4, 1.026, -0.912, 0.271, -0.363],
     [0.82, 0.426, 2.655, 1.417, -1.177, 0.386, 0],
     [1.37, 0.466, 2.932, 1.307, -1.15, 0.322, 0.518],
+    [-2.409, 1.513, 2.877, 1.414, -1.114, .441, -.552],
   ];
 
   tools.boostParts = ({
@@ -69,7 +70,7 @@
         // The narrow streamliner has an extra fin inboard of the rail.
         // On the short rally chassis the rear cage curls forwards.
         const width = id === 17 && x > 500 ? .905 : 1;
-        const forward = id === 4 && (level === 6 || level === 10 || level === 28) ? 48 : 0;
+        const forward = id === 4 && (level === 6 || level === 10 || level === 28 || level === 29) ? 48 : 0;
         for (let i = start; i < v.length; i += 10) {
           const h = v[i + 1], d = v[i + 2], nh = v[i + 4], nd = v[i + 5];
           v[i] = sign * width * (x + v[i]) * .001;
@@ -845,6 +846,24 @@
         [0, 256, 91], [0, 303, 11]], 13, teal, bright);
     }
 
+    // 29. Independent bottles feed a single pressure dial through the
+    // split manifold. A low cage leaves the dial visible from above.
+    function gemini(m) {
+      saddle(m, 83, 68, teal);
+      slab(m, 0, -5, 0, 124, 23, 184, graphite, alloy, 20);
+      for (const s of sides) {
+        const z = s * 44, x = s * 49;
+        cell(m, [0, 12, z], [0, 201, z], 39, s === 1 ? teal : cobalt, bright, 10);
+        line(m, [[0, 196, z], [0, 218, z], [0, 230, s * 28], [0, 230, s * 12]], 10, copper);
+        line(m, [[x, 7, -67], [x, 138, -67], [x, 166, -44],
+          [x, 166, 44], [x, 138, 67], [x, 7, 67]], 9, metal);
+        m.tube([x, 56, -67], [x, 56, 67], 6, mint, 6);
+        pin(m, [x, 166, 0], Y, 11, gold);
+      }
+      lathe(m, [0, 229, 0], Y, [[-19, 16], [1, 25], [12, 42]], [teal, carbon]);
+      gauge(m, [0, 249, 0], Y, 43, scarlet);
+    }
+
     // Side 0 installs a complete matched pair. Central packs follow the
     // three moulded latch heights. Sloped insets clear the rider's heels.
     const rigs = [
@@ -877,6 +896,7 @@
       rack(lattice, 377, 365, -864, .418, -1),
       rack(nexus, 0, 721, -1134, -.52),
       rack(zenith, 552, 596, -1114, 0, 0),
+      rack(gemini, 552, 596, -1114, 0, 0),
     ];
     return (mesh, mount, level, id) => rigs[level](mesh, mount, level, id);
   };

@@ -46,6 +46,7 @@
     [-1.961, 1.762, 1.198, .691, 1.265, .364, -.884],
     [1.212, 1.911, 1.293, .695, .332, .44, 1.046],
     [-3.078, 2.086, 1.285, .853, -2.114, .573, 0],
+    [2.712, 1.875, 1.342, .768, -2.063, .434, .641],
   ];
 
   tools.brakesParts = ({
@@ -830,6 +831,31 @@
       ram(m, root, Q(0, 0, 25), gold);
     }
 
+    // D29. Three linked diving planes pivot inside an open, raked
+    // frame. The outboard drag link moves all three horns together.
+    function diver(m, T) {
+      const point = (x, y) => T(x, y, 469 + y * .21);
+      const root = transom(m, T, point(466, 94), teal);
+      for (const x of [466, 799]) {
+        const a = point(x, -117), b = point(x, 309);
+        rod(m, a, b, 21, p.graphite);
+        ram(m, root, point(x, 184), copper, 22);
+        for (const q of [a, b]) bearing(m, q, X, 31, 29, teal);
+      }
+      for (const y of [-117, 309]) rod(m, point(466, y), point(799, y), 16, alloy);
+      rod(m, point(834, -71), point(834, 268), 11, gold);
+      for (const h of [-51, 94, 239]) {
+        const Q = origin(point(633, h));
+        const plane = [Q(-162, -36, 38), Q(162, -36, 38), Q(162, 34, -44),
+          Q(117, 61, -76), Q(-110, 61, -76), Q(-162, 34, -44)];
+        plate(m, plane, mm(0, 11, 12), h === 94 ? cobalt : teal, alloy);
+        rod(m, plane[0], plane[1], 11, mint);
+        for (const s of both) bearing(m, Q(s * 167, 0, 0), X, 27, 24, gold);
+        rod(m, Q(171, 0, 0), Q(201, 18, 8), 11, p.bright);
+        head(m, Q(201, 18, 8), X, 10);
+      }
+    }
+
     function bridge(m, T, level) {
       const beam = (x, h, d, r, paint) => rod(m, T(-x, h, d), T(x, h, d), r, paint, r, 12);
       if (level === 9) {
@@ -858,7 +884,7 @@
     const designs = [
       null, tab, crescent, rudder, shutter, disc, bucket, claw, caliper, butterfly, wheel, diamond, tread,
       fluke, deflector, gull, shells, dynamo, buckler, tidal, scythe, hive, prism, press, concertina,
-      stack, harrow, screw, atlas,
+      stack, harrow, screw, atlas, diver,
     ];
     const sides = pair((mesh, { T, trimaran }, level) => designs[level](mesh, T, trimaran));
     return (mesh, mount, level, modelId) => {

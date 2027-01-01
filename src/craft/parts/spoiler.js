@@ -41,6 +41,7 @@
     [-2.553, 2.183, 2.521, 1.437, -1.794, .581, .018],
     [-2.757, 2.053, 2.423, 1.533, -1.978, .552, -.025],
     [2.836, 2.129, 2.972, 1.492, -1.822, .6, -.002],
+    [-2.428, 1.932, 2.356, 1.534, -1.859, .473, -.023],
   ];
 
   race.craftTools.spoilerParts = ({
@@ -57,7 +58,7 @@
     const setback = [
       0, 1550, 1750, 1700, 1770, 1660, 1690, 1730, 1910, 1700, 1650,
       1650, 1550, 1690, 1600, 1650, 1710, 1650, 1820, 1680, 1890, 1680,
-      1800, 1600, 1820, 1700, 1660, 1770, 1730,
+      1800, 1600, 1820, 1700, 1660, 1770, 1730, 1760,
     ][level];
     const jet = race.jetMount?.(modelId);
     const stern = jet ? jet.z + (type === 2 ? .116 : .145) : mount.stern;
@@ -770,10 +771,32 @@
       });
     }
 
+    // 29. Two swept closed wings. The upper returns hinge from a
+    // central spine, above a slotted lower plane and its trim linkage.
+    function alcyon() {
+      both(() => {
+        const joint = [191, 731, 97], top = [104, 1054, 182];
+        const knee = tower(joint, teal, 32);
+        stay(knee, [437, 782, 145], 19, alloy);
+        const wing = foil([joint.concat(234, 34), [403, 773, 147, 253, 37],
+          [626, 848, 212, 199, 31], [721, 952, 238, 151, 23],
+          [683, 1023, 216, 129, 21], [503, 1094, 158, 158, 24],
+          [287, 1101, 142, 194, 27], top.concat(164, 25), [84, 937, 161, 142, 22],
+          [127, 797, 122, 172, 24], joint.concat(234, 34)],
+          i => i < 2 || i > 6 ? teal : i === 3 ? gold : enamel, mint, alloy, true);
+        ribs(wing[1], wing[2], bright, 4);
+        stay(joint, top, 18, gold);
+        pivot(joint, 41, 39, graphite);
+        pivot(top, 38, 35, teal);
+      });
+      rod([-104, 1054, 182], [104, 1054, 182], 23, alloy);
+      rod([-191, 731, 97], [191, 731, 97], 29, teal);
+    }
+
     [
       null, lip, high, tandem, swallow, stack, gull, biplane, arrow, annulus,
       bridge, crossWing, crescent, orbit, mako, manta, lyre, fennec, osprey,
-      dorsal, stratus, kite, chord, mantis, pelican, fjord, harp, scorpion, seraph,
+      dorsal, stratus, kite, chord, mantis, pelican, fjord, harp, scorpion, seraph, alcyon,
     ][level]();
   };
 })();

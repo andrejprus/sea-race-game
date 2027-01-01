@@ -164,7 +164,7 @@
     const wide = [22.6, 21, .492, .51];
     const layouts = [null, narrow, narrow, null, wide, wide, wide, wide, wide, null,
       null, null, wide, narrow, null, null, wide, null, null, wide, narrow,
-      null, wide, wide, wide, narrow, null, wide, wide];
+      null, wide, wide, wide, narrow, null, wide, wide, wide];
 
     function placement(zone, tri, level, layout) {
       // Racing numbers read from left to right on both rails.
@@ -174,7 +174,7 @@
       if (zone !== "bonnet") return tri;
       if (!layout) {
         // Keep the head of the turtle and the crowns clear of the glass.
-        if ([15, 17, 18, 19, 21, 22, 23, 24, 26, 27, 28].includes(level))
+        if ([15, 17, 18, 19, 21, 22, 23, 24, 26, 27, 28, 29].includes(level))
           return tri.map(([x, y, z, u, v]) => [x, y, z, u, (v - 7) / .91]);
         return tri;
       }
@@ -908,6 +908,30 @@
         t(gold, 7, 1, 14, 6, 20, 0, 25, 6, 32, 1, 29, 11, 10, 11);
         jewel(t, 20, 7, 3, 3, red);
         break;
+
+      case 29: { // Ray. A spotted eagle ray and three trailing wakes.
+        h.oval(marine, 0, 35, 25, 27, 28);
+        h.oval(dark, 0, 35, 23, 25, 28);
+        h.mirror(cyan, 0, 17, 8, 24, 18, 32, 35, 28, 26, 39, 11, 48, 7, 54, 0, 50);
+        h.mirror(pine, 0, 20, 9, 28, 18, 34, 31, 30, 24, 38, 8, 46, 6, 51, 0, 47);
+        h(sky, -2, 27, -2, 15, 3, 8, 3, 2, 5, 8, 1, 16, 2, 29);
+        h.mirror(white, 0, 47, 5, 51, 7, 56, 9, 48, 4, 44, 0, 44);
+        h.mirror(green, 1, 22, 10, 34, 4, 43, 0, 45);
+        for (const dir of sides) {
+          h.oval(gold, dir * 7, 45, 1.7);
+          for (const [x, y, r] of [[5, 38, 1.2], [9, 35, 1], [12, 39, 1.4], [18, 36, 1.1]])
+            h.oval(white, dir * x, y, r, r, 7);
+          flash(h, dir * 17, 19, 4, white);
+        }
+        for (const [i, color] of [green, sky, marine].entries()) {
+          const x = -103 + 19 * i, y = 2 + i * 5;
+          s(color, x, y, x + 56, y + 1, x + 84, y + 6, x + 145, y + 1,
+            x + 116, y + 5, x + 83, y + 10, x + 50, y + 4);
+        }
+        slashes(t, [marine, cyan, green], 7, 1, 5, 10, 6, 2);
+        slashes(f, [green, white, cyan], 10, 1, 6, 6, 4, 2);
+        break;
+      }
     }
 
     return { bonnet: separate(bonnet), rim: separate(rim), tail: separate(tail), fabric: separate(fabric) };
@@ -943,5 +967,6 @@
     [0.12, 0.92, 3.286, 1.29, 1.242, 0.535, 0.021],
     [-0.03, 0.69, 3.229, 1.3, 1.228, 0.517, -0.006],
     [0.09, 0.82, 3.4, 1.29, 1.26, 0.517, 0.023],
+    [-.895, 1.341, 3.348, 1.297, 1.227, .514, -.014],
   ];
 })();

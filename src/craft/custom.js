@@ -161,7 +161,8 @@
     const base = { ...mount, model, stern: mount.rail[0][0], outerRail: rail, nose: tuning?.nose };
     for (const [slot, build] of fittings) {
       const level = tuning?.[slot];
-      if (Number.isInteger(level) && level > 0 && level <= 28) build(mesh, base, level, modelId);
+      const count = race.fleet?.catalog[slot].items.length ?? race.partViews[slot].length;
+      if (Number.isInteger(level) && level > 0 && level < count) build(mesh, base, level, modelId);
     }
     if (board) numberBoard(mesh, mount);
     return mesh.finish();

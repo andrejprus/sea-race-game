@@ -108,7 +108,10 @@ SeaRace.CanvasRenderer = (() => {
       if (!this.studio) {
         const { Surface, Raster } = SeaRace.Raster;
         this.studio = new Raster();
-        this.room = SeaRace.createWorkshop().batches.map((mesh) => new Surface(mesh, frame.weather));
+        this.room = SeaRace.createWorkshop().batches.map((mesh) => ({
+          surface: new Surface(mesh, frame.weather),
+          placement: mesh.placement,
+        }));
         this.dashboards = new SeaRace.Telemetry();
       }
       const room = this.studio;
@@ -116,8 +119,8 @@ SeaRace.CanvasRenderer = (() => {
       this.dashboards.time = frame.t;
       room.start(w, h, this.matrix);
       room.pixels.fill(0xff251709);
-      for (const batch of this.room)
-        room.draw(batch, batch.matrix?.(frame.t), null, false, this.dashboards);
+      for (const { surface, placement } of this.room)
+        room.draw(surface, placement(frame.t, frame.orbit?.room), null, false, this.dashboards);
       room.present(c);
       const floor = this.project(0, 0.15, 0);
       if (!floor) return;

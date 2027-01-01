@@ -165,12 +165,12 @@ SeaRace.fleet = (() => {
         "Deltic D17", "Magnetar M18", "Viper V19",
         "Anvil A20", "Helios H21", "Typhoon T22",
         "Pulsar P23", "Sentinel S24", "Talon T25",
-        "Eclipse E26", "Kestrel K27", "Leviathan L28",
+        "Eclipse E26", "Kestrel K27", "Leviathan L28", "Tempest T29",
       ],
       prices: [
         0, 680, 1480, 3190, 4650, 6200, 8190, 10400, 13200, 16800,
         19900, 23400, 27900, 32800, 37000, 41500, 46250, 51350, 56650, 62300,
-        68200, 74350, 80850, 87600, 94600, 101900, 109500, 117400, 125550,
+        68200, 74350, 80850, 87600, 94600, 101900, 109500, 117400, 125550, 134000,
       ],
     },
     pump: {
@@ -195,12 +195,12 @@ SeaRace.fleet = (() => {
         "Ray R17", "Lantern L18", "Jackal J19",
         "Siphon S20", "Matrix M21", "Anvil A22",
         "Pincer P23", "Gyro G24", "Kestrel K25",
-        "Delta D26", "Leviathan L27", "Crown C28",
+        "Delta D26", "Leviathan L27", "Crown C28", "Triplex T29",
       ],
       prices: [
         0, 760, 1620, 3180, 4550, 5980, 7870, 9880, 12500, 15900,
         18800, 22200, 26400, 31500, 35550, 39850, 44450, 49300, 54400, 59800,
-        65500, 71400, 77650, 84100, 90850, 97900, 105150, 112750, 120550,
+        65500, 71400, 77650, 84100, 90850, 97900, 105150, 112750, 120550, 128650,
       ],
     },
     handling: {
@@ -225,12 +225,12 @@ SeaRace.fleet = (() => {
         "Gimbal G17", "Gecko G18", "Ripple R19",
         "Torsion T20", "Stingray S21", "Rudder R22",
         "Spiral S23", "Glider G24", "Sailfish S25",
-        "Compass C26", "Typhoon T27", "Peregrine P28",
+        "Compass C26", "Typhoon T27", "Peregrine P28", "Orca O29",
       ],
       prices: [
         0, 590, 1290, 2680, 3980, 5380, 6750, 8840, 10900, 13650,
         16100, 19300, 22700, 26900, 30350, 34050, 37950, 42100, 46450, 51100,
-        55900, 61000, 66300, 71800, 77600, 83600, 89800, 96250, 102950,
+        55900, 61000, 66300, 71800, 77600, 83600, 89800, 96250, 102950, 109900,
       ],
     },
     boost: {
@@ -255,12 +255,12 @@ SeaRace.fleet = (() => {
         "Lance L17", "Ampere A18", "Copperhead C19",
         "Maglev M20", "Gauss G21", "Scarab S22",
         "Vector V23", "Fulgur F24", "Calibre C25",
-        "Lattice L26", "Nexus N27", "Zenith Z28",
+        "Lattice L26", "Nexus N27", "Zenith Z28", "Gemini G29",
       ],
       prices: [
         0, 620, 1390, 2750, 4020, 5720, 7250, 9390, 11750, 14500,
         17200, 20500, 24300, 29100, 32850, 36800, 41050, 45550, 50250, 55250,
-        60500, 66000, 71700, 77700, 83950, 90400, 97150, 104150, 111400,
+        60500, 66000, 71700, 77700, 83950, 90400, 97150, 104150, 111400, 118850,
       ],
     },
     nose: {
@@ -284,12 +284,12 @@ SeaRace.fleet = (() => {
         "Sirocco S17", "Warden W18", "Albatross A19",
         "Sawfish S20", "Fathom F21", "Vela V22",
         "Chicane C23", "Shutter S24", "Aegis A25",
-        "Cormorant C26", "Sundial S27", "Valkyrie V28",
+        "Cormorant C26", "Sundial S27", "Valkyrie V28", "Mariner M29",
       ],
       prices: [
         0, 430, 650, 870, 1240, 1680, 2190, 2680, 3380, 4180,
         4930, 5890, 7020, 8450, 9550, 10700, 11900, 13200, 14600, 16050,
-        17550, 19150, 20800, 22550, 24350, 26250, 28200, 30250, 32350,
+        17550, 19150, 20800, 22550, 24350, 26250, 28200, 30250, 32350, 34500,
       ],
     },
     spoiler: {
@@ -313,12 +313,12 @@ SeaRace.fleet = (() => {
         "Fennec F17", "Osprey O18", "Dorsal D19",
         "Stratus S20", "Kite K21", "Chord C22",
         "Mantis M23", "Pelican P24", "Fjord F25",
-        "Harp H26", "Scorpion S27", "Seraph S28",
+        "Harp H26", "Scorpion S27", "Seraph S28", "Alcyon A29",
       ],
       prices: [
         0, 420, 810, 1190, 1620, 2180, 2880, 3560, 4480, 5540,
         6640, 7920, 9490, 11300, 12750, 14300, 15950, 17700, 19500, 21450,
-        23500, 25600, 27850, 30150, 32600, 35100, 37750, 40450, 43250,
+        23500, 25600, 27850, 30150, 32600, 35100, 37750, 40450, 43250, 46150,
       ],
     },
     vinyl: {
@@ -342,12 +342,12 @@ SeaRace.fleet = (() => {
         "Koi K17", "Phoenix P18", "Atoll A19",
         "Northstar N20", "Lotus L21", "Falcon F22",
         "Rocket R23", "Kraken K24", "Vortex V25",
-        "Onyx O26", "Arcade A27", "Imperial I28",
+        "Onyx O26", "Arcade A27", "Imperial I28", "Ray R29",
       ],
       prices: [
         0, 210, 310, 410, 560, 750, 920, 1150, 1440, 1840,
         2170, 2590, 3110, 3770, 4250, 4750, 5300, 5900, 6500, 7150,
-        7850, 8550, 9300, 10050, 10850, 11700, 12600, 13500, 14450,
+        7850, 8550, 9300, 10050, 10850, 11700, 12600, 13500, 14450, 15400,
       ],
     },
     neon: {
@@ -371,12 +371,12 @@ SeaRace.fleet = (() => {
         "Cinder C17", "Hydra H18", "Radian R19",
         "Solstice S20", "Cassini C21", "Koi K22",
         "Glimmer G23", "Circuit C24", "Opal O25",
-        "Comet C26", "Lyra L27", "Dragon D28",
+        "Comet C26", "Lyra L27", "Dragon D28", "Sonar S29",
       ],
       prices: [
         0, 570, 570, 570, 570, 570, 820, 1040, 1320, 1650,
         1980, 2330, 2830, 3450, 3900, 4350, 4850, 5400, 5950, 6550,
-        7150, 7800, 8500, 9200, 9950, 10700, 11500, 12350, 13200,
+        7150, 7800, 8500, 9200, 9950, 10700, 11500, 12350, 13200, 14100,
       ],
     },
     exhaust: {
@@ -401,12 +401,12 @@ SeaRace.fleet = (() => {
         "Tusk T17", "Furnace F18", "Dart D19",
         "Boa B20", "Rosette R21", "Recurve R22",
         "Sickle S23", "Bellows B24", "Torpedo T25",
-        "Cathedral C26", "Phoenix P27", "Requiem R28",
+        "Cathedral C26", "Phoenix P27", "Requiem R28", "Siren S29",
       ],
       prices: [
         0, 480, 890, 1640, 2450, 3690, 4920, 6410, 8180, 10380,
         12300, 14650, 17500, 20750, 23400, 26250, 29250, 32450, 35850, 39400,
-        43150, 47050, 51150, 55400, 59850, 64450, 69300, 74250, 79400,
+        43150, 47050, 51150, 55400, 59850, 64450, 69300, 74250, 79400, 84750,
       ],
     },
     turbo: {
@@ -424,12 +424,12 @@ SeaRace.fleet = (() => {
         "Trident T18", "Marlin M19", "Caldera C20",
         "Helix H21", "Quasar Q22", "Fork V23",
         "Orbital O24", "Cobra S25", "Crosswind X26",
-        "Corsair R27", "Regent R28",
+        "Corsair R27", "Regent R28", "Binary B29",
       ],
       prices: [
         0, 850, 1830, 3410, 4890, 6530, 8520, 10750, 13400, 16200,
         19500, 23100, 27000, 31400, 36400, 41050, 46050, 51350, 56950, 62900,
-        69100, 75650, 82550, 89700, 97200, 105000, 113100, 121550, 130250,
+        69100, 75650, 82550, 89700, 97200, 105000, 113100, 121550, 130250, 139300,
       ],
     },
     cooling: {
@@ -447,12 +447,12 @@ SeaRace.fleet = (() => {
         "Tundra T18", "Brine B19", "Narwhal N20",
         "Mistral M21", "Blizzard B22", "Petal P23",
         "Drift D24", "Aurora A25", "Rime R26",
-        "Yukon Y27", "Absolute Z28",
+        "Yukon Y27", "Absolute Z28", "Glacier G29",
       ],
       prices: [
         0, 540, 1160, 2180, 3200, 4380, 5820, 7460, 9250, 11350,
         13600, 16100, 18900, 22000, 25400, 28650, 32150, 35850, 39750, 43900,
-        48250, 52800, 57600, 62600, 67800, 73250, 78900, 84800, 90900,
+        48250, 52800, 57600, 62600, 67800, 73250, 78900, 84800, 90900, 97200,
       ],
     },
     brakes: {
@@ -470,12 +470,12 @@ SeaRace.fleet = (() => {
         "Buckler B18", "Tidal T19", "Scythe S20",
         "Hive H21", "Prism P22", "Apex A23",
         "Fold F24", "Tempest T25", "Harrow H26",
-        "Helix H27", "Atlas A28",
+        "Helix H27", "Atlas A28", "Diver D29",
       ],
       prices: [
         0, 500, 1080, 2020, 2970, 4150, 5460, 7070, 8910, 10900,
         13200, 15700, 18500, 21500, 24900, 28100, 31500, 35150, 38950, 43000,
-        47300, 51750, 56450, 61350, 66500, 71800, 77350, 83150, 89100,
+        47300, 51750, 56450, 61350, 66500, 71800, 77350, 83150, 89100, 95300,
       ],
     },
   };
@@ -511,6 +511,7 @@ SeaRace.fleet = (() => {
     "#ff7858",
     "#707fff",
     "#ff1435",
+    "#12ffbd",
   ];
   const stock = Object.fromEntries(keys.map((k) => [k, 0]));
   const validOption = (key, level) =>
@@ -581,11 +582,11 @@ SeaRace.fleet = (() => {
     };
   }
 
-  // Base 29 keeps every pre-existing digit and encodes level 28 as s.
+  // One base-36 digit per part. Existing levels keep their digits, 29 is t.
   // Keep old record and ghost keys at four or five digits. Once a new
   // part is installed all eight positions are explicit, even a stock exhaust.
   function performanceKey(tuning) {
-    const code = performance.map((key) => installed(tuning, key).toString(29)).join("");
+    const code = performance.map((key) => installed(tuning, key).toString(36)).join("");
     if (!code.endsWith("000")) return code;
     return code.slice(0, code[4] === "0" ? 4 : 5);
   }
