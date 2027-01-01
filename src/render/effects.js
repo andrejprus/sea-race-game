@@ -41,7 +41,7 @@ SeaRace.Effects = (() => {
       this.active = false;
     }
     spray(s, impact) {
-      if (!(impact > 0) || s.profile.settings.reduced) return;
+      if (!(impact > 0) || s.profile.settings.reduced || s.profile.settings.lensDrops === false) return;
       if (s.config) this.lens.film.course(s.config);
       const m = s.player?.body;
       const gain = s.race?.water?.config.wave_spray_intensity ?? 1;
@@ -131,7 +131,8 @@ SeaRace.Effects = (() => {
         t = frame.t,
         motion = !frame.reduceMotion;
       const b = frame.mode === "race" ? frame.racers[0] : null;
-      if (motion && (b || w.rain)) this.lens.film.course(frame);
+      const glass = motion && frame.lensDrops !== false;
+      if (glass && (b || w.rain)) this.lens.film.course(frame);
       const fast = b ? clamp((b.speed - 18) / 24) : 0;
       const boost = b ? fast * (.28 + .72 * b.turbo) : 0;
       const rider = b || (frame.mode === "reel" ? frame.racers[frame.follow ?? 0] : null);
@@ -139,7 +140,9 @@ SeaRace.Effects = (() => {
       const blur = scene && motion ? Math.max(fast * .42 * (frame.motionBlur || 0),
         thrust * (frame.turboBlur ?? .85)) : 0;
       const burst = this.hullSplash.sample(b, frame);
-      if (burst > 0) {
+      if (!glass) {
+        if (this.drops.length) this.clearLens();
+      } else if (burst > 0) {
         this.addDrops(t - .05, burst, this.hullSplash.side);
         this.nextFan = t + .18;
         this.nextSpray = t + .65;
@@ -186,7 +189,7 @@ SeaRace.Effects = (() => {
         }
         ctx.stroke();
       }
-      if (this.drops.length || w.rain) this.lens.paint(ctx, frame, camera, lite ? this.canvasRefraction : refraction);
+      if (glass && (this.drops.length || w.rain)) this.lens.paint(ctx, frame, camera, lite ? this.canvasRefraction : refraction);
       if (celebrate > 0 && celebrate < 4) {
         const colors = ["#ffbc32", "#10ebde", "#ffffff", "#ff6409", "#4286ee"];
         ctx.globalAlpha = clamp(4 - celebrate);

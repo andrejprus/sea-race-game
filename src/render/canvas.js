@@ -35,7 +35,7 @@ SeaRace.CanvasRenderer = (() => {
       const { canvas: c } = this;
       const width = c.id === "game" ? innerWidth : c.clientWidth;
       const height = c.id === "game" ? innerHeight : c.clientHeight;
-      const pixels = frame.capture ? 1920 * 1080 : frame.quality === "lite" ? 420000 : 770000;
+      const pixels = frame.capture ? 1920 * 1080 : frame.quality === "lite" && !frame.fixedResolution ? 420000 : 770000;
       const density = frame.capture ? Math.min(devicePixelRatio || 1, 2) : 1;
       const ratio = Math.min(density, Math.sqrt(pixels / Math.max(1, width * height)));
       this.w = Math.max(1, Math.round(width * ratio));

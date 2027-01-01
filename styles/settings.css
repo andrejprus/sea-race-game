@@ -98,6 +98,10 @@ html[dir="rtl"] .limit-picker [data-choice] span {
   padding-block: 5px;
   font-size: clamp(14px, 1.15vw, 18px);
 }
+/* Manual graphics presets already use a fixed resolution. */
+.settings-block:has([data-option="quality"]:not([value="auto"])) .row:has([data-option="dynamicResolution"]) {
+  display: none;
+}
 .settings-block .row > span {
   min-width: 0;
 }

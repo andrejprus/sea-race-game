@@ -229,7 +229,7 @@ SeaRace.Choices = (() => {
         return;
       }
       if (el.dataset.option === "riderMass") el.previousElementSibling.textContent = el.value + " кг";
-      if (key?.startsWith("helm") || key?.endsWith("Volume") || ["volume","motionBlur","turboBlur","waveShake"].includes(key))
+      if (key?.startsWith("helm") || key?.endsWith("Volume") || ["volume","motionBlur","turboBlur","waveShake","sprayDensity"].includes(key))
         el.previousElementSibling.textContent = el.value + "%";
     }
     constructor(app) {

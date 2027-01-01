@@ -84,8 +84,11 @@ SeaRace.WebGLRenderer = (() => {
       this.field = new Target(this.gl, 4, q.wake, q.wake, false);
     }
 
-    resize(resolution = 1, capture = false, fitting = false) {
-      const { canvas: c, q } = this;
+    resize(resolution = 1, capture = false, fitting = false, fixed = false) {
+      const c = this.canvas;
+      // In Auto a tier can change both DPR and the pixel limit. Lock both
+      // at the initial medium budget while other effects keep adapting.
+      const q = fixed ? qualityOptions.medium : this.q;
       // The game fills the viewport. Reading clientWidth after updating
       // the HUD forces synchronous layout on every frame in Chromium.
       const width = c.id === "game" ? innerWidth : c.clientWidth;
@@ -470,7 +473,7 @@ SeaRace.WebGLRenderer = (() => {
       // Keep the governor's last race scale for the next start. A close
       // player replay and the fitting use the full budget of the current tier.
       const close = frame.mode === "reel" && !frame.follow && frame.orbit?.distance < 4;
-      this.resize(fitting || close ? 1 : frame.resolution, frame.capture, fitting);
+      this.resize(fitting || close ? 1 : frame.resolution, frame.capture, fitting, frame.fixedResolution);
       if (garage && frame.cut) {
         this.render({ ...frame, orbit: frame.cut.from, cut: null, swap: null }, 0);
         this.swap.store();

@@ -134,6 +134,18 @@ SeaRace.WakeSystem = (() => {
       }
     }
 
+    setDensity(density) {
+      if (!density && this.density) {
+        // Keep contact, wake history and impact rings. Only airborne drops
+        // and entrained bubbles disappear when the slider reaches zero.
+        this.emitted = 0;
+        this.stream = {};
+        this.air?.clear();
+        for (const trail of this.trails) trail.air = trail.carry = 0;
+      }
+      this.density = density;
+    }
+
     get count() {
       return Math.min(this.capacity, this.emitted);
     }

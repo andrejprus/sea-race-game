@@ -811,13 +811,17 @@
       else if (key === "laps") this.options.laps = +value;
       else {
         const numeric = Object.hasOwn(SeaRace.steering.ranges, key) || Object.hasOwn(SeaRace.cameraSettings.ranges, key)
-          || ["waveShake", "motionBlur", "turboBlur", "camera", "riderMass", "fpsLimit"].includes(key);
+          || ["waveShake", "sprayDensity", "motionBlur", "turboBlur", "camera", "riderMass", "fpsLimit"].includes(key);
         const volume = key === "volume" || key.endsWith("Volume");
         const val = volume ? value / 100 : numeric ? Number(value) : value;
         this.profile.set(key, val);
-        if (key === "quality" || key === "waveDetail" || key === "fpsLimit") {
+        if (key === "quality" || key === "waveDetail" || key === "fpsLimit" || key === "dynamicResolution") {
           this.governor.reset();
           this.governor.struggling = 0;
+          this.dirty = true;
+        }
+        if (key === "lensDrops" || key === "sprayDensity") {
+          if (key === "lensDrops" && !val) this.effects.clearLens();
           this.dirty = true;
         }
         if(key==="helmTilt"||key==="helmStick")this.input.helm.configure(key==="helmTilt");
@@ -957,12 +961,16 @@
         cameraSettings: settings,
         waveDetail: settings.waveDetail,
         waveShake: settings.waveShake/100,
+        lensDrops: settings.lensDrops,
+        fixedResolution: automatic && settings.dynamicResolution === false && !capture && frame.mode !== "garage",
         motionBlur: settings.motionBlur / 100,
         turboBlur: settings.turboBlur / 100,
         view: settings.camera,
         aspect: innerWidth / innerHeight,
       });
-      if (capture) frame.resolution = 1;
+      if (capture || frame.fixedResolution) frame.resolution = 1;
+      const spray = (settings.sprayDensity ?? 100) / 100;
+      if (frame.replayWake) frame.replayWake.setDensity(spray);
       if (this.cameraPreview) {
         // The stationary view needs the exact lens position for each drag.
         // Only the moving view carries the same springs between frames.
@@ -975,8 +983,11 @@
         this.renderer.render(frame, demoDt);
         return;
       }
-      if (frame.mode === "race")
-        this.wake.density = frame.quality === "lite" ? .28 : frame.quality === "low" ? .48 : frame.quality === "medium" ? .74 : frame.quality === "ultra" ? 1 : .9;
+      if (frame.mode === "race" && !frame.replayWake) {
+        const density = frame.quality === "lite" ? .28 : frame.quality === "low" ? .48 :
+          frame.quality === "medium" ? .74 : frame.quality === "ultra" ? 1 : .9;
+        this.wake.setDensity(density * spray);
+      }
       const diagnostics=this.screen==="race" && !capture ? this.session?.waveLog : null;
       const camera = this.renderer.render(frame, paused ? 0 : (frame.motionDt ?? dt),diagnostics);
       if (this.reel && !capture) this.audio.studio?.playback(frame,this.reel.clip);

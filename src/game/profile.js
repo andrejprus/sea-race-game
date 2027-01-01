@@ -46,6 +46,9 @@ SeaRace.profile = (() => {
     waveDebug: false,
     waveMask: 0b11110000100101101,
     waveShake: 100,
+    dynamicResolution: true,
+    lensDrops: true,
+    sprayDensity: 100,
     motionBlur: 0,
     turboBlur: 85,
     mph: false,
@@ -124,12 +127,13 @@ SeaRace.profile = (() => {
       settings.stabilization = s.stabilization;
     if (typeof s.balanceDebug === "boolean") settings.balanceDebug = s.balanceDebug;
     if (ordinal(s.balanceMask, 1 << 18)) settings.balanceMask = s.balanceMask;
-    for (const key of ["speedDebug", "mph"]) if (typeof s[key] === "boolean") settings[key] = s[key];
+    for (const key of ["speedDebug", "mph", "dynamicResolution", "lensDrops"]) if (typeof s[key] === "boolean") settings[key] = s[key];
     if (settings.physicsDebug) for (const key of otherInstruments) settings[key] = false;
     if (settings.accelerationDebug) {
       for (const key of otherInstruments) if (key !== "accelerationDebug") settings[key] = false;
       settings.cornerDebug = false;
     }
+    if (ordinal(s.sprayDensity,101)) settings.sprayDensity=s.sprayDensity;
     if (ordinal(s.waveShake,101)) settings.waveShake=s.waveShake;
     if (ordinal(s.waveMask,1<<17)) settings.waveMask=s.waveMask;
     if (s.waveDebug===true) {
@@ -402,7 +406,7 @@ SeaRace.profile = (() => {
       if(Object.hasOwn(SeaRace.steering.settings,key)&&!SeaRace.steering.valid(key,value))return false;
       if (Object.hasOwn(SeaRace.cameraSettings.ranges, key) && !SeaRace.cameraSettings.valid(key, value)) return false;
       if (key==="waveMask" && !ordinal(value,1<<17)) return false;
-      if (key==="waveShake" && !ordinal(value,101)) return false;
+      if ((key==="waveShake" || key==="sprayDensity") && !ordinal(value,101)) return false;
       if (value && key.endsWith("Debug")) this.settings.waveDebug=false;
       if(value&&(key==="cornerDebug" || key==="waveDebug")){
         for(const other in this.settings)if(other.endsWith("Debug"))this.settings[other]=false;
