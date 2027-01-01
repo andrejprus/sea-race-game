@@ -9,37 +9,52 @@ SeaRace.device = (() => {
     // status query. Standalone effects still validate on construction.
     static batch(gl, sources) {
       const checks = [], programs = {};
-      for (const [key, args] of Object.entries(sources))
-        programs[key] = new Program(gl, ...args, checks);
-      for (const check of checks) check();
-      return programs;
+      try {
+        for (const [key, args] of Object.entries(sources))
+          programs[key] = new Program(gl, ...args, checks);
+        for (const check of checks) check();
+        return programs;
+      } catch (error) {
+        // A failed deferred check invalidates the entire batch.
+        for (const program of Object.values(programs)) program.dispose();
+        throw error;
+      }
     }
     constructor(gl, name, vertex, fragment, checks = null) {
       this.gl = gl;
       this.locations = new Map();
       const p = gl.createProgram();
-      for (const [type, source] of [
-        [gl.VERTEX_SHADER, vertex],
-        [gl.FRAGMENT_SHADER, fragment],
-      ]) {
-        const shader = gl.createShader(type);
-        gl.shaderSource(shader, header + source);
-        gl.compileShader(shader);
-        gl.attachShader(p, shader);
-        gl.deleteShader(shader);
-      }
-      gl.linkProgram(p);
-      const check = () => {
-        if (gl.getProgramParameter(p, gl.LINK_STATUS)) return;
-        const logs = [gl.getProgramInfoLog(p)];
-        for (const shader of gl.getAttachedShaders(p) || [])
-          logs.push(gl.getShaderInfoLog(shader));
+      if (!p) throw Error(name + " program allocation failed");
+      try {
+        for (const [type, source] of [
+          [gl.VERTEX_SHADER, vertex],
+          [gl.FRAGMENT_SHADER, fragment],
+        ]) {
+          const shader = gl.createShader(type);
+          if (!shader) throw Error(name + " shader allocation failed");
+          try {
+            gl.shaderSource(shader, header + source);
+            gl.compileShader(shader);
+            gl.attachShader(p, shader);
+          } finally {
+            gl.deleteShader(shader);
+          }
+        }
+        gl.linkProgram(p);
+        const check = () => {
+          if (gl.getProgramParameter(p, gl.LINK_STATUS)) return;
+          const logs = [gl.getProgramInfoLog(p)];
+          for (const shader of gl.getAttachedShaders(p) || [])
+            logs.push(gl.getShaderInfoLog(shader));
+          throw Error(name + " shader link " + logs.filter(Boolean).join("\n"));
+        };
+        if (checks) checks.push(check);
+        else check();
+        this.program = p;
+      } catch (error) {
         gl.deleteProgram(p);
-        throw Error(name + " shader link " + logs.filter(Boolean).join("\n"));
-      };
-      if (checks) checks.push(check);
-      else check();
-      this.program = p;
+        throw error;
+      }
     }
     use() {
       this.gl.useProgram(this.program);
@@ -220,26 +235,32 @@ SeaRace.device = (() => {
 
   function texture(gl, unit, width, height, bytes, repeat = false, alpha = true) {
     const handle = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, handle);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      alpha ? gl.RGBA8 : gl.RGB8,
-      width,
-      height,
-      0,
-      alpha ? gl.RGBA : gl.RGB,
-      gl.UNSIGNED_BYTE,
-      bytes,
-    );
-    for (const dir of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) {
-      gl.texParameteri(gl.TEXTURE_2D, dir, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+    if (!handle) throw Error("Texture allocation failed");
+    try {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, handle);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        alpha ? gl.RGBA8 : gl.RGB8,
+        width,
+        height,
+        0,
+        alpha ? gl.RGBA : gl.RGB,
+        gl.UNSIGNED_BYTE,
+        bytes,
+      );
+      for (const dir of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) {
+        gl.texParameteri(gl.TEXTURE_2D, dir, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      }
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, bytes ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      if (bytes) gl.generateMipmap(gl.TEXTURE_2D);
+      return handle;
+    } catch (error) {
+      gl.deleteTexture(handle);
+      throw error;
     }
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, bytes ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
-    if (bytes) gl.generateMipmap(gl.TEXTURE_2D);
-    return handle;
   }
 
   class Target {
@@ -248,21 +269,29 @@ SeaRace.device = (() => {
       this.width = width;
       this.height = height;
       this.color = texture(gl, unit, width, height, null, false, alpha);
-      this.fbo = gl.createFramebuffer();
-      // Attachments can be allocated between opaque surfaces and water,
-      // including after rotation or an adaptive resolution change. Only
-      // bind() for a draw may shrink the caller's full-frame viewport.
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.color, 0);
-      if (depth) {
-        this.depth = gl.createRenderbuffer();
-        gl.bindRenderbuffer(gl.RENDERBUFFER, this.depth);
-        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
-        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.depth);
+      try {
+        this.fbo = gl.createFramebuffer();
+        if (!this.fbo) throw Error("Framebuffer allocation failed");
+        // Attachments can be allocated between opaque surfaces and water,
+        // including after rotation or an adaptive resolution change. Only
+        // bind() for a draw may shrink the caller's full-frame viewport.
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.color, 0);
+        if (depth) {
+          this.depth = gl.createRenderbuffer();
+          if (!this.depth) throw Error("Depth buffer allocation failed");
+          gl.bindRenderbuffer(gl.RENDERBUFFER, this.depth);
+          gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.depth);
+        }
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+          throw Error("Incomplete render target");
+      } catch (error) {
+        this.dispose();
+        throw error;
+      } finally {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       }
-      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
-        throw Error("Incomplete render target");
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
     bind() {
       this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.fbo);
@@ -270,7 +299,7 @@ SeaRace.device = (() => {
     }
     dispose() {
       this.gl.deleteTexture(this.color);
-      this.gl.deleteFramebuffer(this.fbo);
+      if (this.fbo) this.gl.deleteFramebuffer(this.fbo);
       if (this.depth) this.gl.deleteRenderbuffer(this.depth);
     }
   }
