@@ -73,7 +73,64 @@ SeaRace.device = (() => {
     }
   }
 
+  // Keep the original index order. Neighbouring scenery faces usually
+  // occupy the same part of the coast, even in a single large terrain mesh.
+  const blockSize = 3 * 1024;
+  function sceneryBounds(vertices, indices) {
+    const boxes = new Float32Array(6 * Math.ceil(indices.length / blockSize));
+    for (let first = 0, i = 0; first < indices.length; first += blockSize, i += 6) {
+      let x0 = Infinity, y0 = Infinity, z0 = Infinity;
+      let x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+      const end = Math.min(indices.length, first + blockSize);
+      for (let j = first; j < end; j++) {
+        const k = indices[j] * 10;
+        const x = vertices[k], y = vertices[k + 1], z = vertices[k + 2];
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+      }
+      // Include the sway of flags and vegetation in the vertex shader.
+      boxes[i] = x0 - .5; boxes[i + 3] = x1 + .5;
+      boxes[i + 1] = y0 - .5; boxes[i + 4] = y1 + .5;
+      boxes[i + 2] = z0 - .5; boxes[i + 5] = z1 + .5;
+    }
+    return boxes;
+  }
+
+  function outside(vp, boxes, i) {
+    // Clip planes are row w +/- row x, y or z. Only reject a block when
+    // its most favourable corner is strictly outside the same plane.
+    for (let axis = 0; axis < 3; axis++) {
+      for (let sign = -1; sign <= 1; sign += 2) {
+        const a = vp[3] + sign * vp[axis];
+        const b = vp[7] + sign * vp[axis + 4];
+        const c = vp[11] + sign * vp[axis + 8];
+        const d = vp[15] + sign * vp[axis + 12];
+        if (a * boxes[i + (a < 0 ? 0 : 3)] + b * boxes[i + (b < 0 ? 1 : 4)] +
+            c * boxes[i + (c < 0 ? 2 : 5)] + d < -.001) return true;
+      }
+    }
+    return false;
+  }
+
   class Mesh {
+    static scenery(gl, data) {
+      const mesh = new Mesh(gl, data);
+      if (!data.matrix && !data.veil && data.indices?.length >= 1200) {
+        mesh.bounds = sceneryBounds(data.vertices, data.indices);
+        const blocks = mesh.bounds.length / 6;
+        if (blocks > 2) {
+          mesh.multi = gl.getExtension("WEBGL_multi_draw");
+          if (mesh.multi) {
+            // Alternating visible and hidden blocks give the most ranges.
+            const capacity = Math.ceil(blocks / 2);
+            mesh.sizes = new Int32Array(capacity);
+            mesh.offsets = new Int32Array(capacity);
+          }
+        }
+      }
+      return mesh;
+    }
     constructor(gl, { vertices, indices, rest }, layout = [3, 3, 3, 1], dynamic = false) {
       this.gl = gl;
       this.vao = gl.createVertexArray();
@@ -124,6 +181,27 @@ SeaRace.device = (() => {
         start,
         n * this.stride,
       );
+    }
+    drawVisible(vp) {
+      const { bounds, gl, count, multi, offsets, sizes } = this;
+      let start = 0, ranges = 0;
+      for (let i = 0, first = 0; i <= bounds.length; i += 6, first += blockSize) {
+        if (i < bounds.length && !outside(vp, bounds, i)) continue;
+        // Submit neighbouring visible blocks as one range in the same VAO.
+        const length = Math.min(first, count) - start;
+        if (length > 0) {
+          if (multi) {
+            sizes[ranges] = length;
+            offsets[ranges++] = start * this.indexBytes;
+          } else this.draw(gl.TRIANGLES, start, length);
+        }
+        start = first + blockSize;
+      }
+      if (ranges) {
+        gl.bindVertexArray(this.vao);
+        if (ranges === 1) gl.drawElements(gl.TRIANGLES, sizes[0], this.indexType, offsets[0]);
+        else multi.multiDrawElementsWEBGL(gl.TRIANGLES, sizes, 0, this.indexType, offsets, 0, ranges);
+      }
     }
     draw(mode = this.gl.TRIANGLES, start = 0, count = this.count) {
       const gl = this.gl;

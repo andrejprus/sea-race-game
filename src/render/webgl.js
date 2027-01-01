@@ -126,7 +126,7 @@ SeaRace.WebGLRenderer = (() => {
         route,
         viewpoint: world.viewpoint,
         limitSize: size,
-        batches: world.batches.map((batch) => ({ mesh: new Mesh(gl, batch), matrix: batch.matrix })),
+        batches: world.batches.map((batch) => ({ mesh: Mesh.scenery(gl, batch), matrix: batch.matrix })),
         coast: coast(gl, world.shores),
         limit: SeaRace.device.texture(gl, 13, size, size, data),
         markers: course.markers(track),
@@ -206,7 +206,7 @@ SeaRace.WebGLRenderer = (() => {
       return list;
     }
 
-    drawBatch(program, objects, shadow = false, mirrorLevel = null) {
+    drawBatch(program, objects, shadow = false, mirrorLevel = null, vp = null) {
       let paint = null,
         plane,
         region = -1;
@@ -236,7 +236,8 @@ SeaRace.WebGLRenderer = (() => {
           item.mesh.draw();
           gl.depthMask(true);
           gl.disable(gl.BLEND);
-        } else item.mesh.draw();
+        } else if (vp && item.mesh.bounds && item.model === identity) item.mesh.drawVisible(vp);
+        else item.mesh.draw();
       }
     }
 
@@ -334,7 +335,7 @@ SeaRace.WebGLRenderer = (() => {
       gl.enable(gl.DEPTH_TEST);
       const program = programs.depth.use();
       program.matrix("VP", this.lightVP);
-      this.drawBatch(program, objects, true);
+      this.drawBatch(program, objects, true, null, this.lightVP);
     }
 
     environment(program, frame, eye) {
@@ -421,7 +422,7 @@ SeaRace.WebGLRenderer = (() => {
       if (usePort) solid.matrix("portVP", this.harbourVP);
       if (!mirror && !harbour && !camera.probe && frame.mode === "garage")
         solid.matrix("reflectionVP", this.mirrorVP);
-      this.drawBatch(solid, objects, false, mirror ? frame.water?.config.base_water_height ?? 0 : null);
+      this.drawBatch(solid, objects, false, mirror ? frame.water?.config.base_water_height ?? 0 : null, vp);
       return vp;
     }
 
