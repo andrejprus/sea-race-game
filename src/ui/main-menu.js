@@ -239,7 +239,7 @@ SeaRace.MainMenu = class MainMenu {
     const { logo, cover, picture, ready: art } = SeaRace.MainMenu.art;
     const fonts = document.fonts?.ready;
     SeaRace.loading?.menu(art, fonts);
-    const ready = Promise.all([art, fonts]);
+    const ready = Promise.allSettled([art, fonts]);
     let timer;
     // A stalled optional image or font must not lock the controls indefinitely.
     const timeout = new Promise(resolve => {
@@ -262,13 +262,13 @@ SeaRace.MainMenu = class MainMenu {
     if (!logo.naturalWidth) logo.replaceWith(logo.alt);
     if (document.fonts?.status === "loading") this.home.classList.add("system-font");
     SeaRace.MainMenu.art = null;
-    SeaRace.loading?.finish();
+    if (SeaRace.loading?.finish() === false) return;
     const loader = this.loading;
     this.loading = null;
     this.schedulePhoto();
     this.home.inert = this.toolbar.inert = false;
     loader.inert = true;
-    if (document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches || !loader.animate) {
+    if (document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches || !loader.animate || !loader.querySelector(".load-status")) {
       loader.remove();
       return;
     }
@@ -281,7 +281,12 @@ SeaRace.MainMenu = class MainMenu {
       { opacity: [1, 0] },
       { delay: 75, duration: 245, easing: "cubic-bezier(.32,.08,.19,1)", fill: "forwards" },
     );
-    fade.onfinish = fade.oncancel = () => loader.remove();
+    const remove = () => {
+      clearTimeout(deadline);
+      loader.remove();
+    };
+    const deadline = setTimeout(remove, 550);
+    fade.onfinish = fade.oncancel = remove;
   }
 
   transition(from, to, reduced) {

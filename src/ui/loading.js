@@ -1,6 +1,7 @@
 "use strict";
 
 // This runs before the main dictionaries, profile and renderer are available.
+globalThis.SeaRace ??= {};
 SeaRace.loading = (() => {
   const loader = document.getElementById("loading");
   let settings;
@@ -36,6 +37,30 @@ SeaRace.loading = (() => {
     te: ["భాషలు", "రేసు భౌతికశాస్త్రం", "జెట్ స్కీలు", "వర్క్‌షాప్", "ట్రాక్‌లు", "ఆట రకాలు", "గ్రాఫిక్స్", "శబ్దం", "మెనూ", "ముఖచిత్రం", "ఫాంట్లు", "సిద్ధం"],
     pcm: ["Language", "Race physics", "Jet ski", "Workshop", "Race tracks", "Game modes", "Graphics", "Sound", "Menu", "Cover", "Fonts", "E don ready"],
   };
+  // Boot diagnostics have to work even when a dictionary or math.js is missing.
+  // Register the same two strings with the normal translator after startup.
+  const messages = {
+    ru: ["Загрузка прервана", "Загрузить снова"],
+    en: ["Loading interrupted", "Retry loading"],
+    zh: ["加载中断", "重新加载"],
+    ja: ["読み込みが中断されました", "再読み込み"],
+    es: ["Carga interrumpida", "Volver a cargar"],
+    pt: ["Carregamento interrompido", "Carregar novamente"],
+    fr: ["Chargement interrompu", "Réessayer"],
+    de: ["Laden unterbrochen", "Erneut laden"],
+    id: ["Pemuatan terhenti", "Muat ulang"],
+    vi: ["Tải bị gián đoạn", "Tải lại"],
+    sw: ["Upakiaji umekatizwa", "Pakia tena"],
+    ha: ["An katse lodawa", "Sake lodawa"],
+    ar: ["توقف التحميل", "إعادة التحميل"],
+    arz: ["التحميل وقف", "حمّل تاني"],
+    ur: ["لوڈنگ رک گئی", "دوبارہ لوڈ کریں"],
+    hi: ["लोडिंग रुक गई", "फिर से लोड करें"],
+    mr: ["लोडिंग थांबले", "पुन्हा लोड करा"],
+    bn: ["লোড বন্ধ হয়েছে", "আবার লোড করুন"],
+    te: ["లోడింగ్ ఆగిపోయింది", "మళ్లీ లోడ్ చేయండి"],
+    pcm: ["Loading don stop", "Try load am again"],
+  };
   const language = Object.hasOwn(labels, settings?.language) ? settings.language : "ru";
   loader.lang = language;
   loader.dir = "ltr";
@@ -65,8 +90,41 @@ SeaRace.loading = (() => {
   const total = scripts.length + 3;
   let completed = scripts.indexOf(document.currentScript) + 1;
   let finished = false;
+  let timer;
+  function detach() {
+    clearTimeout(timer);
+    window.removeEventListener("error", failure, true);
+    window.removeEventListener("unhandledrejection", failure);
+    document.removeEventListener("visibilitychange", watch);
+  }
+  function watch() {
+    clearTimeout(timer);
+    if (!finished && !document.hidden) timer = setTimeout(failure, 18000);
+  }
+  function failure(event) {
+    // Images, fonts and other optional resources have their own fallbacks.
+    if (finished || (event && event.target !== window && !scripts.includes(event.target))) return;
+    finished = true;
+    detach();
+    loader.setAttribute("role", "alert");
+    for (const key of ["aria-valuetext", "aria-valuenow", "aria-label"]) loader.removeAttribute(key);
+    loader.toggleAttribute("data-failed", true);
+    stage.textContent = messages[language][0];
+    const retry = document.createElement("button");
+    retry.className = "load-retry";
+    retry.type = "button";
+    retry.dir = "auto";
+    retry.textContent = messages[language][1];
+    retry.addEventListener("click", () => location.reload(), { once: true });
+    stage.parentNode.append(retry);
+    retry.focus({ preventScroll: true });
+  }
+  window.addEventListener("error", failure, true);
+  window.addEventListener("unhandledrejection", failure);
+  document.addEventListener("visibilitychange", watch);
   function show(key) {
     if (finished) return;
+    watch();
     if (!version.textContent && SeaRace.version) version.textContent = "v" + SeaRace.version;
     const percent = Math.floor(100 * completed / total);
     const label = labels[language][stages.indexOf(key)] + (key === "ready" ? "" : "…");
@@ -83,7 +141,7 @@ SeaRace.loading = (() => {
     const group = path.split("/")[1];
     if (group === "core" || group === "locales") show("locales");
     else if (group === "materials" || path.endsWith("/fleet.js")) show("craft");
-    else if (path.endsWith("/tracks.js") || path.endsWith("/weather.js")) show("scenery");
+    else if (group === "venues" || path.endsWith("/tracks.js") || path.endsWith("/weather.js")) show("scenery");
     else if (/^src\/game\/(water|wave)/.test(path)) show("race");
     else if (group === "app.js" || path.endsWith("/updates.js")) show("ui");
     else show(stages.includes(group) ? group : "game");
@@ -96,26 +154,34 @@ SeaRace.loading = (() => {
     }, { once: true });
   }
   return {
+    register() {
+      const codes = Object.keys(messages).slice(1);
+      const rows = messages.ru.map((key, index) => [key, ...codes.map(code => messages[code][index])]);
+      SeaRace.i18n.add(codes, rows);
+    },
     menu(art, fonts) {
       // The final script has built the menu. Either remaining asset can finish first.
       completed = scripts.length;
       let waitingForArt = true;
       show("art");
-      art.then(() => {
+      Promise.allSettled([art]).then(() => {
         waitingForArt = false;
         completed++;
         show("fonts");
       });
-      fonts?.then(() => {
+      Promise.allSettled([fonts]).then(() => {
         completed++;
         if (waitingForArt) show("art");
       });
     },
     finish() {
+      if (finished) return false;
       completed = total;
       show("ready");
       finished = true;
+      detach();
       delete SeaRace.loading;
+      return true;
     },
   };
 })();

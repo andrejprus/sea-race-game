@@ -7,6 +7,7 @@
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   if (!loader || loader.hasAttribute("data-reduced") || reduced.matches) return;
   const sea = loader.querySelector(".load-sea");
+  if (!sea) return;
   const canvas = sea.querySelector("canvas");
   const cover = document.getElementById("cover");
 

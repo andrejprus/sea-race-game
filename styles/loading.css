@@ -218,3 +218,18 @@
   animation: none;
   transition: none;
 }
+
+#loading[data-failed] :is(.load-track, .load-percent) { display: none; }
+#loading[data-failed] .load-stage { grid-column: 1 / -1; }
+#loading .load-retry {
+  grid-column: 1 / -1;
+  pointer-events: auto;
+  position: relative;
+  padding: .6em 1em;
+  min-height: 44px;
+  background: #64f3ed;
+  color: #042147;
+  font: inherit;
+  border-radius: .6em;
+}
+#loading .load-retry:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }

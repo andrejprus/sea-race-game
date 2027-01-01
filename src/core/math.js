@@ -1,7 +1,7 @@
 "use strict";
 
 // Classic scripts share only this namespace. They work with both file:// and HTTP.
-globalThis.SeaRace = {};
+globalThis.SeaRace ??= {};
 
 SeaRace.math = (() => {
   const TAU = Math.PI * 2;
