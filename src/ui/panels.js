@@ -12,15 +12,18 @@ SeaRace.Panels = (() => {
   const check = (key, label, on) =>
     `<label class="row"><span>${label}</span><input type="checkbox" class="switch" data-option="${key}" ${on ? "checked" : ""}></label>`;
   const credits = (amount) => `<span class="credits">${number(amount)} <span>CR</span></span>`;
+  // Keep the sign, digits and any ratio in one run, also inside an RTL sentence.
+  const quantity = (text) => `<bdi dir="ltr">${text}</bdi>`;
+  const signed = (n, plus) => quantity((n < 0 ? "-" : plus ? "+" : "") + number(Math.abs(n)));
+  const bonusCredits = (amount) => quantity("+" + number(amount) + " CR");
   function pointsLabel(value, bonus = false) {
     const form = SeaRace.i18n.plural(value);
     const key = form === "one" ? "{score} очко" : form === "few" ? "{score} очка" : "{score} очков";
-    const score = `<bdi dir="ltr">${bonus ? "+" : ""}${number(value)}</bdi>`;
-    return SeaRace.i18n.fill(key, { score });
+    return SeaRace.i18n.fill(key, { score: signed(value, bonus) });
   }
   function stuntResult({ stats }) {
     if (!stats?.trickAttempts) return "";
-    const combo = stats.bestCombo > 1 ? ` · Комбо ×${stats.bestCombo}` : "";
+    const combo = stats.bestCombo > 1 ? ` · Комбо ${quantity("×" + stats.bestCombo)}` : "";
     return `<p class="build-caption">Трюки · ${pointsLabel(stats.trickPoints)}${combo}</p>`;
   }
   function board(rows, config, order = false) {
@@ -28,7 +31,7 @@ SeaRace.Panels = (() => {
       .map((entry, i) => {
         const id = order ? entry : entry.id;
         const place = order ? points[i] : entry.score;
-        return `<li class="${id ? "" : "me"}"><small>${i + 1}</small><i style="background:${paint(id, config)}"></i><b>${racers[id]}</b><span>${order ? "+" : ""}${place}</span></li>`;
+        return `<li class="${id ? "" : "me"}"><small>${i + 1}</small><i style="background:${paint(id, config)}"></i><b>${racers[id]}</b><span>${quantity((order ? "+" : "") + place)}</span></li>`;
       })
       .join("")}</ol>`;
   }
@@ -60,12 +63,12 @@ SeaRace.Panels = (() => {
     const conditions = SeaRace.forecast.variable(config)
       ? ["clear", "rain", "storm", "clear"].map(id =>
         `<i data-sky="${id}" role="img" aria-label="${SeaRace.weather.presets[id].name}">${SeaRace.Choices.weatherIcon(id, 17)}</i>`
-      ).join(" → ")
+      ).join(' <span class="sky-arrow" aria-hidden="true">→</span> ')
       : `${w.name} · ${SeaRace.i18n.decimal(w.wind)} м/с`;
     const career = config.mode === "career";
     return `<div class="location course-chart">
       <div><span class="eyebrow">${hydro ? "Полигон · 40 зон" : career
-        ? two(config.index + 1) + " / " + SeaRace.tracks.length : cups[tr.cup]}</span>
+        ? quantity(two(config.index + 1) + " / " + SeaRace.tracks.length) : cups[tr.cup]}</span>
       ${hydro ? "<h3>Гидрополигон</h3>" : career ? `<h3>${SeaRace.atlas.name(tr)}</h3>`
         : `<h3>${SeaRace.forecast.variable(config) ? "" : SeaRace.Choices.weatherIcon(config.weather,18)} ${conditions}${config.reverse ? " · Реверс" : ""}</h3>`}
       ${hydro || career ? `<p class="small">${conditions}${config.reverse ? " · Реверс" : ""}</p>` : ""}
@@ -98,8 +101,8 @@ SeaRace.Panels = (() => {
       const amount = number(reward);
       return `<li aria-label="${i + 1} место · ${amount} CR"><span>${i + 1}</span><bdi dir="ltr">${amount}</bdi></li>`;
     });
-    const included = first.earned.map(g => `${g.title} +${number(g.reward)} CR`);
-    if (first.rebate) included.push(`Возврат +${number(first.rebate)} CR`);
+    const included = first.earned.map(g => `${g.title} ${bonusCredits(g.reward)}`);
+    if (first.rebate) included.push(`Возврат ${bonusCredits(first.rebate)}`);
     const note = included.length ? `<p class="small">Уже учтено · ${included.join(" · ")}</p>` : "";
     return `<section class="race-prizes">
       <h3>${icon("trophy", 17)}Призовые за место <bdi dir="ltr">CR</bdi></h3>
@@ -114,7 +117,7 @@ SeaRace.Panels = (() => {
     const count = goals.filter((g) => awards.includes(g.id)).length;
     const earned = session?.result?.earned;
     const label = earned?.length
-      ? "Задание трассы · +" + number(session.result.skillReward) + " CR"
+      ? "Задание трассы · " + bonusCredits(session.result.skillReward)
       : "Задание трассы";
     const rows = goals.map((g) => {
       const done = awards.includes(g.id);
@@ -122,7 +125,9 @@ SeaRace.Panels = (() => {
       const read =
         value === undefined || done || g.key === "clean"
           ? g.title
-          : g.label + " · " + SeaRace.i18n.decimal(Math.min(g.target, Math.floor(value * 10) / 10)) + "/" + SeaRace.i18n.decimal(g.target) + g.unit;
+          : g.label + " · " + quantity(
+              SeaRace.i18n.decimal(Math.min(g.target, Math.floor(value * 10) / 10)) + "/" + SeaRace.i18n.decimal(g.target)
+            ) + g.unit;
       return `<li class="row ${done ? "done" : ""}"><b>${read}</b>${done ? icon("check", 17) : credits(g.reward)}</li>`;
     });
     return `<section class="tasks"><button class="row" data-action="tasks" aria-expanded="false">
@@ -361,7 +366,7 @@ SeaRace.Panels = (() => {
                 time: SeaRace.i18n.decimal(lapDiff, 2),
               });
         note = `<div class="summary"><p>${title}</p><p class="build-caption">Прошлый тест · ${SeaRace.DriveReview.nameOf(prev)} · ${seconds(prev.time)}</p>
-        <p>Разница в скорости · ${Math.round(speed) > 0 ? "+" : ""}${number(speed)} км/ч</p></div>`;
+        <p>Разница в скорости · ${signed(speed, speed > 0)} км/ч</p></div>`;
       }
       return frame(
         vehicles[r.vehicle].name,
@@ -432,7 +437,7 @@ SeaRace.Panels = (() => {
           .order()
           .map(
             (b, i) =>
-              `<li class="${b.id ? "" : "me"}"><small>${i + 1}</small><i style="background:${paint(b.id, c)}"></i><b>${b.id ? b.name : "Вы"}</b><span>${b.finishTime ? seconds(b.finishTime) : "−" + number(s.race.finishDistance - (b.returnAt ?? b.progress)) + " м"}</span></li>`,
+              `<li class="${b.id ? "" : "me"}"><small>${i + 1}</small><i style="background:${paint(b.id, c)}"></i><b>${b.id ? b.name : "Вы"}</b><span>${b.finishTime ? seconds(b.finishTime) : quantity("−" + number(s.race.finishDistance - (b.returnAt ?? b.progress))) + " м"}</span></li>`,
           )
           .join("")}</ol>`;
       } else {
@@ -575,12 +580,12 @@ SeaRace.Panels = (() => {
         ["В заносе", number(s.drift) + " с"],
         ["Прыжки", s.jumps],
         ["Макс. скорость", number(s.topSpeed) + " км/ч"],
-        ["Коллекция", Object.keys(p.data.garage).length + " / " + vehicles.length],
+        ["Коллекция", quantity(Object.keys(p.data.garage).length + " / " + vehicles.length)],
       ]);
       return frame(
         "Статистика",
         grid +
-          `<div class="row">Выполнено заданий<b>${p.data.medals.length} / ${SeaRace.challenges.all.length}</b></div><div class="row">На счету${credits(p.balance)}</div>${ko.stats(p)}${notice(p)}`,
+          `<div class="row">Выполнено заданий<b><bdi dir="ltr">${p.data.medals.length} / ${SeaRace.challenges.all.length}</bdi></b></div><div class="row">На счету${credits(p.balance)}</div>${ko.stats(p)}${notice(p)}`,
         `Сезон ${season}`,
         sub("standings", "Зачёт сезона", "trophy"),
       );

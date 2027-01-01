@@ -85,7 +85,7 @@ SeaRace.Garage = (() => {
         const next = SeaRace.i18n.decimal(value) + unit;
         return `<li aria-label="${label}. Установлено ${SeaRace.i18n.decimal(old)}${unit}${delta ? `. После замены ${next}` : ""}">
           <div><span>${label}</span>
-          ${delta ? `<em class="${direction}">${diff > 0 ? "+" : ""}${SeaRace.i18n.decimal(diff)}</em>` : ""}<b>${next}</b></div>
+          ${delta ? `<em class="${direction}">${diff < 0 ? "-" : diff > 0 ? "+" : ""}${SeaRace.i18n.decimal(Math.abs(diff))}</em>` : ""}<b>${next}</b></div>
           <span class="bar" aria-hidden="true"><i class="base" style="width:${start}%"></i>${delta}</span></li>`;
       })
       .join("")}</ul>`;
@@ -569,7 +569,7 @@ SeaRace.Garage = (() => {
          </button>`,
         )
         .join("");
-      return `<div class="label-line"><h3>${selected.family}</h3><span>Класс ${selected.series + 1} / 8</span></div>
+      return `<div class="label-line"><h3>${selected.family}</h3><span>Класс <bdi dir="ltr">${selected.series + 1} / 8</bdi></span></div>
         <div class="series">${classes}</div>${rows}
         <p class="small">${selected.description}</p>
         ${bars(spec(this.id, this.tuning), spec(this.p.settings.vehicle, this.p.current.tuning))}`;
@@ -660,7 +660,7 @@ SeaRace.Garage = (() => {
       const header =
         key === "visor"
           ? this.studio.catalogHeader()
-          : `<div class="label-line"><h3>${data[key].name}</h3><span>${two(this.level + 1)} / ${data[key].items.length}</span></div>`;
+          : `<div class="label-line"><h3>${data[key].name}</h3><span><bdi dir="ltr">${two(this.level + 1)} / ${data[key].items.length}</bdi></span></div>`;
       return `<div class="chips">${nav}</div>
         ${this.fittingHead ? this.studio.panel(key === "visor") : ""}
         ${header}<div class="parts-grid gear-grid">${items}</div>
@@ -789,7 +789,7 @@ SeaRace.Garage = (() => {
         controller("zoom", "Отдалить", "−", 1.14) + controller("zoom", "Приблизить", "+", 0.87);
       const room = () => `<div class="view-label tour-heading">
         ${controller("station", "Предыдущий ракурс", icon("left", 19), -1)}
-        <div aria-live="polite"><span>Гараж · ${two(stations.indexOf(this.orbit.key) + 1)} / ${two(stations.length)}</span>
+        <div aria-live="polite"><span>Гараж · <bdi dir="ltr">${two(stations.indexOf(this.orbit.key) + 1)} / ${two(stations.length)}</bdi></span>
         <b>${SeaRace.Orbit.stations[this.orbit.key]}</b></div>
         ${controller("station", "Следующий ракурс", icon("right", 19), 1)}
       </div>
@@ -804,7 +804,7 @@ SeaRace.Garage = (() => {
           : tabs[this.tab];
       const model = () => `<div class="view-label">
           ${open ? chevron(true, "cycle") : ""}
-          <div><span>${open ? two(m.number) + " / " + vehicles.length + "  ·  " + m.family : section}</span>
+          <div><span>${open ? `<bdi dir="ltr">${two(m.number)} / ${vehicles.length}</bdi> · ${m.family}` : section}</span>
           <b>${open ? m.name : this.tab === "parts" ? fleet.catalog[this.slot].items[this.level] : this.tab === "gear" ? this.garmentName : this.tab === "paint" ? customize.zones[this.designs.zone] : this.tab === "styles" && this.designs.selectedStyle !== null ? SeaRace.profile.paints[this.designs.selectedStyle].name : m.name}</b></div>
           ${open ? chevron(false, "cycle") : ""}
         </div>
@@ -817,7 +817,7 @@ SeaRace.Garage = (() => {
         </div>`;
       this.el.innerHTML = `<aside class="counter" ${this.confirm ? "inert" : ""}>
         <header><button class="tool" aria-label="Назад" data-action="back">${icon("back", 19)}</button>
-          <div><div class="eyebrow">Мой гараж · ${Object.keys(p.data.garage).length} / ${vehicles.length}</div><h2 id="heading">${m.name}</h2></div>
+          <div><div class="eyebrow">Мой гараж · <bdi dir="ltr">${Object.keys(p.data.garage).length} / ${vehicles.length}</bdi></div><h2 id="heading">${m.name}</h2></div>
           ${credits(p.balance)}</header>
         <nav class="tabs">${nav}</nav>
         ${this.tab === "decals" ? this.designs.layerBar() : ""}

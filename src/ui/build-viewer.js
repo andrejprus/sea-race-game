@@ -65,7 +65,7 @@ SeaRace.BuildViewer = class BuildViewer {
       ? `${part.stat} · ${SeaRace.i18n.decimal(100 + g.tuning[key] * part.bonus)}%`
       : `${spec.power} л. с. · ${SeaRace.i18n.decimal(spec.top * 3.6, 1)} км/ч`;
     g.el.querySelector(".view-target div").innerHTML =
-      `<span>${part.name} · ${this.index + 1} / ${this.keys.length}</span>
+      `<span>${part.name} · <bdi dir="ltr">${this.index + 1} / ${this.keys.length}</bdi></span>
        <b>${SeaRace.builds.partName(key, g.tuning[key])}</b><span>${detail}</span>`;
     for (const button of g.el.querySelectorAll("[data-action=side]"))
       button.setAttribute("aria-pressed", button.dataset.value === side);

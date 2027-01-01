@@ -159,7 +159,7 @@ SeaRace.knockoutView = (() => {
   }
   function stats(p) {
     const results = p.data.knockout.finishes;
-    return `<h3>На вылет</h3><div class="row"><span>Победы / заезды</span><b>${results[0]} / ${results.reduce((a, b) => a + b, 0)}</b></div>${recordButton(p)}`;
+    return `<h3>На вылет</h3><div class="row"><span>Победы / заезды</span><b><bdi dir="ltr">${results[0]} / ${results.reduce((a, b) => a + b, 0)}</bdi></b></div>${recordButton(p)}`;
   }
   function pause(s) {
     const k = s.race.knockout;

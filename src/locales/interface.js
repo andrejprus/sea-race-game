@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "Ясно → Ливень → Гроза → Ясно",
+    "Clear → Downpour → Thunderstorm → Clear",
+    "晴天 → 暴雨 → 雷暴 → 晴天",
+    "快晴 → 豪雨 → 雷雨 → 快晴",
+    "Despejado → Aguacero → Tormenta → Despejado",
+    "Céu limpo → Temporal → Trovoada → Céu limpo",
+    "Ciel dégagé → Averse → Orage → Ciel dégagé",
+    "Sonnig → Starkregen → Gewitter → Sonnig",
+    "Cerah → Hujan deras → Badai petir → Cerah",
+    "Trời quang → Mưa lớn → Dông sét → Trời quang",
+    "Jua → Mvua kubwa → Radi na mvua → Jua",
+    "Sama a sarari → Ruwan sama mai ƙarfi → Tsawa da ruwan sama → Sama a sarari",
+    "صحو ← مطر غزير ← عاصفة رعدية ← صحو",
+    "صافي ← مطر غزير ← رعد وبرق ← صافي",
+    "صاف موسم ← موسلا دھار بارش ← گرج چمک ← صاف موسم",
+    "साफ़ मौसम → तेज़ बारिश → गरज के साथ बारिश → साफ़ मौसम",
+    "निरभ्र → मुसळधार पाऊस → मेघगर्जना → निरभ्र",
+    "পরিষ্কার আকাশ → ভারী বৃষ্টি → বজ্রঝড় → পরিষ্কার আকাশ",
+    "నిర్మలం → భారీ వర్షం → ఉరుములతో వాన → నిర్మలం",
+    "Clear sky → Heavy rain → Thunder and rain → Clear sky"
+  ],
+  [
     "Графики открываются клавишей Y или в настройках.",
     "Press Y or use Settings to show the graphs.",
     "按 Y 键或在设置中打开图表。",

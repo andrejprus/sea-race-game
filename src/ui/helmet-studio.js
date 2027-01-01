@@ -187,7 +187,7 @@ SeaRace.HelmetStudio = (() => {
         <h3>Визор <span>${this.lens === null ? "Снят" : this.status}</span></h3>
         <div class="chips lens-link"><button type="button" data-action="openVisors">${this.lens === null ? "Выбрать визор" : "Сменить визор"} ›</button></div>
         ${this.controls(true)}
-        <h3>Улучшения <span>${f.level + 1} / ${levels.length}</span></h3>
+        <h3>Улучшения <span><bdi dir="ltr">${f.level + 1} / ${levels.length}</bdi></span></h3>
         <div class="chips levels">${choices("tier", levels, f.level)}</div>
         <p>${upgrades[f.level].detail}</p>
         </section>`;

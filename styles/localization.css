@@ -80,3 +80,30 @@ html[dir="rtl"] .mode-surface > span:last-child {
 html[dir="rtl"] :is(.sheet-main, .garage-tabs) button {
   unicode-bidi: isolate;
 }
+
+/* The bars, course distance and timelines all grow from the left. The
+   labels around them still follow the language of the active menu. */
+html[dir="rtl"] :is(.bars .bar, .lap-speed, .lap-sectors, .sky-timeline, .sky-strip, .group-strip) {
+  direction: ltr;
+}
+html[dir="rtl"] :is(.lap-sectors > *, .plot-ends span, .speed-key) {
+  direction: rtl;
+}
+html[dir="rtl"] :is(.bars em, .time-delta, .ko-prize-body td, .parts-pager [role="status"],
+    .sky-now span:last-child, .flight span:last-child) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+html[dir="rtl"] :is(.speed-key > span, .lap-clock > span:first-child, .bars div span) {
+  margin-right: 0;
+  margin-inline-end: auto;
+}
+html[dir="rtl"] :is(.sky-strip, .sky-now span:last-child) {
+  margin-left: 0;
+  margin-right: auto;
+}
+html[dir="rtl"] :is(.sky-arrow, .sky-link > svg, .counter header [data-action="back"] > svg,
+    #lap-equipment .icon, .lap-trigger > span:first-child > .icon:last-child) {
+  display: inline-block;
+  transform: scaleX(-1);
+}

@@ -56,7 +56,7 @@ SeaRace.BuildBook = (() => {
             <div class="build-lines">${this.lines(q)}</div>
           </section>
           <section class="book-saved">
-            <h3>Мои сборки <span>${total} / ${builds.count}</span></h3>
+            <h3>Мои сборки <span><bdi dir="ltr">${total} / ${builds.count}</bdi></span></h3>
             <div class="plan-slots">${this.slots.map((slot, i) => this.slot(slot, i)).join("")}</div>
             <p>${this.name && available >= 0 ? "Для новой сборки измени детали в тюнинге." : "Примерка бесплатна. Детали устанавливаются по одной в тюнинге."}</p>
             ${g.undoTrial ? `<button class="book-undo" data-cmd="undo">${icon("replay", 16)} Вернуть прошлую примерку</button>` : ""}
