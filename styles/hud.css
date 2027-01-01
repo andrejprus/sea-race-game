@@ -383,6 +383,33 @@
   font-size: clamp(18px, 2.1vw, 32px);
   color: #fff8e4;
 }
+#hud.awaiting-gas #toast {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(68%, 24em);
+  padding: 6px 12px;
+  border: 1px solid #ffc45a;
+  border-radius: 9px;
+  background: #041930ed;
+  font: 700 clamp(14px, 1.4vw, 19px)/1.22 var(--body);
+  color: #fff6dd;
+  text-shadow: none;
+  text-transform: none;
+  pointer-events: none;
+}
+#hud.awaiting-gas #touch [data-control="gas"]::before {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  #hud.awaiting-gas #toast {
+    top: calc(var(--top) + 86px);
+    max-width: 58%;
+    padding: 4px 9px;
+  }
+}
 #touch,
 .touch-help {
   display: none;

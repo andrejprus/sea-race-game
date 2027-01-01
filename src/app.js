@@ -932,7 +932,7 @@
           if (e.type === "fall" && e.capsize) this.effects.spray(s, .55 + .45 * e.impact);
           this.audio.play(e.type,e,s.race.water.config.wave_audio_intensity);
         }
-        this.hud.update(s);
+        this.hud.update(s, this.input.hasPad);
         this.accelerationView.update(s);
         this.brakingView.update(s);
         this.cornerView.update(s);

@@ -263,6 +263,8 @@ SeaRace.ui = (() => {
       this.timerLabel.textContent = this.ko ? "Вылет" : this.trial ? "Секундомер" : "Время";
       this.trackName.innerHTML = SeaRace.atlas.inline(s.track);
       this.toast.textContent = "";
+      this.waitingForGas = !s.demo;
+      this.hud.classList.remove("awaiting-gas");
       this.lastOrder = "";
       this.countdown.textContent = "";
       this.massTime = -1;
@@ -350,7 +352,7 @@ SeaRace.ui = (() => {
         row.setAttribute("aria-label", SeaRace.i18n.t(label) + " " + el.textContent);
       }
     }
-    update(s) {
+    update(s, gamepad = false) {
       const r = s.player;
       if (s.track.hydro) {
         const station = r.surface?.zone;
@@ -376,11 +378,24 @@ SeaRace.ui = (() => {
             { duration: count === "Старт!" ? 710 : 990, easing: "ease-out" },
           );
       }
+      // The current can move an idle boat a little. Only help on the grid
+      // and retire the hint permanently on the first throttle command.
+      let hint = "";
+      if (this.waitingForGas) {
+        if (s.tickInput?.throttle > 0 || r.speed > 1.3 || s.stats.meters > 7 ||
+            r.fallen || s.finished || s.race.time >= 12) this.waitingForGas = false;
+        const show = this.waitingForGas && s.race.time >= 1.8 && s.clock >= this.toastTime;
+        this.hud.classList.toggle("awaiting-gas", show);
+        if (show) {
+          this.pedals ??= matchMedia("(any-pointer: coarse), (max-width: 760px), (max-height: 510px)");
+          hint = gamepad ? "Удерживай RT" : this.pedals.matches ? "Удерживай газ" : "Удерживай W или ↑";
+        }
+      }
       // While the rider is off the seat the camera and instruments follow
       // her. An empty craft can still be doing 40 km/h during a stroke.
       if (s.clock >= this.toastTime) {
         const phase = r.fallen && r.body.separated.doll?.phase;
-        text(this.toast, r.fallen ? swimmer[phase] ?? "Падение" : "");
+        text(this.toast, r.fallen ? swimmer[phase] ?? "Падение" : hint);
       }
       this.tricks.update(s);
       this.contestView.update(s);
