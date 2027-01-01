@@ -1013,6 +1013,12 @@
   }
 
   tools.buildHull = buildHull;
+  // The straight part of the rubber bumper is common to every family.
+  // Sample the outside face of the same strip used by hullShell, before
+  // the bow and transom start to flare. No render mesh is needed in a race.
+  buildHull.rails = stations.map((lines) =>
+    lines.slice(3, 7).map(([z, w, y]) => ({ z, x: w + 0.018, y: y + 0.008 })),
+  );
   // Midpoints of the actual shell bounds, excluding bars and saddle.
   // Kept with the drawing data so the solver never needs a render mesh.
   buildHull.centers = stations.map((lines) => ({

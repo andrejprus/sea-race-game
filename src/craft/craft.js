@@ -108,6 +108,27 @@
     return frame(cross(y, z), mul(axis, 1 / size), z, start);
   }
 
+  // Distance from the grip centre to a flat rail. Carry the rail normal
+  // back through the same shortest rotation as freeLimb. This gives the
+  // palm and curled fingers room without building a glove mesh in physics.
+  function palmDepth(R, elbow, wrist, hand, hull, side) {
+    const dx = elbow.x - wrist.x, dy = elbow.y - wrist.y, dz = elbow.z - wrist.z;
+    const l = Math.hypot(dx, dy, dz) || 1;
+    const x = dx / l, y = dy / l, z = dz / l;
+    const nx = side * hull[0], ny = side * hull[1], nz = side * hull[2];
+    const d = 1 + x * R[3] + y * R[4] + z * R[5];
+    if (d < .001) return wrist.radius;
+    const forward = x * nx + y * ny + z * nz;
+    const t = (forward + nx * R[3] + ny * R[4] + nz * R[5]) / d;
+    const u = nx - t * x, v = ny - t * y, w = nz - t * z;
+    const thumb = hand * (u * R[0] + v * R[1] + w * R[2]);
+    const up = u * R[6] + v * R[7] + w * R[8];
+    // Finger centres and curl radius relative to rig.grip (gloves.js).
+    const knuckles = .025 + .04 * thumb - .035 * up + .014 * forward;
+    const finger = Math.max(.051 * thumb, -.03 * thumb) + .017 * up + .026 * forward;
+    return Math.max(.055, knuckles, finger + .013 + .033 * Math.hypot(up, forward));
+  }
+
   // Joint coordinates are relative to the rider's centre, in jacket axes.
   // Use those coordinates directly for the joint centres, including on seek.
   function fallingPose(racer) {
@@ -448,8 +469,9 @@
     }
     return craft;
   }
-  Object.assign(race.createCraft, {rig, point, riderFrame, forDisplay});
+  Object.assign(race.createCraft, {rig, point, riderFrame, forDisplay, palmDepth});
   race.createCraft.hullCenters = buildHull.centers;
+  race.createCraft.rails = buildHull.rails;
   race.createCraft.separateParts = (b) => Math.abs(b?.handPush) > .001 ||
     Math.abs(b?.footPush) > .001 || b?.fallen > 0.5 || b?.freeFeet > 0.001 ||
     b?.freeLeft > 0.001 || b?.freeRight > 0.001;

@@ -121,6 +121,7 @@ SeaRace.ragdoll = (() => {
       sweeps: [],
       splash: {},
       ripple: {},
+      grip: { tip: 0, held: false, rail: B.vec(), target: B.vec(), velocity: B.vec() },
       age: 0,
     };
   }
@@ -416,6 +417,8 @@ SeaRace.ragdoll = (() => {
     d.entryBursts = 0;
     d.swimTime = 0;
     d.strokePhase = 0;
+    d.grip.tip = 0;
+    d.grip.held = false;
     d.bearing = r.yaw;
     d.submerged = false;
     d.nextSplash = 0;

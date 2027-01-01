@@ -123,8 +123,8 @@ SeaRace.riderLoad = (() => {
     }
   }
 
-  // Aim for the nearest point of the hull's centre line. Stop short of
-  // its skin by a head and an outstretched arm, including at the stern.
+  // Aim for the nearest point of the hull's centre line. Shorten the
+  // last pull progressively, leaving room for the helmet and bent elbow.
   function approach(d, r) {
     const fx = Math.sin(r.yaw), fz = Math.cos(r.yaw);
     const x = r.x - r.fallX, z = r.z - r.fallZ;
@@ -146,8 +146,65 @@ SeaRace.riderLoad = (() => {
       if (d.submerged) ripple(d, head, "surface", .28);
     }
     // Hysteresis keeps a rocking craft from restarting the kick.
-    d.phase = gap < (d.phase === "tread" ? 1.18 : .95) ? "tread" : "swim";
-    return d.phase === "swim" ? smooth((gap - .9) / .86) : 0;
+    d.phase = gap < (d.phase === "tread" ? .79 : .61) ? "tread" : "swim";
+    return d.phase === "swim" ? smooth((gap - .53) / .67) : 0;
+  }
+
+  // Find a reachable place for one palm. Track the nearest station during
+  // the reach, then keep the same point in hull coordinates while in touch.
+  // This is a joint target, never a constraint towing the rider along.
+  function braceAtRail(d, r, facing) {
+    const g = d.grip, B = SeaRace.balance, q = d.tmp;
+    const heldTip = g.held ? g.tip : 0, heldZ = g.rail.z;
+    const head = d.n[6], R = r.body.R;
+    if (d.phase !== "tread" || facing < .72 || d.R[4] < .45 || head.wet > .22 ||
+      Math.abs(R[4]) < .8 || r.jump > 0) return 0;
+    const rail = SeaRace.createCraft.rails[r.vehicle % 3];
+    const { upperArm, forearm } = SeaRace.createCraft.rig;
+    let best = Infinity, chosen = 0;
+    for (const { root, joint, tip, arm, side: hand } of SeaRace.ragdoll.chains) {
+      if (!arm) continue;
+      const a = d.n[root], elbow = d.n[joint], end = d.n[tip];
+      if (a.hit || elbow.hit || elbow.blocked || end.blocked || (end.hit && end.hit !== r)) continue;
+      const keep = heldTip === tip;
+      B.local(r, a, q);
+      const side = Math.sign(q.x);
+      if (Math.abs(q.x) < .5) continue;
+      // When the shoulders are close, spread the support out along the
+      // rail instead of folding the wrist directly under the shoulder.
+      const along = hand * (d.R[0] * R[6] + d.R[1] * R[7] + d.R[2] * R[8]);
+      const reach = Math.abs(q.x) - r.hull.beam * .5;
+      const spread = .23 * along * smooth((.6 - reach) / .32);
+      const z = keep ? heldZ : clamp(q.z + spread, rail[0].z, rail.at(-1).z);
+      let i = 1;
+      while (rail[i].z < z) i++;
+      const lo = rail[i - 1], hi = rail[i], t = (z - lo.z) / (hi.z - lo.z);
+      const pad = SeaRace.createCraft.palmDepth(d.R, elbow, end, hand, R, side);
+      const x = side * (lo.x + t * (hi.x - lo.x) + pad);
+      const y = lo.y + t * (hi.y - lo.y);
+      const distance = Math.hypot(x - q.x, y - q.y, z - q.z);
+      // Do not exchange hands as the shoulders roll on successive waves.
+      const score = keep ? 0 : Math.abs(distance - .36) - (g.tip === tip ? .13 : 0);
+      if (distance < .17 || distance > upperArm + forearm - .012 || score >= best) continue;
+      // Include roll and pitch at the rail. A passing or tumbling craft
+      // must not catch the swimmer by the wrist.
+      const c = r.body.center, u = x - c.x, v = y - c.y, w = z - c.z;
+      B.rotate(R, r.yawRate * w - r.bankRate * v, r.bankRate * u - r.pitchRate * w,
+        r.pitchRate * v - r.yawRate * u, q);
+      const vx = q.x + r.vx, vy = q.y + r.heave, vz = q.z + r.vz;
+      if (Math.hypot(vx - r.fallVX, vy - r.fallVY, vz - r.fallVZ) > 1.25) continue;
+      B.world(r, B.point(q, x, y, z), q);
+      const height = q.y - end.water.height;
+      if (height < -.08 || height > .44) continue;
+      best = score;
+      chosen = tip;
+      g.error = Math.hypot(q.x - end.x, q.y - end.y, q.z - end.z);
+      g.held = g.error < (keep ? .055 : .027);
+      B.point(g.rail, x, y, z);
+      B.point(g.velocity, vx, vy, vz);
+      B.unrotate(d.R, q.x - a.x, q.y - a.y, q.z - a.z, g.target);
+    }
+    return chosen;
   }
 
   function ripple(d, p, kind, gain) {
@@ -226,18 +283,26 @@ SeaRace.riderLoad = (() => {
     // Ease out of the last pull for pickup. If the recovery lane is
     // occupied, float on the vest while the game looks for a clear slot.
     const effort = smooth((t - .05) / .23) * smooth(remaining / .22);
-    if (!effort || !d.n[4].wet) return;
     const B = SeaRace.balance, R = d.R, q = d.tmp;
     const torso = d.torso;
     const chest = d.n[4], water = chest.water;
     const speed = Math.hypot(chest.vx - (water.vx ?? 0), chest.vy - (water.rate ?? 0),
       chest.vz - (water.vz ?? 0));
     const strength = effort * smooth((5 - speed) / 3) * smooth(chest.wet / 0.35);
-    if (!strength) return;
+    if (!strength) {
+      d.grip.tip = 0;
+      d.grip.held = false;
+      return;
+    }
     const drive = r ? approach(d, r) : 0;
     const towardX = Math.sin(d.bearing), towardZ = Math.cos(d.bearing);
     // Scull while turning, then lengthen the stroke in the new direction.
-    const reachScale = drive * smooth(towardZ * R[0] - towardX * R[2]);
+    const facing = towardZ * R[0] - towardX * R[2];
+    const reachScale = drive * smooth(facing);
+    for (const span of d.segments) span.b.blocked = !!span.hit;
+    const grip = d.grip;
+    grip.tip = r && remaining > .18 ? braceAtRail(d, r, facing) : 0;
+    if (!grip.tip) grip.held = false;
     const last = d.strokePhase;
     const cycle = d.phase === "rise" && !drive && !last ? 0 : (last + dt * strength / 1.12) % 1;
     d.strokePhase = cycle;
@@ -255,12 +320,21 @@ SeaRace.riderLoad = (() => {
     let mx = 0, my = 0, mz = 0;
     function reach(root, tip, x, y, z, rate, limit, gain) {
       const a = d.n[root], p = d.n[tip];
-      if (!gain || a.hit || p.hit) return;
+      if (!gain || a.hit || (p.hit && tip !== grip.tip)) return;
       const { x: u, y: v, z: w } = B.unrotate(R, p.x - a.x, p.y - a.y, p.z - a.z, q);
-      B.unrotate(R, p.vx - a.vx, p.vy - a.vy, p.vz - a.vz, q);
-      const ax = rate * (rate * (x - u) - 1.6 * (q.x - wy * w + wz * v));
-      const ay = rate * (rate * (y - v) - 1.6 * (q.y - wz * u + wx * w));
-      const az = rate * (rate * (z - w) - 1.6 * (q.z - wx * v + wy * u));
+      if (tip === grip.tip) {
+        // Dampen slip against the moving rail, not the turning jacket.
+        const rail = grip.velocity;
+        B.unrotate(R, p.vx - rail.x, p.vy - rail.y, p.vz - rail.z, q);
+      } else {
+        B.unrotate(R, p.vx - a.vx, p.vy - a.vy, p.vz - a.vz, q);
+        q.x = q.x - wy * w + wz * v;
+        q.y = q.y - wz * u + wx * w;
+        q.z = q.z - wx * v + wy * u;
+      }
+      const ax = rate * (rate * (x - u) - 1.6 * q.x);
+      const ay = rate * (rate * (y - v) - 1.6 * q.y);
+      const az = rate * (rate * (z - w) - 1.6 * q.z);
       const k = dt * strength * gain * limit / Math.max(limit, Math.hypot(ax, ay, az));
       B.rotate(R, k * ax, k * ay, k * az, q);
       p.vx += q.x;
@@ -279,9 +353,16 @@ SeaRace.riderLoad = (() => {
     const tilt = clamp(.09 - .89 * R[7], -.12, .75);
     const length = SeaRace.ragdoll.headLength;
     reach(5, 6, 0, length * Math.cos(tilt), -length * Math.sin(tilt), 17, 18, 1);
-    for (const span of d.segments) span.b.blocked = !!span.hit;
     for (const { root, joint, tip, arm, side } of SeaRace.ragdoll.chains) {
       const a = d.n[root], elbow = d.n[joint], end = d.n[tip];
+      if (tip === grip.tip) {
+        const { x, y, z } = grip.target;
+        // Stiffen the wrist as the palm meets the rail. The other hand
+        // still sculls. This arm can neither generate thrust nor a splash.
+        const rate = 25 + 13 * smooth((.19 - grip.error) / .14);
+        reach(root, tip, x, y, z, rate, 45, 1);
+        continue;
+      }
       if (a.hit || elbow.hit || elbow.blocked || end.blocked || end.hit) continue;
       const wet = smooth((elbow.wet + end.wet) / 0.7);
       const phase = cycle * 2 * Math.PI + side * .43;

@@ -57,7 +57,15 @@ SeaRace.Camera = (() => {
       chase.rescue = { side, angle: 0 };
     }
     const rig = chase.rescue;
-    const wanted = rig.side * (quiet ? .12 : .66);
+    // The pilot can emerge on either side while the chase still follows
+    // the initial roll. Leave a slight angle to see past the shoulder.
+    // Keep the angle through release and let obstacle avoidance override it.
+    if (!quiet && d?.grip?.tip && rig.railAngle == null) {
+      const R = b.body.R, side = Math.sign(d.grip.rail.x);
+      const normal = deltaAngle(0, yaw + Math.atan2(side * R[0], -side * R[2]));
+      rig.railAngle = Math.sign(normal) * clamp(Math.abs(normal) - .35, 0, 1.35);
+    }
+    const wanted = quiet ? rig.side * .12 : rig.railAngle ?? rig.side * .66;
     let best = Infinity, chosen = wanted;
     for (let i = -5; i <= 5; i++) {
       const angle = i === 0 ? wanted : i * .32;
