@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 05.80](https://github.com/andrejprus/sea-race-game/releases/latest) · Проверка обновлений на Android**
+**[Версия 05.81](https://github.com/andrejprus/sea-race-game/releases/latest) · Следы гидроциклов**
 
-В приложении можно проверить новую версию прямо из «Обновлений». Если фоновая загрузка прервалась на старте гонки, игра повторит проверку после выхода с трассы.
+В плотной группе игра быстрее рассчитывает волны от гидроциклов. Сила волн и движение гонщиков остались прежними.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->
