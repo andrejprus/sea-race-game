@@ -394,7 +394,7 @@
             case "villas":
             case "lodge":
             case "hut":
-              hamlet(m, type, radius, q);
+              if (!shore?.atlas?.village?.(this, m, type, radius, q)) hamlet(m, type, radius, q);
               break;
             case "terminal":
             case "ferris":

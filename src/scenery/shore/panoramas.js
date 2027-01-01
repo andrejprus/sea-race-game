@@ -64,5 +64,9 @@
       regions.set(id,area);
     }
   }
-  Object.assign(shore.atlas,{backdrop,panorama});
+  // Destination buildings are placed before the rest of the backdrop.
+  function village(world,m,type,r,q){
+    return regions.get(world.track.id)?.village?.(m,type,r,q,world)??false;
+  }
+  Object.assign(shore.atlas,{backdrop,panorama,village});
 })();

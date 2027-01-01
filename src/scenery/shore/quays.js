@@ -968,5 +968,6 @@
   region("spinnaker",[4,0,3,0,0,0,16,5],30,
     (m,q,r,h,i,near)=>h<8||i%4===2?spit(m,q,r,h,false):loft(m,q,r,h,near),
     ["marina"],.481);
+  atlas.waterfront={apron,gable,parasol,lantern,barrio,dock,skyline,spit};
   atlas.ecology(["marina","industrial","neon","stadium","pearl","spinnaker"],{});
 })();
