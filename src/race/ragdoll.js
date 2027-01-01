@@ -876,7 +876,7 @@ SeaRace.ragdoll = (() => {
 
   function sample(p, race, t, wave) {
     const w = p.water;
-    if (race.water?.sample) race.water.sample(p.x, p.z, t, w);
+    if (race.water?.sample) race.water.sample(p.x, p.z, t, w, "drift");
     else {
       w.height = SeaRace.weather.height(p.x, p.z, t, wave);
       w.vx = race.sea?.currentX ?? 0;

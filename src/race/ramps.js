@@ -58,7 +58,7 @@ SeaRace.ramps = (() => {
       let mz = -k*d.rollAnchor*b*b*f.roll+f.side;
       for(let j=0;j<4;j++) {
         const u=(j<2?a:-a), v=(j&1?b:-b);
-        const w=water.sample(p.x+p.fx*u+p.rx*v,p.z+p.fz*u+p.rz*v,t,f.sample);
+        const w=water.sample(p.x+p.fx*u+p.rx*v,p.z+p.fz*u+p.rz*v,t,f.sample,"level");
         const draft=clamp(w.height+d.freeboard+d.draft-f.y+u*f.pitch+v*f.roll,0,3*d.draft);
         const force=k*.25*(draft*w.density/water.config.water_density-d.draft);
         lift+=force; mx-=force*u; mz-=force*v;

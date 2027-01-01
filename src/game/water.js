@@ -457,9 +457,42 @@
   const validPoint=p=>Number.isFinite(p?.x)&&Number.isFinite(p.z)&&Math.abs(p.x)+Math.abs(p.z)<1e8;
   const vector=v=>Number.isFinite(v?.x)&&Number.isFinite(v.z)&&Number.isFinite(v.y??0);
 
+  // Reuse the exact intercept and rise for each segment. Keep double
+  // precision and the same interpolation order as the propulsion curves.
+  function response(table) {
+    const n=table.length-1, segments=new Float64Array(2*n);
+    for(let i=0;i<n;++i) {
+      segments[2*i]=table[i];
+      segments[2*i+1]=table[i+1]-table[i];
+    }
+    return segments;
+  }
+
+  function lookup(segments,x) {
+    const n=segments.length/2, index=clamp(x)*n;
+    const i=Math.min(index|0,n-1);
+    return segments[2*i]+segments[2*i+1]*(index-i);
+  }
+
+  function drift(out,c,x,z,t,shiftX,shiftZ) {
+    // Perpendicular stream-function gradients make smooth, deterministic
+    // eddies. Transport them with the current. Air content is independent.
+    if(out.turbulence){
+      const scale=c.turbulence_speed*Math.max(0,out.turbulence-out.stream*c.turbulence_strength);
+      out.turbulentX+=scale*Math.sin((z-shiftZ)/c.turbulence_scale-c.turbulence_rotation*t);
+      out.turbulentZ+=scale*Math.cos((x-shiftX)/c.turbulence_scale+c.turbulence_rotation*t);
+    }
+    const ux=out.turbulentX+out.jetX, uz=out.turbulentZ+out.jetZ, u2=ux*ux+uz*uz;
+    const reduce=u2>c.turbulence_velocity_limit**2?c.turbulence_velocity_limit/Math.sqrt(u2):1;
+    out.turbulentX*=reduce; out.turbulentZ*=reduce; out.jetX*=reduce; out.jetZ*=reduce;
+    out.vx+=out.currentX+ux*reduce; out.vz+=out.currentZ+uz*reduce;
+  }
+
   class Surface {
     constructor(track={},options={}) {
       const c=this.config=W.settings(track,options);
+      this.foamCurve=response(c.wave_foam_steepness_curve);
+      this.sprayCurve=response(c.wave_spray_intensity_curve);
       const inputs=options.components??options.wave_components??(options.wave_amplitude!=null||options.wave_height!=null ? [options] :
         SeaRace.waveHeight.band(c,options.wave_direction));
       const p=known(c.water_surface_profile)?profiles[c.water_surface_profile]:profiles.rough;
@@ -598,7 +631,9 @@
     emitWake(r,t=this.time) { return this.local.emitWake(r,t); }
     impact(x,z,t,energy,dx,dz,type) { return this.local.impact(x,z,t,energy,dx,dz,type); }
 
-    sample(x,z,t=this.time,out={},surfaceOnly=false) {
+    // The full sample is the public contract. Narrow probes are private
+    // to callers that only need lift or horizontal flow and wave slopes.
+    sample(x,z,t=this.time,out={},mode=false) {
       if(!Number.isFinite(x+z+t) || Math.abs(x)+Math.abs(z)+Math.abs(t)>1e8){ x=number(x); z=number(z); t=number(t,this.time); }
       const c=this.config, temp=this.tmp;
       const shiftX=this.shiftX+this.currentX*(t-this.time),shiftZ=this.shiftZ+this.currentZ*(t-this.time);
@@ -646,7 +681,15 @@
       const slope2=out.dx*out.dx+out.dz*out.dz;
       out.steepness=Math.sqrt(slope2);
       out.turbulence=clamp(c.turbulence_strength*(out.turbulence+.45*slope2+out.eddy+c.turbulence_shear*Math.abs(out.vortex)));
-      const steep=SeaRace.propulsion.curve(c.wave_foam_steepness_curve,out.steepness*2.7);
+      // Finish the common fields in the same order as a mesh probe.
+      // Level probes need only height and density. Drifting objects also
+      // respond to currents and turbulence, never to the spray curve.
+      if(mode && mode!==true) {
+        if(mode==="drift") drift(out,c,x,z,t,shiftX,shiftZ);
+        out.height+=c.base_water_height+(this.basin?out.baseline:0);
+        return out;
+      }
+      const steep=lookup(this.foamCurve,out.steepness*2.7);
       const crest=clamp(steep*(.45+c.foam_height_gain*Math.max(0,out.height)+.12*Math.abs(out.rate))+
         Math.max(0,out.steepness-c.foam_crest_threshold)*c.foam_crest_gain*.42);
       out.surf*=clamp(.19+steep+Math.abs(out.height)/(out.depth*c.depth_breaking_ratio));
@@ -654,31 +697,21 @@
       out.foam=clamp(c.wave_foam_intensity*out.foam*(crest+.57*out.turbulence+c.foam_surf_gain*out.surf));
       // The mesh uses these same slopes, depth and foam. Orbital drift,
       // normalisation and spray response only feed physical water queries.
-      if(surfaceOnly){
+      if(mode===true){
         out.height+=c.base_water_height+(this.basin?out.baseline:0);
         return out;
       }
       out.ny=1/Math.sqrt(1+slope2); out.nx=-out.dx*out.ny; out.nz=-out.dz*out.ny;
       const inv=1/(Math.sqrt(out.dirX*out.dirX+out.dirZ*out.dirZ)||1);
       out.dirX*=inv; out.dirZ*=inv;
-      // Perpendicular stream-function gradients make smooth, deterministic
-      // eddies. Transport them with the current. Air content is independent.
-      if(out.turbulence){
-        const scale=c.turbulence_speed*Math.max(0,out.turbulence-out.stream*c.turbulence_strength);
-        out.turbulentX+=scale*Math.sin((z-shiftZ)/c.turbulence_scale-c.turbulence_rotation*t);
-        out.turbulentZ+=scale*Math.cos((x-shiftX)/c.turbulence_scale+c.turbulence_rotation*t);
-      }
-      const ux=out.turbulentX+out.jetX, uz=out.turbulentZ+out.jetZ, u2=ux*ux+uz*uz;
-      const reduce=u2>c.turbulence_velocity_limit**2?c.turbulence_velocity_limit/Math.sqrt(u2):1;
-      out.turbulentX*=reduce; out.turbulentZ*=reduce; out.jetX*=reduce; out.jetZ*=reduce;
-      out.vx+=out.currentX+ux*reduce; out.vz+=out.currentZ+uz*reduce;
+      drift(out,c,x,z,t,shiftX,shiftZ);
       out.vy=out.rate+out.vx*out.dx+out.vz*out.dz;
-      out.spray*=.75+SeaRace.propulsion.curve(c.wave_spray_intensity_curve,crest+.4*out.turbulence);
+      out.spray*=.75+lookup(this.sprayCurve,crest+.4*out.turbulence);
       out.height+=c.base_water_height;
       return out;
     }
 
-    height(x,z,t) { return this.sample(x,z,t,this.scratch).height; }
+    height(x,z,t) { return this.sample(x,z,t,this.scratch,"level").height; }
     get_water_height(p,t) { return this.height(p.x,p.z,t); }
     get_water_normal(p,t) { const s=this.sample(p.x,p.z,t,this.scratch); return {x:s.nx,y:s.ny,z:s.nz}; }
     get_water_velocity(p,t) { const s=this.sample(p.x,p.z,t,this.scratch); return {x:s.vx,y:s.vy,z:s.vz}; }

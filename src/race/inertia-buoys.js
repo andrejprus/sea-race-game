@@ -49,7 +49,7 @@ SeaRace.buoys = (() => {
   // A sealed air chamber displaces a full marker mass at design draft.
   function float(q,race,dt,t,p) {
     if (q.last===t) return;
-    const s = race.water.sample(q.x,q.z,t,q.sample);
+    const s = race.water.sample(q.x,q.z,t,q.sample,"drift");
     const mass = 1/q.body.inverse, radius = p.buoy_radius;
     const g = race.racers[0].body.gravity, draft = .48*radius;
     const area = p.buoy_mass / (SeaRace.mass.water.sea*draft);

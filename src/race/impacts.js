@@ -115,7 +115,7 @@ SeaRace.impacts = (() => {
       q.startZ = q.z;
       // A slack retaining line keeps the floating drum in its cove. Drag
       // is relative to the local flow, including wake and wave velocity.
-      const s = race.water.sample(q.x,q.z,t,q.sample);
+      const s = race.water.sample(q.x,q.z,t,q.sample,"drift");
       const dx=q.x-q.anchor.x, dz=q.z-q.anchor.z;
       const extension = Math.hypot(dx,dz);
       const line = extension>1 ? 3*(extension-1)/extension : 0;

@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 06.19](https://github.com/andrejprus/sea-race-game/releases/latest) · Запуск на Android 9**
+**[Версия 06.20](https://github.com/andrejprus/sea-race-game/releases/latest) · Расчёт плавучести**
 
-На Android 9 с WebView 66 можно открыть «Обновления», проверить версию APK и начать гонку без интернета.
+Игра тратит меньше времени на расчёт воды у буёв, бочек и плавучих трамплинов. Их движение на волнах осталось прежним.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->
