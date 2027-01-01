@@ -1145,10 +1145,16 @@
       (track.country === "ua" && track.id !== "odesa") || track.country === "by";
     track.currentX = track.biome === "mangrove" ? 0.54 : 0;
     track.currentZ = track.biome === "canyon" ? 0.72 : 0;
-    // Keep the opening deck within reach across both approach lines,
-    // including the lateral drift in the stadium's prevailing swell.
+    // On the reverse grid a head sea pushes the hull across the first bend.
+    // Keep the fjord deck on the approach tangent before the bend tightens.
+    if (reverse && track.id === "fjord") {
+      track.openingRamp = { distance: 24 };
+      if (id === "novice") track.openingRamp.lane = -1.3;
+    }
+    // Shorter stadium layouts turn earlier. Move the mooring towards the
+    // inside of the bend, keeping the long-course and forward lines intact.
     if (track.id === "stadium") track.openingRamp = reverse
-      ? { distance: 26, lane: 0.35 }
+      ? { distance: 26, lane: Math.min(0.35, 2 * scale - 2.25) }
       : { distance: 31, lane: 2.4 };
     if (globalThis.SeaRace.ramps) track.ramps = globalThis.SeaRace.ramps.layout(track);
     if (SeaRace.impacts) track.hazards = SeaRace.impacts.layout(track);
