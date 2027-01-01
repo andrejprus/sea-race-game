@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "Прямая ссылка начинает отдельный показ с выбранной фотографии. В одной вкладке снимки проходят полный круг без повторов, даже если браузер запрещает сохранять историю.",
+    "A direct link starts its own slideshow with the selected photo. The tab shows every photo once before repeating, even when the browser blocks storage.",
+    "通过直达链接打开时，所选照片会作为独立轮播的第一张。即使浏览器禁止存储，当前标签页也会在所有照片显示完一轮后才开始重复。",
+    "直接リンクを開くと、指定した写真から独立したスライドショーが始まります。ブラウザで保存が制限されていても、同じタブではすべての写真が一巡するまで同じ写真は表示されません。",
+    "Un enlace directo inicia una secuencia aparte con la foto elegida. En esa pestaña se muestran todas las fotos antes de repetir, aunque el navegador bloquee el almacenamiento.",
+    "Um link direto inicia uma sequência separada com a foto escolhida. Na mesma aba, todas as fotos aparecem antes de se repetir, mesmo que o navegador bloqueie o armazenamento.",
+    "Un lien direct lance un diaporama distinct à partir de la photo choisie. Dans le même onglet, toutes les photos défilent avant de se répéter, même si le navigateur bloque le stockage.",
+    "Ein Direktlink startet eine eigene Diashow mit dem gewählten Foto. Im selben Tab erscheint jedes Bild einmal, bevor sich die Fotos wiederholen, auch wenn der Browser das Speichern blockiert.",
+    "Tautan langsung memulai tayangan tersendiri dari foto yang dipilih. Dalam satu tab, semua foto ditampilkan sekali sebelum berulang, meski browser memblokir penyimpanan.",
+    "Liên kết trực tiếp mở một trình chiếu riêng bắt đầu từ ảnh đã chọn. Trong cùng một thẻ, tất cả ảnh đều được hiển thị một lần trước khi lặp lại, ngay cả khi trình duyệt chặn lưu trữ.",
+    "Kiungo cha moja kwa moja huanzisha onyesho tofauti kwa picha iliyochaguliwa. Kwenye kichupo kimoja picha zote huonyeshwa mara moja kabla ya kurudiwa, hata kama kivinjari hakiruhusu kuhifadhi data.",
+    "Hanyar kai tsaye tana fara wani jerin hotuna daban da hoton da aka zaɓa. A shafin burauza ɗaya ana nuna kowanne hoto sau ɗaya kafin a maimaita su, ko da burauzar ba ta bari a adana bayanai ba.",
+    "يفتح الرابط المباشر عرضًا منفصلًا يبدأ بالصورة المختارة. في علامة التبويب نفسها تظهر كل صورة مرة واحدة قبل أن يتكرر العرض، حتى لو منع المتصفح تخزين البيانات.",
+    "اللينك المباشر بيفتح عرض لوحده بيبدأ بالصورة اللي اخترتها. في نفس التبويب، كل الصور بتظهر مرة قبل ما تتكرر، حتى لو المتصفح مانع حفظ البيانات.",
+    "براہ راست لنک سے منتخب تصویر کے ساتھ الگ سلائیڈ شو شروع ہوتا ہے۔ ایک ہی ٹیب میں تمام تصاویر ایک بار دکھائی جانے کے بعد ہی دہرائی جاتی ہیں، چاہے براؤزر ڈیٹا محفوظ کرنے کی اجازت نہ دے۔",
+    "सीधे लिंक से चुनी हुई फ़ोटो के साथ एक अलग स्लाइडशो शुरू होता है। एक ही टैब में सभी फ़ोटो एक बार दिखने के बाद ही दोहराई जाती हैं, चाहे ब्राउज़र डेटा सेव करने की अनुमति न दे।",
+    "थेट लिंक उघडल्यावर निवडलेल्या फोटोपासून स्वतंत्र स्लाइडशो सुरू होतो. ब्राउझरने माहिती जतन करण्यास परवानगी दिली नाही तरी एकाच टॅबमध्ये सगळे फोटो एकदा दिसल्यावरच पुन्हा दिसतात.",
+    "সরাসরি লিংক খুললে বেছে নেওয়া ছবি দিয়ে আলাদা স্লাইডশো শুরু হয়। একই ট্যাবে সব ছবি একবার দেখানোর পরেই আবার দেখানো হয়, এমনকি ব্রাউজার ডেটা সংরক্ষণ করতে না দিলেও।",
+    "డైరెక్ట్ లింక్ తెరిస్తే ఎంచుకున్న ఫొటోతో ప్రత్యేక స్లైడ్‌షో మొదలవుతుంది. బ్రౌజర్ డేటాను సేవ్ చేయనివ్వకపోయినా, ఒకే ట్యాబ్‌లో అన్ని ఫొటోలు ఒక్కోసారి కనిపించిన తర్వాతే మళ్లీ వస్తాయి.",
+    "Direct link go start im own slideshow with di foto wey you choose. For di same tab, all di fotos go show once before dem repeat, even if browser no let you save data.",
+  ],
+  [
     "Террасы, скалы и ледники",
     "Terraces, cliffs and glaciers",
     "梯田、峭壁与冰川",

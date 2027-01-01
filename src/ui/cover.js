@@ -75,16 +75,21 @@ SeaRace.covers = (() => {
     return [];
   }
 
+  // A numbered link starts its own tour. Blocked storage also falls back to
+  // keeping one tour in the tab, without touching the player's saved sequence.
+  let tabHistory;
   function pick(current) {
-    // A link to a specific shot never advances the player's regular sequence.
     const photo = typeof location !== "undefined" ? new URLSearchParams(location.search).get("photo") : null;
     const requested = /^[0-9]{1,3}$/.test(photo) && Number(photo) <= count ? Number(photo) : 0;
     // No frame yet means a first attempt or a timeout. Frame zero is the
     // WebP fallback, so a broken deep link must let the tour continue.
-    if (current === undefined && requested) return requested;
+    if (current === undefined) {
+      tabHistory = requested ? [requested] : null;
+      if (requested) return requested;
+    }
     const series = photo === "lt" || requested > 200 ? lithuania : ids;
     const key = series === ids ? "sea-stack-sprint.covers.v1" : "sea-stack-sprint.covers.lt.v1";
-    const saved = history(key, series);
+    const saved = tabHistory ?? history(key, series);
     const shown = saved ?? [];
     const previous = course(current || requested || shown[shown.length - 1]);
     // Introduce the new host once, including on an existing 200-photo install.
@@ -94,17 +99,22 @@ SeaRace.covers = (() => {
     const used = new Set(first ? shown.map(course) : shown);
     const pool = (debut ? lithuania : series).filter(id =>
       course(id) !== previous && !used.has(first ? course(id) : id));
-    // A direct link can coincide with the last unused photo in a prior cycle.
+    // Another tab can have advanced the sequence since we showed this frame.
     if (!pool.length) {
       shown.length = 0;
       pool.push(...series.filter(id => course(id) !== previous));
     }
     const id = pool[Math.floor(Math.random() * pool.length)];
-    try {
-      localStorage.setItem(key, JSON.stringify([...shown, id]));
-    } catch {
-      // Remain random on every launch if history cannot be written.
+    const next = [...shown, id];
+    if (!tabHistory && saved) {
+      try {
+        localStorage.setItem(key, JSON.stringify(next));
+        return id;
+      } catch {
+        // Reads can still succeed when writes are blocked or the quota is full.
+      }
     }
+    tabHistory = next;
     return id;
   }
 
