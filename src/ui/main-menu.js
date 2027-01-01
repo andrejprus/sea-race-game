@@ -3,6 +3,48 @@
 // Keep the real menu mounted. Opacity can reverse mid-fade, the old controls
 // leave the tab order immediately, and no timer can close a newly opened page.
 SeaRace.MainMenu = class MainMenu {
+  // The host stamps the same version on the page and its photographs.
+  // An open tab learns about a release from its normal photo requests.
+  static observeRelease(response) {
+    const version = response.ok && response.headers.get("X-Sea-Race-Version");
+    if (!/^[0-9]{2}\.[0-9]{2}$/.test(version)) return null;
+    MainMenu.siteVersion = version;
+    MainMenu.checkedAt = Date.now();
+    MainMenu.markRelease();
+    return version;
+  }
+
+  static markRelease() {
+    if (!MainMenu.siteVersion || !SeaRace.version) return;
+    const link = document.querySelector("#home .game-version");
+    const newer = MainMenu.siteVersion > SeaRace.version;
+    if (newer === link.classList.contains("new-release")) return;
+    link.classList.toggle("new-release", newer);
+    link.dataset.hint = newer ? "Доступно обновление" : "Обновления";
+    link.setAttribute("aria-label", link.dataset.hint);
+  }
+
+  // A resumed tab may have missed a release while photos were paused.
+  // Only hosts that supply the version header participate. Read no body.
+  static checkRelease(force = false) {
+    if (!MainMenu.siteVersion) return null;
+    if (MainMenu.versionRequest) return MainMenu.versionRequest;
+    if (!force && Date.now() - MainMenu.checkedAt < 60000) return MainMenu.siteVersion;
+    MainMenu.checkedAt = Date.now();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
+    MainMenu.versionRequest = fetch("index.html", {
+      method: "HEAD", cache: "no-store", signal: controller.signal,
+    })
+      .then(MainMenu.observeRelease)
+      .catch(() => null)
+      .finally(() => {
+        clearTimeout(timeout);
+        MainMenu.versionRequest = null;
+      });
+    return MainMenu.versionRequest;
+  }
+
   static async decode(image) {
     if (image.decode) return image.decode();
     if (image.complete) return;
@@ -22,6 +64,7 @@ SeaRace.MainMenu = class MainMenu {
       if (location.protocol === "https:" || location.protocol === "http:") {
         const response = await fetch(url, { signal, priority });
         if (!response.ok) return null;
+        MainMenu.observeRelease(response);
         const bytes = await response.blob();
         // Some offline WebViews do not identify AVIF from the extension.
         const type = id ? "image/avif" : "image/webp";
@@ -86,6 +129,9 @@ SeaRace.MainMenu = class MainMenu {
     clearTimeout(this.photoTimer);
     this.photoRequest?.abort();
     this.photoRequest = null;
+    if (!this.loading && !document.hidden && !this.offline && document.body.dataset.screen === "home") {
+      MainMenu.checkRelease();
+    }
     if (this.loading || this.waitingForPhoto || document.body.dataset.screen !== "home" ||
         navigator.connection?.saveData || (!returning && !this.motionAllowed())) {
       this.photoDue = 0;
@@ -178,6 +224,7 @@ SeaRace.MainMenu = class MainMenu {
       button.replaceChildren(surface);
     }
     home.querySelector("#gameVersion").textContent = SeaRace.version;
+    MainMenu.markRelease();
     this.panel = panel;
     this.toolbar = document.querySelector(".toolbar");
     this.loading = document.getElementById("loading");

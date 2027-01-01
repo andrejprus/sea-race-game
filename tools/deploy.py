@@ -42,11 +42,13 @@ TRASH = "_deploy-trash-"
 KEEP = {".ftpquota"}
 GAME = b"<title>Sea Stack Sprint"
 # Tells browsers never to keep a copy of the game, so a deploy is visible on the next
-# load. The APK ignores this file.
+# load. An already-open browser can see the published version in its normal
+# photo responses. The APK ignores this file.
 HTACCESS = b"""<IfModule mod_headers.c>
 Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
 Header set Pragma "no-cache"
 Header set Expires "0"
+Header set X-Sea-Race-Version "%s"
 </IfModule>
 """
 
@@ -355,7 +357,8 @@ def deploy(from_head):
         version = android.game_version()
         print("Сборка APK", version, "versionCode", code)
         apk = android.build(code, version, files).read_bytes()
-    payload = {**files, TARGET: apk, ".htaccess": HTACCESS}
+    # game_version() has validated the fixed XX.XX format for this build.
+    payload = {**files, TARGET: apk, ".htaccess": HTACCESS % version.encode("ascii")}
     # Reserved before the server changes, so an interrupted run can never reuse it.
     save_state(versionCode=code)
     print("Загрузка файлов:", len(payload))

@@ -577,10 +577,33 @@ SeaRace.Panels = (() => {
         sub("standings", "Зачёт сезона", "trophy"),
       );
     }
+    async offerWebUpdate(first) {
+      const version = await SeaRace.MainMenu.checkRelease();
+      if (!first.isConnected || !(version > SeaRace.version)) return;
+      const button = document.createElement("button");
+      button.className = "refresh-site";
+      button.innerHTML = `${icon("replay", 20)}<span>Обновить игру</span><bdi dir="ltr">${version}</bdi>`;
+      first.prepend(button);
+      SeaRace.i18n.refresh(button);
+      button.addEventListener("click", async () => {
+        // Never discard a temporary profile, or navigate after the player
+        // has already left the sheet while the server was being checked.
+        if (!this.p.persistent) return this.app.notify(storageWarning(this.p));
+        button.disabled = true;
+        const current = await SeaRace.MainMenu.checkRelease(true);
+        button.disabled = false;
+        if (!button.isConnected || document.hidden || this.app.screen !== "updates") return;
+        if (!this.p.persistent) return this.app.notify(storageWarning(this.p));
+        if (!current) button.querySelector("span").textContent = "Повторить";
+        else if (current > SeaRace.version) location.reload();
+        else button.remove();
+      });
+    }
     bindUpdateDays(sheet) {
       const list = sheet.querySelector(".sheet-main");
       const days = [...sheet.querySelectorAll(".update-days button")];
       const entries = [...sheet.querySelectorAll(".changes article")];
+      this.offerWebUpdate(entries[0]);
       const top = (i) => entries[i].offsetTop - entries[0].offsetTop;
       let current = 0;
       function select(i) {

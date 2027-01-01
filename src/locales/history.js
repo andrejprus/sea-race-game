@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "Оранжевая точка у номера версии означает, что на сайте вышло обновление. Нажмите номер и выберите «Обновить игру», когда вам удобно.",
+    "An orange dot next to the version number means a web update is available. Select the number, then choose “Update game” when you’re ready.",
+    "版本号旁出现橙色圆点，说明网页版有更新。方便时点击版本号，选择“更新游戏”。",
+    "バージョン番号の横にオレンジ色の点が付いたら、ウェブ版の更新があります。好きなタイミングで番号を押し、「ゲームを更新」を選んでください。",
+    "Un punto naranja junto al número de versión indica que hay una actualización en la web. Cuando quieras, pulsa el número y elige «Actualizar juego».",
+    "Um ponto laranja ao lado da versão indica que há uma atualização no site. Quando quiser, toque no número e escolha “Atualizar jogo”.",
+    "Un point orange à côté du numéro de version indique qu’une mise à jour est disponible sur le site. Quand vous le souhaitez, appuyez sur le numéro et choisissez « Mettre le jeu à jour ».",
+    "Ein orangefarbener Punkt neben der Versionsnummer zeigt an, dass es ein Update für die Webversion gibt. Tippe auf die Nummer und wähle „Spiel aktualisieren“, wenn es dir passt.",
+    "Titik oranye di sebelah nomor versi menandakan ada pembaruan di situs. Saat kamu siap, ketuk nomor versi lalu pilih “Perbarui game”.",
+    "Dấu chấm màu cam cạnh số phiên bản cho biết có bản cập nhật trên web. Khi thuận tiện, hãy nhấn vào số phiên bản rồi chọn “Cập nhật trò chơi”.",
+    "Nukta ya rangi ya chungwa karibu na nambari ya toleo inaonyesha kuwa kuna sasisho kwenye tovuti. Ukiwa tayari, gusa nambari hiyo na uchague “Sasisha mchezo”.",
+    "Ɗigon lemu kusa da lambar siga yana nuna akwai sabuwar siga a shafin yanar gizo. Idan ka shirya, danna lambar ka zaɓi “Sabunta wasan”.",
+    "تعني النقطة البرتقالية بجوار رقم الإصدار أن تحديثًا متاح على الموقع. اضغط على الرقم واختر «تحديث اللعبة» عندما يناسبك ذلك.",
+    "النقطة البرتقالي جنب رقم الإصدار معناها إن فيه تحديث على الموقع. لما تحب، دوس على الرقم واختار «حدّث اللعبة».",
+    "ورژن نمبر کے ساتھ نارنجی نقطے کا مطلب ہے کہ ویب سائٹ پر اپ ڈیٹ دستیاب ہے۔ جب چاہیں نمبر پر ٹیپ کریں اور «گیم اپ ڈیٹ کریں» منتخب کریں۔",
+    "वर्शन नंबर के पास नारंगी बिंदु का मतलब है कि वेबसाइट पर अपडेट उपलब्ध है। जब चाहें, नंबर पर टैप करें और “गेम अपडेट करें” चुनें।",
+    "आवृत्ती क्रमांकाजवळील नारिंगी ठिपका वेबसाइटवर अपडेट उपलब्ध असल्याचे दर्शवतो. सोयीच्या वेळी क्रमांकावर टॅप करा आणि “गेम अपडेट करा” निवडा.",
+    "ভার্সন নম্বরের পাশে কমলা বিন্দু দেখলে বুঝবেন ওয়েবসাইটে আপডেট এসেছে। সুবিধামতো নম্বরে ট্যাপ করে “গেম আপডেট করুন” বেছে নিন।",
+    "వెర్షన్ నంబర్ పక్కన నారింజ రంగు చుక్క కనిపిస్తే వెబ్‌సైట్‌లో అప్‌డేట్ అందుబాటులో ఉందని అర్థం. మీకు వీలైనప్పుడు నంబర్‌పై నొక్కి “గేమ్‌ను అప్‌డేట్ చేయండి” ఎంచుకోండి.",
+    "If orange dot show near di version number, new update don land for di website. When you ready, tap di number and choose “Update di game”.",
+  ],
+  [
     "Санторини и Наксос",
     "Santorini and Naxos",
     "圣托里尼与纳克索斯",
