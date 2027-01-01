@@ -220,7 +220,7 @@ SeaRace.SoftwareModel = (() => {
       const eyeSun = vx * lx + vy * ly + vz * lz;
       const studio = this.light === studioLight;
       const finish = paint ? 0 : this.finish;
-      const wet = part >= 2 ? this.clipRider : this.wet && part === 0;
+      const wet = !this.diving && (part >= 2 ? this.clipRider : this.wet && part === 0);
       const sea = this.clipRider && part >= 2 ? this.swimmerLine : this.waterline;
       if (wet && sea.gaps.length < v.length / 10) {
         sea.gaps = new Float32Array(v.length / 10);

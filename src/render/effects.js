@@ -126,6 +126,10 @@ SeaRace.Effects = (() => {
       this.ctx.drawImage(layer, 0, 0, width, height);
     }
     draw(frame, celebrate = 0, camera, scene, refraction = this.canvasRefraction) {
+      if (camera?.underwater) {
+        if (this.active || this.drops.length) this.clearLens();
+        return;
+      }
       const ctx = this.ctx,
         w = frame.weather,
         t = frame.t,

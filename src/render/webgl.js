@@ -522,6 +522,12 @@ SeaRace.WebGLRenderer = (() => {
       frame.motionDt = dt;
       const { width: w, height: h } = canvas;
       const camera = (frame.previewCamera ?? this.camera).update(frame, dt, this.scene);
+      if (frame.mode === "reel" && frame.orbit?.height < .4)
+        SeaRace.Underwater.lower(frame, camera);
+      if (this.dive && !camera.dive) {
+        this.dive.release(frame.mode !== "reel");
+        if (frame.mode !== "reel") this.dive = null;
+      }
       const projection = perspective(camera.fov, w / h, 0.085, 555);
       if (frame.shift) {
         projection[8] = -frame.shift[0];
@@ -551,8 +557,8 @@ SeaRace.WebGLRenderer = (() => {
       if (!this.shadow) this.lightVP = identity;
       else this.drawShadow(objects, frame, focus);
       SeaRace.clouds.draw(this, frame, camera, projection);
-      if (this.probing) this.shoreProbe.update(this, frame, focus);
-      if (this.reflection) {
+      if (this.probing && camera.dive !== 1) this.shoreProbe.update(this, frame, focus);
+      if (this.reflection && camera.dive !== 1) {
         this.reflection.bind();
         reflected = this.drawScene(frame, objects, camera, projection, true);
       }
@@ -609,9 +615,9 @@ SeaRace.WebGLRenderer = (() => {
       for (const b of shadows) {
         sea.vec4("hulls[" + shadows.indexOf(b) + "]", b.x, b.z, Math.sin(b.yaw), Math.cos(b.yaw));
       }
-      shaders.waterDetail?.prepare(sea, this.glow, this.q.detail, shadows, wake.trails, frame.lightSettings, projection);
+      shaders.waterDetail?.prepare(sea, this.glow, this.q.detail, shadows, wake.trails, frame.lightSettings, projection, camera.dive);
       this.shoreProbe.bind(sea);
-      this.sheet.draw();
+      if (camera.dive !== 1) this.sheet.draw();
       if (meter) meter.waterMs = performance.now() - surfaceStart;
       gl.depthMask(false);
       if (frame.ghost) {
@@ -623,7 +629,7 @@ SeaRace.WebGLRenderer = (() => {
         this.drawBatch(solid, ghost);
         gl.disable(gl.CULL_FACE);
       }
-      if (wake.count) {
+      if (wake.count && camera.dive !== 1) {
         const n = frame.quality === "lite" ? 0 : this.sheets.update(wake, frame.t, frame.weather, frame.water);
         if (n) {
           const material = programs.veil.use();
@@ -649,8 +655,12 @@ SeaRace.WebGLRenderer = (() => {
       }
       gl.depthMask(true);
       gl.disable(gl.BLEND);
+      if (camera.dive) {
+        this.dive ??= new SeaRace.Underwater(gl);
+        this.dive.paint(this, frame, camera, projection, vp, center);
+      }
       this.glow.run(frame);
-      if (frame.quality !== "lite") this.sunFlare.paint(frame, camera, projection, this.glow.resolved);
+      if (!camera.dive && frame.quality !== "lite") this.sunFlare.paint(frame, camera, projection, this.glow.resolved);
       return camera;
     }
   }

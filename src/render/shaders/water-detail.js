@@ -68,7 +68,7 @@ SeaRace.shaders.waterDetail = (() => {
 
   // The opaque scene is still in the back buffer. Reuse the RGB texture
   // owned by the glow pass, which resolves it again after the water.
-  function prepare(sea, glow, tier, shadows, trails, settings, projection) {
+  function prepare(sea, glow, tier, shadows, trails, settings, projection, dive) {
     // Reuse the last recorded wet contact. The two sides can carry very
     // different loads in a turn, including when seeking through a replay.
     for (let i = 0; i < shadows.length; i++) {
@@ -85,9 +85,9 @@ SeaRace.shaders.waterDetail = (() => {
     const refraction = SeaRace.pacing.lightLevel(settings?.refraction, tier > .5);
     const caustics = SeaRace.pacing.lightLevel(settings?.caustics, tier > 0, 1);
     sea.vec2("waterFeatures", refraction, caustics);
-    if (refraction) {
+    if (refraction || dive) {
       const gl = sea.gl, { width, height } = gl.canvas;
-      const scene = glow.through(width, height, refraction > 1);
+      const scene = glow.through(width, height, refraction > 1 || dive);
       gl.activeTexture(gl.TEXTURE6);
       gl.bindTexture(gl.TEXTURE_2D, scene);
       gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);

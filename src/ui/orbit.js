@@ -143,7 +143,7 @@ SeaRace.Orbit = (() => {
     tilt(dy) {
       const g = this.goal;
       if (!this.tuning) {
-        g.height = clamp(g.height + dy * 0.009, this.reel ? 0.4 : 0.8, this.reel ? 13 : 3.56);
+        g.height = clamp(g.height + dy * 0.009, this.reel ? -2.35 : 0.8, this.reel ? 13 : 3.56);
         return;
       }
       // Keep the new radius while dragging, even over the top of the hull.
@@ -241,6 +241,13 @@ SeaRace.Orbit = (() => {
           k === "angle"
             ? this.now.angle + deltaAngle(this.now.angle, this.goal.angle) * weight
             : mix(this.now[k], this.goal[k], weight);
+      }
+      // A seek or a photo can draw a settled orbit again. Stop converging
+      // at precisely the requested depth, even at the waterline.
+      if (this.reel && this.goal.height < .4) {
+        for (const k of Object.keys(this.goal)) {
+          if (Math.abs(this.now[k] - this.goal[k]) <= .00003) this.now[k] = this.goal[k];
+        }
       }
       return this.view();
     }

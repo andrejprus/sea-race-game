@@ -69,6 +69,19 @@
   .changes article::before { left: -5px; }
   .changes li { padding: 4px 0; }
   .changes li bdi { margin-right: 10px; }
+  /* The replay also needs a definite width before min() and inset. */
+  .reel-header { top: 0; left: 0; right: 0; }
+  .reel-header > div { min-width: 0; margin: 0 8px; overflow-wrap: break-word; }
+  .reel-header .action { flex-shrink: 0; }
+  .reel-controls { width: 94vw; max-width: 745px; }
+  .ko-cinema .reel-controls { max-width: 815px; }
+  .reel-angles nav { max-width: 100%; flex-wrap: wrap; justify-content: center; }
+  .reel-zoom .tool + .tool { margin-left: 5px; }
+  .timeline { justify-content: space-between; }
+  .timeline #seek, .timeline .ko-seek { margin: 0 7px; }
+  @media (max-width: 495px) {
+    .reel-angles nav button { padding: 8px 3px; font-size: 13px; flex-grow: 1; }
+  }
   .course-loader { top: 10px; left: 50%; width: 56vw; }
   [dir=rtl] .course-loader { transform: translateX(-50%); }
   #hud {
