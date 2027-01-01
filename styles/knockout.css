@@ -670,14 +670,30 @@
   color: var(--spray);
   background: #12576999;
 }
-@media (max-width: 1050px) {
+/* Keep the title outside the centred rider buttons, even if a long
+   venue or country name wraps to another line. */
+.ko-cinema .reel-header > div {
+  max-inline-size: calc(47vw - 238px);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1200px), (max-height: 500px) {
+  .ko-cinema .reel-header {
+    position: relative;
+    padding-bottom: 6px;
+  }
+  .ko-cinema .reel-header > div {
+    max-inline-size: none;
+  }
   .ko-follow {
-    top: calc(var(--top) + 60px);
+    position: relative;
+    inset: auto;
+    transform: none;
+    width: fit-content;
+    margin-inline: auto;
   }
 }
 @media (max-width: 740px), (max-height: 500px) {
   .ko-follow {
-    top: max(63px, env(safe-area-inset-top) + 44px);
     gap: 2px;
     padding: 3px;
   }

@@ -101,6 +101,24 @@
     width: 80px;
   }
 }
+/* On short landscape screens the map and both wind readings no longer fit
+   in the column between the race position and the steering controls. */
+@media (max-width: 535px) and (max-height: 375px) and (orientation: landscape) {
+  #mapBox:has(#windMeter:not([hidden])) #map {
+    position: fixed;
+    top: calc(var(--top) + 41px);
+    right: max(5px, env(safe-area-inset-right));
+    width: 96px;
+  }
+  body[data-screen="race"]:has(#windMeter:not([hidden])) #fps {
+    top: var(--top);
+    right: max(94px, env(safe-area-inset-right) + 84px);
+    width: 106px;
+    padding: 2px 3px;
+    font-size: 12px;
+    text-align: center;
+  }
+}
 
 /* The same symbols identify a leg in the editor, on the clock and in results. */
 [data-sky] {
