@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 05.90](https://github.com/andrejprus/sea-race-game/releases/latest) · Проверка доступности выпуска**
+**[Версия 05.91](https://github.com/andrejprus/sea-race-game/releases/latest) · Скульптуры Шяуляя и вейк-парк Зарасая**
 
-Перед подтверждением выпуска открываем ссылку на последнюю версию в GitHub без входа и проверяем, что скачанный APK совпадает с файлом на сайте.
+В Зарасае доска вейкбордиста теперь качается на волнах, а трос следует за рукой. В режиме Canvas поправили блики на лучнике и лисе в Шяуляе и границу снега у озера в Зарасае.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->

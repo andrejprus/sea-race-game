@@ -199,7 +199,7 @@
     m.turn([[17.3,1.513,bronze],[17.56,1.776,amber],[17.87,1.885,sun],
       [18.046,1.874,amber]],24,M.paint);
     m.turn([[18.56,1.44,bronze],[18.751,1.53,gold],[19.046,1.237,amber]],24,M.metal);
-    const first=m.batch.count;
+    const first=m.batch.count,start=m.batch.length;
     const sphere=Array.from({length:15},(_,j)=>{
       const a=1.069*(j-7)/7;
       return [20.895+2.18*Math.sin(a),2.18*Math.cos(a),
@@ -211,6 +211,7 @@
     m.turn([[22.785,1.244,amber],[22.894,1.368,gold],[22.995,1.274,sun]],21,M.paint);
     archer(m.at(0,22.968,0,.065));
     gild(m,first);
+    m.batch.flatMaterials(start);
   }
 
   function sunflower(m,q,h) {
@@ -342,7 +343,7 @@
   }
 
   function ironFox(m,q) {
-    const first=m.batch.count,iron=0x9fa7a3,silver=0xd4d0c0,patina=0x8d6652;
+    const first=m.batch.count,start=m.batch.length,iron=0x9fa7a3,silver=0xd4d0c0,patina=0x8d6652;
     plating(m,[[-4.17,3.271,.71,.64],[-3.63,3.47,1.2,1.12],[-3.014,3.682,1.325,1.35],
       [-2.29,3.74,1.29,1.381],[-1.42,3.85,1.221,1.29],[-.65,4.016,1.127,1.24],
       [.32,4.215,1.065,1.25],[1.13,4.29,1.09,1.24],[2.12,4.324,1.36,1.38],
@@ -407,6 +408,7 @@
         v[i+9]=M.paint;
       }
     }
+    m.batch.flatMaterials(start);
     for(let j=0;j<12;j++){
       const f=m.at(q(-8,9),-.11,q(3.136,5.15),0);
       blooms(f,q,q(.83,1.431),j%2?0xffcb29:0xf4af1c,14);

@@ -607,7 +607,7 @@
   }
 
   function islands(world,q){
-    const batch=world.base.batch,first=batch.count;
+    const batch=world.base.batch,first=batch.count,start=batch.length;
     const great=islet(world,world.base.at(-14,0,-39),q,32,66,2.46,rime,83);
     const copse=islet(world,world.base.at(44,0,56,-.44),q,20,13,2.46,rime,43);
     // On the sheltered beach the sand is still exposed. The far side
@@ -619,6 +619,7 @@
       if(beach){v[i+6]=.89;v[i+7]=.76;v[i+8]=.56}
       v[i+9]=beach?M.sand:M.snow;
     }
+    batch.flatMaterials(start);
     for(let i=0;i<24;i++){
       const a=i*2.4,r=q(.29,.82);
       fir(copse.at(r*13.9*Math.sin(a),0,8.89*r*Math.cos(a)),q,q(6,14),i%4===1);

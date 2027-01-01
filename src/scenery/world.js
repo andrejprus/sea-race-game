@@ -158,7 +158,7 @@
     // would also keep its expandable CPU-side geometry buffers alive.
     const { x, y, z, c, s, yaw } = origin;
     const batch = new Batch((t, water) => {
-      const [u, v, w, a = 0, pitch, roll] = sample(t);
+      const [u, v, w, a = 0, pitch, roll] = sample(t,water);
       const X=x+c*u+s*w, Z=z-s*u+c*w;
       // Geometry-only consumers can load the scenery without a water
       // module. In that case preserve the supplied pose and datum.

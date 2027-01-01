@@ -83,6 +83,31 @@
       this.faces[this.length++] = c;
     }
 
+    // After painting a region, split only corners on a material boundary.
+    // WebGL takes the flat material from the last corner, Canvas from the
+    // first. Keep the existing WebGL finish, vertex colours and normals.
+    flatMaterials(start) {
+      const variants = new Map();
+      for (let i = start; i < this.length; i += 3) {
+        const material = this.verts[this.faces[i + 2] * 10 + 9];
+        for (let k = i; k < i + 2; k++) {
+          const index = this.faces[k], offset = index * 10;
+          if (this.verts[offset + 9] === material) continue;
+          const key = index * 256 + material;
+          let variant = variants.get(key);
+          if (variant === undefined) {
+            variant = this.count++;
+            const target = variant * 10;
+            if (target === this.verts.length) this.verts = grow(this.verts);
+            this.verts.copyWithin(target, offset, offset + 9);
+            this.verts[target + 9] = material;
+            variants.set(key, variant);
+          }
+          this.faces[k] = variant;
+        }
+      }
+    }
+
     finish() {
       const result = {
         vertices: this.verts.slice(0, this.count * 10),
