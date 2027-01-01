@@ -3,8 +3,8 @@
 
 Without flags the working directory is deployed (deploy.command). The git
 post-commit hook runs --hook, which starts --auto in the background after every
-commit; --auto pushes main to origin and ships HEAD, then repeats while newer
-commits have arrived.
+commit. --auto pushes main, ships HEAD and publishes the verified APK to
+GitHub Releases, then repeats while newer commits have arrived.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -32,6 +32,7 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 import android
+import github_release
 from android_publish import SITE, TARGET, connect, release, upload
 
 REPO = Path(__file__).resolve().parents[1]
@@ -51,6 +52,10 @@ Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
 Header set Pragma "no-cache"
 Header set Expires "0"
 Header set X-Sea-Race-Version "%s"
+</IfModule>
+<IfModule mod_mime.c>
+AddType text/plain .md
+AddCharset UTF-8 .md
 </IfModule>
 """
 
@@ -204,7 +209,8 @@ def publication_status(show_files):
     if remote != sha or git("rev-parse", "refs/heads/main").decode().strip() != sha:
         raise Refused("HEAD, main и origin/main не совпадают")
     files = {path: git("show", sha + ":" + path) for path in ("index.html", "src/game/updates.js")}
-    verify(files)
+    history = git("show", sha + ":CHANGELOG.md")
+    verify({**files, "CHANGELOG.md": history})
     apk = fetch(TARGET)
     state = load_state()
     digest = hashlib.sha256(apk).hexdigest()
@@ -213,9 +219,11 @@ def publication_status(show_files):
     if state.get("commit") != sha or state.get("source") != "git" or state.get("apk") != digest:
         raise Refused("Выкладка этого коммита ещё не подтверждена журналом и SHA-256 APK")
     check_apk(apk, version, state.get("versionCode"), files)
+    url = github_release.verify(sha, version, state["versionCode"], history, digest, len(apk))
+    print("GitHub Releases", url)
     if head_sha() != sha:
         raise Refused("Во время проверки изменился HEAD")
-    print("Сверены main, origin/main, CHANGELOG.md, сайт и APK.")
+    print("Сверены main, origin/main, CHANGELOG.md, сайт, APK и последний релиз GitHub.")
     return 2 if count else 0
 
 
@@ -237,7 +245,7 @@ def lock(*, wait=False):
 def committed(sha):
     """Point the builder at the files of one commit, kept only for the duration of the build."""
     archive = git("archive", "--format=tar", sha, "--", "index.html", "assets", "src", "styles",
-                  "android", "tools", "CHANGELOG.md", "AGENTS.md")
+                  "android", "tools", "CHANGELOG.md", "README.md", "AGENTS.md")
     with tempfile.TemporaryDirectory(prefix="searace-deploy-") as folder:
         root = Path(folder)
         with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
@@ -437,6 +445,25 @@ def publish_tree(ftp, files):
     remove(ftp, trash, "dir")
 
 
+def finish_release(pending, apk=None):
+    """A failed GitHub upload can resume from the verified site without a new build."""
+    sha, code, version = pending["sha"], pending["code"], pending["version"]
+    history = git("show", sha + ":CHANGELOG.md")
+    if apk is None:
+        print("Продолжение публикации GitHub Releases", sha)
+        apk = fetch(TARGET)
+        if hashlib.sha256(apk).hexdigest() != pending["apk"]:
+            raise Refused("Для продолжения публикации требуется проверенный APK этого выпуска")
+        verify({"CHANGELOG.md": history})
+        check_apk(apk, version, code, {"src/game/updates.js": git("show", sha + ":src/game/updates.js")})
+    print("Публикация GitHub Releases", version, "versionCode", code)
+    url = github_release.publish(git, sha, version, code, history, apk)
+    print("Сверен релиз GitHub", url)
+    save_state(commit=sha, versionCode=code, version=version, apk=pending["apk"],
+               source="git", githubPending=None, githubRelease=url)
+    print("Готово:", SITE, version, "versionCode", code, "APK", pending["apk"])
+
+
 def deploy(from_head, sha):
     check_tools()
     source = committed(sha) if from_head else nullcontext(android)
@@ -449,13 +476,14 @@ def deploy(from_head, sha):
         version = builder.game_version()
         if from_head and version_in_git(sha) != version:
             raise Refused("В сборке и в Git разные версии")
+        history = git("show", sha + ":CHANGELOG.md") if from_head else (REPO / "CHANGELOG.md").read_bytes()
         print("Сборка APK", version, "versionCode", code)
         apk = builder.build(code, version, files).read_bytes()
     check_apk(apk, version, code, files)
     if from_head:
         confirm_remote(sha)
     # game_version() has validated the fixed XX.XX format for this build.
-    payload = {**files, TARGET: apk, ".htaccess": HTACCESS % version.encode("ascii")}
+    payload = {**files, TARGET: apk, "CHANGELOG.md": history, ".htaccess": HTACCESS % version.encode("ascii")}
     # Reserved before the server changes, so an interrupted run can never reuse it.
     save_state(versionCode=code)
     print("Загрузка файлов:", len(payload))
@@ -467,10 +495,15 @@ def deploy(from_head, sha):
     verify({path: data for path, data in payload.items() if path != ".htaccess"})
     digest = hashlib.sha256(apk).hexdigest()
     if from_head:
+        pending = dict(sha=sha, code=code, version=version, apk=digest)
+        save_state(githubPending=pending)
         confirm_remote(sha)
         print("Сверены origin/main, CHANGELOG.md, сайт и APK", sha, version, "файлов игры", len(files))
         pending_files()
-    save_state(commit=sha, versionCode=code, version=version, apk=digest, source="git" if from_head else "worktree")
+        finish_release(pending, apk)
+        return
+    save_state(commit=sha, versionCode=code, version=version, apk=digest, source="worktree",
+               githubPending=None, githubRelease=None)
     print("Готово:", SITE, version, "versionCode", code, "APK", digest)
 
 
@@ -523,6 +556,9 @@ def main(argv=None):
                 print(time.strftime("=== %Y-%m-%d %H:%M:%S"), "HEAD" if args.auto else "рабочая папка", sha)
                 if args.auto:
                     push(sha)
+                    pending = load_state().get("githubPending")
+                    if pending:
+                        finish_release(pending)
                 if not args.auto or due(sha):
                     deploy(args.auto, sha)
             except (Exception, SystemExit, KeyboardInterrupt) as error:

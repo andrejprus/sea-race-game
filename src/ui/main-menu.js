@@ -25,9 +25,10 @@ SeaRace.MainMenu = class MainMenu {
   }
 
   // A resumed tab may have missed a release while photos were paused.
-  // Only hosts that supply the version header participate. Read no body.
+  // On the official site the player can check before any picture arrives.
+  // Other hosts opt in with a version header. Local and APK play stay offline.
   static checkRelease(force = false) {
-    if (!MainMenu.siteVersion) return null;
+    if (!MainMenu.siteVersion && (!force || location.origin !== "https://searace.prus.dev")) return null;
     if (MainMenu.versionRequest) return MainMenu.versionRequest;
     if (!force && Date.now() - MainMenu.checkedAt < 60000) return MainMenu.siteVersion;
     MainMenu.checkedAt = Date.now();

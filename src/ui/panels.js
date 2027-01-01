@@ -591,7 +591,12 @@ SeaRace.Panels = (() => {
       );
     }
     async offerWebUpdate(first) {
-      const version = await SeaRace.MainMenu.checkRelease();
+      const { MainMenu } = SeaRace;
+      // Show a known update immediately. Otherwise the player is asking
+      // for fresh information even if a photo was fetched a moment ago.
+      const version = MainMenu.siteVersion > SeaRace.version
+        ? MainMenu.siteVersion
+        : await MainMenu.checkRelease(true);
       if (!first.isConnected || !(version > SeaRace.version)) return;
       const button = document.createElement("button");
       button.className = "refresh-site";
