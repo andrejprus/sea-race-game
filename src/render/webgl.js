@@ -582,7 +582,10 @@ SeaRace.WebGLRenderer = (() => {
       sea.int("wakeMap", 4);
       sea.vec3("wakeArea", center);
       sea.float("seaLevel", frame.water?.config.base_water_height ?? 0);
-      sea.float("foamGain", frame.water?.config.wave_foam_intensity ?? 1);
+      const look = frame.waterLook || SeaRace.waterProfiles.neutral;
+      sea.vec4("waterResponse", ...look.response);
+      sea.vec3("bedAbsorption", look.absorption);
+      sea.float("foamGain", look.foam * (frame.water?.config.wave_foam_intensity ?? 1));
       sea.float("detailTier", this.q.detail);
       const shadows = frame.racers.filter((b) => b.jump < 0.55 && (!b.id || b.finishTime === null));
       sea.vec3("neon", player.jump < 0.55 ? this.models.glow : [0, 0, 0]);

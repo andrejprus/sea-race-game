@@ -163,6 +163,7 @@ SeaRace.shaders.waterDetail = (() => {
         vec4 lens=texture(ripples,turn*rayMap*.64-beams.xy*.084+vec2(.013,-.012)*t);
         caustics=.54*square(1.-smoothstep(.0,.44,beams.a))+
                  .38*square(1.-smoothstep(.0,.38,lens.a));
+        caustics*=waterResponse.z;
       }
       float lightFace=dot(N.xz,sun.xz)+.52*longWave.z+.37*chop.z;
       float waveShade=sat(.53+1.54*lightFace+.4*(crest-.5));
@@ -230,7 +231,7 @@ SeaRace.shaders.waterDetail = (() => {
           vec3 bed=grain*mix(vec3(.86,.95,1.),sunColor,.43);
           bed*=mix(vec3(1.),vec3(.21,.32,.54),NIGHT);
           bed*=mix(.48,1.,lit)*(.83+.73*caustics*(1.-CLOUDS));
-          vec3 filterWater=exp(-vec3(.42,.12,.17)*run);
+          vec3 filterWater=exp(-bedAbsorption*run);
           behind=mix(behind,mix(shallow,bed,filterWater),clearPath*.85);
         }
         result=vec4(mix(haze(col,p),behind,transmission),1.);

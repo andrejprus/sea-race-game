@@ -101,7 +101,9 @@ SeaRace.Glow = (() => {
       c/=max(1.,peak);
       vec3 warmth=mix(vec3(.71,.91,1.08),light*vec3(1.11,1.03,.96),luma);
       c+=color*(warmth-.88)*(1.-color)*.26;
-      c+=glow*(1.-c)*(.84-.52*c);
+      // Warmth can push one channel just over white before the vignette.
+      // Diffusion is additive and must not darken that channel at the rim.
+      c+=glow*max(vec3(0.),1.-c)*(.84-.52*c);
       c*=1.-.058*dot(uv,uv)*smoothstep(.0,.85,luma);
       result=vec4(c,1.);
     }

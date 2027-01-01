@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 06.12](https://github.com/andrejprus/sea-race-game/releases/latest) · Всплески в испытаниях волн**
+**[Версия 06.13](https://github.com/andrejprus/sea-race-game/releases/latest) · Цвет и прозрачность воды на трассах**
 
-В испытаниях отражения всплеск и расходящийся круг показывают, откуда пошла волна. При перемотке повтора они появляются в том же месте.
+У всех 150 трасс теперь свои оттенки глубины и мелководья. В лагунах лучше видно дно, в речной дельте вода мутнее. Ночью свечение больше не затемняет яркие края бликов.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->

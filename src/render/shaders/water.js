@@ -121,6 +121,9 @@
     uniform vec3 limitLight;
     uniform mat4 reflected;
     uniform float foamGain, seaLevel, detailTier;
+    // Surface roughness, clarity, caustic gain and reflection brightness.
+    uniform vec4 waterResponse;
+    uniform vec3 bedAbsorption;
     uniform vec2 wind;
     uniform vec4 hulls[6];
     uniform vec3 neon;
@@ -264,6 +267,7 @@
       float churn=sat(.51*seaState.z+.75*wake.b+.34*wake.r);
       float bubblesAtSurface=sat(seaState.y+.78*wake.g+.34*wake.b);
       float micro=waterRoughness(length(wind),WAVE,churn,RAIN,bubblesAtSurface);
+      micro*=mix(waterResponse.x,1.,bubblesAtSurface);
       vec3 R=reflect(-V,N);
       float occlusion=0., hullWater=0.;
       for(int i=0;i<6;i++) {
@@ -295,6 +299,7 @@
       }
       float edge=max(abs(mirrorUV.x-.5),abs(mirrorUV.y-.5));
       reflection=mix(reflection,skyGradient(R),smoothstep(.477,.55,edge));
+      reflection*=mix(1.,waterResponse.w,nv);
       vec3 shore=texture(coast,x/640.+.5+(a.r-.5)*.004).rgb;
 
       float lit=shadowTexel==0. ? 1. : waterLight(p,d.ab-.5);
@@ -312,7 +317,7 @@
       if(waterFeatures.y>0.) {
         float band=abs(d.r-small.g+.22*(b.r-.5));
         float caustic=(1.-smoothstep(.008,.066,band))*detail*lit*shoal;
-        sea+=vec3(.09,.19,.16)*caustic*(1.-NIGHT)*(1.-wake.b);
+        sea+=vec3(.09,.19,.16)*caustic*waterResponse.z*(1.-NIGHT)*(1.-wake.b);
       }
       sea+=vec3(.018,.138,.121)*wake.r*(.64+.36*small.g);
       ${shaders.waterDetail?.body ?? ""}
@@ -356,7 +361,7 @@
       if(limitInfo.x>0.) col=courseLimit(col,x);
       // Transmission is strongest in clear shallows at normal incidence.
       float transmission=(.018+.19*shoal+.12*occlusion+.28*wake.r+.09*wake.b)
-        *(1.-foam)*(1.-fresnel)*close;
+        *(1.-foam)*(1.-fresnel)*close*waterResponse.y;
       ${shaders.waterDetail?.through ?? ""}
       result=vec4(haze(col,p),1.-transmission);
     }

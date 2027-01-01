@@ -311,7 +311,9 @@ SeaRace.CanvasSea = (() => {
       const cloudX = (location * 107) % 256 + .029 * x0 - .061 * path[0];
       const cloudZ = (location * 67) % 256 + .029 * z0 - .061 * path[1];
       const day = 1 - 0.87 * (w.night || 0);
-      const micro = Math.min(.25, .035 + .12 * clamp(Math.hypot(w.windX || 0, w.windZ || 0)*.055)
+      const look = frame.waterLook || SeaRace.waterProfiles.neutral;
+      const [roughness, , causticGain, reflectionGain] = look.response;
+      const micro = roughness * Math.min(.25, .035 + .12 * clamp(Math.hypot(w.windX || 0, w.windZ || 0)*.055)
         + .078 * clamp(w.wave*.61) + .055 * (w.rain || 0));
       const daylight = .27 + .77 * day, cloudLight = 1 - w.clouds * .76;
       const frothR = 83 + 139 * day, frothG = 131 + 120 * day, frothB = 171 + 84 * day;
@@ -424,7 +426,7 @@ SeaRace.CanvasSea = (() => {
       const shiftV = t * 5 - path[1] * 1.1;
       const hInv = 1 / Math.max(0.001, up[1] * dy);
       const top = this.surface(target, frame);
-      const gain = frame.water?.config.wave_foam_intensity ?? 1;
+      const gain = look.foam * (frame.water?.config.wave_foam_intensity ?? 1);
       const buf = this.samples;
       for (let row = Math.min(top, firstWater); row < H; row++) {
         const y = firstY - row * dy;
@@ -510,7 +512,7 @@ SeaRace.CanvasSea = (() => {
             reflection += (1 - reflection) * nearDetail * glint * (.39 + .47 * glint);
           }
           const sparkle = clamp((b + 0.41 * n - 1.42) * 2) * day * 0.42;
-          const caustic = clamp(1 - 9 * Math.abs(ridge - ripple)) * shoal *
+          const caustic = causticGain * clamp(1 - 9 * Math.abs(ridge - ripple)) * shoal *
             clamp(2 - d / 12) * day * (1 - foam);
           const nl = (sy - nx*sx - nz*sz) * invN;
           const vl = -(rx*sx + ny*sy + rz*sz) * inv;
@@ -523,7 +525,7 @@ SeaRace.CanvasSea = (() => {
           const l = (1 - reflection) * wet * (1 - .17 * nearDetail + .22 * facet);
           const a = (1 - water) * l,
             f = water * l,
-            c = reflection * wet,
+            c = reflection * wet * (1 + (reflectionGain - 1) * nv),
             haze = 1 - visibility;
           pixels[j] = pack(
             deep[0] * a +
