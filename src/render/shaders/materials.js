@@ -409,11 +409,11 @@ SeaRace.shaders.solidFragment =
       vec3 pile=texture(noiseMap,uv*2.39).rgb-.5;
       vec2 twill=sin(thread+.48*pile.xy);
       float textile=visible*(twill.x*twill.y+.26*twill.y);
-      float soak=studio?0.:sat(.34+.68*RAIN+.36*pile.r);
+      float soak=sat(soaked(abs(region))*(1.+.36*pile.r));
       vec2 knit=weave(uv*1.41);
       float drop=studio||mirror||detailTier<=.5 ? 0. : beadLayer(uv,73.,soak,.92);
       c*=.988+.094*textile+.17*pile.g+.149*knit.x+.053*knit.y-.137*soak-.19*drop;
-      N=microNormal(N,.000057*textile+.000133*pile.r+.000136*knit.x+.00061*drop);
+      N=microNormal(N,(.000057*textile+.000133*pile.r+.000136*knit.x)*(1.-.29*soak)+.00061*drop);
       gloss=.048+.095*soak+.361*drop;
       exponent=17.+38.*soak+54.*drop;
     }else if(material==16) {
@@ -652,7 +652,9 @@ SeaRace.shaders.solidFragment =
     }
     if(region==6){
       float glint=pow(spec,178.)*visible;
-      float film=.16+.55*fresnel+.55*glint;
+      float drop=studio||mirror||detailTier<=.5 ? 0. : beadLayer(local.xy,67.,soaked(6),.82);
+      float film=.16+.55*fresnel+.55*glint+.31*drop;
+      color+=drop*(.31*horizon+.42*glint);
       result=vec4(studio?color:haze(color,p),min(.91,film));
       return;
     }

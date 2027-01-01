@@ -271,6 +271,8 @@ SeaRace.WakeSystem = (() => {
     update(racers, t, dt, weather) {
       const config = racers[0]?.water?.config;
       const deposit = this.foamFilm?.begin(t);
+      const wetness = this.foamFilm?.wetness;
+      const sample = wetness?.begin(t, weather);
       this.currents(racers[0]?.water, racers[this.focus]);
       this.foamLife = clamp(config?.wave_foam_lifetime ?? TRACK_LIFE, .001, TRACK_LIFE * 4);
       this.impacts.trim(t);
@@ -312,6 +314,9 @@ SeaRace.WakeSystem = (() => {
           point.turboPressure = SeaRace.turboSpray?.load(b, point) ?? 0;
           if (landed) this.burst(b, t, b.entry?.y ?? point.pose.surface, point.spray);
         }
+        if (wetness && (landed || b.riderSplash))
+          wetness.splash(b.id, landed ? clamp(b.impact) : 0, !!b.riderSplash);
+        if (sample) wetness.record(b, point, wet && !airborne);
         trail.wasFlying = b.jump > 0;
         if (!point || !point.power) {
           if (point) trail.free.push(point);

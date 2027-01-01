@@ -99,6 +99,17 @@ SeaRace.finishes = (() => {
     uniform highp sampler3D raceVapour;
     uniform float workshopSize, raceSite;
     uniform bool workshopCapture;
+    uniform vec4 gearWet;
+
+    float soaked(int part) {
+      if(studio)return 0.;
+      if(ghost)return .47+.43*RAIN;
+      if(part==4||part==6)return gearWet.w;
+      if(part==3||part==7)return gearWet.z;
+      if(part==1 && material==3 && local.y>.44 && local.z<.24 && abs(local.x)<.27)
+        return gearWet.y;
+      return gearWet.x;
+    }
 
     // Project the reflected ray onto the real room dimensions before
     // sampling the probe. The bow is more than two metres from its centre.
@@ -164,7 +175,24 @@ SeaRace.finishes = (() => {
       q.x*=1.+q.y*.63;
       float r2=dot(q,q)/(radius*radius);
       float pin=fract(31.52*jitter.y+7.13*seed.g);
-      return visible*smoothstep(.0,.118,pin+density+.39*(seed.r-.5)-1.)*sqrt(sat(1.-r2));
+      return visible*smoothstep(.0,.118,pin+density+.39*(seed.r-.5)-1.)*sqrt(sat(1.-r2))
+        *smoothstep(.0,.16,density);
+    }
+
+    // On steep panels a few beads join and run down, leaving a thinning
+    // streak. The clock comes from the pose, including on a replay seek.
+    float runoff(vec2 uv,float wet,float slope) {
+      vec2 at=uv*vec2(28.,5.);
+      vec2 px=fwidth(at);
+      float fade=1.-smoothstep(.08,.24,max(px.x,px.y));
+      float flow=smoothstep(.51,.91,wet)*smoothstep(.27,.76,slope);
+      if(fade*flow<=0.)return 0.;
+      float seed=texelFetch(noiseMap,ivec2(int(floor(at.x))&511,185),0).g;
+      float phase=fract(at.y+seed*37.-t*(.29+.48*seed))-.53;
+      float x=fract(at.x)-.24-.52*seed+.032*sin(11.*at.y+32.*seed);
+      float bead=sat(1.-dot(vec2(x,phase*5.),vec2(x,phase*5.))*123.);
+      float path=(1.-smoothstep(.0,.052,abs(x)))*smoothstep(-.46,0.,phase)*(1.-step(0.,phase));
+      return fade*flow*(bead+.29*path);
     }
 
     // Sea spray adheres to the posed surface. Map it in the face chart
@@ -173,8 +201,8 @@ SeaRace.finishes = (() => {
       if(studio||mirror||detailTier<=.25||material==28)return skin;
       vec2 uv=material==17 ? local.xy*vec2(.31,.245) :
         vec2(local.x+.57*local.z,local.y-.41*local.z);
-      float film=.32+.67*RAIN;
-      float drop=beadLayer(uv,87.,.47+film*.41,.77)*(1.-eyes);
+      float film=soaked(abs(region));
+      float drop=beadLayer(uv,87.,film,.77)*(1.-eyes);
       vec3 glint=relief(N,.00075*drop,.57);
       vec3 R=reflect(-V,glint);
       float edge=pow(1.-sat(dot(V,glint)),3.);
@@ -210,7 +238,7 @@ SeaRace.finishes = (() => {
       vec3 fiber=texture(riderMap,uv,-.37).rgb;
       float threads=texture(riderMap,uv*vec2(2.,1.14)+vec2(.197,.099),-.45).r-.45;
       float bundles=texture(noiseMap,vec2(uv.x,uv.y*.019)).g-.5;
-      float wet=studio?.03:.48+.52*RAIN;
+      float wet=studio?.03:soaked(abs(region));
       float lift=threads+.47*bundles+.49*(fiber.g-.24);
       N=microNormal(N,.000113*lift);
       vec3 T=dFdx(p)*dFdy(uv.x)-dFdy(p)*dFdx(uv.x);
@@ -253,7 +281,7 @@ SeaRace.finishes = (() => {
       vec4 speck=texture(noiseMap,detail*1.72);
       float grain=speck.g-.5;
       float wear=texture(noiseMap,detail*vec2(.51,7.61)).r-.5;
-      float wet=studio?.0:.47+.43*RAIN;
+      float wet=soaked(part);
       float bump=.000038*wear;
       if(paint){
         rough=.173;
@@ -307,17 +335,19 @@ SeaRace.finishes = (() => {
         rough=(part==4?.43:.6)+.041*grain;
         bump+=.00047*ridge+.00012*grain;
       }
+      c*=1.-wet*(metal||paint||glass?.061:.185);
+      bump*=1.-.33*wet;
       if(!studio && !mirror && detailTier>.25 && (metal||paint||glass)){
         float slope=1.-abs(localN.y);
         beads=beadLayer(uv,45.,wet,1.-.24*slope);
         if(detailTier>.55)
-          beads+=.64*beadLayer(detail+.15,104.,wet+.14,.97-.13*slope);
+          beads+=.64*beadLayer(detail+.15,104.,wet*1.14,.97-.13*slope)+runoff(uv,wet,slope);
         c*=1.-.27*beads;
         rough=mix(rough,.048,min(.74,beads));
         bump+=.00194*beads;
       }
       N=relief(N,bump,.093+.48*beads);
-      rough=clamp(rough*(1.-wet*.24),.052,.83);
+      rough=clamp(rough*(1.-wet*.35),.052,.83);
     }
 
     // Evaluate a wider lobe below the lacquer and a sharp top coat. Keep
@@ -355,6 +385,7 @@ SeaRace.finishes = (() => {
       }
       float F0=glass?.364:metal?.581:chrome?.726:paint?(style==1?.044:style==2?.235:.183):.042;
       float f=mix(F0,.93,reflection)*(1.-.73*rough);
+      f+=soaked(abs(region))*(1.-f)*(.043+.053*rim);
       if(glass){
         float film=pow(rim,2.);
         env=mix(env,env*(.76+base*.82),.5+.42*film);

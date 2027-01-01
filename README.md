@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 06.36](https://github.com/andrejprus/sea-race-game/releases/latest) · Мокрый песок**
+**[Версия 06.37](https://github.com/andrejprus/sea-race-game/releases/latest) · Капли на гидроцикле**
 
-После волны на песке остаётся тёмная блестящая полоса. На солнце она высыхает быстрее.
+От дождя и брызг намокают корпус, сиденье, одежда и шлем. На солнце, на ветру и на скорости они высыхают быстрее.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->

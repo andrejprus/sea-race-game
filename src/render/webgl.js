@@ -5,6 +5,7 @@ SeaRace.WebGLRenderer = (() => {
   const { scale, add, identity, multiply, view, perspective } = SeaRace.math;
   const { course, shaders } = SeaRace;
   const WAKE_EXTENT = 100;
+  const dryGear = [0, 0, 0, 0];
   const qualityOptions = {
     lite: { maxPixels: 780000, ratio: 1, detail: 0, reflect: 256, shadow: 384, wake: 384 },
     low: { maxPixels: 880000, ratio: 1, detail: .25, reflect: 384, shadow: 768, wake: 512 },
@@ -228,11 +229,13 @@ SeaRace.WebGLRenderer = (() => {
       // the camera. Test the entire range of the rider and hull together.
       const dx = camera.aim[0] - camera.eye[0], dy = camera.aim[1] - camera.eye[1];
       const dz = camera.aim[2] - camera.eye[2], back = -5 * Math.hypot(dx, dy, dz);
+      const wetness = frame.mode === "preview" ? null : (this.wake?.playbackFoam || this.wake?.foamFilm)?.wetness;
       for (const b of racers) {
         if (!near(b, 152) || (b.id && b.finishTime !== null)) continue;
         if (!this.reflection && !this.shadow && b.id && !b.fallen && b.id !== frame.follow &&
             (b.x-camera.eye[0])*dx + (b.hullY-camera.eye[1])*dy + (b.z-camera.eye[2])*dz < back) continue;
         const parts = this.models.parts(b, b.id ? b.vehicle : vehicle, colors[b.id], frame);
+        parts[0].wetness = wetness?.sample(b.id, t) || dryGear;
         if (this.reflection) {
           const level = SeaRace.weather.height(b.x, b.z, t, frame.water ?? frame.weather.wave);
           for (const part of parts) part.waterline = level;
@@ -254,6 +257,10 @@ SeaRace.WebGLRenderer = (() => {
           // still use the unmodified model at its physical position.
           if (plane === null) program.vec2("mirrorPlane", 0, mirrorLevel - .12);
           else program.vec2("mirrorPlane", 2 * (mirrorLevel - plane), plane - .025);
+        }
+        if (!shadow && item.wetness) {
+          const w = item.wetness;
+          program.vec4("gearWet", w[0], w[1], w[2], w[3]);
         }
         if (!shadow && region !== (item.region || 0)) {
           region = item.region || 0;

@@ -18,6 +18,7 @@ SeaRace.FoamField = (() => {
       this.rows = Math.ceil((lifetime + history)*hz) + 2;
       this.data = new Float32Array(this.rows*this.stride);
       this.last = -1;
+      this.wetness = history > 0 ? new SeaRace.Wetness(boats, history) : null;
     }
 
     begin(time) {
@@ -54,6 +55,7 @@ SeaRace.FoamField = (() => {
 
     clip(start, end) {
       const view = new FoamField(this.boats, end-start);
+      if (view.wetness) this.wetness?.copyTo(view.wetness, start, end);
       view.last = Math.min(this.last, step(end));
       const first = Math.max(0, this.last-this.rows+1, view.last-view.rows+1);
       for (let row=first; row<=view.last; row++) {
