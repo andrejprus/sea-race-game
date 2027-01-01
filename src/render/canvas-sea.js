@@ -4,6 +4,25 @@ SeaRace.CanvasSea = (() => {
   const { clamp, mix, random } = SeaRace.math;
   const { pack } = SeaRace.Raster;
 
+  const f0 = ((1.333 - 1) / (1.333 + 1)) ** 2;
+  function waterFresnel(cosine) {
+    const g = 1 - cosine, g2 = g * g;
+    return f0 + (1 - f0) * g2 * g2 * g;
+  }
+
+  // Use dot products already available in the software rasterizer. The
+  // half-vector length is sqrt(2+2 V.L), so no temporary vector is needed.
+  function sunGGX(nv, nl, len, sum2, micro, foam, d) {
+    const nh2 = Math.min(1, sum2 / len);
+    const r = micro + foam * (.62 - micro);
+    const a2 = r*r*r*r + .00052 + .00165 * Math.min(1, d * .015);
+    const denom = 1 - nh2 + a2 * nh2;
+    const shadow = nl * Math.sqrt(a2 + (1-a2)*nv*nv) + nv * Math.sqrt(a2 + (1-a2)*nl*nl);
+    // Fold distribution, visibility and the highlight shoulder into one division.
+    const energy = nl * a2 * waterFresnel(.5 * Math.sqrt(len));
+    return 4 * energy / (8 * Math.PI * denom * denom * shadow + energy);
+  }
+
   // Match the angular channel used in the GPU sky. Depth-tested land is
   // composited independently, so a fork never draws over the course.
   const foldBolt = x => Math.abs(x - Math.floor(x) - .5) - .25;
@@ -249,10 +268,11 @@ SeaRace.CanvasSea = (() => {
             const k = 5 * j;
             if (inv <= target.depth[j] || inv <= out[k]) continue;
             out[k] = inv;
-            const p = za * u / inv, r = zb * w / inv;
-            for (let l = 0; l < 4; l++) {
-              out[k + l + 1] = v[A + l] * p + v[B + l] * r + v[C + l] * (1 - p - r);
-            }
+            const p = za * u / inv, r = zb * w / inv, s = 1 - p - r;
+            out[k+1] = v[A] * p + v[B] * r + v[C] * s;
+            out[k+2] = v[A+1] * p + v[B+1] * r + v[C+1] * s;
+            out[k+3] = v[A+2] * p + v[B+2] * r + v[C+2] * s;
+            out[k+4] = v[A+3] * p + v[B+3] * r + v[C+3] * s;
           }
         }
       }
@@ -291,6 +311,10 @@ SeaRace.CanvasSea = (() => {
       const cloudX = (location * 107) % 256 + .029 * x0 - .061 * path[0];
       const cloudZ = (location * 67) % 256 + .029 * z0 - .061 * path[1];
       const day = 1 - 0.87 * (w.night || 0);
+      const micro = Math.min(.25, .035 + .12 * clamp(Math.hypot(w.windX || 0, w.windZ || 0)*.055)
+        + .078 * clamp(w.wave*.61) + .055 * (w.rain || 0));
+      const daylight = .27 + .77 * day, cloudLight = 1 - w.clouds * .76;
+      const frothR = 83 + 139 * day, frothG = 131 + 120 * day, frothB = 171 + 84 * day;
       const obscured = Math.max((w.rain || 0) / 0.85, w.snow || 0, (w.fog - 0.007) / 0.005);
       const transmission = 1 - 0.91 * clamp(obscured);
       const tilt = Math.abs(side[1]) * (Math.abs(firstX) + dx * W);
@@ -445,8 +469,12 @@ SeaRace.CanvasSea = (() => {
             Math.max(0, (horizonY - 1) | 0),
           );
           let ref = horizonY > 0 ? pixels[shiftX + shiftY * W] : 0xffc69065;
-          const grazing = 1 - clamp(-ny + slopeX * rx + slopeZ * rz);
-          let reflection = clamp(0.046 + 0.84 * grazing ** 4 + 0.1 * n, 0.032, 0.94);
+          const inv = 1 / Math.sqrt(1 + x * x + y * y);
+          const nx = slopeX + .072 * ripple, nz = slopeZ - .092 * facet;
+          const invN = 1 / Math.sqrt(1 + nx*nx + nz*nz);
+          const nv = clamp((-ny + nx * rx + nz * rz) * inv * invN);
+          const grazing = 1 - nv;
+          let reflection = waterFresnel(nv);
           if (mirror && d < 65 && buf[k]) {
             const u = Math.floor(((col + .5) / W + b * .009) * mw);
             const v = Math.floor(((row + .5) / H + n * .032) * mh);
@@ -461,9 +489,6 @@ SeaRace.CanvasSea = (() => {
           const visibility = 1 - fog[Math.min(511, d | 0)] * 0.72;
           const shoal = buf[k] ? clamp(1 - buf[k + 3] * .125) : 0;
           const water = clamp(0.54 - .28 * nearDetail + n * 0.28 + 0.058 * b + 0.25 * grazing + .29 * shoal, 0.14, 0.97);
-          const inv = 1 / Math.sqrt(1 + x * x + y * y);
-          const incidence = (rx * sx + rz * sz - ny * sy) * inv;
-          const spec = Math.max(0, (incidence - 0.955) * 20 + n * 0.25 + b * 0.14);
           const foamX = this.originX + 2.5 * wx + 1.25 * b,
             foamZ = this.originZ + 2.5 * wz + 1.52 * n;
           const wake =
@@ -487,10 +512,13 @@ SeaRace.CanvasSea = (() => {
           const sparkle = clamp((b + 0.41 * n - 1.42) * 2) * day * 0.42;
           const caustic = clamp(1 - 9 * Math.abs(ridge - ripple)) * shoal *
             clamp(2 - d / 12) * day * (1 - foam);
-          const bright =
-            (spec * spec * spec * spec + 0.23 * spec + sparkle) *
-            (0.27 + 0.77 * day) *
-            (1 - w.clouds * 0.76);
+          const nl = (sy - nx*sx - nz*sz) * invN;
+          const vl = -(rx*sx + ny*sy + rz*sz) * inv;
+          // Skip the half-vector division and GGX tail outside the solar lobe.
+          const len = 2 + 2 * vl, sum2 = (nv + nl) * (nv + nl);
+          const spec = nl > 0 && nv > 0 && len >= 1e-8 && sum2 >= .7 * len
+            ? sunGGX(nv, nl, len, sum2, micro, foam, d) : 0;
+          const bright = (spec + sparkle) * daylight * cloudLight;
           const wet = visibility * (1 - foam);
           const l = (1 - reflection) * wet * (1 - .17 * nearDetail + .22 * facet);
           const a = (1 - water) * l,
@@ -501,21 +529,21 @@ SeaRace.CanvasSea = (() => {
             deep[0] * a +
               shallow[0] * f +
               (ref & 255) * c +
-              foam * (83 + 139 * day) +
+              foam * frothR +
               sun[0] * bright + 19 * caustic +
               horizon[0] * haze +
               flash,
             deep[1] * a +
               shallow[1] * f +
               ((ref >> 8) & 255) * c +
-              foam * (131 + 120 * day) +
+              foam * frothG +
               sun[1] * bright + 41 * caustic +
               horizon[1] * haze +
               flash,
             deep[2] * a +
               shallow[2] * f +
               ((ref >> 16) & 255) * c +
-              foam * (171 + 84 * day) +
+              foam * frothB +
               sun[2] * bright + 34 * caustic +
               horizon[2] * haze +
               flash,

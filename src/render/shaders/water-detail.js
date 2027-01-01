@@ -145,7 +145,6 @@ SeaRace.shaders.waterDetail = (() => {
       // wave faces. Preserve as much of the hull's reflection as possible.
       mirrorUV+=tilt*vec2(.046,.127)*(.17+.83*close)*(1.-.87*calm);
       float spark=pow(sat(1.11-nv),3.)*sat(.47+1.61*dot(-ripple,ahead));
-      fresnel+=.21*close*(1.-fresnel)*spark;
   `;
   const body = `
       // Follow Snell's law into the water (air / water = 1 / 1.333).
@@ -174,15 +173,12 @@ SeaRace.shaders.waterDetail = (() => {
       sea+=caustics*shoal*lit*(1.-CLOUDS*.93)*(1.-wake.b)*(1.-NIGHT)*vec3(.11,.29,.21);
   `;
   const sun = `
-      // Concentrated sun glints gather along individual sun-facing facets.
-      // Broaden the lobe as details become subpixel.
-      float sharp=smoothstep(.04,.57,detailTier)*detail;
-      float core=pow(glare,440.+1300.*sharp);
-      glints=.047*pow(glare,21.)+.37*pow(glare,93.)+(1.14+3.46*sharp)*core;
+      // Backlit facets catch a little sky around the direct solar highlight.
+      float glare=max(dot(R,sun),0.);
       float polish=sat(spark*(.91+1.4*chop.z+1.23*shortWave.x)-.27);
       float pin=smoothstep(.56,.94,spark+.34*(b.g-.5)+.39*shortWave.y+.61*chop.z);
       vec3 catchLight=mix(horizon,sunColor,.12+.4*glare);
-      col+=(.37*polish*polish+.28*pin*(.59+.87*a.g))*lit*close*catchLight*(1.-wake.b);
+      col+=(.28*polish*polish+.21*pin*(.59+.87*a.g))*lit*close*catchLight*(1.-wake.b);
   `;
   const foam = `
       // Cellular foam in two scales. Vary their size, advection and breakup

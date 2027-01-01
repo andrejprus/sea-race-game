@@ -176,6 +176,38 @@
     // At grazing angles a hard shoreline shadow can cut right across the
     // channel. Average the sun's footprint over the moving surface, with a
     // larger penumbra at dusk and a tighter one in full daylight.
+    // Unpolarized light at an air/water interface. The half vector is
+    // used for sunlight, the local normal for the wider environment.
+    float waterFresnel(float cosine) {
+      const float ratio=(1.333-1.)/(1.333+1.);
+      const float f0=ratio*ratio;
+      float g=1.-sat(cosine);
+      return f0+(1.-f0)*g*g*g*g*g;
+    }
+
+    float waterRoughness(float speed,float waves,float turbulence,float rain,float bubbles) {
+      float water=clamp(.035+.12*sat(speed*.055)+.078*sat(waves*.61)
+        +.055*rain+.063*turbulence,.02,.25);
+      float aerated=.3+.23*turbulence+.27*bubbles;
+      return mix(water,aerated,smoothstep(.04,.71,bubbles));
+    }
+
+    float sunGGX(vec3 N,vec3 V,vec3 L,float nv,float roughness,float resolved) {
+      // Height-correlated Smith visibility. Add the unresolved slope
+      // variance to alpha squared so distant glints spread instead of flashing.
+      float nl=sat(dot(N,L));
+      if(nl<=0. || nv<=0.) return 0.;
+      vec3 h=L+V;
+      h*=inversesqrt(max(dot(h,h),1.e-8));
+      float nh=sat(dot(N,h));
+      float a2=square(square(roughness))+.000085+.00165*square(1.-resolved);
+      float denom=(1.-nh*nh)+a2*nh*nh;
+      float distribution=a2/(3.14159265*denom*denom);
+      float visibility=.5/max(1.e-6,nl*sqrt(a2+(1.-a2)*nv*nv)+nv*sqrt(a2+(1.-a2)*nl*nl));
+      float energy=nl*visibility*distribution*waterFresnel(dot(h,V));
+      return 4.*energy/(4.+energy);
+    }
+
     float waterLight(vec3 position,vec2 distort){
       vec3 q=(lightVP*vec4(position,1.)).xyz*.5+.5;
       float edge=shadowEdge(q);
@@ -226,8 +258,11 @@
       vec2 ripple=(fine*(.65+.37*close)+.43*catspaw*detail)*rough;
       ${shaders.waterDetail?.normals ?? ""}
       vec3 N=normalize(vec3(-slope.x+ripple.x,1.,-slope.y+ripple.y));
-      float nv=max(dot(N,V),0.);
-      float fresnel=.021+.979*pow(1.-nv,5.);
+      float nv=sat(dot(N,V));
+      float fresnel=waterFresnel(nv);
+      float churn=sat(.51*seaState.z+.75*wake.b+.34*wake.r);
+      float bubblesAtSurface=sat(seaState.y+.78*wake.g+.34*wake.b);
+      float micro=waterRoughness(length(wind),WAVE,churn,RAIN,bubblesAtSurface);
       vec3 R=reflect(-V,N);
       float occlusion=0., hullWater=0.;
       for(int i=0;i<6;i++) {
@@ -252,10 +287,10 @@
       ${shaders.waterDetail?.mirror ?? ""}
       vec3 reflection=detailTier==0. ? skyGradient(R) : texture(mirrored,clamp(mirrorUV,.002,.998)).rgb;
       if (detailTier>.25) {
-        vec2 spread=vec2(.00067,.0029)*(.39+rough*3.+wake.b);
+        vec2 spread=vec2(.00067,.0029)*(.39+micro*4.+wake.b);
         vec3 blur=texture(mirrored,clamp(mirrorUV+spread,.002,.998)).rgb+
                   texture(mirrored,clamp(mirrorUV-spread,.002,.998)).rgb;
-        reflection=mix(reflection,.5*blur,.26+.22*rough);
+        reflection=mix(reflection,.5*blur,.24+.34*micro);
       }
       float edge=max(abs(mirrorUV.x-.5),abs(mirrorUV.y-.5));
       reflection=mix(reflection,skyGradient(R),smoothstep(.477,.55,edge));
@@ -278,11 +313,9 @@
       sea+=vec3(.09,.19,.16)*caustic*(1.-NIGHT)*(1.-wake.b);
       sea+=vec3(.018,.138,.121)*wake.r*(.64+.36*small.g);
       ${shaders.waterDetail?.body ?? ""}
-      vec3 col=mix(sea,reflection,clamp(fresnel+(.16*calm+.063*(1.-wake.b))*(1.-fresnel),.021,.95));
+      vec3 col=mix(sea,reflection,fresnel);
 
-      float glare=max(dot(R,sun),0.);
-      float glints=.18*pow(glare,31.)+.78*pow(glare,247.)+
-        (1.62+1.76*detail)*pow(glare,650.+470.*detail);
+      float glints=sunGGX(N,V,sun,nv,micro,detail*(.55+.45*detailTier));
       ${shaders.waterDetail?.sun ?? ""}
       col+=sunColor*glints*lit*(1.-.84*RAIN)*(1.-.8*SNOW)*(1.-.6*NIGHT)*(1.-smoothstep(.007,.021,FOG));
       if(RAIN>.0 && dist<30. && footprint<.11){
