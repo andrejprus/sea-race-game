@@ -44,10 +44,11 @@ SeaRace.BuildViewer = class BuildViewer {
     this.show("trial");
     g.el.querySelector("[data-action=side][aria-pressed=true]").focus({ preventScroll: true });
   }
-  aim() {
+  aim(overview = false) {
     // Keep the comparison angle fixed on the new part, including a return to stock.
     const key = this.keys[this.index];
-    this.g.orbit.mark(key, this.g.trialParts[key] || this.g.installed[key]);
+    const level = this.g.trialParts[key] || this.g.installed[key];
+    this.g.orbit.mark(key, overview ? undefined : level);
     this.g.rotationControl();
   }
   show(side) {
@@ -87,7 +88,7 @@ SeaRace.BuildViewer = class BuildViewer {
         g.orbit.spin(!g.orbit.spinning);
         return g.rotationControl();
       case "orbitHome":
-        return this.aim();
+        return this.aim(true);
     }
   }
   close() {

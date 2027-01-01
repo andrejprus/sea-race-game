@@ -65,12 +65,11 @@ SeaRace.Orbit = (() => {
       this.pointers = new Map();
     }
     mark(key, level) {
-      const [angle, distance, height, target, z, fov, x = 0] =
-        SeaRace.partViews?.[key]?.[level] ?? marks[key] ?? marks.model;
-      // Pull back along the sight line, including on near-vertical views.
-      // Level zero uses the group's stock mark. Paint and gear share this
-      // orbit controller but never supply a tuning level.
-      this.tuning = Number.isInteger(level) && !!SeaRace.partViews?.[key];
+      // Only a specific upgrade has a distant fitting view. The stock
+      // part, category overview and reset all use the original mark.
+      const part = Number.isInteger(level) && level > 0 ? SeaRace.partViews?.[key]?.[level] : null;
+      const [angle, distance, height, target, z, fov, x = 0] = part ?? marks[key] ?? marks.model;
+      this.tuning = !!part;
       const scale = this.tuning ? tuningDistance : 1;
       const close = ["helmet", "visor", "gloves"].includes(key);
       this.goal = {
