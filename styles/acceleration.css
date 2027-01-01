@@ -62,11 +62,11 @@
   border-bottom: 1px solid #ace6ff27;
 }
 #hud:has(:is(#accelerationPanel,#brakingPanel):not([hidden])) :is(#order,#record) { visibility: hidden }
+#mapBox.under-instruments { visibility: hidden }
 @media (pointer:coarse) {
   :is(#accelerationPanel,#brakingPanel) { max-height: calc(100% - var(--top) - 240px) }
 }
 @media (max-width: 720px), (max-height: 550px) {
-  #hud:has(#accelerationPanel:not([hidden])) #mapBox { visibility: hidden }
   :is(#accelerationPanel,#brakingPanel) {
     top: calc(var(--top) + 52px);
     left: max(8px, env(safe-area-inset-left));

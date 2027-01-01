@@ -175,6 +175,19 @@ SeaRace.ui = (() => {
   class HUD {
     constructor() {
       this.contestView = new SeaRace.ContestView();
+      // The map and both telemetry pages change size independently. Only
+      // measure after layout changes, never in the per-frame HUD update.
+      const box = byId("mapBox");
+      const panels = [byId("accelerationPanel"), byId("brakingPanel")];
+      const fit = new ResizeObserver(() => {
+        const covered = panels.some((panel) => {
+          if (panel.hidden) return false;
+          const a = panel.getBoundingClientRect(), b = box.getBoundingClientRect();
+          return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        });
+        box.classList.toggle("under-instruments", covered);
+      });
+      for (const element of [byId("hud"), box, ...panels]) fit.observe(element);
       for (const id of [
         "hud",
         "massPanel",
