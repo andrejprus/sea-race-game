@@ -121,6 +121,7 @@
         if (e.target.type === "range") SeaRace.Choices.range(e.target);
       });
       const blur = () => {
+        this.clearPendingStart();
         this.input.reset();
         if (this.screen === "race") this.pause();
         if (this.cameraDemo) {
@@ -209,6 +210,10 @@
           this.notify(software ? "Включён упрощённый режим" : "Графика восстановлена");
           this.dirty = true;
           this.last = null;
+          const pending = this.clearPendingStart();
+          if (pending && !document.hidden && pending.screen === this.screen &&
+              pending.button.isConnected && !pending.button.disabled && !this.sheet && !this.choices.dialog)
+            this.action(pending.action);
         },
       );
       if (this.renderer.backend instanceof SeaRace.CanvasRenderer)
@@ -364,6 +369,7 @@
     }
     show(screen, benchPosition = null) {
       if (screen === "race" && this.renderer?.loss) return;
+      this.clearPendingStart();
       if (this.screen) this.profile.sync();
       this.choices.close();
       this.panels.pager.disconnect();
@@ -510,8 +516,18 @@
       else if (this.screen !== "race") this.back();
     }
 
+    clearPendingStart() {
+      const request = this.pendingStart;
+      if (request) {
+        this.pendingStart = null;
+        request.button.removeAttribute("aria-busy");
+      }
+      return request;
+    }
+
     action(action, value) {
       if (this.menu.loading) return;
+      if (this.pendingStart && action !== "sound" && action !== "full") this.clearPendingStart();
       if (this.sheet) {
         if (action === "back") this.sheet.back();
         if (action === "confirm") this.sheet.accept();
@@ -533,6 +549,18 @@
       }
       if (action === "confirm") {
         this.confirm();
+        return;
+      }
+      // The graphics device may be rebuilding while the setup or pause
+      // menu is still usable. Hold one request for this exact button.
+      // Never run the race clock behind a missing canvas.
+      if (this.renderer?.loss && (action === "launch" || action === "resume" || action === "restart")) {
+        const button = this.panel.querySelector('[data-action="' + action + '"]');
+        if (button && !button.disabled && !document.hidden) {
+          this.pendingStart = { action, button, screen: this.screen };
+          button.setAttribute("aria-busy", "true");
+          this.notify("Восстанавливаем графику…", 4500);
+        }
         return;
       }
       if (action === "full") {
