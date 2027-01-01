@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.prus.searace.qa">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
+    <!-- This application gets its own origin storage, no network and no installer. -->
+    <application android:allowBackup="false" android:debuggable="true"
+        android:icon="@drawable/icon" android:label="Sea Stack Sprint QA" android:theme="@style/Game">
+        <activity android:name="dev.prus.searace.GameActivity" android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|uiMode"
+            android:launchMode="singleTask" android:enableOnBackInvokedCallback="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

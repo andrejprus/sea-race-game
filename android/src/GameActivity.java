@@ -17,12 +17,16 @@ import java.util.Collections;
 public final class GameActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
     private WebView game;
+    private boolean offline;
     private boolean ready, prompted, requestingPermission;
     static GameActivity foreground; // Only accessed on the main thread.
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        offline = "dev.prus.searace.qa".equals(getPackageName());
+        if (offline) WebView.setWebContentsDebuggingEnabled(true);
         game = new WebView(this);
+        game.addJavascriptInterface(new Archive(), "SeaArchive");
         setContentView(game);
         WebSettings settings = game.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -51,6 +55,7 @@ public final class GameActivity extends Activity {
 
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (request.isForMainFrame() && (ORIGIN + "/check").equals(request.getUrl().toString())) {
+                    if (offline) return true;
                     message("Проверяем обновления…");
                     Updates.check(GameActivity.this, true, null);
                 }
@@ -63,7 +68,22 @@ public final class GameActivity extends Activity {
             }
         });
         game.loadUrl(ORIGIN + "/index.html");
-        UpdateJob.schedule(this);
+        if (!offline) UpdateJob.schedule(this);
+    }
+
+    public final class Archive {
+        @JavascriptInterface public void inRace(boolean active) {
+            if (offline) return;
+            game.post(() -> {
+                if (isDestroyed() || isFinishing() || Updates.racing == active) return;
+                Updates.racing = active;
+                game.removeCallbacks(tick);
+                game.removeCallbacks(retry);
+                // Re-read the due time on leaving the track, even when the
+                // hourly callback or an in-progress download was interrupted.
+                if (!active && foreground == GameActivity.this) game.post(tick);
+            });
+        }
     }
 
     private void immersive() {
@@ -79,6 +99,7 @@ public final class GameActivity extends Activity {
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
+            if (offline || Updates.racing || foreground != GameActivity.this) return;
             Updates.check(GameActivity.this, false, null);
             long elapsed = System.currentTimeMillis() - Updates.state(GameActivity.this).getLong("checked", 0);
             // Resuming shortly before the next check must not reset the clock.
@@ -92,7 +113,8 @@ public final class GameActivity extends Activity {
         foreground = this;
         immersive();
         game.onResume();
-        game.post(tick);
+        game.removeCallbacks(tick);
+        if (!offline && !Updates.racing) game.post(tick);
         if (requestingPermission) {
             requestingPermission = false;
             if (getPackageManager().canRequestPackageInstalls()) Updates.install(this, true);
@@ -109,6 +131,10 @@ public final class GameActivity extends Activity {
     }
 
     @Override public void onDestroy() {
+        if (foreground == null || foreground == this) Updates.racing = false;
+        game.removeCallbacks(tick);
+        game.removeCallbacks(retry);
+        game.removeJavascriptInterface("SeaArchive");
         game.destroy();
         super.onDestroy();
     }
@@ -131,10 +157,10 @@ public final class GameActivity extends Activity {
     // Defer a pending install until the player has returned from a race.
     private final Runnable retry = () -> offer(false);
     void offer(boolean manual) {
-        if (!ready || foreground != this || !Updates.pending(this) || (prompted && !manual)) return;
+        if (offline || Updates.racing || !ready || foreground != this || !Updates.pending(this) || (prompted && !manual)) return;
         game.removeCallbacks(retry);
         UpdateText.prompt(game, copy -> {
-            if (foreground != this || !Updates.pending(this) || (prompted && !manual)) return;
+            if (Updates.racing || foreground != this || !Updates.pending(this) || (prompted && !manual)) return;
             if (copy == null) {
                 game.postDelayed(retry, 15000);
                 return;

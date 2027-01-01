@@ -364,6 +364,10 @@
       this.choices.close();
       this.panels.pager.disconnect();
       const previous = this.screen;
+      globalThis.SeaArchive?.inRace?.(
+        screen === "race" || screen === "reel" || screen === "pause" ||
+        (["settings", "help"].includes(screen) && !!this.session?.paused),
+      );
       this.screen = screen;
       if (screen !== "pause") this.offerLite = false;
       this.dirty = true;

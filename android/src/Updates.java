@@ -18,6 +18,9 @@ import java.util.concurrent.*;
 import java.util.zip.*;
 
 final class Updates {
+    // A scheduled maintenance job must not compete with gameplay.
+    // Leave the previous check time intact so the next run can retry.
+    static volatile boolean racing;
     static final long HOUR = TimeUnit.HOURS.toMillis(1);
     private static final String APK = "https://searace.prus.dev/downloads/sea-stack-sprint.apk";
     private static final int LIMIT = 64 * 1024 * 1024;
@@ -54,6 +57,7 @@ final class Updates {
     }
 
     private static HttpURLConnection connect(boolean partial) throws IOException {
+        if (racing) throw new InterruptedIOException("Racing");
         HttpURLConnection conn = (HttpURLConnection) new URL(APK).openConnection();
         conn.setConnectTimeout(12000);
         conn.setReadTimeout(20000);
@@ -114,7 +118,7 @@ final class Updates {
             long length = conn.getContentLengthLong();
             if (length < 512 || length > LIMIT) throw new IOException("Invalid APK size");
             try (InputStream in = conn.getInputStream(); OutputStream out = new FileOutputStream(part)) {
-                transfer(in, out, length);
+                transfer(in, out, length, true);
             }
             validate(c, part, version);
             if (!part.renameTo(staged(c))) throw new IOException("Cannot stage APK");
@@ -125,10 +129,11 @@ final class Updates {
         }
     }
 
-    private static void transfer(InputStream in, OutputStream out, long expected) throws IOException {
+    private static void transfer(InputStream in, OutputStream out, long expected, boolean network) throws IOException {
         byte[] buffer = new byte[32768];
         int n;
         while ((n = in.read(buffer)) != -1) {
+            if (network && racing) throw new InterruptedIOException("Racing");
             if ((expected -= n) < 0) throw new IOException("Oversized APK");
             out.write(buffer, 0, n);
         }
@@ -148,7 +153,7 @@ final class Updates {
             try {
                 long installed = local(c);
                 if (prefs.contains("pending") && prefs.getLong("pending", 0) <= installed) clear(c);
-                if (due) {
+                if (due && !racing) {
                     long next = remote();
                     if (next <= installed) {
                         clear(c);
@@ -168,7 +173,7 @@ final class Updates {
                 if (game != null) {
                     if (manual && message != null) game.message(message);
                     game.offer(manual);
-                } else if (pending(c) && canAutoInstall(c)) {
+                } else if (!racing && pending(c) && canAutoInstall(c)) {
                     install(c, false);
                     // Finish the job after the queued write and commit.
                     if (done != null) worker.execute(() -> main.post(done));
@@ -209,7 +214,7 @@ final class Updates {
                 try (PackageInstaller.Session session = installer.openSession(id)) {
                     try (InputStream in = new FileInputStream(file);
                          OutputStream out = session.openWrite("base.apk", 0, file.length())) {
-                        transfer(in, out, file.length());
+                        transfer(in, out, file.length(), false);
                         session.fsync(out);
                     }
                     Intent result = new Intent(c, InstallResult.class);

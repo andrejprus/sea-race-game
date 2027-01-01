@@ -592,6 +592,15 @@ SeaRace.Panels = (() => {
     }
     async offerWebUpdate(first) {
       const { MainMenu } = SeaRace;
+      if (SeaRace.apk.installed) {
+        const check = document.createElement("button");
+        check.className = "refresh-site";
+        check.innerHTML = `${icon("updates", 20)}<span>Проверить обновления</span>`;
+        first.prepend(check);
+        SeaRace.i18n.refresh(check);
+        check.addEventListener("click", SeaRace.apk.check);
+        return;
+      }
       // Show a known update immediately. Otherwise the player is asking
       // for fresh information even if a photo was fetched a moment ago.
       const version = MainMenu.siteVersion > SeaRace.version

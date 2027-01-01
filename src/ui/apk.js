@@ -52,12 +52,16 @@ SeaRace.apk = (() => {
     version.textContent = "v" + version.dataset.version + mb;
   }
 
+  function check() {
+    if (installed) location.assign("/check");
+  }
+
   function bind(panel) {
     const button = panel.querySelector(".primary");
     const version = panel.querySelector("#apk-version");
     let filename = "sea-stack-sprint.apk";
     button.addEventListener("click", () => {
-      if (installed) return location.assign("/check");
+      if (installed) return check();
       const link = document.createElement("a");
       link.href = url;
       link.download = filename;
@@ -74,5 +78,5 @@ SeaRace.apk = (() => {
     });
   }
 
-  return { sheet, bind, refreshLanguage };
+  return { sheet, bind, refreshLanguage, installed, check };
 })();

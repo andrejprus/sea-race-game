@@ -37,14 +37,14 @@ final class UpdateText {
         read(game, false, copy -> callback.onReceiveValue(copy.get(source)), source);
     }
 
-    // Sample the screen and translations together. No native methods are exposed
-    // to the page. A missing menu response must never trigger an installation.
+    // Sample the screen and translations together. A missing menu response
+    // must never trigger an installation.
     private static void read(WebView game, boolean menuOnly, ValueCallback<UpdateText> callback, String... keys) {
         String query = "(function(keys){"
                 + "var screen=document.body && document.body.dataset.screen;"
                 + "var i18n=window.SeaRace && SeaRace.i18n, labels={};"
                 + "keys.forEach(function(k){labels[k]=i18n ? i18n.t(k) : k;});"
-                + "return {menu:screen==='home'||screen==='apk',"
+                + "return {menu:screen==='home'||screen==='apk'||screen==='updates',"
                 + "rtl:document.documentElement.dir==='rtl',labels:labels};"
                 + "})(" + new JSONArray(Arrays.asList(keys)) + ")";
         game.evaluateJavascript(query, json -> {

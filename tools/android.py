@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a self-contained APK using the Android SDK, JDK 17 and the local release key."""
+"""Build a self-contained Android APK. --debug uses an isolated offline package and a temporary test signer."""
 import argparse
 import json
 import os
@@ -81,7 +81,8 @@ def packaged_version(files):
     return current[1]
 
 
-def build(code, name, files):
+def build(code, name, files, *, debug_dir=None):
+    debug = debug_dir is not None
     files = dict(files)
     current = packaged_version(files)
     if not 1 <= code <= 2100000000 or name != current:
@@ -91,20 +92,38 @@ def build(code, name, files):
     missing = sorted(set(resources) - files.keys())
     if missing:
         raise SystemExit("Missing APK resources: " + ", ".join(missing))
-    if not KEY.is_file():
-        raise SystemExit("Release key missing. Never replace an existing release key.")
-    OUTPUT.mkdir(exist_ok=True)
-    output = OUTPUT / f"{ALIAS}-{name}.apk"
-    with tempfile.TemporaryDirectory(dir=OUTPUT) as tmp:
+    if debug:
+        folder = Path(debug_dir).resolve()
+        if (ROOT / "tests").resolve() not in folder.parents:
+            raise SystemExit("Use a subdirectory of tests/ for a debug APK")
+        manifest = ANDROID / "DebugManifest.xml"
+        output = folder / f"{ALIAS}-{name}-debug.apk"
+    else:
+        if not KEY.is_file():
+            raise SystemExit("Release key missing. Never replace an existing release key.")
+        manifest = ANDROID / "AndroidManifest.xml"
+        folder = OUTPUT
+        output = folder / f"{ALIAS}-{name}.apk"
+    folder.mkdir(exist_ok=True, parents=True)
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
         tmp = Path(tmp)
+        if debug:
+            key = tmp / "instrumentation.p12"
+            secret = secrets.token_hex(24)
+            alias = "qa"
+            run("keytool", "-genkeypair", "-alias", alias, "-keyalg", "RSA", "-keysize", "2048",
+                "-validity", "60", "-storetype", "PKCS12", "-keystore", key, "-storepass:env", "APK_PASS",
+                "-dname", "CN=Offline instrumentation", env={**os.environ, "APK_PASS": secret})
+        else:
+            key, secret, alias = KEY, password(), ALIAS
         classes = tmp / "classes"
         classes.mkdir()
         run(TOOLS / "aapt2", "compile", "--dir", ANDROID / "res", "-o", tmp / "resources.zip")
-        run(TOOLS / "aapt2", "link", "-I", PLATFORM, "--manifest", ANDROID / "AndroidManifest.xml",
+        run(TOOLS / "aapt2", "link", "-I", PLATFORM, "--manifest", manifest,
             "--version-code", str(code), "--version-name", name, "-o", tmp / "base.apk", tmp / "resources.zip")
         run("javac", "--release", "8", "-encoding", "UTF-8", "-classpath", PLATFORM, "-d", classes,
             *sorted((ANDROID / "src").glob("*.java")))
-        run(TOOLS / "d8", "--release", "--min-api", "26", "--lib", PLATFORM, "--output", tmp,
+        run(TOOLS / "d8", "--debug" if debug else "--release", "--min-api", "26", "--lib", PLATFORM, "--output", tmp,
             *sorted(classes.rglob("*.class")))
         with zipfile.ZipFile(tmp / "unsigned.apk", "w", zipfile.ZIP_DEFLATED) as apk:
             # One range request must contain this first uncompressed entry.
@@ -117,10 +136,20 @@ def build(code, name, files):
             for path, data in files.items():
                 apk.writestr("assets/" + path, data)
         run(TOOLS / "zipalign", "4", tmp / "unsigned.apk", tmp / "aligned.apk")
-        run(TOOLS / "apksigner", "sign", "--ks", KEY, "--ks-key-alias", ALIAS,
+        run(TOOLS / "apksigner", "sign", "--ks", key, "--ks-key-alias", alias,
             "--ks-pass", "env:APK_PASS", "--v4-signing-enabled", "false", "--out", tmp / "signed.apk",
-            tmp / "aligned.apk", env={**os.environ, "APK_PASS": password()})
+            tmp / "aligned.apk", env={**os.environ, "APK_PASS": secret})
         run(TOOLS / "apksigner", "verify", "--verbose", "--print-certs", tmp / "signed.apk")
+        if debug:
+            info = subprocess.check_output([TOOLS / "aapt2", "dump", "badging", tmp / "signed.apk"], text=True)
+            if ("name='dev.prus.searace.qa'" not in info or "application-debuggable" not in info
+                    or "android.permission." in info or "dev.prus.searace.GameActivity" not in info):
+                raise SystemExit("Unexpected debug manifest")
+            with zipfile.ZipFile(tmp / "signed.apk") as apk:
+                for path, data in files.items():
+                    if data != apk.read("assets/" + path):
+                        raise SystemExit("Invalid asset " + path)
+                print(f"Verified {len(files)} local resources, isolated QA package, no permissions")
         (tmp / "signed.apk").replace(output)
     print(output)
     return output
@@ -133,13 +162,20 @@ if __name__ == "__main__":
     parser.add_argument("--publish", action="store_true", help="Replace the public APK after signing")
     parser.add_argument("code", type=int)
     parser.add_argument("version", nargs="?", help="Optional check against the current XX.XX game version")
+    parser.add_argument("--debug", action="store_true", help="Offline QA app with a disposable signing key")
+    parser.add_argument("--debug-dir", type=Path, help="Local tests subdirectory for --debug")
     args = parser.parse_args()
+    if args.debug and (args.init_key or args.publish):
+        parser.error("--debug is incompatible with --init-key and --publish")
+    if args.debug_dir and not args.debug:
+        parser.error("--debug-dir requires --debug")
     if args.init_key:
         init_key()
     current = game_version()
     if args.version is not None and args.version != current:
         parser.error(f"Expected game version {current}")
-    apk = build(args.code, current, web_files())
+    debug_dir = (args.debug_dir or ROOT / "tests/voyage/android") if args.debug else None
+    apk = build(args.code, current, web_files(), debug_dir=debug_dir)
     if args.publish:
         from android_publish import publish
         publish(apk)
