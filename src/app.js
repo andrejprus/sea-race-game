@@ -202,6 +202,7 @@
       this.renderer = new SeaRace.Display(
         this.wake,
         () => {
+          this.clearPendingStart();
           if (this.screen === "race") this.pause();
           if (this.reel) this.reel.clip.playing = false;
           this.notify("Восстанавливаем графику…", 4500);
@@ -210,10 +211,19 @@
           this.notify(software ? "Включён упрощённый режим" : "Графика восстановлена");
           this.dirty = true;
           this.last = null;
-          const pending = this.clearPendingStart();
-          if (pending && !document.hidden && pending.screen === this.screen &&
-              pending.button.isConnected && !pending.button.disabled && !this.sheet && !this.choices.dialog)
-            this.action(pending.action);
+          const pending = this.pendingStart;
+          if (!pending) return;
+          if (pending.action === "resume" && this.screen === "pause" && !pending.counter) {
+            // A moving rider needs time to see the restored view. A second
+            // press can skip the countdown, just like an ordinary resume.
+            pending.icon = pending.button.querySelector(".icon");
+            pending.counter = document.createElement("b");
+            pending.counter.className = "icon";
+            pending.counter.setAttribute("role", "timer");
+            pending.icon.replaceWith(pending.counter);
+            pending.seconds = 3;
+          }
+          this.applyPendingStart(0);
         },
       );
       if (this.renderer.backend instanceof SeaRace.CanvasRenderer)
@@ -521,8 +531,27 @@
       if (request) {
         this.pendingStart = null;
         request.button.removeAttribute("aria-busy");
+        request.counter?.replaceWith(request.icon);
       }
-      return request;
+    }
+
+    applyPendingStart(dt) {
+      const request = this.pendingStart;
+      if (document.hidden || request.screen !== this.screen || !request.button.isConnected ||
+          request.button.disabled || this.sheet || this.choices.dialog)
+        return this.clearPendingStart();
+      if (request.counter) {
+        // Do not count the first frame spent rebuilding the scene.
+        if (request.visible) request.seconds -= dt;
+        request.visible = !this.dirty;
+        if (request.seconds > 0) {
+          const label = String(Math.ceil(request.seconds));
+          if (request.counter.textContent !== label) request.counter.textContent = label;
+          return;
+        }
+      }
+      this.clearPendingStart();
+      this.action(request.action);
     }
 
     action(action, value) {
@@ -893,6 +922,7 @@
     }
     update(dt, input) {
       const s = this.session;
+      if (this.pendingStart?.counter) this.applyPendingStart(dt);
       if (this.screen === "race" && !this.renderer.loss) {
         s.advance(s.frameTime(dt), input);
         for (const e of s.events) {
