@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 05.76](https://github.com/andrejprus/sea-race-game/releases/latest) · Сейшелы и Маврикий**
+**[Версия 05.77](https://github.com/andrejprus/sea-race-game/releases/latest) · Реюньон и Лиссабон**
 
-На Сейшелах у пирса плывут морские черепахи. На Маврикии шестерни сахарной фабрики вращаются навстречу друг другу, а по рельсам едет вагонетка с тростником.
+На Реюньоне перо сейсмографа чертит огненную линию. В Лиссабоне у арки Руа-Аугушта появился жёлтый трамвай № 28.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->
