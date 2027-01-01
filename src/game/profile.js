@@ -116,7 +116,8 @@ SeaRace.profile = (() => {
     settings.difficulty = SeaRace.difficulty.get(s.difficulty).id;
     if (SeaRace.pacing.presets.includes(s.quality)) settings.quality = s.quality;
     if (SeaRace.mass.selectable(s.riderMass)) settings.riderMass = s.riderMass;
-    if (Object.hasOwn(SeaRace.balanceControl.profiles, s.stabilization)) settings.stabilization = s.stabilization;
+    if (typeof s.stabilization === "string" && Object.hasOwn(SeaRace.balanceControl.profiles, s.stabilization))
+      settings.stabilization = s.stabilization;
     if (typeof s.balanceDebug === "boolean") settings.balanceDebug = s.balanceDebug;
     if (ordinal(s.balanceMask, 1 << 18)) settings.balanceMask = s.balanceMask;
     for (const key of ["speedDebug", "mph"]) if (typeof s[key] === "boolean") settings[key] = s[key];
@@ -142,7 +143,7 @@ SeaRace.profile = (() => {
       if (
         results.length >= SeaRace.tracks.length ||
         !orderValid(result?.order) ||
-        !(result.time > 0 && Number.isFinite(result.time))
+        !(Number.isFinite(result.time) && result.time > 0)
       )
         break;
       results.push({ time: result.time, order: result.order });

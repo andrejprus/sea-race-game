@@ -280,12 +280,17 @@ SeaRace.Session = (() => {
       }
       this.result = this.profile.finish(this.config, this.race, this.stats);
       if (this.result?.best && this.recording) {
-        const { config, recording, race: { time } } = this;
-        const store = (write) => (this.ghostStored = this.library.save(config, time, recording, write));
-        // A temporary profile may not know the saved record. Its lap must not
-        // replace the saved ghost, unless it proves the best one later.
-        if (this.profile.temporary) this.result.keepGhost = () => store(true);
-        store(!this.profile.temporary);
+        const { library, config, recording, race: { time } } = this;
+        // The profile can be readable while a quota or a newer tab blocks
+        // the finish write. Only replace the ghost of a committed record.
+        const committed = this.profile.persistent === true && !this.profile.temporary;
+        let saved = library.save(config, time, recording, committed);
+        if (committed) this.ghostStored = saved;
+        else {
+          // A delayed write keeps just the recording, not the whole session.
+          Object.defineProperty(this, "ghostStored", { configurable: true, get: () => saved });
+          this.result.keepGhost = () => { saved = library.save(config, time, recording, true); };
+        }
       }
     }
   }

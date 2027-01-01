@@ -61,7 +61,7 @@ SeaRace.loading = (() => {
     te: ["లోడింగ్ ఆగిపోయింది", "మళ్లీ లోడ్ చేయండి"],
     pcm: ["Loading don stop", "Try load am again"],
   };
-  const language = Object.hasOwn(labels, settings?.language) ? settings.language : "ru";
+  const language = typeof settings?.language === "string" && Object.hasOwn(labels, settings.language) ? settings.language : "ru";
   loader.lang = language;
   loader.dir = "ltr";
   loader.setAttribute("role", "progressbar");
