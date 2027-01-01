@@ -95,10 +95,30 @@
 .parts-list .product > .part-gain {
   color: #8be8d6;
   white-space: nowrap;
-  font: 700 var(--digits)/1.4 var(--body);
+  font: 400 var(--digits)/1.4 var(--display);
 }
 .parts-list .product:has(.part-gain) {
   column-gap: 5px;
+}
+/* Numeric upgrades have no colour swatch. Give that column to the price. */
+@container products (max-width: 354px) {
+  .parts-list .product:has(.part-gain) {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 3px;
+    padding-inline: 4px;
+  }
+}
+@container products (max-width: 284px) {
+  .parts-list .product:has(.part-gain) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    padding-block: 1px;
+  }
+  .parts-list .product:has(.part-gain) > :is(.credits, .icon, small) {
+    grid-column: 1;
+    grid-row: 3;
+    justify-self: start;
+  }
 }
 .parts-list .product:focus-visible,
 .group-strip button:focus-visible,
@@ -289,10 +309,14 @@
 }
 @container tuning (max-height: 193px) {
   .part-header {
-    padding-block: 4px;
+    padding-block: 2px;
   }
   .parts-pager {
-    padding-block: 2px;
+    padding-block: 1px;
+  }
+  .parts-pager button {
+    width: min(100px, 97%);
+    gap: 3px;
   }
   .chips.part-groups button,
   .parts-pager button,
@@ -390,7 +414,7 @@
     margin-bottom: calc(var(--comparison) + env(safe-area-inset-bottom));
   }
 }
-@media (max-width: 555px) and (orientation: landscape) and (max-height: 465px) {
+@media (max-width: 620px) and (orientation: landscape) and (max-height: 465px) {
   #panel.workshop:has(.counter > .bars) {
     --comparison: 140px;
   }
@@ -398,6 +422,12 @@
     grid-template-columns: auto 1fr auto auto;
     column-gap: 4px;
     padding-inline: 5px;
+  }
+  /* Share the remaining width within each row. The longest label and
+     the widest speed value belong to different rows on a small phone. */
+  .counter > .bars li {
+    grid-template-columns: auto 1fr auto auto;
+    column-gap: inherit;
   }
   .counter > .bars .bar {
     grid-column: 1 / -1;

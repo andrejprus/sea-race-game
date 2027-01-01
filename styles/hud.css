@@ -751,7 +751,8 @@ body[data-screen="garage"] #notice {
     padding-inline: 4px;
   }
 }
-@media (max-width: 510px) {
+/* On short screens the wind meter moves FPS to the top row through 535px. */
+@media (max-width: 510px), (max-width: 535px) and (max-height: 375px) {
   #guidance,
   #recover {
     top: calc(var(--top) + 88px);
@@ -794,7 +795,8 @@ body[data-screen="garage"] #notice {
     padding-inline: 6px;
   }
 }
-@media (min-width: 511px) and (max-height: 620px) {
+@media (min-width: 536px) and (max-height: 620px),
+       (min-width: 511px) and (min-height: 376px) and (max-height: 620px) {
   #toast {
     top: calc(var(--top) + 115px);
     font-size: 16px;
