@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const k = SeaRace.sceneryKit;
-  const { M, TAU, tint, forms: { radial, orb, ring } } = k;
+  const { M, TAU, forms: { radial, orb, ring } } = k;
   const { both, trim, slate, brick, tile, ashlar, stucco, arch, face, ledge, hip,
     windowBay, spire, blooms } = k.shore;
   const { add, crest, block, portico, turret, dome, clocktower, ball, line, pennant,

@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const game = SeaRace;
-  const { Mesh, palette: p, suitFabrics, extend, claspGloves, glovePatch, oval } = game.craftTools;
+  const { Mesh, suitFabrics, extend, claspGloves, glovePatch, oval } = game.craftTools;
   const paint = (hex, material = 21) => [
     Number.parseInt(hex.slice(1, 3), 16) / 255,
     Number.parseInt(hex.slice(3, 5), 16) / 255,

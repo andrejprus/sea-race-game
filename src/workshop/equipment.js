@@ -2,9 +2,8 @@
   "use strict";
 
   const tools = globalThis.SeaRace.workshopTools;
-  const { Fixture, color: c, rgb, TAU, front, frame } = tools;
+  const { color: c, rgb, front } = tools;
   const sides = [-1, 1];
-  const quarter = Math.PI / 2;
 
   // Layered aluminium backing, dark porcelain enamel and a cut-out wave
   // formed by three rising ribbons. The mark is drawn entirely in geometry.

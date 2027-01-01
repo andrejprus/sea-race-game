@@ -3,8 +3,6 @@
 
   const tools = globalThis.SeaRace.craftTools;
   const { Mesh, palette: p, sub, add, mix, unit, mul, cross } = tools;
-  const right = [-1, 0, 0],
-    left = [1, 0, 0];
   const up = [0, 1, 0],
     aft = [0, 0, -1],
     fore = [0, 0, 1];
@@ -545,7 +543,6 @@
     }
 
     for (const sign of sides) {
-      const axis = sign < 0 ? right : left;
       const mirror = ([x, y, z]) => [sign * x, y, z];
       const strip = (index, start, tops, bottoms, color, lift) => {
         const sample = (section, t) => {

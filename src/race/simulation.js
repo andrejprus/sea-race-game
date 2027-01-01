@@ -607,7 +607,6 @@
             SeaRace.impacts.check(r, race, dt);
             if (track.ramps) globalThis.SeaRace.ramps.contact(r, race, track, sea.wave, dt);
             SeaRace.motion.step(r, race.time + 3, sea.wave, dt);
-            const m = r.body;
             const capsized = SeaRace.stability.evaluate(r,dt);
             const thrown = r.inertia.landingAge === 0 && r.inertia.lastLanding.unsafe;
             if (!r.fallen && !r.jump && !r.onRamp && (capsized || thrown))

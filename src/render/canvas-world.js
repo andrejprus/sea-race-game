@@ -106,7 +106,6 @@ SeaRace.CanvasWorld = (() => {
     pack(frame, cam) {
       const { target, mirror } = this;
       const boats = this.scene.boats;
-      const base = frame.water?.config.base_water_height ?? 0;
       for (const b of [...frame.racers, frame.ghost]) {
         if (!b || (b.id && b.finishTime != null)) continue;
         const distance = Math.hypot(b.x - cam.eye[0], b.z - cam.eye[2]);

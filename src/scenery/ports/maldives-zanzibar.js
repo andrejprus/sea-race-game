@@ -4,7 +4,7 @@
   const {M,TAU,tint,mix}=kit;
   const {atlas,both,face,ledge,arch,relief,adult,hip,windowBay,ashlar,rubble,stucco,crown}=kit.shore;
   const {sin,cos,PI,abs}=Math;
-  const pearl=0xfffaea,linen=0xffde9e,sand=0xeec582,brass=0xb17a33,sun=0xffbb29;
+  const pearl=0xfffaea,linen=0xffde9e,brass=0xb17a33,sun=0xffbb29;
   const blue=0x1870a3,lagoon=0x098897,aqua=0x52d5bf,ocean=0x164460,iron=0x273c45;
   const slate=0x5b7981,bamboo=0xb97941,teak=0x754320,ebony=0x40281e;
   const white=0xf3ffff,sage=0x407452,green=0x13613f,chili=0xce3820,orange=0xeb6c27;

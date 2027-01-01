@@ -11,7 +11,6 @@
     navy = 0x10283e,
     steel = 0x8097a8;
   const rubber = 0x12202c,
-    teal = 0x078a99,
     glass = 0x165578,
     teak = 0xb57844;
   const gold = 0xe9a947,

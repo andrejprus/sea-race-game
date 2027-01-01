@@ -1,8 +1,8 @@
 (() => {
   "use strict";
   const k=SeaRace.sceneryKit;
-  const { TAU, M, stream, tint, mix }=k;
-  const { cities, brick, rubble, tile, stucco, turf, ashlar, face, ledge, arch, windowBay,
+  const { TAU, M, stream, tint }=k;
+  const { cities, brick, rubble, stucco, turf, ashlar, face, ledge, arch,
     hip, flag, elm, adult, both, slate, trim, riverside, neighborhoods, light, car, pick,
     coat, leaves, paints, high }=k.shore;
   const red=0xb75c40, stone=0x93816f, white=0xfff9ea, gold=0xffc653;

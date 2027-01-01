@@ -203,7 +203,7 @@ SeaRace.immersion = (() => {
   // The flow samples are the preceding step's endpoint, just as the hull
   // pose is. This avoids sampling the same footprint twice per step.
   function pressure(b) {
-    const m=b.body, a=b.corner, h=m.immersionConfig, d=b.drive;
+    const m=b.body, a=b.corner, d=b.drive;
     const c=a.cos, s=a.sin, p=m.inertia_config;
     m.patchSide=m.sideArea=m.dragQ=m.patchForward=0;
     for(const q of m.points) {

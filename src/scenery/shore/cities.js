@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const {shore,TAU,M,tint,mix,palm}=SeaRace.sceneryKit;
+  const {shore,TAU,M,tint,palm}=SeaRace.sceneryKit;
   const {ashlar,brick,tile,stucco,turf,atlas,face,ledge,hip,arch,both,adult}=shore;
   const {apron,gable,parasol,lantern,barrio,dock,skyline,spit}=atlas.waterfront;
   const {min,max,sin,cos,abs,PI}=Math;

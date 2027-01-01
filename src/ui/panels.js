@@ -2,7 +2,7 @@
 
 SeaRace.Panels = (() => {
   const { seconds, number, two, map, byId, paint } = SeaRace.ui;
-  const { cups, racers, points, vehicles, standings } = SeaRace.profile;
+  const { cups, racers, points, vehicles } = SeaRace.profile;
   const { icon, knockoutView: ko } = SeaRace;
   const actions = (key, label, glyph, primary = false, value = "") =>
     `<button class="action ${primary ? "primary" : ""}" data-action="${key}" data-value="${value}">${glyph ? icon(glyph) : ""}${label}${primary ? icon("next") : ""}</button>`;

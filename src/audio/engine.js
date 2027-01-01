@@ -241,7 +241,7 @@ SeaRace.AudioEngine = class AudioEngine {
     }
   }
 
-  update(session, input) {
+  update(session) {
     if (!this.ctx || this.failed || this.blocked || !this.settings.sound) return;
     const now = this.ctx.currentTime;
     const active = session && !session.paused && !session.finished;

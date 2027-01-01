@@ -3,7 +3,6 @@
 // No velocity controller. Hull parameters are resolved once per build. All
 // diagnostics below observe the same impulses that advance the race.
 SeaRace.speed = (() => {
-  const { clamp } = SeaRace.math;
   const defaults = {
     speedometer_smoothing: .042, speedometer_unit: "km/h",
     high_speed_steering_curve: [1, 1, 1, .97, .91, .84],

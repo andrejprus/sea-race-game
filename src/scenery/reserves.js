@@ -2,7 +2,6 @@
   "use strict";
   const kit = SeaRace.sceneryKit;
   const {
-    TAU,
     M,
     tint,
     canopy,

@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const k=SeaRace.sceneryKit;
-  const {M,TAU,mix,tint}=k;
+  const {M,TAU,tint}=k;
   const {atlas,ashlar,brick,rubble,turf,both,face,ledge,windowBay,adult,relief,flag,arch}=k.shore;
   const {sin,cos,PI,abs}=Math;
   const milk=0xfff8dd,white=0xf5ffff,sky=0x9abdc7,red=0xe03c25,orange=0xff6a23,gold=0xffb521;

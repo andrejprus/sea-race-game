@@ -106,7 +106,7 @@ SeaRace.styleCatalog = (() => {
       }),
     ];
   }
-  function decorate(look, p, i) {
+  function decorate(look, p) {
     const { mark, badge, trim, accent, base, hex } = p;
     const c = look.colors;
     Object.assign(c, {

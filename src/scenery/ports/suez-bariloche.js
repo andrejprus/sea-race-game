@@ -142,7 +142,7 @@
     for(const e of sides) {
       const rail=stations.slice(3).map(([x,z])=>[x*13.39,3.78,e*z*3.067]);
       for(let j=0;j<rail.length;j++){
-        const [x,y,z]=rail[j];
+        const [x,,z]=rail[j];
         line(m,[x,3,z],rail[j],.041,milk);
         if(j)line(m,rail[j-1],rail[j],.052,milk);
         if(j===2)m.rod([x-.356,3,z*.68],[x-.356,3.42,z*.68],.25,.25,ink,M.metal,9,true);

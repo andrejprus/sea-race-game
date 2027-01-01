@@ -2,7 +2,7 @@
 
 SeaRace.WebGLRenderer = (() => {
   const { Program, Mesh, Target, noise, coast } = SeaRace.device;
-  const { scale, add, identity, multiply, view, perspective, clamp } = SeaRace.math;
+  const { scale, add, identity, multiply, view, perspective } = SeaRace.math;
   const { course, shaders } = SeaRace;
   const WAKE_EXTENT = 100;
   const qualityOptions = {

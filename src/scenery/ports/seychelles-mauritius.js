@@ -2,7 +2,7 @@
   "use strict";
   const k=SeaRace.sceneryKit;
   const {M,TAU,tint,mix}=k;
-  const {atlas,both,face,ledge,windowBay,adult,relief,arch,hip,ashlar,brick,turf,rubble,crown}=k.shore;
+  const {atlas,both,face,ledge,adult,relief,arch,hip,ashlar,brick,rubble,crown}=k.shore;
   const {sin,cos,PI,abs}=Math;
   const white=0xfff9e3,cream=0xffdb94,blue=0x1a5873,aqua=0x149e9f,teal=0x115e63;
   const sunset=0xef7329,copper=0xc67037,red=0xc53529,brass=0xc99845,gold=0xffb52c;

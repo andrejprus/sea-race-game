@@ -166,7 +166,7 @@ SeaRace.CornerView = (() => {
     ctx.beginPath();ctx.rect(2,2,288,259);ctx.clip();
     ctx.translate(146,132);ctx.scale(-1,1);
     ctx.strokeStyle="#acc7d7";ctx.lineWidth=2;ctx.beginPath();
-    trail(log,(px,py,pz)=>ctx.lineTo((px-x)*scale,(z-pz)*scale));
+    trail(log,(px,_,pz)=>ctx.lineTo((px-x)*scale,(z-pz)*scale));
     ctx.stroke();
     ctx.setLineDash([4,4]);
     const omega=r?v("course_rad_s"):0;

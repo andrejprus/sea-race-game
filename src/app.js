@@ -875,7 +875,7 @@
           this.show("result");
         }
       }
-      this.audio.update(s, input);
+      this.audio.update(s);
     }
     compose(dt) {
       if (this.reel) return this.reel.frame(dt);

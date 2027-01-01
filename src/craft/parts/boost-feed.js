@@ -3,7 +3,7 @@
 
   const tools = SeaRace.craftTools;
   const { unit, palette: p } = tools;
-  const { hull, trim, bright, metal, carbon, graphite, inset, rubber, enamel } = p;
+  const { trim, bright, metal, carbon, graphite, inset, enamel } = p;
   const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
   const sides = [-1, 1];
 

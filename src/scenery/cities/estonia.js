@@ -1,8 +1,8 @@
 (() => {
   "use strict";
   const k = SeaRace.sceneryKit;
-  const { M, TAU, forms: { radial, orb, ring } } = k;
-  const { brick, rubble, tile, slate, ashlar, trim, both, hip, face, ledge, arch, windowBay, flag, pick, coat, adult } = k.shore;
+  const { M, forms: { radial, orb } } = k;
+  const { brick, rubble, tile, slate, ashlar, trim, both, hip, face, arch, windowBay, flag, pick, coat, adult } = k.shore;
   const { add, crest, block, portico, turret, clocktower, ball, line, pennant, copper, gold, clay, ink } = k.quarters;
 
   function oldTown(m) {

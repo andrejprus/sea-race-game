@@ -665,7 +665,6 @@
   function suspension(m,world){
     // Curved hand rails follow a slightly cambered walkway. Each hanger is
     // cut to meet the cable at the same station as its deck post.
-    const n=20;
     const arch=t=>.71*(1-t*t);
     const rope=t=>2.14+3.038*t*t;
     const p=(i,y,z)=>[i*.619,y(i/10),z];

@@ -3,7 +3,7 @@
   const k=SeaRace.sceneryKit;
   const {M,mix,stream,tint,TAU}=k;
   const {atlas,crown,both}=k.shore;
-  const {sin,cos,min,max}=Math;
+  const {sin,cos,min}=Math;
   const leaves=50;
 
   // Sample the actual triangles of the island, including the leans, cracks

@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const k=SeaRace.sceneryKit;
-  const { TAU, M, stream, tint, forms:{radial,orb} }=k;
+  const { TAU, M, stream, forms:{radial,orb} }=k;
   const { cities, brick, rubble, tile, stucco, turf, ashlar, face, ledge, arch, windowBay,
     hip, flag, elm, adult, terrace, both, slate, trim, riverside, neighborhoods, light, car, pick,
     coat, leaves, paints, high }=k.shore;

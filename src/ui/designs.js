@@ -1,7 +1,7 @@
 "use strict";
 
 SeaRace.Designs = (() => {
-  const { zones, finishes, shapes, areas, maxLayers, layer, appearance } = SeaRace.customize;
+  const { zones, finishes, shapes, maxLayers, layer, appearance } = SeaRace.customize;
   const { paints } = SeaRace.profile;
   const { icon } = SeaRace;
   const hues = [

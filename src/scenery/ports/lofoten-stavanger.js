@@ -115,7 +115,7 @@
   // Timber wharves: joists, cross bracing, wet timber and narrow deck boards.
   // Leave the water between piles open even when the sea rises.
   function wharf(m,w,d,h,n){
-    const half=w*.5,edge=d*.5;
+    const edge=d*.5;
     m.box(0,h-.19,0,w,.3,d,tar,M.wood);
     const count=Math.ceil(d/.29);
     for(let i=0;i<count;i++){

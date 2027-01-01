@@ -70,7 +70,7 @@ SeaRace.mass = (() => {
     const input = { ...defaults, ...models[r.vehicle], ...riders[r.id], ...options };
     const dry = positive(input.dry_mass_kg, dryMass[r.vehicle]);
     const equipment = optional(input.equipment_mass_kg, defaults.equipment_mass_kg) + h.hardware;
-    const body = r.body = {
+    r.body = {
       dry_mass_kg: dry, equipment_mass_kg: equipment,
       craft_mass_kg: dry + equipment,
       rider_mass_kg: positive(input.rider_mass_kg, defaults.rider_mass_kg),

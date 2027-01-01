@@ -1,8 +1,8 @@
 (() => {
   "use strict";
   const k = SeaRace.sceneryKit;
-  const { M, TAU, tint, forms: { radial, orb, ring } } = k;
-  const { brick, tile, slate, ashlar, trim, both, hip, dial, face, ledge, arch, flag, windowBay, spire } = k.shore;
+  const { M, TAU, forms: { orb, ring } } = k;
+  const { brick, tile, slate, ashlar, trim, both, hip, dial, face, ledge, arch, flag, spire } = k.shore;
   const { add, crest, block, portico, turret, clocktower, ball, line, pennant, copper, gold, clay, ink } = k.quarters;
 
   function guild(m) {

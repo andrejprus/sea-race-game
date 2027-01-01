@@ -123,7 +123,7 @@
     m.skin([up,row(.922,rake+.17,blue),cap],M.paint,false);
     m.cap(cap,[0,y+h,0,steel],M.metal);
     for(let i=0;i<8;i++){
-      const next=(i+1)%8,a=bottom[i],b=bottom[next],c=up[i],e=up[next];
+      const next=(i+1)%8,a=bottom[i],b=bottom[next],c=up[i];
       const count=i%2?1:i%4?n:Math.max(3,Math.floor(d*1.41));
       const nx=(b[2]-a[2])/hypot(b[2]-a[2],b[0]-a[0]),nz=(a[0]-b[0])/hypot(b[2]-a[2],b[0]-a[0]);
       const pt=(t,u,r=.031)=>[a[0]+(b[0]-a[0])*t+(c[0]-a[0])*u+nx*r,

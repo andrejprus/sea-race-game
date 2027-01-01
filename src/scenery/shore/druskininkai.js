@@ -3,7 +3,7 @@
 
   const k=SeaRace.sceneryKit;
   const { TAU, M, stream, tint, forms:{orb} }=k;
-  const { cities, both, ashlar, rubble, slate, trim, face, ledge, hip, windowBay,
+  const { cities, both, ashlar, rubble, slate, trim, face, hip, windowBay,
     adult, coat, pick, light, stairs, seat, relief, spot, lakeside, woodland, blooms,
     birch, gazebo, fountain, spruce, pines }=k.shore;
   const gold=0xf5c354, ink=0x202830, wire=0x222a31, zinc=0x97a4ad, steel=0x53616b;

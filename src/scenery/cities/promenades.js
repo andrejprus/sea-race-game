@@ -1,8 +1,8 @@
 (() => {
   "use strict";
   const k = SeaRace.sceneryKit;
-  const { M, TAU, tint, forms: { radial, ring } } = k;
-  const { stucco, ashlar, trim, slate, both, hip, dial, pick, adult, coat, elm, leaves, blooms, spruce } = k.shore;
+  const { M, TAU, tint, forms: { radial } } = k;
+  const { stucco, ashlar, trim, slate, both, dial, pick, adult, coat, elm, leaves, blooms, spruce } = k.shore;
   const { copper, ink, clay, gold, block, portico, dome, line, ball, turret, pennant } = k.quarters;
 
   function gazebo(m, q, world, s) {

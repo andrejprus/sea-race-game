@@ -2,14 +2,13 @@
   "use strict";
   const kit = SeaRace.sceneryKit;
   const {
-    TAU,
     M,
     palm,
     pine,
     canopy,
     tint,
     forms: { orb, ring, radial },
-    botany: { grove, crag, bloom, tree, ledge, cascade, reeds },
+    botany: { grove, crag, bloom, tree, ledge, reeds },
   } = kit;
   const both = [-1, 1],
     wood = 0x6b3b22,
