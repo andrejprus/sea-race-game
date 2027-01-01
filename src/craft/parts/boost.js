@@ -54,7 +54,7 @@
   ];
 
   tools.boostParts = ({
-    turned, hose, pair, alloy, gold, copper, ice, cobalt, cyan, pink, violet, teal,
+    turned, hose, alloy, gold, copper, ice, cobalt, cyan, pink, violet, teal,
     amber, scarlet, mint, orange,
   }) => {
     // All drawings use millimetres. Rotate each rack into its own seat on
@@ -83,7 +83,7 @@
         if (sign < 0) for (let i = first; i < f.length; i += 3)
           [f[i + 1], f[i + 2]] = [f[i + 2], f[i + 1]];
       }
-      return side === 0 ? pair(install) : install;
+      return install;
     }
 
     function lathe(m, center, axis, rings, colors, n = 12) {
@@ -253,7 +253,7 @@
       }
     }
 
-    // 3. Two mirrored V cradles, each feeding a bifurcated manifold.
+    // 3. The outboard V cradle feeds a bifurcated manifold.
     function quartet(m) {
       saddle(m, 71, 66, scarlet);
       slab(m, 0, -18, 0, 111, 28, 173, trim, carbon, 30);
@@ -297,7 +297,7 @@
       }
     }
 
-    // 5. Six short cross-flow bottles sit in individual open-ended slots
+    // 5. Three short cross-flow bottles sit in individual open-ended slots
     // in the sponson inserts. Their top straps follow the sloping deck.
     function sixPack(m) {
       for (let i = -1; i <= 1; i++) {
@@ -864,40 +864,47 @@
       gauge(m, [0, 249, 0], Y, 43, scarlet);
     }
 
-    // Side 0 installs a complete matched pair. Central packs follow the
-    // three moulded latch heights. Sloped insets clear the rider's heels.
+    // Mount the working face on the side shown by its fitting view.
+    // The remote circuit has an independent bracket on the other side.
+    const feeds = tools.boostFeeds({
+      rack, saddle, slab, panel, plate, line, cell, lathe, coil, gauge, pin, hose,
+      alloy, gold, copper, ice, cobalt, cyan, pink, violet, teal, amber, scarlet, mint, orange,
+    });
     const rigs = [
       null,
       rack(capsules, 378, 327, -794, .34),
-      rack(flasks, 394, 408, -939, .36, 0),
-      rack(quartet, 539, 598, -1117, 0, 0),
+      rack(flasks, 394, 408, -939, .36, -1),
+      rack(quartet, 539, 598, -1117),
       rack(cryoblock, 409, 438, -1088, .25, -1),
-      rack(sixPack, 392, 377, -873, .44, 0),
+      rack(sixPack, 392, 377, -873, .44),
       rack(receiver, 558, 598, -1134, 0, -1),
       rack(iceCells, 377, 348, -826, .39),
       rack(storm, 386, 393, -943, .39, -1),
       rack(plasma, 550, 610, -1093),
       rack(sphere, 575, 603, -1118, 0, -1),
-      rack(cascade, 372, 406, -959, .42, 0),
+      rack(cascade, 372, 406, -959, .42, -1),
       rack(pulse, 375, 418, -1007, .342),
       rack(supercells, 392, 387, -927, .407, -1),
       rack(flux, 0, 727, -1114, -.529),
       rack(vulcan, 392, 382, -911, .408),
       rack(cinch, 0, 716, -1152, -.51),
-      rack(lance, 356, 386, -921, .38, 0),
+      rack(lance, 356, 386, -921, .38),
       rack(ampere, 545, 595, -1111, 0, -1),
       rack(copperhead, 0, 719, -1132, -.563),
       rack(maglev, 397, 371, -885, .412),
       rack(gauss, 546, 592, -1103, 0, -1),
       rack(scarab, 0, 721, -1120, -.54),
       rack(vector, 392, 383, -901, .409),
-      rack(fulgur, 531, 599, -1124, 0, 0),
+      rack(fulgur, 531, 599, -1124),
       rack(calibre, 578, 596, -1097),
       rack(lattice, 377, 365, -864, .418, -1),
       rack(nexus, 0, 721, -1134, -.52),
-      rack(zenith, 552, 596, -1114, 0, 0),
-      rack(gemini, 552, 596, -1114, 0, 0),
+      rack(zenith, 552, 596, -1114),
+      rack(gemini, 552, 596, -1114, 0, -1),
     ];
-    return (mesh, mount, level, id) => rigs[level](mesh, mount, level, id);
+    return (mesh, mount, level, id) => {
+      rigs[level](mesh, mount, level, id);
+      feeds[level](mesh, mount, level, id);
+    };
   };
 })();
