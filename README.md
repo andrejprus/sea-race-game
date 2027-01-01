@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 06.37](https://github.com/andrejprus/sea-race-game/releases/latest) · Капли на гидроцикле**
+**[Версия 06.38](https://github.com/andrejprus/sea-race-game/releases/latest) · Брызги у берега**
 
-От дождя и брызг намокают корпус, сиденье, одежда и шлем. На солнце, на ветру и на скорости они высыхают быстрее.
+Волны оставляют влажную полосу на скалах, причалах и трамплинах. В шторм брызги поднимаются выше, а на солнце и ветру следы быстрее высыхают.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->

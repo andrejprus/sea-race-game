@@ -106,6 +106,7 @@ SeaRace.shaders.solidFragment =
   uniform int region,finish;
   uniform sampler2D designs,floorMap,faceMap,diagnostics,clothMap,riderMap;
   uniform vec3 suitColor;
+  uniform vec2 wind;
   uniform mat4 reflectionVP,portVP;
   uniform sampler2D portMap, shoreMap;
   uniform float seaLevel, detailTier;
@@ -250,9 +251,12 @@ SeaRace.shaders.solidFragment =
     bool scenery=!studio && region==0;
     float height=p.y-seaLevel;
     float waveLine=smoothstep(.0,1.12,height);
-    if(scenery && height<1.6) {
+    float sprayFilm=0.;
+    if(scenery && height<(detailTier>0. ? 2.25 : 1.6)) {
       float surge=noise2d(p.xz*.08+vec2(.018,-.012)*t);
-      waveLine=smoothstep(-.18,1.06,height-(surge-.5)*(.37+.62*WAVE));
+      if(height<1.6)waveLine=smoothstep(-.18,1.06,height-(surge-.5)*(.37+.62*WAVE));
+      sprayFilm=hardFilm(height,1.-abs(N.y),surge);
+      waveLine*=1.-sprayFilm;
     }
     
     if(material>=23 && material<=25) {
@@ -425,7 +429,11 @@ SeaRace.shaders.solidFragment =
       gloss=.61; exponent=144.;
     } else if(material==3) {
       c*=.94+.12*texture(noiseMap,p.xy*1.2).g;
-      gloss=.085; exponent=23.;
+      // The rubber deck uses its own finish. Painted arrows and the other
+      // coast materials keep their existing response to the waterline.
+      c*=1.-.21*sprayFilm;
+      gloss=.085+.46*sprayFilm;
+      exponent=23.+98.*sprayFilm;
     } else if(material==4 || material==8) {
       gloss=material==8?.85:.98; exponent=215.;
     } else if(material==5) {

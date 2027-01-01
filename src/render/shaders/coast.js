@@ -140,6 +140,27 @@ SeaRace.coastMaterials = (() => {
       return dry*(1.-film*near);
     }
 
+    // Spray reaches above the moving waterline. A vertical face catches
+    // the crest higher but drains faster than a flat deck. Leave the bright
+    // ramp arrows, vegetation, ice and the separate sand front alone.
+    float hardFilm(float h,float slope,float grain) {
+      if(detailTier<=0. || h<-.2 || h>2.25) return 0.;
+      if(material!=0 && material!=1 && material!=3 && material!=10 &&
+         material!=44 && material!=45 && material!=47 && material!=49) return 0.;
+      vec3 delta=p-eye;
+      float near=1.-smoothstep(1600.,9216.,dot(delta,delta));
+      if(near<=0.) return 0.;
+      float crest=.5+.68*min(1.75,WAVE)+.26*slope+.29*(grain-.5);
+      float reach=1.-smoothstep(crest-.32,crest+.22,h);
+      float phase=t*1.72+dot(p.xz,vec2(.107,-.093))+.53*(grain-.5);
+      float age=fract(phase*.15915494+.18)-.18;
+      float heat=(1.-NIGHT)*(1.-.77*CLOUDS)*(1.-RAIN);
+      float air=min(1.,.04*length(wind));
+      float dry=.81-.15*slope-.12*heat-.1*air+.14*RAIN;
+      float wet=smoothstep(-.18,0.,age)*(1.-smoothstep(0.,dry,age));
+      return near*smoothstep(-.2,.03,h)*reach*max(wet,.58*RAIN);
+    }
+
     void terrain(inout vec3 c, inout vec3 N, inout float gloss, inout float exponent, inout float line) {
       vec3 weights=N*N;
       weights*=weights;
