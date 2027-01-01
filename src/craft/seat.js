@@ -37,19 +37,28 @@
   // Rounding the corner between the side and top keeps the falloff continuous.
   class SaddleContact {
     constructor(vehicle) {
-      this.pad = tools.saddleProfile(vehicle).slice(1, 9);
+      // The cushion changes only when the hull changes. Keep the exact
+      // deltas of adjacent cross sections for every contact in a pose.
+      const pad = tools.saddleProfile(vehicle).slice(1, 9);
+      this.spans = pad.slice(1).map((b, i) => {
+        const a = pad[i];
+        return {
+          from: a[0], to: b[0], length: b[0] - a[0],
+          width: a[1], dw: b[1] - a[1], height: a[3], dh: b[3] - a[3],
+        };
+      });
     }
 
     shade(v, k) {
       const x = v[k], y = v[k + 1], z = v[k + 2], r = Math.abs(x);
       if (r > 0.364 || y > 0.967 || y < 0.378 || z < -1.235 || z > 0.273) return 0;
-      const pad = this.pad;
-      let i = 1;
-      while (i < pad.length - 1 && z > pad[i][0]) i++;
-      const a = pad[i - 1], b = pad[i];
-      const t = (z - a[0]) / (b[0] - a[0]);
-      const w = a[1] + t * (b[1] - a[1]);
-      const top = a[3] + t * (b[3] - a[3]);
+      const spans = this.spans;
+      let i = 0;
+      while (i + 1 < spans.length && z > spans[i].to) i++;
+      const span = spans[i];
+      const t = (z - span.from) / span.length;
+      const w = span.width + t * span.dw;
+      const top = span.height + t * span.dh;
       const lateral = Math.max(0, r - w + 0.047);
       const vertical = Math.max(0, y - top - 0.006 + 0.047);
       const radius = Math.sqrt(lateral * lateral + vertical * vertical);
@@ -301,16 +310,14 @@
       for (let j = 0; j <= rows; j++) {
         const { ids, weights: w, tangent: blend } = weights[j];
         const off = (start + width * j) * 10;
+        const a = ids[0] * 3, b = ids[1] * 3, c = ids[2] * 3, d = ids[3] * 3;
+        const liftWeight = smooth(Math.min(1, j / (rows * 0.34)));
         for (let i = 0; i < ring; i++) {
-          const k = off + i * 10,
-            a = i * 21;
+          const k = off + i * 10;
           for (let l = 0; l < 3; l++) {
-            const p = a + l;
-            v[k + l] =
-              control[p + ids[0] * 3] * w[0] +
-              control[p + ids[1] * 3] * w[1] +
-              control[p + ids[2] * 3] * w[2] +
-              control[p + ids[3] * 3] * w[3] + tangent[3 * i + l] * blend;
+            const p = i * 21 + l;
+            v[k + l] = control[p + a] * w[0] + control[p + b] * w[1] +
+              control[p + c] * w[2] + control[p + d] * w[3] + tangent[3 * i + l] * blend;
           }
           if (seated && j > 0) {
             // The underside compresses on the shaped pad at low speed.
@@ -323,8 +330,7 @@
               // Keep a finite thickness under high compression. Clamping
               // an entire strip flat against the pad can turn it inside out.
               const depth = dy > 0.01 ? dy : 25 * (dy + 0.01) ** 2;
-              const lift = taper * depth / (1 + depth / 0.071) *
-                smooth(Math.min(1, j / (rows * 0.34)));
+              const lift = taper * depth / (1 + depth / 0.071) * liftWeight;
               v[k + 1] += lift;
               v[k + 2] -= lift * 0.24;
             }

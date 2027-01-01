@@ -392,14 +392,21 @@
       if (contact) for (const panel of this.panels) contact.leg(skin, panel.chain);
       const { lookup, mesh, panels } = this,
         v = mesh.vertices;
-      for (let i = 0; i < lookup.length; i++) {
-        const a = i * 10,
-          b = lookup[i],
-          count = v[a + 9] === 20 ? 9 : 6;
-        for (let j = 0; j < count; j++) v[a + j] = skin[b + j];
-        // Cloth carries UV plus intensity. Preserve the light at folds,
-        // the inside of a bend and the edges of the wrist/ankle cuffs.
-        if (count === 6) v[a + 8] = skin[b + 6] / 0.88;
+      for (let i = 0, a = 0; i < lookup.length; i++, a += 10) {
+        const b = lookup[i];
+        // Position and normal always follow the rig. The last three
+        // values hold colour or the original cloth UV and fresh lighting.
+        v[a] = skin[b];
+        v[a + 1] = skin[b + 1];
+        v[a + 2] = skin[b + 2];
+        v[a + 3] = skin[b + 3];
+        v[a + 4] = skin[b + 4];
+        v[a + 5] = skin[b + 5];
+        if (v[a + 9] === 20) {
+          v[a + 6] = skin[b + 6];
+          v[a + 7] = skin[b + 7];
+          v[a + 8] = skin[b + 8];
+        } else v[a + 8] = skin[b + 6] / 0.88;
       }
       panels[0].update(v, skin, poses[2], poses[8], !poses.offSeat);
       panels[1].update(v, skin, poses[2], poses[10], !poses.offSeat);

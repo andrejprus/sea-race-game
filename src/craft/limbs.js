@@ -200,6 +200,20 @@
         binding[j] = smooth(0.66, 1, reach);
       }
     }
+    // These longitudinal weights belong to the cut. They are identical
+    // around a ring and stay fixed when the rider moves or changes lean.
+    const weights = rows.map((r, j) => {
+      if (j >= lower && j <= lower + bend) return null;
+      const upper = j > lower;
+      const limit = upper ? top * 0.001 : arm ? rig.forearm : rig.shin;
+      const u = Math.min(1, r[0] / limit);
+      return {
+        warp: upper ? u : Math.min(1, u / 0.75),
+        release: smooth(0.06, 0.73, u),
+        twist: upper ? 0.26 : 0.48 - 0.7 * u,
+        warmth: (arm ? 0.31 : 0.21) * (1 - smooth(0, 0.42, u)),
+      };
+    });
     const spokes = Array.from({ length: ring }, (_, i) => {
       const angle = (Math.PI * 2 * i) / ring;
       const spoke = { cos: Math.cos(angle), sin: Math.sin(angle) };
@@ -251,6 +265,7 @@
       lower,
       bend,
       rows,
+      weights,
       pleats,
       binding,
       blend,
@@ -350,6 +365,7 @@
       y0 = hi[13];
     const phaseX = axisDot(hi, 8, across);
     const phaseY = cos * axisDot(hi, 8, inside) - sin * axisDot(hi, 8, up);
+    const hemX = axisDot(hi, 0, up), hemY = axisDot(hi, 4, up), hemZ = axisDot(hi, 8, up);
     const distalX = axisDot(lo, 8, across);
     const distalY = cos * axisDot(lo, 8, inside) + sin * axisDot(lo, 8, up);
     const end = lower + bend;
@@ -363,9 +379,7 @@
       const width = n * hinge[1];
       const topZ = (n * phaseX + m * phaseY) ** 2;
       const bottomZ = (n * distalX + m * distalY) ** 2;
-      const hemGap = arm
-        ? 1
-        : spoke.x * axisDot(hi, 0, up) + spoke.y * axisDot(hi, 4, up) + spoke.z * axisDot(hi, 8, up);
+      const hemGap = arm ? 1 : spoke.x * hemX + spoke.y * hemY + spoke.z * hemZ;
       const depthAtRest = m * (m > 0 ? hinge[3] : hinge[2]);
       const free =
         0.004 +
@@ -388,6 +402,13 @@
       const knee = !arm && chain.tailored;
       const patella = knee ? cap * extensor * (1 - 3.8 * lateral * lateral) : 0;
       const hollow = knee ? cap * lateral * lateral : 0;
+      // The profile along each spoke depends on the bend plane. Evaluate
+      // its powers once, then use the same factors on all rows of the leg.
+      const tipWeight = arm ? 0 : extensor ** 6;
+      const medial = arm ? 0 : Math.max(0, -0.8 * lateral - 0.6 * m);
+      const calf = arm ? 0 : (1 - lateral * 0.29) * (1 - 0.77 * flexor ** 8);
+      const calfDepth = arm ? 0 : 1.24 * calf * flexor - 0.89 * extensor ** 8;
+      const thighDepth = -1.32 * medial * medial - 0.42 * cap;
       // The bony tip keeps its prominence as the joint closes. Restore
       // the part of its silhouette lost to the curved cutback.
       const tip = (extensor * extensor * cut * sin) / (1 + cos) + cap * (arm ? 0.003 : 0.005) * sin;
@@ -400,7 +421,7 @@
         // A flatter kneecap rides a little above the centre of rotation.
         // The elbow has a smaller, distinctly off-centre bony prominence.
         const prominence = arm ? cap * (0.0017 - 0.0025 * t) :
-          extensor ** 6 * ((knee ? 0.0022 : 0.0027) + 0.0048 * t) - 0.0022 * lateral * lateral * extensor +
+          tipWeight * ((knee ? 0.0022 : 0.0027) + 0.0048 * t) - 0.0022 * lateral * lateral * extensor +
           0.0033 * patella - 0.0098 * hollow;
         const q = depth + extent * arc[2 * j + 1] - rise * (tip + prominence * sin)
           - Math.min(0.00165, 0.09 * extent) * crease;
@@ -426,8 +447,7 @@
         const axis = upper ? hi : lo;
         const direction = upper ? 1 : -1;
         const limit = upper ? top : scale;
-        const u = Math.min(1, r[0] / limit);
-        const warp = upper ? u : Math.min(1, u / 0.75);
+        const { warp, release, twist, warmth } = chain.weights[j];
         const t = 1 - warp;
         const d = upper ? b : a;
         const along =
@@ -439,25 +459,21 @@
         if (arm) {
           // Biceps and triceps separate above the elbow. The radial
           // forearm ridge spirals towards the thumb at the gauntlet.
-          const twist = upper ? 0.26 : 0.48 - 0.7 * u;
           const ridge = Math.max(0, 0.82 * lateral + 0.58 * m - twist);
           x += shape * n * (0.75 * lateral - 0.29 * m);
           q += shape * (ridge * ridge + (0.68 + 0.49 * sin) * fold - 0.68 * cap);
         } else {
           // Asymmetric calf heads, a narrow tibial ridge and the medial
           // teardrop of the quadriceps tapering into the knee.
-          const medial = Math.max(0, -0.8 * lateral - 0.6 * m);
-          const calf = (1 - lateral * 0.29) * (1 - 0.77 * flexor ** 8);
           x += shape * n * (upper ? 0.85 * medial : 0.44 - 0.61 * lateral);
-          q += shape * (upper ? -1.32 * medial * medial - 0.42 * cap :
-            1.24 * calf * flexor - 0.89 * extensor ** 8);
+          q += shape * (upper ? thighDepth : calfDepth);
         }
         if (chain.pleats[j]) {
           const ridge = chain.pleats[j] * (0.18 + sin * (0.24 + 0.89 * fold));
           x += n * ridge;
           q += m * ridge;
         }
-        q *= mix(compression, 1, smooth(0.06, 0.73, u));
+        q *= mix(compression, 1, release);
         let offset = r[4];
         // Fit to the *posed* strap height. Account for the arm rotating
         // inside a slightly elliptical wristband or boot seal, leaving
@@ -521,7 +537,6 @@
         }
         // Contact with the cuff or thigh binding attenuates the broad
         // skylight. Keep a little warmth on either side of the joint.
-        const warmth = (arm ? 0.31 : 0.21) * (1 - smooth(0, 0.42, u));
         const edgeShade = chain.bareSeam || chain.covered ? 0 : 0.085 * binding;
         color(v, k, warmth, 0.999 - edgeShade - 0.116 * contact);
       }
