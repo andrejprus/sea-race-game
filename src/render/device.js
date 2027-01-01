@@ -97,9 +97,15 @@ SeaRace.device = (() => {
         gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 0, 0);
       }
       if (indices) {
+        // The largest usable unsigned short index in WebGL 2 is 65534.
+        // Leave the CPU mesh intact for Canvas, collision and replay users.
+        const compact = vertices.length <= 65535 * this.stride;
+        const Type = compact ? Uint16Array : Uint32Array;
+        this.indexType = compact ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT;
+        this.indexBytes = Type.BYTES_PER_ELEMENT;
         this.indexBuffer = gl.createBuffer();
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.indexBuffer);
-        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices instanceof Type ? indices : new Type(indices), gl.STATIC_DRAW);
         this.count = indices.length;
       } else {
         this.count = vertices.length / this.stride;
@@ -122,7 +128,7 @@ SeaRace.device = (() => {
     draw(mode = this.gl.TRIANGLES, start = 0, count = this.count) {
       const gl = this.gl;
       gl.bindVertexArray(this.vao);
-      if (this.indexBuffer) gl.drawElements(mode, count, gl.UNSIGNED_INT, start * 4);
+      if (this.indexBuffer) gl.drawElements(mode, count, this.indexType, start * this.indexBytes);
       else gl.drawArrays(mode, start, count);
     }
     dispose() {
