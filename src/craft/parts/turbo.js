@@ -7,7 +7,8 @@
   const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
   const tau = 2 * Math.PI;
   const signs = [-1, 1];
-  const railFloor = 0.297;
+  const railShoe = { floor: .297, inside: .092, edge: .063, stud: .049, inlet: .023, inset: .009 };
+  const twinShoe = { floor: .34, inside: .043, edge: .028, stud: .022, inlet: .008, inset: .002 };
   const polar = (n, fn) => Array.from({ length: n }, (_, i) => fn(i * tau / n, i));
   const move = (point, dir, d) => add(point, mul(dir, d));
   const local = (origin, axis) => {
@@ -16,8 +17,8 @@
     return (x, y, d) => add(add(origin, mul(axis, d)), add(mul(u, x), mul(v, y)));
   };
 
-  // Each camera focuses on the service side. The two sides of a matched
-  // set are identical, so the lens can get close enough to show the runners.
+  // The initial camera shows the primary intake. The matching pressure
+  // circuit has a separate mark where the two sides differ.
   (race.partViews ??= {}).turbo = [
     null,
     [1.315, 1.8, 1.977, 1.339, -0.649, 0.452, 0.753],
@@ -152,26 +153,31 @@
       return at;
     }
 
-    // Tie into the load-bearing inner edge of the foot rail. Stay inside
-    // the cooler hard points and clear of the separate boost bottle rack.
+    // Both feet of a pressure circuit sit on the narrow crest of the rail.
+    // Their stations converge ahead of the side cases. Limit the inboard
+    // offset so the rider's heel clears the heads of the bolts on landing.
     function foot(m, mount, z, half, paint) {
-      const w = mount.rail[3][1];
+      const beam = mount.rail[3][1];
+      const { floor, inside, edge, stud, inlet, inset } = mount.shoe;
+      const twin = mount.shoe === twinShoe;
+      const w = twin ? Math.max(.544, beam - .083) : beam;
+      if (twin) z = -.585 + (z + .708) * .32;
       const corners = [
-        [-0.092, -0.81], [-0.063, -1], [0.01, -0.82],
-        [0.01, 0.82], [-0.063, 1], [-0.092, 0.84],
+        [-inside, -0.81], [-edge, -1], [0.01, -0.82],
+        [0.01, 0.82], [-edge, 1], [-inside, 0.84],
       ];
-      m.extrude(corners.map(([x, d]) => [w + x, railFloor, z + d * half]),
-        [0, 0.112, 0], alloy, p.trim);
+      m.extrude(corners.map(([x, d]) => [w + x, floor, z + d * half]),
+        [0, .409 - floor, 0], alloy, p.trim);
       for (const sign of signs) {
-        bolt(m, [w - 0.049, 0.41, z + sign * half * 0.765], Y);
+        bolt(m, [w - stud, 0.41, z + sign * half * 0.765], Y);
         bolt(m, [w + 0.011, 0.36, z + sign * half * 0.658], X);
         const point = t => [w + 0.01, 0.388, z + sign * t * half];
         m.tube(point(0.06), point(0.72), 0.008, paint, 6);
       }
-      cheek(m, w + 0.009, [[z - 0.42 * half, 0.375], [z - 0.35 * half, 0.345],
-        [z + 0.35 * half, 0.345], [z + 0.42 * half, 0.375]], 0.003, p.inset, alloy);
+      cheek(m, w + inset, [[z - 0.42 * half, 0.375], [z - 0.35 * half, 0.345],
+        [z + 0.35 * half, 0.345], [z + 0.42 * half, 0.375]], 0.012 - inset, p.inset, alloy);
       m.tube([w + 0.014, 0.361, z - 0.295 * half], [w + 0.014, 0.361, z + 0.295 * half], 0.004, p.bright, 6);
-      return [w - 0.023, 0.401, z];
+      return [w - inlet, 0.401, z];
     }
 
     // The intake manifold on the bow bolts through the shoulder just ahead
@@ -197,14 +203,17 @@
       const a = foot(m, mount, -0.591, 0.12, scarlet);
       const head = [0.822, 0.737, -0.676];
       const neck = compressor(m, head, unit([1, 0.12, -0.26]), 0.178, scarlet, gold, amber, 9, 1, 0);
-      link(m, a, neck, 0.053, copper);
+      // Route the feed over the outside edge of its shoe. A high boot's
+      // ankle buckle passes this elbow as the rider unweights the heel.
+      const feed = add(a, [.011, 0, 0]);
+      link(m, feed, neck, .039, copper);
       link(m, add(a, [0, 0, -0.077]), add(head, [-0.079, -0.09, -0.085]), 0.018);
       const valve = [0.794, 0.701, -0.476];
       lathe(m, valve, Y, [
         [-0.04, 0.032], [0.018, 0.049], [0.041, 0.05], [0.05, 0.038], [0.051, 0.019],
       ], [copper, scarlet, p.bright, p.hull, gold], 12);
       line(m, [add(valve, [0, -0.026, 0]), [0.794, 0.579, -0.475],
-        [0.78, 0.532, -0.489], [0.738, 0.503, -0.519], mix(a, neck, 0.34)], 0.019, p.trim);
+        [0.78, 0.532, -0.489], [0.738, 0.503, -0.519], mix(feed, neck, 0.34)], 0.019, p.trim);
     }
 
     // P2. Long axial cartridges with throttled tail cones and feed spines.
@@ -540,7 +549,7 @@
       cheek(m, 0.739, [[0.964, 1.142], [1.035, 0.943], [1.35, 0.947],
         [1.356, 1.018]], 0.028, p.enamel, orange);
       m.tube([0.757, 1.138, 0.978], [0.757, 1.022, 1.344], 0.009, p.hull, 6);
-      for (const z of [1.049, 1.29]) bolt(m, [0.769, 0.992, z], X);
+      for (const z of [1.049, 1.29]) m.tube([.749, .982, z], [.778, .982, z], .012, p.metal, 6, .01);
     }
 
     // S16. An overhung snorkel bends through a half turn, returning air to
@@ -948,6 +957,313 @@
       };
     }
 
+    // Keep the pressure plumbing on its own hard point across the hull.
+    // Both sides use the same family-specific lift, so the support under
+    // a pressure vessel still lands on the deck even on the deep GT mould.
+    function circuit(draw, color, side, z, y, angle, pitch) {
+      const bow = z > 0;
+      const x = bow ? .557 : .794;
+      const fit = (m, mount) => {
+        const base = bow ? shoulder(m, mount, color) : foot(m, mount, z, .132, color);
+        draw(m, base, (s, h = 0, d = 0) => [x + d, y + h, z + s]);
+      };
+      const build = side > 0 ? fit : kit.mirror(fit);
+      build.views = [[side * x, y + (bow ? .671 : .689), z, side * angle, pitch]];
+      return build;
+    }
+
+    // P1. A split butterfly valve with its own diaphragm and pushrod.
+    function throttle(m, base, at) {
+      const q = at(0, .009, .083);
+      lathe(m, q, X, [[-.177, .092], [-.137, .133], [-.049, .135], [-.042, .147],
+        [-.015, .147], [0, .132], [0, .118], [-.112, .109]],
+        [p.trim, scarlet, alloy, copper, gold, p.bright, p.carbon, p.inset], 20);
+      link(m, base, at(.019, -.063, -.039), .049, alloy, gold);
+      const gate = polar(16, a => at(.107 * Math.sin(a), .009 + .072 * Math.cos(a),
+        .039 + .064 * Math.cos(a)));
+      m.extrude(gate, [.006, -.005, 0], gold, copper);
+      m.tube(at(-.199, .009, .04), at(.129, .009, .04), .011, p.bright);
+      const stem = at(-.191, -.059, -.032);
+      lathe(m, stem, Y, [[-.057, .044], [-.022, .058], [.057, .059], [.079, .032]],
+        [p.trim, scarlet, copper, p.metal], 10);
+      m.tube(stem, at(-.191, .009, .038), .012, alloy);
+      line(m, [at(-.191, -.098, -.032), at(-.171, -.146, -.031), at(-.106, -.166, -.036),
+        at(-.045, -.095, -.04)], .016, copper);
+    }
+
+    // P3. A round bellmouth stands clear of the rectangular ram scoop.
+    function bellmouth(m, base, at) {
+      const axis = unit([.31, .12, 1]), c = at(.137);
+      lathe(m, c, axis, [[-.286, .043], [-.241, .086], [-.187, .094], [-.143, .075],
+        [-.091, .091], [-.031, .151], [-.011, .156], [.001, .147], [.001, .129], [-.076, .075]],
+        [p.carbon, cobalt, alloy, p.trim, cobalt, p.metal, p.bright, cyan, alloy, p.inset], 20);
+      const face = local(c, axis);
+      wheel(m, face(0, 0, -.052), axis, .077, cobalt, ice, 7, .55, paddles);
+      link(m, base, face(0, -.035, -.214), .043, p.trim, cobalt);
+      for (const s of signs) {
+        const rim = face(.131 * s, .05, -.018);
+        link(m, face(.048 * s, .058, -.187), rim, .011, p.bright);
+        bolt(m, face(.131 * s, .05, .002), axis, .009);
+      }
+    }
+
+    // V5. Exposed pleated paper element in a cast outlet elbow.
+    function filter(m, base, at) {
+      const c = at(-.014, -.069), axis = unit([.083, .964, -.287]);
+      lathe(m, c, axis, [[-.109, .047], [-.033, .07], [0, .14], [.025, .14],
+        [.04, .118], [.234, .076], [.237, .089], [.27, .088], [.284, .056]],
+        [p.hull, alloy, violet, p.bright, p.inset, alloy, violet, p.metal, p.trim], 18);
+      const point = local(c, axis);
+      for (const a of polar(18, a => a)) {
+        const flank = (d, r) => point(r * Math.cos(a), r * Math.sin(a), d);
+        m.tube(flank(.028, .126), flank(.238, .079), .012, p.enamel, 5, .008);
+      }
+      bolt(m, point(0, 0, .286), axis, .027);
+      link(m, base, point(0, 0, -.071), .048, violet, p.bright);
+      link(m, add(base, [0, 0, -.082]), point(0, -.09, .017), .019, p.metal, pink);
+    }
+
+    // A7. The two poppets open at different loads. A low manifold and
+    // an exposed bridge join their stems above the triangular guard.
+    function poppets(m, base, at) {
+      const top = at(0, .136);
+      link(m, base, at(0, -.094), .048, p.hull, gold);
+      m.tube(at(-.16, -.109), at(.16, -.109), .043, alloy, 10);
+      for (const s of signs) {
+        const h = .142 + .042 * s, z = .123 * s;
+        lathe(m, at(z), Y, [[-.121, .048], [-.079, .062], [-.035, .043], [h - .079, .043],
+          [h - .062, .079], [h - .037, .082], [h - .008, .041], [h, .022]],
+          [gold, p.metal, p.trim, alloy, orange, gold, p.metal, p.hull], 10);
+        for (let j = 0; j < 3; j++) {
+          const y = -.026 + (h - .065) * j / 2;
+          m.tube(at(z, y), at(z, y + .014), .049, copper);
+        }
+        m.tube(at(z, h - .029), at(z, h + .038), .012, p.bright);
+        m.tube(add(top, [0, .024, 0]), at(z, h + .024), .017, p.metal);
+      }
+      m.extrude([at(-.15, -.132, .023), at(.15, -.132, .023),
+        at(.022, .044, .023), at(-.022, .044, .023)], [.045, 0, 0], orange, p.carbon);
+      for (const z of [-.084, .084]) bolt(m, at(z, -.094, .069), X);
+    }
+
+    // T10. Both chargers empty into a common Y-shaped pressure receiver.
+    function receiver(m, base, at) {
+      const q = at(0, -.038);
+      link(m, base, q, .051, cobalt);
+      lathe(m, q, Z, [[-.209, .047], [-.181, .093], [-.143, .094], [-.12, .077],
+        [.12, .077], [.143, .094], [.181, .093], [.209, .047]],
+        [p.metal, cobalt, gold, p.trim, gold, cobalt, p.metal, p.hull]);
+      for (const s of signs) {
+        const axis = unit([.161, 1, s * .55]);
+        const neck = at(.131 * s, .187);
+        lathe(m, neck, axis, [[-.257, .037], [-.164, .064], [-.124, .062], [-.06, .081],
+          [-.016, .082], [0, .067], [0, .054], [-.081, .046]],
+          [cobalt, p.bright, alloy, cobalt, p.metal, ice, p.trim, p.inset], 12);
+        link(m, at(.159 * s, .016), move(neck, axis, -.049), .015, p.metal, gold);
+        bolt(m, at(.207 * s, -.038), [0, 0, s], .023);
+      }
+      m.tube(at(-.151, .13), at(.151, .13), .015, copper);
+    }
+
+    // T12. A spiral Bourdon tube and needle on a recessed pressure dial.
+    function pressure(m, base, at) {
+      const c = at(0, .008, .079);
+      link(m, base, at(0, -.091, -.035), .047, copper, scarlet);
+      lathe(m, c, X, [[-.181, .062], [-.141, .146], [-.062, .158], [-.048, .17],
+        [-.025, .17], [0, .152], [0, .131], [-.036, .13]],
+        [p.trim, scarlet, alloy, gold, p.metal, p.bright, p.hull, p.carbon], 20);
+      const dial = (a, r, x) => at(r * Math.sin(a), .008 + r * Math.cos(a), x);
+      for (let i = -6; i <= 6; i++) {
+        const a = i * .38;
+        m.tube(dial(a, i % 2 ? .101 : .09, .047), dial(a, .121, .047), .006,
+          i < -3 ? scarlet : p.enamel, 6);
+      }
+      const spiral = Array.from({ length: 41 }, (_, i) => dial(.28 * i, .014 + .00167 * i, .049));
+      hose(m, spiral, .006, copper, 6);
+      m.tube(dial(0, 0, .073), dial(-.872, .113, .073), .013, amber, 6, .004);
+      m.tube(at(0, .008, .036), at(0, .008, .089), .026, gold);
+      bolt(m, at(0, .008, .091), X);
+    }
+
+    // C13. The transfer cooler has unequal header tanks and a high return.
+    function transfer(m, base, at) {
+      const panel = [[-.187, -.107], [.169, -.129], [.19, -.108], [.172, .107],
+        [.141, .131], [-.177, .086]];
+      m.extrude(panel.map(([s, h]) => at(s, h, -.069)), [.124, 0, 0], p.inset, p.trim);
+      link(m, base, at(0, -.076), .061, teal, alloy);
+      for (const s of signs) {
+        const z = .176 * s;
+        lathe(m, at(z), Y, [[-.143, .036], [-.122, .06], [.115 + s * .032, .059],
+          [.146 + s * .032, .042]], [alloy, teal, gold, p.trim], 10);
+        link(m, add(base, [0, 0, s * .11]), at(z, -.104), .021, p.metal);
+      }
+      for (let i = -3; i <= 3; i++) {
+        const h = i * .028;
+        m.tube(at(-.158, h * .901 - .008, .055), at(.158, h * 1.135, .055), .01, p.bright, 6);
+      }
+      line(m, [at(-.176, .081), at(-.176, .146), at(-.142, .188), at(-.084, .216),
+        at(.119, .216), at(.175, .194), at(.176, .136)], .026, gold, teal);
+    }
+
+    // H15. A pair of guide vanes inside a swept vertical return duct.
+    function vector(m, base, at) {
+      const axis = unit([.59, .129, 1]);
+      const point = intake(m, at(.119), axis, [[-.086, -.107], [.053, -.122], [.098, -.082],
+        [.058, .172], [-.039, .179], [-.101, .067]], .221, p.enamel, orange);
+      link(m, base, point(.006, -.068, -.18), .046, alloy, orange);
+      for (const s of signs) {
+        const z = s * .029;
+        m.extrude([point(z - .017, -.094, -.05), point(z - .011, .146, -.043),
+          point(z + .013, .164, .016), point(z + .012, -.102, .017)], mul(axis, .009), p.graphite, p.metal);
+        link(m, point(s * .063, 0, -.084), point(s * .071, .111, -.03), .013, alloy, orange);
+      }
+      for (const h of [-.048, .02, .094])
+        m.tube(point(-.071, h, -.013), point(.069, h, -.013), .006, orange, 6);
+      line(m, [base, at(-.077, -.108, -.119), at(-.031, -.065, -.114),
+        at(.041, .007, -.081), point(-.048, .045, -.063)], .014, p.metal, orange);
+    }
+
+    // S16. Conical cyclone separator with a tangential delivery pipe.
+    function separator(m, base, at) {
+      lathe(m, at(0), Y, [[-.181, .041], [-.161, .057], [.038, .114], [.06, .121],
+        [.14, .121], [.16, .109], [.186, .049], [.226, .048], [.226, .031], [.166, .031]],
+        [alloy, gold, p.metal, orange, gold, p.hull, copper, p.bright, alloy, p.inset], 16);
+      link(m, base, at(0, -.131), .038, p.trim, gold);
+      for (const h of [-.107, -.076, -.045]) {
+        const r = .083 + .29 * (h + .107);
+        m.tube(at(0, h), at(0, h + .012), r, copper, 12, r + .004);
+      }
+      line(m, [at(0, .094, .09), at(.12, .094, .09), at(.176, .082, .073),
+        at(.199, .036, .04), at(.199, -.111), at(.156, -.15, -.059),
+        add(base, [0, 0, .087])], .031, orange, p.bright);
+    }
+
+    // T18. A three-port manifold in front of one long curved return.
+    function manifold(m, base, at) {
+      link(m, base, at(.005, -.093), .054, cobalt, violet);
+      m.tube(at(-.173, -.086), at(.173, -.086), .055, p.trim, 10);
+      for (const i of [-1, 0, 1]) {
+        const z = i * .143, h = .101 - .058 * Math.abs(i);
+        link(m, at(z, -.087), at(z, h), .044, violet, alloy);
+        const axis = unit([1, .264, i * .178]);
+        lathe(m, at(z, h, .086), axis, [[-.106, .052], [-.076, .074], [-.03, .071],
+          [-.012, .064], [0, .071], [0, .054], [-.058, .047]],
+          [p.trim, violet, p.metal, cobalt, mint, p.hull, p.inset], 12);
+        m.tube(at(z - .035, h - .026, .078), at(z + .035, h + .05, .074), .008, p.metal);
+      }
+      line(m, [at(-.143, .092), at(-.137, .136), at(-.061, .197), at(.061, .197),
+        at(.137, .136), at(.143, .092)], .019, cyan, p.metal);
+    }
+
+    // H21. A helical oil return on the oil separator, with a second
+    // smaller feed cartridge and a copper link across the two crowns.
+    function oilReturn(m, base, at) {
+      link(m, base, at(0, -.131), .043, alloy, copper);
+      m.tube(at(-.145, -.128), at(.141, -.128), .038, alloy);
+      for (const s of signs) {
+        const z = .118 * s, h = .147 + .052 * s;
+        lathe(m, at(z), Y, [[-.149, .053], [-.117, .081], [-.093, .079], [-.082, .048],
+          [h - .045, .048], [h - .021, .081], [h, .08], [h + .023, .044]],
+          [p.trim, cobalt, p.metal, p.carbon, p.metal, cobalt, copper, alloy], 12);
+        const coil = Array.from({ length: 46 }, (_, j) => {
+          const a = j * tau / 9;
+          return at(z + .055 * Math.sin(a), -.094 + (h + .063) * j / 45, .055 * Math.cos(a));
+        });
+        hose(m, coil, .012, s < 0 ? p.bright : copper, 6);
+        bolt(m, at(z, h + .024), Y, .023);
+      }
+      link(m, at(-.118, .096), at(.118, .186), .021, copper);
+    }
+
+    // Q22. The magnetic starter has a segmented cage around the stator.
+    function starter(m, base, at) {
+      const c = at(.036, 0, .071), axis = unit([.978, .154, .463]);
+      const section = local(c, axis);
+      const point = (a, r, d) => section(r * Math.cos(a), r * Math.sin(a), d);
+      lathe(m, c, axis, [[-.223, .051], [-.157, .106], [-.114, .135], [-.017, .137],
+        [0, .119], [0, .101], [-.036, .089]],
+        [p.trim, alloy, p.carbon, violet, ice, cobalt, p.inset], 20);
+      wheel(m, section(0, 0, -.016), axis, .082, cobalt, cyan, 7);
+      for (const a of polar(10, a => a)) {
+        const rib = [point(a, .119, -.149), point(a, .152, -.11), point(a, .156, -.046),
+          point(a, .125, -.009)];
+        hose(m, rib, .018, copper, 6);
+        bolt(m, point(a, .127, -.014), axis, .009);
+      }
+      link(m, base, section(0, -.057, -.139), .047, p.hull, cyan);
+      link(m, add(base, [.022, 0, .027]), section(.071, -.078, -.069), .017, p.metal);
+    }
+
+    // V23. Swept hinged gates attached to one outboard actuator.
+    function shutters(m, base, at) {
+      const point = intake(m, at(0, 0, .072), X, [[-.196, -.107], [.197, -.107],
+        [.164, .037], [.08, .151], [-.094, .151], [-.177, .064]], .156, scarlet, gold);
+      link(m, base, point(0, -.046, -.102), .051, alloy);
+      for (let j = -1; j <= 1; j++) {
+        const h = .081 * j + .015, w = .152 - .027 * j;
+        m.extrude([point(-w, h - .026, .014), point(w, h - .026, .014),
+          point(w - .023, h + .014, -.039), point(-w + .023, h + .014, -.039)],
+          [.012, 0, 0], scarlet, p.bright);
+        m.tube(point(-w, h, -.024), point(.205, h, -.024), .009, gold, 6);
+      }
+      m.tube(point(.197, -.076, -.024), point(.197, .111, -.024), .013, p.metal);
+      link(m, add(base, [0, 0, -.093]), point(.197, -.065, -.024), .025, p.carbon, gold);
+    }
+
+    // S25. Two canted feed horns above a curved common throat.
+    function horns(m, base, at) {
+      const root = at(-.024, -.036);
+      link(m, base, root, .049, p.trim, teal);
+      for (const s of signs) {
+        const c = at(.128, .065 * s, .102 * s), axis = unit([.283 * s, .21 * s, 1]);
+        lathe(m, c, axis, [[-.184, .039], [-.104, .059], [-.071, .058], [-.029, .091],
+          [-.008, .106], [.004, .104], [.006, .084], [-.037, .066]],
+          [p.trim, gold, teal, alloy, p.bright, mint, p.hull, p.inset], 14);
+        link(m, root, move(c, axis, -.121), .032, teal, gold);
+        const p0 = local(c, axis);
+        m.tube(p0(-.074, -.044, -.009), p0(.073, .049, -.009), .007, gold, 6);
+        m.tube(p0(-.043, .073, -.005), p0(.049, -.074, -.005), .007, p.bright, 6);
+      }
+      line(m, [at(.047, -.035, -.079), at(-.012, .052, -.106), at(-.018, .126, -.063),
+        at(-.018, .139, .009), at(.026, .092, .074)], .017, gold, teal);
+    }
+
+    // R27. A long diffuser and two swept tail plates on a split cradle.
+    function diffuser(m, base, at) {
+      const axis = unit([.249, .136, -1]), c = at(-.191, .048, .029);
+      const point = local(c, axis);
+      lathe(m, c, axis, [[-.423, .048], [-.33, .083], [-.283, .091], [-.264, .077],
+        [-.198, .074], [-.146, .091], [-.066, .152], [-.011, .153]],
+        [alloy, cobalt, gold, p.hull, gold, cobalt, p.bright, p.inset]);
+      wheel(m, point(0, 0, .012), axis, .141, cobalt, gold, 12, .55, stators);
+      for (const s of signs) {
+        link(m, add(base, [0, 0, .087 * s]), point(0, -.042, -.223 - .124 * s), .031, copper);
+        const wing = [[.019, -.135], [.114, -.095], [.194, -.361], [.078, -.287]];
+        m.extrude(wing.map(([h, d]) => point(s * .063, h * s, d)),
+          [.017, 0, 0], gold, cobalt);
+        m.tube(point(s * .063, .113 * s, -.103), point(s * .063, .19 * s, -.353), .009, p.metal);
+      }
+    }
+
+    const circuits = {
+      1: circuit(throttle, scarlet, -1, -.797, .718, 2.096, .37),
+      3: circuit(bellmouth, cobalt, 1, 1.148, .993, .597, .273),
+      5: circuit(filter, violet, 1, -.84, .682, 1.116, .364),
+      7: circuit(poppets, orange, -1, -.681, .705, 1.968, .31),
+      10: circuit(receiver, cobalt, -1, -.728, .681, 1.297, .634),
+      12: circuit(pressure, scarlet, 1, -.702, .704, 1.375, .25),
+      13: circuit(transfer, teal, -1, -.821, .73, 1.932, .433),
+      15: circuit(vector, orange, 1, 1.137, .981, .88, .356),
+      16: circuit(separator, orange, -1, -.769, .727, 1.256, .462),
+      18: circuit(manifold, violet, 1, -.732, .747, 1.913, .324),
+      21: circuit(oilReturn, copper, -1, -.683, .706, 1.249, .372),
+      22: circuit(starter, violet, -1, 1.152, .978, 1.023, .322),
+      23: circuit(shutters, scarlet, 1, -.79, .718, 2.013, .393),
+      25: circuit(horns, teal, 1, 1.131, 1.01, .439, .308),
+      27: circuit(diffuser, cobalt, -1, -.759, .745, 2.419, .354),
+    };
+    (race.partSides ??= {}).turbo = race.partViews.turbo.map((_, n) => circuits[n]?.views);
+
     const builds = [
       null, pulse, pair(longtail), port(scoop), pair(vortex), port(roots), pair(trumpets),
       delta, pair(wedge), butterflies, tandem, pair(canard), port(stacked), cascade, pair(annular),
@@ -966,13 +1282,15 @@
     ];
     return (mesh, mount, level, modelId) => {
       const v = mesh.vertices, start = v.length;
+      mount = { ...mount, shoe: circuits[level] ? twinShoe : railShoe };
       builds[level](mesh, mount);
+      circuits[level]?.(mesh, mount);
       const rise = risers[modelId];
       if (!rise || v[start + 2] > 0) return;
       const width = mount.rail[3][1] + 0.01;
       const fit = 1 - 0.72 * rise;
       for (let i = start; i < v.length; i += 10) {
-        if (v[i + 1] === railFloor) continue;
+        if (v[i + 1] === mount.shoe.floor) continue;
         const x = Math.sign(v[i]) * width;
         v[i] = x + (v[i] - x) * fit;
         v[i + 1] = 0.409 + rise + (v[i + 1] - 0.409) * fit;
