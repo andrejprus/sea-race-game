@@ -1,7 +1,6 @@
 (() => {
   "use strict";
   const kit = SeaRace.sceneryKit;
-  const { M, pine, botany: { grove, tree, reeds, bloom, crag } } = kit;
   const yellow = 0xffc42c, chalk = 0xfff7de;
 
   // Shoreline, landmark colours, obstacle envelope and the five sightings
@@ -67,70 +66,6 @@
     SeaRace.coasts.styles[id] = { gate, relief, reef, stone, foliage, skyline };
   }
 
-  SeaRace.places.sites.palanga.waterLevel = 0;
-  SeaRace.places.sites.alytus.waterLevel = 0;
-  SeaRace.places.sites.klaipeda.waterLevel = -.92;
-
-  Object.assign(kit.architecture, {
-    vilnius(m, style, world, q) {
-      kit.shore.gediminas(m, q);
-    },
-    // The white town hall spire at the confluence.
-    kaunas(m) { kit.shore.townHall(m); },
-    panevezys(m, style, world, q) {
-      kit.shore.station(m,q);
-      kit.shore.train(world,m);
-    },
-    alytus(m, style, world, q) { kit.shore.roseBridge(world,m,q); },
-    druskininkai(m, style, world) { kit.shore.ropeway(world,m); },
-    trakai(m, style, world, q) { kit.shore.trakaiFort(m,q); },
-    // The solar clock, with a gilded archer at the head of the gnomon.
-    siauliai(m) { kit.shore.siauliaiGnomon(m); },
-    zarasai(m, style, world, q) { kit.shore.zarasaiPlatform(m,q); },
-    palanga(m, style, world, q) { kit.shore.palangaPier(world,m,q); },
-    klaipeda(m, style, world) { kit.shore.meridianas(world,m); },
-  });
-
-  // Shorter silhouettes at the water's edge keep the route readable.
-  Object.assign(kit.reserves, {
-    vilnius(m,s,q) {
-      grove(m,q,5,(f,i)=>tree(f,q(6,9),q(2,4),i%2?0xd3692b:0xecaa27,q));
-      crag(m,4,4,0x9b6246);
-    },
-    kaunas(m,s,q) { kit.shore.park(m,q); },
-    panevezys(m,s,q) {
-      kit.shore.reeds(m,q,22,2.17);
-      kit.shore.coach(m,s.roof);
-    },
-    alytus(m,s,q) {
-      grove(m,q,9,(f,i)=>kit.shore.whiteRose(f.at(0,2.3,0),i?1.7:3.3,false));
-    },
-    druskininkai(m,s,q) {
-      grove(m,q,6,(f,i)=>pine(f,q(9,17),q,i===0));
-      reeds(m,q,12,2,0x94b932);
-    },
-    trakai(m,s,q,i) {
-      reeds(m,q,17,3.4,0xc58339);
-      if (i%2) kit.shore.trakaiMark(m);
-      else grove(m,q,4,f=>tree(f,6,3.5,0x69a236,q));
-    },
-    siauliai(m,s,q) {
-      grove(m,q,9,f=>bloom(f,q(3,6),2,yellow,9));
-    },
-    zarasai(m,s,q) {
-      grove(m,q,5,f=>pine(f,q(7,14),q,true));
-      crag(m,3,4,0xccf5ff,1,M.ice);
-    },
-    palanga(m,s,q) {
-      reeds(m,q,24,2.4,0xeacf93);
-      grove(m,q,5,f=>crag(f,2.2,q(2,5),0xff9618,.7,M.paint),5);
-    },
-    klaipeda(m,s,q) {
-      grove(m,q,6,f=>crag(f,3,q(3,5),0x756964));
-      kit.shore.beacon(m);
-    },
-  });
-
   Object.assign(kit.fittings.barriers, {
     vilnius(m) { kit.shore.towerMark(m); },
     kaunas(m) { kit.shore.kaunasTower(m); },
@@ -145,15 +80,15 @@
   });
 
   Object.assign(kit.emblems.models, {
-    vilnius(s) { kit.shore.towerMark(s.m); },
-    kaunas(s) { kit.shore.kaunasTower(s.m); },
-    panevezys(s) { kit.shore.railWheel(s.m); },
-    alytus(s) { kit.shore.roseCrest(s.m); },
-    druskininkai(s) { kit.shore.gondola(s.m); },
-    trakai(s) { kit.shore.trakaiMark(s.m); },
-    siauliai(s) { kit.shore.siauliaiMark(s.m); },
-    zarasai(s) { kit.shore.zarasaiMark(s.m); },
-    palanga(s) { kit.shore.palangaMark(s.m); },
-    klaipeda(s) { kit.shore.sailMark(s.m); },
+    vilnius(m) { kit.shore.towerMark(m); },
+    kaunas(m) { kit.shore.kaunasTower(m); },
+    panevezys(m) { kit.shore.railWheel(m); },
+    alytus(m) { kit.shore.roseCrest(m); },
+    druskininkai(m) { kit.shore.gondola(m); },
+    trakai(m) { kit.shore.trakaiMark(m); },
+    siauliai(m) { kit.shore.siauliaiMark(m); },
+    zarasai(m) { kit.shore.zarasaiMark(m); },
+    palanga(m) { kit.shore.palangaMark(m); },
+    klaipeda(m) { kit.shore.sailMark(m); },
   });
 })();

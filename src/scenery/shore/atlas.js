@@ -12,7 +12,7 @@
     const {barrier,emblem}=scene;
     if(ports.has(id))throw Error("Duplicate port "+id);
     k.fittings.barriers[id]=barrier;
-    k.emblems.models[id]=s=>emblem(s.m);
+    k.emblems.models[id]=emblem;
     ports.set(id,scene);
   }
 

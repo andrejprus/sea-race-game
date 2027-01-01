@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 06.01](https://github.com/andrejprus/sea-race-game/releases/latest) · Детализация волн в настройках**
+**[Версия 06.02](https://github.com/andrejprus/sea-race-game/releases/latest) · Загрузка побережья**
 
-В разделе «Изображение» можно снизить нагрузку, упростив только сетку волн. Пять уровней работают в WebGL и Canvas. «Авто» следует общему качеству графики. Управление и физика не меняются.
+При запуске игра загружает на пять файлов меньше. Берега, ворота и препятствия на всех 150 трассах выглядят как прежде.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->

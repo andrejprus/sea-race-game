@@ -2,7 +2,7 @@
   "use strict";
   const game = globalThis.SeaRace;
   const kit = game.sceneryKit;
-  const { TAU, M, tint, mix } = kit;
+  const { TAU, M } = kit;
 
   // Signed percentages refer to the same bank in both directions. The first
   // three colours also tie the harbour district to its local landmark.
@@ -97,263 +97,6 @@
   }
   kit.forms = { radial, orb, ring, ray };
 
-  // Keep the 3.6 m entrance datum across quays, tidal pools and hilltops.
-  const decks = new Set([
-    "bergen",
-    "lofoten",
-    "antigua",
-    "fiji",
-    "borabora",
-    "samoa",
-    "chiloe",
-    "maldives",
-    "mauritius",
-    "yokohama",
-    "vanuatu",
-    "mangrove",
-    "pine",
-    "whaling",
-    "spinnaker",
-    "backwater",
-    "cedar",
-    "roots",
-    "mills",
-    "regatta",
-  ]);
-  const docks = new Set([
-    "stavanger",
-    "lugano",
-    "suez",
-    "kobe",
-    "tokyo",
-    "reunion",
-    "lisbon",
-    "stockholm",
-    "singapore",
-    "arenas",
-    "industrial",
-    "delta",
-    "copper",
-    "breaker",
-    "bridges",
-    "docklands",
-    "ash",
-    "caldera",
-    "thunder",
-    "express",
-  ]);
-  const gardens = new Set([
-    "santorini",
-    "mykonos",
-    "barbados",
-    "jamaica",
-    "curacao",
-    "como",
-    "tahiti",
-    "dahab",
-    "hurghada",
-    "okinawa",
-    "zanzibar",
-    "seychelles",
-    "karst",
-    "coral",
-    "dunes",
-    "marina",
-    "pearl",
-    "terraces",
-    "orchid",
-    "fiesta",
-    "moon",
-    "carnival",
-  ]);
-  const ridges = new Set([
-    "naxos",
-    "rhodes",
-    "crete",
-    "geiranger",
-    "tromso",
-    "lucia",
-    "bled",
-    "garda",
-    "hakone",
-    "aqaba",
-    "bariloche",
-    "valdes",
-    "ushuaia",
-    "reykjavik",
-    "canyon",
-    "fjord",
-    "ice",
-    "volcano",
-    "fan",
-    "amber",
-    "glacier",
-    "bear",
-    "obsidian",
-    "gulls",
-    "watch",
-  ]);
-  // The garden and its steps stay inside the original island footprint.
-  // A local stream keeps the neighbouring islands and their collisions fixed.
-  function templeBank(m, ground) {
-    const pick = kit.stream(265277), stone = kit.shore?.ashlar ?? M.rock;
-    const salt = 0x756f5d, moss = 0x596143, ledge = 0xa39b8b;
-    m.turn([[-4, 20.72, 0x394135], [.05, 20.38, 0x606151], [.91, 19.13, moss],
-      [1.32, 18.3, salt]], 28, M.rock, false);
-    m.turn([[.71, 18.79, 0x585644], [2.77, 17.45, ledge], [2.84, 17.63, salt],
-      [3, 17.63, ledge]], 32, stone, false);
-    m.turn([[2.97, 17.58, moss], [3.48, 16.75, ground], [3.6, 15.72, 0x758846]],
-      32, kit.shore?.turf ?? M.sand);
-    for (let j = 0; j < 17; j++) {
-      const high = 3.64 - j * .207;
-      m.box(0, high * .5, 16.77 + .244 * j, 4.81, high, .252,
-        tint(ledge, pick(.84, 1.15)), stone);
-    }
-    for (const dir of [-1, 1]) {
-      m.rod([dir * 2.54, 3.72, 16.66], [dir * 2.54, .23, 20.79],
-        .334, .31, salt, stone, 4, true);
-      for (let i = 0; i < 2; i++) {
-        const lamp = m.at(dir * 2.89, 3.48 - i * 2.18, 14.41 + i * 4.27);
-        lamp.turn([[-.87, .56, moss], [.22, .45, ledge], [.33, .29, salt],
-          [1.41, .18, ledge], [1.61, .54, salt]], 6, stone, false);
-        lamp.turn([[1.61, .36, 0xffc073], [2.18, .35, 0xffa140]], 4, M.light, false);
-        lamp.turn([[2.18, .71, salt], [2.46, .22, moss], [2.66, .086, ledge]], 6, stone, false);
-      }
-    }
-    for (let j = 0; j < 72; j++) {
-      const heading = (j + pick(-.24, .24)) * TAU / 72;
-      if (Math.cos(heading) > .979) continue;
-      const edge = m.at(0, 0, 0, heading);
-      const w = pick(.67, 1.71), h = pick(.61, 2.12);
-      const b = edge.at(0, .04, 20.1 - w, pick(-.33, .51));
-      b.turn([[-.76, .9 * w, 0x2d3d36], [.38 * h, w, salt],
-        [.84 * h, .77 * w, tint(ledge, pick(.56, .93)), w * .17],
-        [h, .48 * w, moss, w * .22]], 6, M.rock, false);
-      if (!(j % 2)) {
-        const size = pick(.63, 1.27);
-        kit.canopy(edge.at(0, 3.34, 16.43), size, mix(0x28552e, ground, pick()), pick);
-      }
-      if (j % 3) continue;
-      for (let i = 0; i < 9; i++) {
-        const x = pick(-.79, .79), z = pick(18.5, 19.07), y = pick(1.37, 2.85);
-        edge.tri([x, .73, z], [x + .109, .71, z - .02],
-          [x + pick(-.46, .46), y, z + .18], mix(0x264f21, 0xb8ab42, pick()), M.leaf);
-      }
-    }
-  }
-
-  function landing(world, m, q, style) {
-    const id = world.track.id;
-    const { ground, roof, accent } = style;
-    const stone = mix(ground, 0x403843, 0.52);
-    if (decks.has(id) || docks.has(id)) {
-      const pier = decks.has(id),
-        c = pier ? 0x8c512e : 0x546578;
-      world.quay(m, 21);
-      if (!pier) m.box(0, -0.8, 0, 29, 6.6, 26, stone, M.rock);
-      for (const x of [-14, -7, 0, 7, 14])
-        for (const z of [-12, 0, 12]) {
-          m.rod([x, -3, z], [x, 3.8, z], 0.88, 0.75, c, pier ? M.wood : M.metal, 7, true);
-        }
-      m.box(0, 2.76, 0, 31, 1.26, 27, c, pier ? M.wood : M.metal);
-      for (let j = 0; j < 18; j++)
-        m.box(
-          0,
-          3.47,
-          12.75 - 1.5 * j,
-          31,
-          0.26,
-          1.48,
-          tint(pier ? 0xd89a5c : 0x97a4ad, q(0.86, 1.04)),
-          pier ? M.wood : M.rock,
-        );
-      for (const x of [-14, -9, 9, 14]) {
-        if (pier) ring(m, x, 2.1, 13.8, 1.36, 0.41, x > 0 ? accent : 0xe75627, M.fabric, 0, TAU, 10);
-        else m.box(x, 2, 13.6, 2.7, 1.9, 0.45, 0xffbb27, M.paint);
-      }
-      m.ladder(-4, 13.65, -0.4, 4);
-      return;
-    }
-    world.circle(m, 19);
-    if (gardens.has(id)) {
-      const sand = mix(ground, 0xffdd9d, 0.49);
-      if (id === "karst") templeBank(m, ground);
-      else m.turn(
-        [
-          [-4, 21, stone],
-          [0.3, 21, sand],
-          [2.6, 18.3, sand],
-          [3.6, 15.8, ground],
-        ],
-        15,
-        M.sand,
-        false,
-      );
-      for (const side of [-1, 1]) {
-        const f = m.at(side * 13, 1.5, 9);
-        if (id === "fiesta" || id === "karst" || id === "carnival") {
-          f.rod([0, 0, 0], [0, 9, 0], 0.57, 0.32, 0x5c342a, M.wood);
-          kit.canopy(f.at(0, 9, 0), 4, ground, q);
-        } else kit.palm(f, q(10, 14), q);
-        for (let j = 0; j < 3; j++)
-          kit.canopy(f.at(-side * j * 2, 2, j * 2), 2.75, j === 1 ? accent : 0x69972f, q);
-      }
-      return;
-    }
-    if (ridges.has(id)) {
-      m.turn(
-        [
-          [-4, 21, stone],
-          [1, 20, stone],
-          [3.6, 17, ground],
-        ],
-        9,
-        M.rock,
-        false,
-      );
-      radial(m, 11, (f) => {
-        const h = q(2, 7);
-        f.at(0, 0, 16).turn(
-          [
-            [-1, 4, stone],
-            [h * 0.76, 3.8, stone],
-            [h, 2.7, ground],
-          ],
-          5,
-          M.rock,
-          false,
-        );
-      });
-      return;
-    }
-    m.turn(
-      [
-        [-4, 21, stone],
-        [0.8, 21, stone],
-        [2, 19, ground],
-        [2.5, 18.5, ground],
-      ],
-      13,
-      M.rock,
-      false,
-    );
-    m.turn(
-      [
-        [2.4, 16, roof],
-        [3.3, 16, roof],
-        [3.6, 15.7, 0xffedc7],
-      ],
-      16,
-      M.paint,
-      false,
-    );
-    for (let j = 0; j < 6; j++) m.box(0, 1.8 - j * 0.27, 15 + j, 7, 3.6 - j * 0.54, 1.3, 0xf5ddb7, M.rock);
-    for (const x of [-4, 4]) {
-      m.box(x, 2, 17, 0.6, 4, 0.6, roof);
-      m.box(x, 4.3, 17, 0.65, 0.75, 0.65, accent, M.light);
-    }
-  }
-
   // Prefer sites visible down the approach. Reserve the entire footprint,
   // including overhangs, before the ordinary banks fill in around it.
   function reserve(world, target, side, radius, build) {
@@ -367,66 +110,28 @@
     return false;
   }
 
-  function islet(world, m, q, ground, stone) {
-    const h = q(0.65, 3.8);
-    const edge = Array.from({ length: 13 }, (_, j) => {
-      const a = (TAU * j) / 13,
-        r = q(12.1, 15.9);
-      return [Math.sin(a) * r, Math.cos(a) * r, q(0.75, 1.14)];
-    });
-    const rows = [
-      [-3, 1, stone],
-      [0.12, 0.99, stone],
-      [h, 0.82, ground],
-      [h + 0.25, 0.69, ground],
-    ].map(([y, k, c]) => edge.map(([z, x, t]) => [x * k, y, z * k, tint(c, t)]));
-    m.skin(rows, M.rock, false);
-    m.cap(rows[3], [0, h + 0.25, 0, ground], M.rock);
-    world.shoreline(m, rows[1], 14, 1);
-    for (let i = 0; i < edge.length; i += 2) {
-      const [z, x] = edge[i],
-        a = m.at(x * 0.85, 0, z * 0.85);
-      const r = q(1.3, 2.38);
-      a.turn(
-        [
-          [-0.8, r, stone],
-          [h * 0.52, r, stone],
-          [h * q(0.77, 1.4), r * 0.59, ground],
-        ],
-        5,
-        M.rock,
-        false,
-      );
-    }
-    return h;
-  }
   function build(world) {
     const { id, length } = world.track;
     const style = sites[id];
     if (!style) return;
-    const atlas = kit.shore?.atlas;
-    const scene = atlas?.get(id);
-    if (scene) atlas.backdrop(world);
-    if (scene) atlas.dress(world);
-    const { ground, stations } = style;
-    const stone = mix(ground, 0x403843, 0.52);
+    const atlas = kit.shore.atlas;
+    const scene = atlas.get(id);
+    if (!scene) throw Error("Missing port " + id);
+    atlas.backdrop(world);
+    atlas.dress(world);
+    const { stations } = style;
     reserve(world, Math.min(length * 0.16, 156), world.outside, 22, (m, q) => {
-      // A ship, pier or open span stands in the water itself.
-      if (!scene && style.waterLevel == null) landing(world, m, q, style);
       const first = m.batch.count, moving = world.parts.length;
-      if (scene) scene.main(m, q, world, style);
-      else kit.architecture[id](m.at(0, style.waterLevel ?? 3.6, 0), style, world, q);
+      scene.main(m, q, world, style);
       game.scenicView?.landmark(world, m, first, moving);
-      if (scene) atlas.compose(world, m, scene.view);
+      atlas.compose(world, m, scene.view);
     });
     const patches = [0.075, 0.27, 0.46, 0.68, 0.88];
     patches.forEach((f, i) => {
       const side = i % 2 ? -world.outside : world.outside;
       const offset = ((Math.abs(stations[i % 3]) % 7) - 3) * 0.008;
       reserve(world, (f + offset) * length, side, 16, (m, q) => {
-        if (scene) return scene.shore(atlas.waterline(world, m), q, world.track.plan ? i + 3 : i, world, style);
-        const h = islet(world, m, q, ground, stone);
-        kit.reserves[id](m.at(0, h, 0, q(-0.48, 0.48)), style, q, i);
+        scene.shore(atlas.waterline(world, m), q, world.track.plan ? i + 3 : i, world, style);
       });
     });
   }

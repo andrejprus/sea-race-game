@@ -123,7 +123,7 @@
       });
     } else {
       k.fittings.barriers[id] = mark;
-      k.emblems.models[id] = s => mark(s.m);
+      k.emblems.models[id] = mark;
       const place = { at: .16, density: .6, ...options, bank, gate, build, pieces };
       k.shore.cities[id] = world => district(world, place, style);
     }
