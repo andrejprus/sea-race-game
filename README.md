@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 06.42](https://github.com/andrejprus/sea-race-game/releases/latest) · Подводный ракурс в повторе**
+**[Версия 06.43](https://github.com/andrejprus/sea-race-game/releases/latest) · Переключение качества отражений**
 
-В повторе потяните вверх по экрану, чтобы опустить камеру под воду. Для подъёма потяните вниз. Подводный кадр можно сохранить кнопкой «Снимок».
+При переходе на экономную графику игра быстрее готовит отражения берегов. Вид воды остался прежним.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->

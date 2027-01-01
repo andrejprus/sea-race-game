@@ -59,6 +59,7 @@ SeaRace.ShoreProbe = (() => {
       const gl = this.gl, target = gl.TEXTURE_CUBE_MAP;
       this.fbo = gl.createFramebuffer();
       if (!this.fbo) return false;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
       for (const unit of [23, 24]) {
         const texture = gl.createTexture();
         if (!texture) return false;
@@ -70,14 +71,21 @@ SeaRace.ShoreProbe = (() => {
         gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R])
           gl.texParameteri(target, axis, gl.CLAMP_TO_EDGE);
+        // Immutable storage gives all six faces the same size and format.
+        // Check each cube before drawing either one, without synchronizing
+        // the GPU between successive face draws.
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0,
+          gl.TEXTURE_CUBE_MAP_POSITIVE_X, texture, 0);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return false;
       }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       return true;
     }
 
     fill(renderer, frame, slot, distance, branch) {
       const { track } = frame;
       const side = !!branch && distance > branch.split && distance < branch.merge;
-      if (slot.coast === renderer.scene.coast && slot.distance === distance && slot.side === side) return true;
+      if (slot.coast === renderer.scene.coast && slot.distance === distance && slot.side === side) return;
       const p = side ? track.routePath("B", distance) : track.path(distance);
       const y = track.stillLevel?.(distance) ?? frame.water?.config.base_water_height ?? 0;
       const gl = this.gl, program = renderer.programs.probe.use();
@@ -92,7 +100,6 @@ SeaRace.ShoreProbe = (() => {
       for (let face = 0; face < 6; face++) {
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0,
           gl.TEXTURE_CUBE_MAP_POSITIVE_X + face, slot.texture, 0);
-        if (!slot.coast && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return false;
         program.int("face", face);
         renderer.screen.draw();
       }
@@ -101,7 +108,6 @@ SeaRace.ShoreProbe = (() => {
       gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
       gl.activeTexture(gl.TEXTURE0);
       Object.assign(slot, { coast: renderer.scene.coast, distance, side, x: p.x, z: p.z });
-      return true;
     }
 
     update(renderer, frame, focus) {
@@ -127,15 +133,15 @@ SeaRace.ShoreProbe = (() => {
       const a = start + base * step;
       const b = base + 1 === count ? end % length : start + (base + 1) * step;
       const side = focus.edgeId === "B" && branch;
-      if ((!this.fbo && !this.allocate()) ||
-          !this.fill(renderer, frame, this.slots[i], a, side) ||
-          !this.fill(renderer, frame, this.slots[1 - i], b, side)) {
+      if (!this.fbo && !this.allocate()) {
         this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
         this.gl.activeTexture(this.gl.TEXTURE0);
         this.release();
         this.failed = true;
         return;
       }
+      this.fill(renderer, frame, this.slots[i], a, side);
+      this.fill(renderer, frame, this.slots[1 - i], b, side);
       this.blend = i ? 1 - (along - base) : along - base;
     }
 
