@@ -45,8 +45,8 @@ TRASH = "_deploy-trash-"
 KEEP = {".ftpquota"}
 GAME = b"<title>Sea Stack Sprint"
 # Tells browsers never to keep a copy of the game, so a deploy is visible on the next
-# load. An already-open browser can see the published version in its normal
-# photo responses. The APK ignores this file.
+# load. An open menu reads the version from photo responses or a HEAD request
+# for the page when the photos are paused. The APK ignores this file.
 HTACCESS = b"""<IfModule mod_headers.c>
 Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
 Header set Pragma "no-cache"
@@ -54,6 +54,7 @@ Header set Expires "0"
 Header set X-Sea-Race-Version "%s"
 </IfModule>
 <IfModule mod_mime.c>
+AddType image/avif .avif
 AddType text/plain .md
 AddCharset UTF-8 .md
 </IfModule>
@@ -354,6 +355,8 @@ def fetch(path, attempts=3):
     for attempt in range(1, attempts + 1):
         try:
             with urlopen(Request(url, headers={"Cache-Control": "no-cache"}), timeout=45) as response:
+                if path.endswith(".avif") and response.headers.get_content_type() != "image/avif":
+                    raise OSError("Для снимка нужен тип image/avif: " + path)
                 return response.read()
         except HTTPError as error:
             if error.code == 404 or attempt == attempts:

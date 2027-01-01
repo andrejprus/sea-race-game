@@ -24,14 +24,18 @@ SeaRace.MainMenu = class MainMenu {
     link.setAttribute("aria-label", link.dataset.hint);
   }
 
-  // A resumed tab may have missed a release while photos were paused.
-  // On the official site the player can check before any picture arrives.
   // Other hosts opt in with a version header. Local and APK play stay offline.
+  static canCheckRelease() {
+    return location.origin === "https://searace.prus.dev" || !!MainMenu.siteVersion;
+  }
+
   static checkRelease(force = false) {
-    if (!MainMenu.siteVersion && (!force || location.origin !== "https://searace.prus.dev")) return null;
+    if (!MainMenu.canCheckRelease()) return null;
     if (MainMenu.versionRequest) return MainMenu.versionRequest;
-    if (!force && Date.now() - MainMenu.checkedAt < 60000) return MainMenu.siteVersion;
-    MainMenu.checkedAt = Date.now();
+    const now = Date.now();
+    const age = now - MainMenu.checkedAt;
+    if (!force && age >= 0 && age < 60000) return MainMenu.siteVersion;
+    MainMenu.checkedAt = now;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 6000);
     MainMenu.versionRequest = fetch("index.html", {
@@ -126,13 +130,25 @@ SeaRace.MainMenu = class MainMenu {
     return !this.reduced.matches && !document.body.classList.contains("reduced");
   }
 
+  // Photos normally supply the version for free. When the menu is still,
+  // check just the headers after a minute, without fetching another image.
+  scheduleRelease() {
+    clearTimeout(this.releaseTimer);
+    if (this.loading || !MainMenu.canCheckRelease()) return;
+    const now = Date.now();
+    this.menuOpenedAt ??= now;
+    if (document.hidden || this.offline || document.body.dataset.screen !== "home") return;
+    const age = now - (MainMenu.checkedAt ?? this.menuOpenedAt);
+    const due = age >= 60000 || age < 0;
+    if (due) MainMenu.checkRelease();
+    this.releaseTimer = setTimeout(() => this.scheduleRelease(), due ? 60000 : 60000 - age);
+  }
+
   schedulePhoto(returning = false) {
     clearTimeout(this.photoTimer);
     this.photoRequest?.abort();
     this.photoRequest = null;
-    if (!this.loading && !document.hidden && !this.offline && document.body.dataset.screen === "home") {
-      MainMenu.checkRelease();
-    }
+    this.scheduleRelease();
     if (this.loading || this.waitingForPhoto || document.body.dataset.screen !== "home" ||
         navigator.connection?.saveData || (!returning && !this.motionAllowed())) {
       this.photoDue = 0;
@@ -202,6 +218,7 @@ SeaRace.MainMenu = class MainMenu {
     document.addEventListener("visibilitychange", reset);
     this.reduced.addEventListener?.("change", reset);
     if (location.protocol !== "file:" && location.hostname !== "appassets.androidplatform.net") {
+      this.offline = !navigator.onLine;
       const network = () => {
         this.offline = !navigator.onLine;
         reset();
