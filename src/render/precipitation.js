@@ -10,12 +10,85 @@ SeaRace.Precipitation = (() => {
   const budgets = { lite: 7400, low: 9300, medium: 12200 };
   const points = Float32Array.from({ length: seeds * 4 }, random(713281));
 
+  // Wind translates all seeds together. Index horizontal positions before
+  // translation. Each sorted list also works for a smaller graphics budget.
+  const bins = 16;
+  const columns = Array.from({ length: bins * bins }, () => []);
+  for (let i = 0; i < seeds; i++) {
+    const x = Math.floor(points[4 * i] * bins) % bins;
+    const z = Math.floor(points[4 * i + 2] * bins) % bins;
+    columns[z * bins + x].push(i);
+  }
+  for (let i = 0; i < columns.length; i++) columns[i] = Uint16Array.from(columns[i]);
+
+  // Inward facing view planes. Expand each plane by the support of an
+  // entire cell in X/Z, including the widest possible snow swirl.
+  function plane(p, i, forward, axis, sign, slope, offset, hx, hz) {
+    p[i] = slope * forward[0] + sign * axis[0];
+    p[i + 1] = slope * forward[1] + sign * axis[1];
+    p[i + 2] = slope * forward[2] + sign * axis[2];
+    p[i + 3] = Math.abs(p[i]) * hx + Math.abs(p[i + 2]) * hz - offset + 1e-7;
+  }
+
+  function select(batch, count, cell, ox, oz, eye, t, rain, distant, hx, hz) {
+    const { planes: p, selected, heights } = batch;
+    const step = cell / bins;
+    const limit = cell * .49;
+    const startX = Math.floor((-limit - ox - hx) / step);
+    const startZ = Math.floor((-limit - oz - hz) / step);
+    const endX = Math.ceil((limit - ox + hx) / step);
+    const endZ = Math.ceil((limit - oz + hz) / step);
+    selected.fill(0);
+    for (let row = startZ; row < endZ; row++) {
+      const z = oz + (row + .5) * step;
+      const dz = Math.max(0, Math.abs(z) - hz);
+      for (let col = startX; col < endX; col++) {
+        const x = ox + (col + .5) * step;
+        const dx = Math.max(0, Math.abs(x) - hx);
+        const remaining = limit * limit - dx * dx - dz * dz + 1e-6;
+        if (remaining <= 0) continue;
+        // Intersect the column's possible heights with the sphere,
+        // the waterline and all five view planes before evaluating Y.
+        let high = Math.sqrt(remaining), low = Math.max(-high, .04 - eye - 1e-7);
+        for (let j = 0; j < p.length && low <= high; j += 4) {
+          const d = x * p[j] + z * p[j + 2] + p[j + 3];
+          const ny = p[j + 1];
+          if (ny > 0) low = Math.max(low, -d / ny);
+          else if (ny < 0) high = Math.min(high, -d / ny);
+          else if (d < 0) low = Infinity;
+        }
+        if (low > high) continue;
+        // A seam can visit a column twice. A bit per seed gives the
+        // original drawing order, independent of wrapping and camera.
+        const a = col & (bins - 1), b = row & (bins - 1);
+        const list = columns[distant ? a * bins + b : b * bins + a];
+        for (let j = 0; j < list.length; j++) {
+          const id = list[j];
+          if (id >= count) break;
+          const i = 4 * id;
+          const q = distant ? 1 - points[i + 3] : points[i + 3];
+          const vy = rain ? 10.5 + q * 8.5 : 1.05 + q * 1.95;
+          const y = wrap(cell * points[i + 1] - vy * t - eye, cell);
+          if (y < low || y > high) continue;
+          selected[id >>> 5] |= 1 << (id & 31);
+          heights[2 * id] = y;
+        }
+      }
+    }
+  }
+
   // Advect a periodic volume in metres. Everything is a function of the pose
   // and clock, so a replay can seek back and forth without a particle cache.
   class Precipitation {
     constructor() {
       this.bands = Array.from({ length: layers }, () => new Float32Array(4 * seeds));
       this.counts = new Uint16Array(layers);
+      this.planes = new Float64Array(20);
+      this.selected = new Uint32Array(Math.ceil(seeds / 32));
+      // Reuse a stroke's 16 bytes for one double until it is projected.
+      // In ascending seed order the output never overtakes the input:
+      // a seed can write at most one stroke after its height was read.
+      this.heights = new Float64Array(this.bands[0].buffer);
     }
 
     draw(ctx, frame, camera) {
@@ -58,10 +131,33 @@ SeaRace.Precipitation = (() => {
       const squall = w.storm || 0;
       const count = Math.floor(budget * clamp(intensity) * (rain ? .91 + .09 * squall : .66));
       this.counts.fill(0);
-      for (let i = 0; i < 4 * count; i += 4) {
+      const { planes, selected, heights } = this;
+      // A very light shower is cheaper to visit directly. Bypass the
+      // spatial index for offsets too large for precise cell boundaries.
+      const indexed = count >= 1024 && Math.abs(ox) + Math.abs(oz) < 1e8;
+      if (indexed) {
+        const half = cell / (2 * bins) + 1e-6;
+        const hx = rain ? half : half + .49, hz = rain ? half : half + .245;
+        plane(planes, 0, forward, forward, 0, 1, near, hx, hz);
+        plane(planes, 4, forward, side, 1, (cx + 42) / focal, 0, hx, hz);
+        plane(planes, 8, forward, side, -1, (W + 42 - cx) / focal, 0, hx, hz);
+        plane(planes, 12, forward, up, 1, (H + 42 - cy) / focal, 0, hx, hz);
+        plane(planes, 16, forward, up, -1, (cy + 42) / focal, 0, hx, hz);
+        select(this, count, cell, ox, oz, camera.eye[1], t, rain, distant, hx, hz);
+      }
+      let word = -1, mask = 0;
+      for (let id = 0; id < count; id++) {
+        if (indexed) {
+          // Skip rejected seeds by jumping to the next set bit.
+          while (!mask && ++word < selected.length) mask = selected[word];
+          if (!mask) break;
+          id = word * 32 + 31 - Math.clz32(mask & -mask);
+          mask &= mask - 1;
+        }
+        const i = id * 4;
         const q = distant ? 1 - points[i + 3] : points[i + 3];
         const vy = rain ? 10.5 + q * 8.5 : 1.05 + q * 1.95;
-        const y = wrap(cell * points[i + 1] - vy * t - camera.eye[1], cell);
+        const y = indexed ? heights[2 * id] : wrap(cell * points[i + 1] - vy * t - camera.eye[1], cell);
         if (y + camera.eye[1] < 0.04) continue;
         const swirl = rain ? 0 : 0.49 * Math.sin(t * 2.2 + q * 24);
         const x = wrap(ox + cell * points[i + (distant ? 2 : 0)] + swirl, cell),
