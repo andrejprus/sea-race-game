@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 05.78](https://github.com/andrejprus/sea-race-game/releases/latest) · Стокгольм и Сингапур**
+**[Версия 05.79](https://github.com/andrejprus/sea-race-game/releases/latest) · Рейкьявик и Монако**
 
-В Стокгольме под тремя золотыми коронами ратуши качаются колокола. В Сингапуре вдоль стеклянных башен поднимаются лифты, а на крыше разбит сад.
+В Рейкьявике над термальными бассейнами поднимается пар, а рядом бьёт гейзер. В Монако у розария на поворотной площадке стоит гоночный болид.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->
