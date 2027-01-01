@@ -69,6 +69,10 @@ SeaRace.PartsList = class PartsList {
 
   fit(previous) {
     const { shelf, list, grid, groups, pager } = this;
+    // Let each category column fit its longest translated label. Leave
+    // the fourth column out when it would push a button past the edge.
+    groups.classList.add("four-across");
+    if (groups.scrollWidth > groups.clientWidth) groups.classList.remove("four-across");
     const available = shelf.clientHeight;
     if (!available || !grid.childElementCount) return;
     grid.style.gridAutoRows = "";

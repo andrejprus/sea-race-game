@@ -230,6 +230,15 @@
     padding-block: 4px;
   }
 }
+@container tuning (min-width: 340px) and (min-height: 351px) {
+  .chips.part-groups.four-across {
+    grid-template-columns: repeat(4, minmax(max-content, 1fr));
+    gap: 4px;
+  }
+  .chips.part-groups.four-across button {
+    padding-inline: 4px;
+  }
+}
 @container tuning (max-height: 350px), (max-width: 310px) {
   .part-header,
   .group-strip,
@@ -323,6 +332,14 @@
   .group-strip > button {
     min-height: 30px;
     padding-block: 3px;
+  }
+  /* The Arabic font can occupy 31px in a 14px button. Reuse the
+     header padding so the pager keeps its full height. */
+  html[dir="rtl"] .part-header {
+    padding-block: 1px;
+  }
+  html[dir="rtl"] .chips.part-groups button {
+    min-height: 32px;
   }
 }
 @media (max-aspect-ratio: 1/1), (max-width: 660px) and (min-height: 530px) {
