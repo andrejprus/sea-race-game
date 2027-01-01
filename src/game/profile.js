@@ -15,6 +15,7 @@ SeaRace.profile = (() => {
   const { paints } = SeaRace.styleCatalog;
 
   const storageKey = "sea-stack-sprint.profile.v1";
+  const saveFormat = 1;
   const temporaryNotice = "Сохранение пока не читается. Временный режим: изменения не записываются.";
   const otherInstruments = ["waveDebug", "balanceDebug", "speedDebug", "inertiaDebug", "brakingDebug", "accelerationDebug"];
   const defaultSettings = {
@@ -298,9 +299,19 @@ SeaRace.profile = (() => {
     sync() {
       if (!this.storage || this.replaying) return false;
       const before = { ...this.settings };
-      let text;
+      let text, raw;
       try {
         text = this.storage.getItem(storageKey);
+        // A parse error or a save from a newer game is a failed read.
+        // Keep the last known good text for detecting recovery and never
+        // let the temporary lap overwrite its saved ghost.
+        if (text !== null && text !== this.stored) {
+          raw = JSON.parse(text);
+          if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
+              (raw.format !== undefined &&
+               (!Number.isInteger(raw.format) || raw.format < 1 || raw.format > saveFormat)))
+            throw new Error("Unsupported profile");
+        }
       } catch {
         const entered = !this.temporary;
         this.temporary = true;
@@ -315,7 +326,7 @@ SeaRace.profile = (() => {
       }
       // The first save ever read wins over a game played without it.
       if (this.stored === undefined && text !== null) this.pending = [];
-      const adopted = text !== this.stored && this.load(text);
+      const adopted = text !== this.stored && this.load(text, raw);
       if (adopted && this.pending.length) this.replay();
       // Write what was kept in memory while the save could not be read. Only
       // a write that works shows that saving does again.
@@ -323,20 +334,11 @@ SeaRace.profile = (() => {
       if (recovered || adopted) this.changed?.(before, adopted);
       return adopted;
     }
-    load(text) {
+    load(text, raw) {
       const first = this.stored === undefined;
       this.stored = text;
       // No save yet. What is in memory becomes the first one.
       if (text === null) return false;
-      let raw;
-      try {
-        raw = JSON.parse(text);
-      } catch {}
-      // Unreadable contents cannot be recovered. The next change replaces them.
-      if (!raw || typeof raw !== "object") {
-        this.persistent = false;
-        return false;
-      }
       const data = clean(raw);
       // Once loaded, each tab keeps the route it is showing.
       if (!first) {
@@ -364,8 +366,12 @@ SeaRace.profile = (() => {
       return false;
     }
     write() {
+      if (this.temporary) return false;
       try {
         const text = JSON.stringify(this.data);
+        // An event from another tab may still be queued. Check even on
+        // direct saves, just before writing, after serializing.
+        if (this.storage.getItem(storageKey) !== this.stored) return (this.persistent = false);
         this.storage.setItem(storageKey, text);
         this.stored = text;
         return (this.persistent = true);
