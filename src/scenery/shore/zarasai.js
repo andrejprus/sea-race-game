@@ -27,12 +27,12 @@
     return base+flat*(high+ridge-base)*fall;
   }
 
-  function support(m,t,onBluff){
+  function support(m,t){
     const y=height(t),a=angle(t);
     const f=m.at(0,0,0,a);
     for(const s of both){
       const z=radius+s*2.39,x=-s*.18;
-      const foot=onBluff?grade(z*Math.sin(a),z*Math.cos(a)):0;
+      const foot=grade(z*Math.sin(a),z*Math.cos(a));
       const b=[x,y-.45,radius-s*1.04];
       const p=[x,foot+.18,z];
       const toe=f.at(...p);
@@ -78,20 +78,15 @@
         }
       }
     }
-    for(let i=0;i<7;i++)support(m,.101+i*.133,world);
+    for(let i=0;i<7;i++)support(m,.101+i*.133);
     for(const t of [0,1]){
       const [x,y,z]=walk(t);
       m.box(x,y-.33,z-.72,3.8,.66,3.85,0xbfb8ab,ashlar);
-      if(!world){
-        m.box(x,(y-.65)/2,z-.72,3.21,y-.65,3.21,0x897e70,rubble);
-        stairs(m.at(x,0,z+25.8),2.82,y,24.76);
-      }
     }
     for(const t of [.135,.214,.227,.296,.32,.399,.412,.487,.496,.619,.636,.735,.824,.903]){
       const f=m.at(...walk(t,q(.34,.99)),angle(t)+q(-.8,.8));
       adult(f,q(1.47,1.86),pick(q,coat));
     }
-    if(!world)return;
     // A walker keeps to the inside of the spiral. Move each leg about
     // its hip so that the stride slows and reverses at the landings.
     const pose=(time,h=0)=>{
@@ -810,5 +805,4 @@
     baths(world,spot(world,.58,61),q);
   };
   k.shore.zarasaiMark=marker;
-  k.shore.zarasaiPlatform=(m,q)=>walkway(null,m,q);
 })();

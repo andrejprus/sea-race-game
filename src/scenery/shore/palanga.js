@@ -282,21 +282,6 @@
     }
   }
 
-  // The generic landmark slot has a 22 metre radius. Keep both arms,
-  // the rail colours and the crest within that footprint.
-  k.shore.palangaPier = (world, m, q = stream(109)) => {
-    const f = m.at(-11.48, 0, 3.6), width = 32.11;
-    span(world, f.at(0, 0, -16.22), 16.22 - half, q, false);
-    span(world, f.at(-half, 0, 0, turn), width, q, true);
-    for (const x of [-half, width - half]) {
-      barrier(f.at(x, deck, -half + .14), 2 * half - .28, true);
-    }
-    const sign = m.at(0, deck + 1.15, 7.94);
-    sign.box(0, 1.118, 0, 15.551, 2.441, .28, navy, M.paint);
-    relief(sign.at(0, .279, .159), "PALANGA", 1.748, chalk, M.paint);
-    flag(m.at(12.33, deck, 2.1, -.23), 7.862, 4.184, sun);
-  };
-
   // Two concentric wheels on an A-frame. The spokes move with the rims,
   // while each glass cabin hangs upright on its own through-axle.
   function wheel(world, m) {

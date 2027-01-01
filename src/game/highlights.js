@@ -9,7 +9,7 @@ SeaRace.highlights = (() => {
   // needs a displacement, a detached one a world pose, never both at once.
   const fields = [
     "x", "z", "vx", "vz", "speed", "lean", "slip", "deck",
-    ...(SeaRace.motion ? ["hullY", "bank", "trim", "fallen"] : ["deckPitch"]),
+    ...(SeaRace.motion ? ["hullY", "bank", "trim"] : ["deckPitch"]),
     "jump", "jumpVelocity", "lane", "progress",
   ];
   const mounted = ["massSide", "massForward", "massRise", "massTuck", "yawRate"];
@@ -22,9 +22,8 @@ SeaRace.highlights = (() => {
   // Only fallen ticks store joints. Local offsets need no world coordinates
   // and fit in signed shorts at sub-millimetre resolution.
   const jointScale = 8192;
-  const fallIndex = fields.indexOf("fallen");
   const bankIndex = fields.indexOf("bank"), trimIndex = fields.indexOf("trim");
-  const stride = fields.length + mounted.length + 2;
+  const stride = fields.length + mounted.length + 1;
   // Normalized visual channels share the existing per-racer byte buffer.
   const gestures = SeaRace.contest?.channels ?? [];
   const fractions = ["impact", "turbo", "drift", "boost", "freeFeet", "freeLeft", "freeRight"];
@@ -66,9 +65,12 @@ SeaRace.highlights = (() => {
       let a = (n % capacity) * this.width;
       let b = (Math.min(last, n + 1) % capacity) * this.width;
       for (const racer of output) {
+        const state = this.states[a / stride];
+        racer.fallen = state & 1;
+        racer.finishTime = state & 2 ? this.finishes[racer.id] : null;
         // A recovery is a cut. Never fly across the channel between frames.
         const weight =
-          (fallIndex >= 0 && data[a + fallIndex] !== data[b + fallIndex]) ||
+          racer.fallen !== (this.states[b / stride] & 1) ||
           Math.abs(data[a] - data[b]) + Math.abs(data[a + 1] - data[b + 1]) > 1.3 ? 0 : t - n;
         for (let i = 0; i < fields.length; i++) {
           racer[fields[i]] = mix(data[a + i], data[b + i], weight);
@@ -141,13 +143,11 @@ SeaRace.highlights = (() => {
           racer.rise = racer.massRise;
           for (const field of rivalFields) racer[field] = mix(m[i++], m[j++], weight) / rivalScale;
         }
-        const u = data[a + stride - 2];
+        const u = data[a + stride - 1];
         if (bankIndex >= 0 && trimIndex >= 0) {
           SeaRace.pacing.orientation(racer, u, data[a + bankIndex], data[a + trimIndex],
-            data[b + stride - 2], data[b + bankIndex], data[b + trimIndex], weight);
-        } else racer.yaw = u + weight * deltaAngle(u, data[b + stride - 2]);
-        const finish = data[a + stride - 1];
-        racer.finishTime = finish < 0 ? null : finish;
+            data[b + stride - 1], data[b + bankIndex], data[b + trimIndex], weight);
+        } else racer.yaw = u + weight * deltaAngle(u, data[b + stride - 1]);
         a += stride;
         b += stride;
       }
@@ -165,6 +165,10 @@ SeaRace.highlights = (() => {
       this.cargoWidth = 2*(racers[0].water?.cargo?.length || 0);
       if (this.cargoWidth) this.cargoTrack = new Float32Array(this.cargoWidth*capacity);
       this.samples = new Float32Array(this.width * capacity);
+      // A racer finishes at most once per race. Store that time once and
+      // keep the exact fall and finish transitions in each 120 Hz sample.
+      this.finishes = new Float32Array(racers.length);
+      this.states = new Uint8Array(capacity * racers.length);
       // Keep nozzle and spray channels for every rider, including rivals.
       this.jets = new Uint8Array(capacity * racers.length * jetStride);
       if (racers.every(b => b.body?.levels))
@@ -186,6 +190,7 @@ SeaRace.highlights = (() => {
     }
     restart(racers) {
       this.last = -1;
+      this.finishes.fill(0);
       this.push(racers);
     }
     push(racers) {
@@ -248,11 +253,13 @@ SeaRace.highlights = (() => {
           this.pitch ??= new Int16Array(this.size * racers.length);
           this.pitch[slot/stride] = Math.round(deltaAngle(0,b.fallTrim ?? 0)*32767/Math.PI);
         }
+        const finished = b.finishTime != null;
+        if (finished) this.finishes[b.id] = b.finishTime;
+        this.states[slot / stride] = (b.fallen ? 1 : 0) | (finished ? 2 : 0);
         for (let i = 0; i < fields.length; i++) data[slot++] = b[fields[i]] ?? 0;
         const pose = b.fallen ? detached : mounted;
         for (let i = 0; i < pose.length; i++) data[slot++] = b[pose[i]] ?? 0;
         data[slot++] = b.yaw;
-        data[slot++] = b.finishTime ?? -1;
       }
     }
     // Keep only the approach to a cutoff and just enough water history
@@ -277,6 +284,8 @@ SeaRace.highlights = (() => {
           output.set(data.subarray(0, (clip.size - untilWrap) * width), untilWrap * width);
         return output;
       };
+      clip.finishes = this.finishes.slice();
+      clip.states = extract(this.states, this.source.length);
       clip.jets = extract(this.jets, this.source.length * jetStride);
       if (this.pitch) clip.pitch = extract(this.pitch,this.source.length);
       if (this.pushes) {
