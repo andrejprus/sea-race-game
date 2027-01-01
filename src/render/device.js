@@ -165,7 +165,10 @@ SeaRace.device = (() => {
       this.height = height;
       this.color = texture(gl, unit, width, height, null, false, alpha);
       this.fbo = gl.createFramebuffer();
-      this.bind();
+      // Attachments can be allocated between opaque surfaces and water,
+      // including after rotation or an adaptive resolution change. Only
+      // bind() for a draw may shrink the caller's full-frame viewport.
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.color, 0);
       if (depth) {
         this.depth = gl.createRenderbuffer();

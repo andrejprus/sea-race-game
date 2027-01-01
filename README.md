@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 05.83](https://github.com/andrejprus/sea-race-game/releases/latest) · Защита сохранений**
+**[Версия 05.84](https://github.com/andrejprus/sea-race-game/releases/latest) · Вода после смены разрешения**
 
-Если профиль повреждён или сохранён в более новом формате, игра переходит во временный режим. Ваши данные и запись лучшего круга остаются на месте.
+После поворота экрана или смены качества графики вода теперь видна целиком с первого кадра.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->
