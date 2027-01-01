@@ -47,11 +47,38 @@
     [-2.793, 1.585, 1.549, .969, -1.817, .464, -.118],
   ];
 
+  // The secondary outlet has its own centre and viewing angle. Signed
+  // x places it across the jet from the original pipe. A single transom
+  // datum here also keeps the camera near the tip on the longer hulls.
+  const outlets = {
+    1: [456, 334, 223, 2.81, .31],
+    2: [-449, 354, 267, 2.616, .29],
+    3: [465, 333, 245, 2.734, .318],
+    5: [-461, 349, 242, 2.826, .273],
+    6: [451, 342, 264, 2.576, .365],
+    8: [476, 347, 239, 2.892, .29],
+    10: [-463, 349, 234, 2.723, .393],
+    11: [457, 357, 269, 2.58, .317],
+    12: [-461, 334, 258, 2.73, .256],
+    16: [435, 351, 222, 2.473, .35],
+    18: [-453, 337, 247, 2.86, .391],
+    19: [458, 328, 278, 2.746, .232],
+    20: [-469, 348, 266, 2.407, .326],
+    21: [466, 343, 302, 2.598, .42],
+    24: [482, 364, 212, 2.757, .279],
+    26: [-451, 346, 261, 2.834, .359],
+  };
+  (race.partSides ??= {}).exhaust = race.partViews.exhaust.map((_, n) => {
+    if (!outlets[n]) return;
+    const [x, y, d, angle, pitch] = outlets[n];
+    return [[x / 1000, .65 + y / 1000, -1.615 - d / 1000, Math.sign(x) * angle, pitch]];
+  });
+
   // Positions relative to the transom in millimetres. Positive d points
   // astern. The shafts, pump linkage and the number plate have separate
   // paths between the two dry exhaust takeoffs on all three moulds.
   race.craftTools.exhaustParts = ({
-    hose, bolt, impeller, pair, alloy, gold, copper, cobalt, violet, scarlet, teal, cyan, orange,
+    hose, bolt, impeller, pair, mirror, alloy, gold, copper, cobalt, violet, scarlet, teal, cyan, orange,
   }) => (mesh, mount, level) => {
     const start = mesh.vertices.length, first = mesh.indices.length;
     const pos = ([x, y, d]) => [x * .001, y * .001, mount.stern - d * .001];
@@ -823,9 +850,12 @@
       }
     }
 
-    // Port-only installations use the same local datum as the starboard
-    // fixtures. Reflect this batch alone, preserving the previous upgrades.
-    if ([1, 3, 6, 8, 11, 16, 19, 21, 24].includes(level)) {
+    const outlet = outlets[level];
+    if (!outlet) return;
+
+    // Both pipes are drawn in the same local frame. Reverse one of the
+    // two batches in isolation so previous upgrades stay where they were.
+    if (outlet[0] > 0) {
       const { vertices, indices } = mesh;
       for (let j = start; j < vertices.length; j += 10) {
         vertices[j] *= -1;
@@ -835,5 +865,254 @@
         [indices[j], indices[j + 1]] = [indices[j + 1], indices[j]];
       }
     }
+
+    function secondary() {
+      const [x, y, d] = outlet;
+      const q = [Math.abs(x), y, d];
+      const at = (u, h, z) => add(q, [u, h, z]);
+      const spoke = (a, r, z) => at(r * Math.cos(a), r * Math.sin(a), z);
+      const inlet = (w, color, end, size = 23) => riser(coupling(w, color), end, alloy, size);
+      switch (level) {
+        case 1: { // Chrome. Angled bypass pair held by a stainless double strap.
+          const a = at(-36, -18, 19), b = at(55, 33, -22);
+          inlet(382, graphite, at(-36, -18, -67));
+          rod(at(-36, -18, -64), at(55, 33, -76), 28, metal, 20, 12);
+          tip(oval(a, 59, 57, 16, 1, .14, .21), 95, chrome, copper);
+          tip(oval(b, 37, 39, 14, 1, -.23, -.42), 52, alloy, chrome);
+          for (const z of [-58, -35]) {
+            const bar = [[-65, 24], [37, 83], [67, 74], [-12, 14]];
+            plate(bar.map(([u, h]) => at(u, h, z)), [0, 0, 9], bright, graphite);
+            for (const u of [-31, 31]) stud(at(u, 44 + u * .55, z + 9), 7);
+          }
+          break;
+        }
+        case 2: { // Oval. An upright teardrop throat and an angled splash guard.
+          inlet(376, teal, at(-23, -38, -111));
+          const drop = contour(q, [[-63, -61], [-36, -98], [13, -105], [59, -68],
+            [75, -16], [47, 74], [14, 113], [-19, 95], [-66, 14]]);
+          form(drop, [[-129, .59], [-98, .93, graphite], [-37, 1, teal], [-24, 1.06, metal],
+            [-8, 1.049, oxide], [0, 1, bright], [0, .84, straw], [-14, .78, bronze], [-57, .69, soot]]);
+          for (let i = -1; i <= 1; i++) {
+            const h = i * 41 - 9, radius = 70 - Math.abs(i) * 8;
+            plate([at(-radius, h, -9), at(radius, h, -9), at(radius - 6, h + 18, -33),
+              at(-radius + 6, h + 18, -33)], [0, 5, 0], teal, chrome);
+          }
+          rod(at(-57, 57, -22), at(63, 56, -22), 6, alloy);
+          plate([at(-52, 50, -19), at(60, 50, -19), at(31, 106, 49), at(-48, 96, 42)],
+            [0, 8, -4], teal, bright);
+          for (const s of both) rod(at(43 * s, 52, -19), at(35 * s, 99, 39), 7, alloy);
+          break;
+        }
+        case 3: { // Twin. A pair of polished runners feeds a single triangular silencer.
+          const root = coupling(378, scarlet);
+          for (const s of both) {
+            const end = at(s * 53, -32, -76);
+            const mid = at(s * 53, -72, -125);
+            const heel = add(root, [0, 0, 17]);
+            pipe([add(root, [0, 0, -18]), heel, mix(heel, mid, .32), mix(heel, mid, .73),
+              mid, mix(mid, end, .59), end], 18, metal, 10);
+            collar(mid, end, 22, scarlet);
+          }
+          const shape = contour(q, [[-109, -37], [-82, -64], [81, -64], [103, -41],
+            [41, 79], [15, 99], [-22, 99], [-53, 62]]);
+          tip(shape, 101, carbon, scarlet, chrome);
+          const baffle = [[-53, -31], [52, -31], [8, 46], [-7, 46]];
+          tip(contour(at(0, 1, -8), baffle), 47, metal, chrome);
+          for (const p of [[-89, -43], [88, -43], [0, 91]]) stud(at(...p, 1), 8);
+          break;
+        }
+        case 5: { // Triad. Three short, stepped slots inside one diagonal shield.
+          inlet(382, scarlet, at(-19, -31, -88));
+          const corners = [[-112, -46], [-64, -111], [88, -54], [115, 39], [69, 92], [-81, 52]];
+          plate(corners.map(([u, h]) => at(u, h, -105)), [0, 0, 31], bronze, scarlet);
+          for (let j = -1; j <= 1; j++) {
+            const c = at(j * 14, j * 51, j * 24);
+            tip(oval(c, 93 - Math.abs(j) * 18, 24, 14, .54, .279), 89 + j * 24, graphite, straw, chrome);
+            stud(at(-91 + j * 6, -23 + j * 36, -73), 7);
+          }
+          rod(at(79, -58, -81), at(100, 54, -3), 9, bright);
+          rod(at(99, 54, -3), at(53, 65, 9), 9, copper);
+          break;
+        }
+        case 6: { // Honeycomb. Removable steel spark screen on a bolted round flange.
+          inlet(375, gold, at(-32, -37, -96));
+          form(oval(q, 98, 99, 24), [[-117, .61], [-95, .88, bronze], [-42, .94, graphite],
+            [-35, 1.062, bright], [-14, 1.062, gold], [-2, 1, copper], [-2, .853, chrome],
+            [-13, .78, straw], [-64, .764, carbon]]);
+          for (const a of around(6, a => a + .174)) stud(spoke(a, 91, -1), 8);
+          for (let j = -3; j <= 3; j++) {
+            const u = j * 21, h = Math.sqrt(88 ** 2 - u ** 2);
+            rod(at(u, -h, -19), at(u, h, -19), 4, metal, 4, 6);
+            rod(at(-h, u, -26), at(h, u, -26), 4, bronze, 4, 6);
+          }
+          rod(at(0, 0, -32), at(0, 0, -5), 17, gold, 21, 6);
+          stud(at(0, 0, -4), 9);
+          break;
+        }
+        case 8: { // Rocket. Three small expansion bells on a triangular reaction block.
+          inlet(386, scarlet, at(-63, -23, -92), 26);
+          const corners = [[-111, 21], [-34, -95], [39, -94], [115, 17], [89, 72], [-87, 72]];
+          plate(corners.map(([u, h]) => at(u, h, -106)), [0, 0, 43], alloy, scarlet);
+          for (const [j, a] of around(3, a => a - Math.PI / 2).entries()) {
+            const target = spoke(a, 66, 18 - 12 * j);
+            form(oval(target, 51, 52, 14), [[-89, .608], [-75, .828, metal], [-57, .63, copper],
+              [-39, .556, gold], [-8, .97, alloy], [0, 1, bright], [0, .836, gold], [-39, .47, soot]]);
+            rod(add(target, [0, 0, -48]), add(target, [0, 0, 11]), 11, bronze, 3, 10);
+          }
+          stud(at(0, 0, -62), 15);
+          break;
+        }
+        case 10: { // Penta. Five separate radial deflectors around a ceramic nose.
+          inlet(378, violet, at(-31, -42, -81));
+          const rim = oval(q, 109, 112, 10, 1, .148);
+          form(rim, [[-104, .633], [-82, 1, plum], [-43, 1, carbon], [-35, 1.075, metal],
+            [-6, 1.019, violet], [0, 1, chrome], [0, .87, straw], [-46, .773, soot]]);
+          rod(at(0, 0, -55), at(0, 0, 9), 32, graphite, 27, 10);
+          rod(at(0, 0, 5), at(0, 0, 42), 28, ceramic, 8, 10);
+          for (const a of around(5, a => a + .15)) {
+            plate([spoke(a + .14, 21, 11), spoke(a - .11, 99, -13),
+              spoke(a + .21, 94, -38), spoke(a + .48, 19, -18)], [0, 0, 8], straw, copper);
+            stud(spoke(a, 102, 1), 7);
+          }
+          break;
+        }
+        case 11: { // Slot. A canted pair of tall flues shares the same forked riser.
+          const junction = at(0, -52, -126);
+          inlet(380, cobalt, junction);
+          for (const s of both) {
+            const end = at(s * 48, 0, -94);
+            rod(junction, end, 21, metal, 32, 12);
+            const z = s * 21;
+            tip(oval(at(s * 47, 7 * s, z), 43, 97, 14, .55, -.17, -.27), 113 + z, oxide, cyan, chrome);
+            for (let j = -1; j <= 1; j++) {
+              const h = j * 47;
+              rod(at(s * 47 - 38 + h * .17, h, z - h * .27 - 12),
+                at(s * 47 + 38 + h * .17, h, z - h * .27 - 12), 5, alloy, 5, 6);
+            }
+          }
+          rod(at(-95, -64, -81), at(66, -53, -81), 8, cobalt);
+          break;
+        }
+        case 12: { // Turbine. A radial bypass bends back to an offset return bell.
+          const root = coupling(375, copper);
+          const path = [root, add(root, [0, 0, 33]), ...around(14, (a, i) =>
+            spoke(a - 2.27, 121 - 5 * i, -122 + 3.5 * i))];
+          pipe(path, 19, copper, 10);
+          for (let j = 2; j < path.length - 1; j += 3) collar(path[j], path[j + 1], 23, bright);
+          const end = at(3, -6, -8);
+          rod(path.at(-1), add(end, [0, 0, -73]), 18, bronze, 26, 12);
+          tip(oval(end, 55, 55, 18), 73, alloy, straw);
+          for (const a of [.24, 1.93, 3.437]) rod(spoke(a, 43, -49), spoke(a, 86, -91), 9, graphite);
+          break;
+        }
+        case 16: { // Cinder. A vertical spark trap under a fluted rain cap.
+          const p = h => at(0, h, -24);
+          inlet(383, bronze, p(-84));
+          rod(p(-96), p(48), 61, carbon, 64, 16);
+          for (const h of [-88, -41, 36, 76]) rod(p(h), p(h + 14), 72, h < 0 ? copper : straw, 73, 16);
+          for (const a of around(8, a => a)) {
+            const x = 65 * Math.cos(a), z = 65 * Math.sin(a) - 24;
+            rod(at(x, -49, z), at(x, 91, z), 7, metal, 7, 6);
+          }
+          rod(p(84), p(101), 89, bronze, 90, 16);
+          rod(p(100), p(134), 90, copper, 24, 16);
+          stud(p(135), 13, [0, 1, 0]);
+          tip(oval(at(0, -13, 69), 54, 25, 16, .6), 57, graphite, bright);
+          break;
+        }
+        case 18: { // Furnace. A tilting butterfly damper across a low, wide flue.
+          inlet(377, scarlet, at(-47, -38, -102));
+          tip(oval(q, 116, 87, 22, .71), 121, graphite, scarlet, straw);
+          const gate = around(16, a => at(91 * Math.cos(a), 51 * Math.sin(a), -14 + 29 * Math.sin(a)));
+          plate(gate, [0, 5, -4], bronze, metal);
+          rod(at(-103, 1, -15), at(132, 1, -15), 10, bright, 10, 10);
+          const pivot = at(125, 1, -15), handle = at(118, 79, -79);
+          rod(pivot, handle, 9, metal);
+          rod(handle, at(117, 114, -111), 16, scarlet, 13);
+          stud(pivot, 13, [1, 0, 0]);
+          for (const s of both) rod(at(s * 103, -54, -73), at(s * 103, 54, -73), 13, copper);
+          break;
+        }
+        case 19: { // Dart. A single long kite-shaped throat and split blade guard.
+          inlet(381, cobalt, at(-42, -34, -109));
+          const kite = contour(q, [[-102, 7], [-8, -97], [72, -48], [103, 23],
+            [51, 101], [-17, 81]]);
+          form(kite, [[-131, .67], [-96, .93, metal], [-81, 1, cobalt], [-17, .99, carbon],
+            [-9, 1.057, oxide], [1, 1.011, bright], [1, .852, cyan], [-12, .779, alloy], [-68, .68, soot]]);
+          for (const s of both) {
+            plate([at(-84, 2, -17), at(7, 78 * s, 2), at(71, 51 * s, 19),
+              at(9, 49 * s, 4)], [0, 0, 8], cobalt, metal);
+            rod(at(-82, 2, -12), at(13, 69 * s, 6), 5, chrome);
+          }
+          rod(at(-89, 4, -12), at(86, 11, 19), 7, graphite);
+          rod(at(87, 11, 18), at(87, 11, -34), 9, metal);
+          break;
+        }
+        case 20: { // Boa. A short counter-resonator with a corrugated copper jacket.
+          inlet(379, copper, at(-32, -51, -116));
+          form(oval(q, 74, 77, 18), [[-136, .562], [-112, .897, bronze], [-64, .958, alloy],
+            [-48, .932, copper], [-23, .643, graphite], [-8, .92, bronze], [0, 1, gold],
+            [0, .83, straw], [-34, .529, soot]]);
+          for (let i = 0; i < 5; i++) {
+            const z = -108 + 15 * i;
+            rod(at(0, 0, z), at(0, 0, z + 8), 85 - i, i % 2 ? straw : copper, 82 - i, 16);
+          }
+          for (const s of both) {
+            pipe([at(66 * s, 0, -116), at(98 * s, 0, -94), at(111 * s, 14, -66),
+              at(107 * s, 32, -47), at(77 * s, 43, -36), at(31 * s, 34, -57)], 13, bronze);
+            rod(at(110 * s, 12, -74), at(111 * s, 17, -58), 16, bright);
+          }
+          break;
+        }
+        case 21: { // Rosette. Two interwoven spiral off-takes on a round collector.
+          inlet(385, violet, at(-37, -36, -162));
+          rod(at(0, 0, -175), at(0, 0, -146), 75, plum, 86, 16);
+          for (const s of both) {
+            const path = Array.from({ length: 14 }, (_, j) =>
+              spoke((s < 0 ? Math.PI : 0) + j * .302, 61 + 17 * Math.sin(Math.PI * j / 13), -158 + 10 * j));
+            pipe(path, 21, s < 0 ? plum : alloy, 10);
+            for (const j of [3, 7, 11]) collar(path[j], path[j + 1], 25, straw);
+            tip(oval(add(path[13], [0, 0, 45]), 46, 42, 16, .74, .53, .25), 59, violet, chrome);
+          }
+          break;
+        }
+        case 24: { // Bellows. Three overlapping shutters with an external spring return.
+          inlet(382, cobalt, at(-43, -54, -66));
+          const shell = oval(q, 88, 106, 16, .52);
+          tip(shell, 81, carbon, cobalt, chrome);
+          for (let j = -1; j <= 1; j++) {
+            const y = 52 * j;
+            plate([at(-74, y - 5, 17), at(74, y - 5, 17), at(74, y + 21, -14),
+              at(-74, y + 21, -14)], [0, 4, 7], oxide, chrome);
+            rod(at(-88, y + 16, -9), at(108, y + 16, -9), 7, metal);
+            stud(at(103, y + 16, -6), 8);
+          }
+          rod(at(103, -42, -9), at(103, 76, -9), 6, bright);
+          const spring = Array.from({ length: 41 }, (_, j) =>
+            at(103 + 12 * Math.sin(j * Math.PI / 4), -37 + 2.55 * j, -9 + 12 * Math.cos(j * Math.PI / 4)));
+          pipe(spring, 4, copper, 6);
+          break;
+        }
+        case 26: { // Cathedral. A brass lancet aperture with a central mullion.
+          inlet(374, gold, at(-29, -57, -103));
+          const lancet = contour(q, [[-82, -79], [-63, -101], [63, -101], [82, -79],
+            [82, 32], [64, 79], [0, 137], [-64, 79], [-82, 32]]);
+          form(lancet, [[-125, .627], [-94, .94, graphite], [-70, 1, copper], [-33, 1, carbon],
+            [-27, 1.04, metal], [-9, 1.048, bronze], [1, 1, bright], [1, .862, gold], [-57, .749, soot]]);
+          rod(at(0, -92, -15), at(0, 109, -15), 8, gold);
+          for (const s of both) {
+            const edge = [at(0, 12, -15), at(s * 14, 37, -15), at(s * 34, 51, -15),
+              at(s * 59, 45, -15), at(s * 69, 19, -15), at(s * 69, -71, -15)];
+            pipe(edge, 8, straw);
+            rod(at(s * 59, -73, -15), at(s * 73, -79, -15), 9, bronze);
+            stud(at(s * 73, -80, 0), 9);
+          }
+          tip(oval(at(0, 72, -3), 32, 29, 12), 59, bronze, straw);
+          break;
+        }
+      }
+    }
+    if (outlet[0] > 0) secondary();
+    else mirror(secondary)(mesh);
   };
 })();
