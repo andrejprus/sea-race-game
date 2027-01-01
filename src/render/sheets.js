@@ -8,6 +8,13 @@ SeaRace.SpraySheets = (() => {
     stride = 8;
   const span = (rows + 1) * (columns + 1);
   const maxSheets = 24;
+  const width = new Float64Array(columns + 1);
+  const height = new Float64Array(columns + 1);
+  for (let j = 0; j <= columns; j++) {
+    const u = j / columns, profile = Math.sin(u * Math.PI);
+    width[j] = 2.65 + 2.71 * u + 1.52 * profile;
+    height[j] = .74 + 3.18 * profile;
+  }
 
   // A ruled surface between packets of water thrown off the chine. Each row
   // starts at the actual hull orientation at emission time. This prevents a
@@ -15,6 +22,7 @@ SeaRace.SpraySheets = (() => {
   class SpraySheets {
     constructor() {
       this.vertices = new Float32Array(maxSheets * span * stride);
+      this.variation = new Float64Array(2 * span);
       const indices = [];
       for (let sheet = 0; sheet < maxSheets; sheet++) {
         for (let i = 0; i < rows; i++) {
@@ -37,6 +45,10 @@ SeaRace.SpraySheets = (() => {
         for (const side of [-1, 1]) {
           let pointer = samples.length - 1;
           let pos = this.count * span * stride;
+          // All craft use the same emission times and column positions.
+          // Evaluate the time-dependent ripple once per side and frame.
+          const first = this.count < 2;
+          let phase = side === 1 ? span : 0;
           const rail = side === 1 ? "starboard" : "port";
           // Fixed emission times keep the edge of a previous fan from
           // contracting when the rider suddenly reverses the steering.
@@ -77,11 +89,11 @@ SeaRace.SpraySheets = (() => {
             for (let j = 0; j <= columns; j++) {
               const u = j / columns;
               const intensity = Math.sqrt(pressure * (1 + bias * (1 - 2 * u)));
-              const profile = Math.sin(u * Math.PI);
-              const jitter =
+              if (first) this.variation[phase] =
                 Math.sin(18 * u + born * 26 + side * 7) * 0.56 + Math.cos(u * 34 - born * 51) * 0.32;
-              const spread = (2.65 + 2.71 * u + 1.52 * profile + 0.62 * jitter + 2.57 * slide) * intensity + 2.7 * slide;
-              const lift = Math.max(.1, (0.74 + 3.18 * profile + 1.56 * slide + 0.83 * jitter) * intensity + launch);
+              const jitter = this.variation[phase++];
+              const spread = (width[j] + 0.62 * jitter + 2.57 * slide) * intensity + 2.7 * slide;
+              const lift = Math.max(.1, (height[j] + 1.56 * slide + 0.83 * jitter) * intensity + launch);
               const along = a.arm * (1 - 2 * u);
               const carry = drag * (0.73 - 0.24 * u);
               const lateral = side * (radius + drag * spread);

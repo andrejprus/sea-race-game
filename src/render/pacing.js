@@ -185,6 +185,7 @@ SeaRace.pacing = (() => {
     }
     reset() {
       this.streak = this.period = 0;
+      this.busy = this.misses = 0;
       this.cooldown = .15;
       this.count = this.total = this.observed = this.slow = 0;
       this.stable = this.headroom = 0;
@@ -215,6 +216,23 @@ SeaRace.pacing = (() => {
     sample(seconds, automatic, racing = true, elapsed = seconds) {
       if (!(seconds > 0.0001 && seconds <= 0.25)) return;
       if (this.target < 60) this.noteCadence(seconds, false);
+      // At the start and in crowded turns a half-second average can
+      // hide a train of missed frames. Require four busy intervals and
+      // two distinct misses in the last four. A single stall or a stable
+      // 30 Hz display must not force Lite.
+      if (!automatic || !racing || this.relief || seconds <= 1 / 38) {
+        this.busy = this.misses = 0;
+      } else {
+        this.busy = Math.min(4, this.busy + 1);
+        this.misses = ((this.misses << 1) & 15) | Number(seconds > 1 / 29.5);
+        if (this.busy === 4 && (this.misses & (this.misses - 1))) {
+          this.relief = this.level <= initial;
+          this.level = this.relief ? 0 : initial;
+          this.fresh = false;
+          this.reset();
+          return;
+        }
+      }
       if (this.cooldown > 0) {
         this.cooldown -= seconds;
         return;
