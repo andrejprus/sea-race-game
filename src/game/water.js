@@ -566,7 +566,7 @@
     emitWake(r,t=this.time) { return this.local.emitWake(r,t); }
     impact(x,z,t,energy,dx,dz,type) { return this.local.impact(x,z,t,energy,dx,dz,type); }
 
-    sample(x,z,t=this.time,out={}) {
+    sample(x,z,t=this.time,out={},surfaceOnly=false) {
       if(!Number.isFinite(x+z+t) || Math.abs(x)+Math.abs(z)+Math.abs(t)>1e8){ x=number(x); z=number(z); t=number(t,this.time); }
       const c=this.config, temp=this.tmp;
       const shiftX=this.shiftX+this.currentX*(t-this.time),shiftZ=this.shiftZ+this.currentZ*(t-this.time);
@@ -613,10 +613,22 @@
       }
       const slope2=out.dx*out.dx+out.dz*out.dz;
       out.steepness=Math.sqrt(slope2);
+      out.turbulence=clamp(c.turbulence_strength*(out.turbulence+.45*slope2+out.eddy+c.turbulence_shear*Math.abs(out.vortex)));
+      const steep=SeaRace.propulsion.curve(c.wave_foam_steepness_curve,out.steepness*2.7);
+      const crest=clamp(steep*(.45+c.foam_height_gain*Math.max(0,out.height)+.12*Math.abs(out.rate))+
+        Math.max(0,out.steepness-c.foam_crest_threshold)*c.foam_crest_gain*.42);
+      out.surf*=clamp(.19+steep+Math.abs(out.height)/(out.depth*c.depth_breaking_ratio));
+      out.aeration=clamp(out.aeration+c.crest_aeration*crest);
+      out.foam=clamp(c.wave_foam_intensity*out.foam*(crest+.57*out.turbulence+c.foam_surf_gain*out.surf));
+      // The mesh uses these same slopes, depth and foam. Orbital drift,
+      // normalisation and spray response only feed physical water queries.
+      if(surfaceOnly){
+        out.height+=c.base_water_height+(this.basin?out.baseline:0);
+        return out;
+      }
       out.ny=1/Math.sqrt(1+slope2); out.nx=-out.dx*out.ny; out.nz=-out.dz*out.ny;
       const inv=1/(Math.sqrt(out.dirX*out.dirX+out.dirZ*out.dirZ)||1);
       out.dirX*=inv; out.dirZ*=inv;
-      out.turbulence=clamp(c.turbulence_strength*(out.turbulence+.45*slope2+out.eddy+c.turbulence_shear*Math.abs(out.vortex)));
       // Perpendicular stream-function gradients make smooth, deterministic
       // eddies. Transport them with the current. Air content is independent.
       if(out.turbulence){
@@ -628,12 +640,6 @@
       const reduce=u2>c.turbulence_velocity_limit**2?c.turbulence_velocity_limit/Math.sqrt(u2):1;
       out.turbulentX*=reduce; out.turbulentZ*=reduce; out.jetX*=reduce; out.jetZ*=reduce;
       out.vx+=out.currentX+ux*reduce; out.vz+=out.currentZ+uz*reduce;
-      const steep=SeaRace.propulsion.curve(c.wave_foam_steepness_curve,out.steepness*2.7);
-      const crest=clamp(steep*(.45+c.foam_height_gain*Math.max(0,out.height)+.12*Math.abs(out.rate))+
-        Math.max(0,out.steepness-c.foam_crest_threshold)*c.foam_crest_gain*.42);
-      out.surf*=clamp(.19+steep+Math.abs(out.height)/(out.depth*c.depth_breaking_ratio));
-      out.aeration=clamp(out.aeration+c.crest_aeration*crest);
-      out.foam=clamp(c.wave_foam_intensity*out.foam*(crest+.57*out.turbulence+c.foam_surf_gain*out.surf));
       out.vy=out.rate+out.vx*out.dx+out.vz*out.dz;
       out.spray*=.75+SeaRace.propulsion.curve(c.wave_spray_intensity_curve,crest+.4*out.turbulence);
       out.height+=c.base_water_height;

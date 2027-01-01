@@ -30,6 +30,8 @@ SeaRace.WaterGrid = (() => {
       this.count = 1 + this.ring * (radii.length - 1);
       this.vertices = new Float32Array(stride * this.count);
       this.indices = new Uint32Array((this.count - 1) * 6 - 3 * this.ring);
+      this.outside = new Uint8Array(this.count);
+      this.needed = new Uint8Array(this.count);
       this.sample = {};
       this.lookup = (x, z) => this.heightAt(x, z);
       const offsets = this.offsets = new Float32Array(this.count * 2);
@@ -55,47 +57,73 @@ SeaRace.WaterGrid = (() => {
       }
     }
 
+    // Test the whole vertical water column against each side of the
+    // projection. A triangle can be dropped only when all three columns
+    // lie beyond the same plane, even if a crest reaches its upper limit.
+    visible(vp, level, relief, reach) {
+      const { vertices: v, indices, radii, outside, needed, count } = this;
+      const left = Math.abs(vp[7] + vp[4]) * relief + .01;
+      const right = Math.abs(vp[7] - vp[4]) * relief + .01;
+      const bottom = Math.abs(vp[7] + vp[5]) * relief + .01;
+      const top = Math.abs(vp[7] - vp[5]) * relief + .01;
+      const cx = vp[12] + vp[4] * level;
+      const cy = vp[13] + vp[5] * level;
+      const cw = vp[15] + vp[7] * level;
+      // Include the first complete ring enclosing the hull. heightAt
+      // also needs vertices just outside its four-metre query radius.
+      let ring = 1;
+      while (radii[ring] < Math.max(4, reach * .12)) ring++;
+      const inner = Math.min(count, 1 + ring * this.ring);
+      needed.fill(1, 0, inner);
+      needed.fill(0, inner);
+      outside.fill(0, 0, inner);
+      for (let i = inner; i < count; i++) {
+        const x = v[i * stride], z = v[i * stride + 2];
+        const X = vp[0]*x + vp[8]*z + cx;
+        const Y = vp[1]*x + vp[9]*z + cy;
+        const W = vp[3]*x + vp[11]*z + cw;
+        outside[i] = (X < -W-left ? 1 : 0) | (X > W+right ? 2 : 0) |
+          (Y < -W-bottom ? 4 : 0) | (Y > W+top ? 8 : 0);
+      }
+      for (let j = (inner - 1) * 6 - 3 * this.ring; j < indices.length; j += 3) {
+        const a = indices[j], b = indices[j + 1], c = indices[j + 2];
+        if (!(outside[a] & outside[b] & outside[c])) needed[a] = needed[b] = needed[c] = 1;
+      }
+    }
+
     update(frame, vp) {
-      const { vertices: v, offsets, sample, radii, ring } = this;
+      const { vertices: v, offsets, sample, needed, count } = this;
       const focus = frame.racers[frame.follow ?? 0];
       this.x = focus.x;
       this.z = focus.z;
       const { water, t } = frame;
       const level = water?.config.base_water_height ?? 0;
       const reach = water?.config.wave_render_lod_distance ?? 55;
-      const relief = (water?.config.maximum_combined_wave_height ?? 6) + Math.abs(level);
-      // A conservative frustum test includes the full vertical envelope
-      // and the adjacent ring. Off-screen vertices never influence physics.
-      const kx = vp ? Math.abs(vp[0]) + Math.abs(vp[8]) + Math.abs(vp[3]) + Math.abs(vp[11]) : 0;
-      const ky = vp ? (Math.abs(vp[4]) + Math.abs(vp[7])) * relief : 0;
+      const relief = (water?.config.maximum_combined_wave_height ?? 6) + (water?.basin?.relief ?? 0);
+      for (let i = 0; i < count; i++) {
+        v[i * stride] = this.x + offsets[i * 2];
+        v[i * stride + 2] = this.z + offsets[i * 2 + 1];
+      }
+      if (vp) this.visible(vp, level, relief, reach);
       this.evaluations = 0;
-      for (let j = 0, i = 0; j < radii.length; j++) {
-        const end = 1 + j * ring;
-        const radius = radii[j];
-        const next = radii[j + 1] ?? radius;
-        const span = Math.max(next - radius, radius - (radii[j - 1] || 0)) + 2 * next / this.steps;
-        const margin = span * kx + ky;
-        for (; i < end; i++) {
-          const k = i * stride;
-          const x = v[k] = Math.fround(this.x + offsets[i * 2]);
-          const z = v[k + 2] = Math.fround(this.z + offsets[i * 2 + 1]);
-          if (vp && radius > Math.max(4, reach * .12) &&
-            Math.abs(vp[0]*x + vp[8]*z + vp[12]) > vp[3]*x + vp[11]*z + vp[15] + margin) {
-            v[k + 1] = level;
-            v[k + 3] = v[k + 4] = v[k + 6] = v[k + 7] = 0;
-            v[k + 5] = 20;
-            continue;
-          }
-          if (water) water.sample(x, z, t, sample);
-          else SeaRace.water.defaultSample(x, z, t, frame.weather.wave, sample);
-          v[k + 1] = sample.height;
-          v[k + 3] = sample.dx;
-          v[k + 4] = sample.dz;
-          v[k + 5] = sample.depth;
-          v[k + 6] = sample.foam;
-          v[k + 7] = sample.turbulence;
-          this.evaluations++;
+      for (let i = 0; i < count; i++) {
+        const k = i * stride;
+        if (vp && !needed[i]) {
+          v[k + 1] = level;
+          v[k + 3] = v[k + 4] = v[k + 6] = v[k + 7] = 0;
+          v[k + 5] = 20;
+          continue;
         }
+        const x = v[k], z = v[k + 2];
+        if (water) water.sample(x, z, t, sample, true);
+        else SeaRace.water.defaultSample(x, z, t, frame.weather.wave, sample);
+        v[k + 1] = sample.height;
+        v[k + 3] = sample.dx;
+        v[k + 4] = sample.dz;
+        v[k + 5] = sample.depth;
+        v[k + 6] = sample.foam;
+        v[k + 7] = sample.turbulence;
+        this.evaluations++;
       }
       if (water) {
         if (water.renderHeight !== this.lookup) {
