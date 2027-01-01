@@ -603,27 +603,51 @@ SeaRace.Panels = (() => {
       }
       // Show a known update immediately. Otherwise the player is asking
       // for fresh information even if a photo was fetched a moment ago.
-      const version = MainMenu.siteVersion > SeaRace.version
+      const request = MainMenu.siteVersion > SeaRace.version
         ? MainMenu.siteVersion
-        : await MainMenu.checkRelease(true);
-      if (!first.isConnected || !(version > SeaRace.version)) return;
-      const button = document.createElement("button");
-      button.className = "refresh-site";
-      button.innerHTML = `${icon("replay", 20)}<span>Обновить игру</span><bdi dir="ltr">${version}</bdi>`;
-      first.prepend(button);
-      SeaRace.i18n.refresh(button);
+        : MainMenu.checkRelease(true);
+      if (!request) return; // Local file or a host without version headers.
+      const row = document.createElement("div");
+      row.className = "web-release";
+      row.innerHTML = `<span role="status"></span>
+        <button type="button">${icon("replay", 18)}<span></span><bdi dir="ltr"></bdi></button>`;
+      const status = row.firstElementChild;
+      const button = row.lastElementChild;
+      const label = button.querySelector("span");
+      const number = button.querySelector("bdi");
+      let canReload = false;
+      const show = (version, retryUpdate = false) => {
+        const pending = version === undefined;
+        const available = version > SeaRace.version;
+        canReload = available || (retryUpdate && version === null);
+        row.dataset.state = pending ? "pending" : !version ? "error" : available ? "available" : "current";
+        button.disabled = pending;
+        button.className = canReload ? "refresh-site" : "check-site";
+        status.textContent = SeaRace.i18n.t(pending ? "Проверяем обновления…"
+          : !version ? "Не удалось проверить обновления. Попробуем позже."
+          : available ? "Доступно обновление" : "Установлена последняя версия");
+        label.textContent = SeaRace.i18n.t(available ? "Обновить игру"
+          : version === null ? "Повторить" : "Проверить обновления");
+        number.hidden = !available;
+        number.textContent = available ? version : "";
+      };
+      first.prepend(row);
+      show();
+      const version = await request;
+      if (!row.isConnected) return;
+      show(version);
       button.addEventListener("click", async () => {
-        // Never discard a temporary profile, or navigate after the player
-        // has already left the sheet while the server was being checked.
+        // A manual check may reveal a release, but only an explicit update
+        // can reload the game. Keep temporary profiles and hidden tabs safe.
+        const install = canReload;
+        if (install && !this.p.persistent) return this.app.notify(storageWarning(this.p));
+        show();
+        const current = await MainMenu.checkRelease(true);
+        if (!row.isConnected) return;
+        show(current, install);
+        if (!install || !(current > SeaRace.version) || document.hidden || this.app.screen !== "updates") return;
         if (!this.p.persistent) return this.app.notify(storageWarning(this.p));
-        button.disabled = true;
-        const current = await SeaRace.MainMenu.checkRelease(true);
-        button.disabled = false;
-        if (!button.isConnected || document.hidden || this.app.screen !== "updates") return;
-        if (!this.p.persistent) return this.app.notify(storageWarning(this.p));
-        if (!current) button.querySelector("span").textContent = "Повторить";
-        else if (current > SeaRace.version) location.reload();
-        else button.remove();
+        location.reload();
       });
     }
     bindUpdateDays(sheet) {
