@@ -32,6 +32,7 @@ SeaRace.WebGLRenderer = (() => {
         cloud: ["cloud light", shaders.fullScreen, shaders.atmosphere + SeaRace.clouds.march],
         sky: ["sky", shaders.fullScreen, shaders.skyFragment],
         shore: ["shore height", shaders.shoreVertex, shaders.shoreFragment],
+        probe: ["shore reflections", shaders.fullScreen, shaders.probeFragment],
         solid: ["surface", shaders.solidVertex, shaders.solidFragment],
         depth: ["shadows", shaders.depthVertex, shaders.depthFragment],
         ribbon: ["wake", shaders.ribbonVertex, shaders.ribbonFragment],
@@ -46,6 +47,7 @@ SeaRace.WebGLRenderer = (() => {
       this.coastReady = SeaRace.coastMaterials.initialize(gl, this.programs.solid);
       this.sunMap = new SeaRace.SunMap(gl, this.programs);
       this.workshopLight = new SeaRace.finishes.Workshop(gl, this.programs.solid);
+      this.shoreProbe = new SeaRace.ShoreProbe(gl);
       // An explicit triangle keeps attribute 0 active on desktop GL drivers.
       this.screen = new Mesh(gl, { vertices: new Float32Array([-1, -1, 3, -1, -1, 3]) }, [2]);
       this.glow = new SeaRace.Glow(gl, this.screen);
@@ -89,9 +91,12 @@ SeaRace.WebGLRenderer = (() => {
       }
       const q = qualityOptions[key] || qualityOptions.medium;
       // Workshop floor and lighting are independent of race preferences.
-      const mirror = garage ? q : sceneQuality(settings?.reflections, q);
+      const probing = !garage && q === qualityOptions.low && (settings?.reflections ?? "auto") === "auto";
+      const mirror = garage ? q : probing ? null : sceneQuality(settings?.reflections, q);
       const shadow = garage ? q : sceneQuality(settings?.shadows, q);
-      if (q === this.q && mirror === this.mirrorTier && shadow === this.shadowTier) return;
+      if (q === this.q && mirror === this.mirrorTier && shadow === this.shadowTier && probing === this.probing) return;
+      if (this.probing && !probing) this.shoreProbe.release();
+      this.probing = probing;
 
       const width = Math.min(this.maxTarget, mirror?.reflect ?? 0);
       const size = Math.min(this.maxTarget, shadow?.shadow ?? 0);
@@ -538,6 +543,7 @@ SeaRace.WebGLRenderer = (() => {
       if (!this.shadow) this.lightVP = identity;
       else this.drawShadow(objects, frame, focus);
       SeaRace.clouds.draw(this, frame, camera, projection);
+      if (this.probing) this.shoreProbe.update(this, frame, focus);
       if (this.reflection) {
         this.reflection.bind();
         reflected = this.drawScene(frame, objects, camera, projection, true);
@@ -596,6 +602,7 @@ SeaRace.WebGLRenderer = (() => {
         sea.vec4("hulls[" + shadows.indexOf(b) + "]", b.x, b.z, Math.sin(b.yaw), Math.cos(b.yaw));
       }
       shaders.waterDetail?.prepare(sea, this.glow, this.q.detail, shadows, wake.trails, frame.lightSettings, projection);
+      this.shoreProbe.bind(sea);
       this.sheet.draw();
       if (meter) meter.waterMs = performance.now() - surfaceStart;
       gl.depthMask(false);

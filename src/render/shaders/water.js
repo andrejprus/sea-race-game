@@ -128,6 +128,25 @@
     ${shaders.waterDetail?.uniforms ?? ""}
     uniform sampler2D mirrored,coast;
     uniform float mirrorDetail;
+    uniform highp samplerCube bankA,bankB;
+    uniform vec4 bankOrigins;
+    uniform float bankBlend;
+
+    vec3 bankLight(vec3 sky,vec3 ray,vec2 point,float rough) {
+      if (bankBlend<0.) return sky;
+      // Approximate parallax for the two nearby shoreline captures.
+      // Filter the same reflection cone at both ends of a segment.
+      vec4 delta=point.xyxy-bankOrigins;
+      vec3 aim=ray*76.;
+      float lod=.18+rough*4.;
+      vec4 a=textureLod(bankA,aim+vec3(delta.x,0.,delta.y),lod);
+      vec4 b=textureLod(bankB,aim+vec3(delta.z,0.,delta.w),lod);
+      vec4 land=mix(a,b,smoothstep(0.,1.,bankBlend));
+      float fade=1.-smoothstep(32.,96.,length(mix(delta.xy,delta.zw,bankBlend)));
+      land*=fade*smoothstep(-.09,-.01,ray.y)*exp(-FOG*60.);
+      vec3 light=mix(vec3(.79,.88,.97),sunColor,.31)*(1.-.6*NIGHT);
+      return sky*(1.-land.a)+land.rgb*light;
+    }
     uniform sampler2D limitMap;
     uniform vec4 limitInfo;
     uniform vec3 limitLight;
@@ -302,7 +321,7 @@
       float calm=hullWater*(1.-wake.b)*close;
       vec2 mirrorUV=projected+smear*(1.-.67*calm);
       ${shaders.waterDetail?.mirror ?? ""}
-      vec3 reflection=skyGradient(R);
+      vec3 reflection=bankLight(skyGradient(R),R,p.xz,micro);
       // Fade to the sky before even the widest blur tap reaches the
       // border. Stretching a clamped texel creates streaks in tight turns.
       float edge=max(abs(mirrorUV.x-.5),abs(mirrorUV.y-.5));
