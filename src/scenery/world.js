@@ -707,6 +707,8 @@
   // Bridge sites are reserved before the smaller landmarks. Run the same
   // clearance search in order, without allocating terrain or rendering it.
   game.bridgeStations = (track) => {
+    // Custom cities replace landmarks(), including the bridges in the generic plan.
+    if (shore?.cities[track.id]) return [];
     const plan = destinations[track.id];
     const targets = plan ? plan[2].filter(([kind]) => kind === "stadium")
       .map(([,percent]) => Math.abs(percent)*track.length/100)

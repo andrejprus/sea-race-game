@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 06.20](https://github.com/andrejprus/sea-race-game/releases/latest) · Расчёт плавучести**
+**[Версия 06.21](https://github.com/andrejprus/sea-race-game/releases/latest) · Берег в Шяуляе**
 
-Игра тратит меньше времени на расчёт воды у буёв, бочек и плавучих трамплинов. Их движение на волнах осталось прежним.
+Убраны две опоры старого моста у трассы в Шяуляе. Они больше не мешают проезду рядом с берегом.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->
