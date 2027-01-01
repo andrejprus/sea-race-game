@@ -70,6 +70,8 @@ SeaRace.Orbit = (() => {
       const part = Number.isInteger(level) && level > 0 ? SeaRace.partViews?.[key]?.[level] : null;
       const [angle, distance, height, target, z, fov, x = 0] = part ?? marks[key] ?? marks.model;
       this.tuning = !!part;
+      this.level = part ? level : 0;
+      this.sideIndex = 0;
       const scale = this.tuning ? tuningDistance : 1;
       const close = ["helmet", "visor", "gloves"].includes(key);
       this.goal = {
@@ -92,6 +94,30 @@ SeaRace.Orbit = (() => {
       }
       this.key = key;
       this.spinning = false;
+    }
+    otherSide() {
+      // A second circuit can sit higher up or further aft than its partner.
+      // Keep optical zoom and the fitting radius even for a steep top view.
+      const views = SeaRace.partSides?.[this.key]?.[this.level];
+      const index = (this.sideIndex + 1) % (1 + (views?.length ?? 1));
+      const fov = this.goal.fov;
+      this.mark(this.key, this.level);
+      const g = this.goal;
+      g.fov = fov;
+      this.sideIndex = index;
+      if (!index) return;
+      if (views) {
+        const radius = Math.hypot(g.distance, g.height - g.target);
+        const [x, target, z, angle, pitch] = views[index - 1];
+        Object.assign(g, { x, target, z, angle });
+        g.distance = radius * Math.cos(pitch);
+        g.height = target + radius * Math.sin(pitch);
+      } else {
+        g.x = -g.x;
+        g.angle = -g.angle;
+        // A straight-on bow or stern view would be its own reflection.
+        if (Math.abs(Math.sin(g.angle)) < 0.1) g.angle += 0.52;
+      }
     }
     dissolve(dt, reduced) {
       if (!this.from) return null;

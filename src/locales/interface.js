@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "Другой борт",
+    "Other side",
+    "另一侧",
+    "反対側の船体",
+    "Otro costado",
+    "Outro lado",
+    "Autre bord",
+    "Andere Seite",
+    "Sisi lain",
+    "Mạn bên kia",
+    "Upande mwingine",
+    "Ɗayan gefen",
+    "الجانب الآخر",
+    "الناحية التانية",
+    "دوسرا رخ",
+    "दूसरा पहलू",
+    "दुसरी बाजू",
+    "অন্য পাশ",
+    "మరో వైపు",
+    "Di oda side"
+  ],
+  [
     "Ясно → Ливень → Гроза → Ясно",
     "Clear → Downpour → Thunderstorm → Clear",
     "晴天 → 暴雨 → 雷暴 → 晴天",

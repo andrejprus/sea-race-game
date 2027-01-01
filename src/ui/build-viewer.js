@@ -36,6 +36,7 @@ SeaRace.BuildViewer = class BuildViewer {
         ${tool("zoom", "Отдалить", "−", 1.14)}
         ${tool("zoom", "Приблизить", "+", 0.87)}
         ${tool("rotate", "Вращение", "")}
+        ${tool("otherSide", "Другой борт", icon("otherSide", 21))}
         ${tool("orbitHome", "Исходный ракурс", icon("camera", 20))}
       </div>
     </div>`;
@@ -86,6 +87,9 @@ SeaRace.BuildViewer = class BuildViewer {
         return g.orbit.zoom(Number(value));
       case "rotate":
         g.orbit.spin(!g.orbit.spinning);
+        return g.rotationControl();
+      case "otherSide":
+        g.orbit.otherSide();
         return g.rotationControl();
       case "orbitHome":
         return this.aim(true);

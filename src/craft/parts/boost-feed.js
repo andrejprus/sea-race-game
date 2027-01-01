@@ -16,18 +16,22 @@
     // Tall equipment sits on an outrigger. Short equipment sits down inside
     // the sloping deck behind the heel. The two feet follow the actual rack.
     function stand(draw, color, side, x = 552, z = -1114) {
-      return rack(m => {
+      const install = rack(m => {
         saddle(m, 71, 58, color);
         slab(m, 0, -13, 0, 115, 27, 154, alloy, graphite, 18);
         draw(m);
       }, x, 596, z, 0, side);
+      install.views = [[x * side / 1000, 1.36, z / 1000, side * 1.78, 1.01]];
+      return install;
     }
     function bay(draw, color, side, x = 387, y = 384, z = -912, pitch = .4) {
-      return rack(m => {
+      const install = rack(m => {
         for (const d of sides) slab(m, -5, -104, d * 59, 98, 107, 30, trim, graphite, 8);
         slab(m, 0, -7, 0, 126, 16, 179, color, alloy, 18);
         draw(m);
       }, x, y, z, pitch, side);
+      install.views = [[x * side / 1000, .74 + y / 1000, z / 1000, side * 1.44, 1.32]];
+      return install;
     }
 
     function wheel(m, x, y, z, r, color) {
@@ -407,7 +411,9 @@
     // The five centre-latch systems keep their original pressure unit and
     // use two remote controls. Each control has its own support on the hull.
     function bridge(left, right) {
-      return (...args) => { left(...args); right(...args); };
+      const install = (...args) => { left(...args); right(...args); };
+      install.views = [...left.views, ...right.views];
+      return install;
     }
     function checkValve(m) {
       for (const z of [-50, 50]) {
@@ -441,7 +447,7 @@
       wheel(m, 0, 188, 0, 37, teal);
     }
 
-    return [
+    const feeds = [
       null,
       stand(regulator, teal, -1), stand(reserve, cobalt, 1, 540, -1099),
       bay(returnBottles, scarlet, -1, 379, 357, -846, .36), stand(evaporator, ice, 1),
@@ -460,5 +466,7 @@
       bridge(bay(junction, teal, -1, 392, 394, -934), stand(capstan, teal, 1)),
       bay(rotor, cobalt, -1, 395, 409, -976, .36), bay(synchronizer, teal, 1, 379, 366, -851, .38),
     ];
+    (SeaRace.partSides ??= {}).boost = feeds.map(feed => feed?.views);
+    return feeds;
   };
 })();

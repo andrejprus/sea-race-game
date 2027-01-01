@@ -16,6 +16,7 @@ SeaRace.icon = (() => {
     move: '<path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4"/>',
     undo: '<path d="M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2"/>',
     redo: '<path d="m15 5 6 6-6 6m6-6H10a6 6 0 0 0-6 6v2"/>',
+    otherSide: '<path d="M7 6h13l-3.5-3.5M17 18H4l3.5 3.5M3 10h18l-3 4H6Z"/>',
     fit: '<path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M8 12h8m-4-4v8"/>',
     edit: '<path d="m4 15 11-11 5 5L9 20l-6 1 1-6Zm9-9 5 5M14 21h7"/>',
     helmet: '<path d="M4 20v-6a9 9 0 0 1 17-5L11 10l3 5h7v4l-10 2Z"/><circle cx="8" cy="12" r="1.2"/>',

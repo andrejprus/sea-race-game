@@ -26,6 +26,22 @@
     };
   }
 
+  // Reflect just the geometry made by one builder. Distinct left and
+  // right mechanisms share the rail coordinates, never the moving parts.
+  function mirror(build) {
+    return (mesh, mount, level, id) => {
+      const { vertices: v, indices: f } = mesh;
+      const start = v.length, first = f.length;
+      build(mesh, mount, level, id);
+      for (let i = start; i < v.length; i += 10) {
+        v[i] = -v[i];
+        v[i + 3] = -v[i + 3];
+      }
+      for (let i = first; i < f.length; i += 3)
+        [f[i + 1], f[i + 2]] = [f[i + 2], f[i + 1]];
+    };
+  }
+
   tools.turboKit = (kit) => {
     const { turned, hose, bolt, alloy } = kit;
     // Swept vanes have a pitched pressure face and a polished leading edge.
@@ -129,7 +145,7 @@
       return at(0, 0, -0.908);
     }
 
-    const common = { ...kit, pair, clamp, impeller, compressor, scarlet, mint, orange };
+    const common = { ...kit, pair, mirror, clamp, impeller, compressor, scarlet, mint, orange };
     const fittings = {};
     for (const key of ["engine", "pump", "handling", "boost", "nose", "spoiler",
         "vinyl", "neon", "exhaust", "turbo", "cooling", "brakes"]) {

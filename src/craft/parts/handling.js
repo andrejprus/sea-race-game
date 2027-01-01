@@ -10,7 +10,7 @@
   const mm = (v) => mul(v, .001);
 
   tools.handlingParts = ({
-    turned, pair, hose, alloy, gold, copper, ice, cobalt, cyan, pink, violet,
+    turned, mirror, hose, alloy, gold, copper, ice, cobalt, cyan, pink, violet,
     teal, amber, scarlet, mint, orange,
   }) => {
     const { bright, metal, carbon, enamel, hull, graphite, inset } = p;
@@ -20,7 +20,8 @@
     // Dimensions below are in millimetres. One offset across the jig keeps
     // the axles straight where the rail narrows. On a trimaran the mounting
     // sleeves engage the outer float.
-    function fixture(m, mount, level) {
+    function fixture(m, mount, level, right) {
+      const stripe = right ? mint : scarlet;
       const rail = mount.outerRail;
       const spread = (rail[3][1] - .656) * (rail === mount.rail ? .42 : .91);
       // Forward assemblies keep clear of the inner edge of the
@@ -60,7 +61,7 @@
             point(.963, -.44), point(.73, -.76), point(.29, -.58), point(0, -.19),
           ];
         });
-        const colors = [paint, paint, paint, leading, leading, alloy, hull, hull, carbon];
+        const colors = [paint, paint, paint, leading, stripe, alloy, hull, hull, carbon];
         for (const [j, ink] of colors.entries()) {
           const normal = j === 8 ? [0, 0, -1] : j < 4 ? dir : mul(dir, -1);
           m.grid(sections.map(s => [s[j], s[(j + 1) % colors.length]]), ink, normal);
@@ -79,17 +80,38 @@
       function stud(x, h, z, r, color) {
         const base = z < -1275 || z > 710 ? 449 : 524;
         rod([base, h, z], [x, h, z], r * .82, alloy, r * .76);
-        rod([x - 55, h, z], [x - 24, h, z], r, color, r, 10);
-        rod([x - 29, h, z], [x - 16, h, z], r * 1.04, bright, r * .93, 10);
+        // A castellated collar on one end, two independent compression
+        // rings at the other. Both fit under the same protective flange.
+        if (right) {
+          rod([x - 55, h, z], [x - 30, h, z], r, color, r * .91, 8);
+          for (const d of [49, 39])
+            rod([x - d, h, z], [x - d + 6, h, z], r * 1.02, stripe, r, 12);
+        } else {
+          rod([x - 55, h, z], [x - 31, h, z], r * .98, stripe, r, 6);
+          rod([x - 55, h, z], [x - 46, h, z], r, color, r * .97, 12);
+        }
+        rod([x - 32, h, z], [x - 16, h, z], r * 1.04, bright, r * .93, 10);
       }
 
       // A radial cap on the exposed side of a joint. The recessed hex is
       // independent of its washer, so it remains visible at grazing angles.
       function cap(q, r, finish, axis = X) {
-        const ring = [[-8, .86], [0, 1], [6, .93], [6, .69], [3, .61]];
+        const ring = right
+          ? [[-8, .86], [-2, 1], [5, .99], [7, .83], [7, .62], [3, .55]]
+          : [[-8, .86], [0, 1], [6, .93], [6, .69], [3, .61]];
+        const finishers = right
+          ? [alloy, finish, bright, stripe, graphite, inset]
+          : [alloy, finish, stripe, graphite, inset];
         turned(m, at(q), axis, ring.map(([d, t]) => [d * .001, r * t * .001]),
-          [alloy, finish, bright, graphite, inset], 12);
-        bolt(add(q, mul(axis, 5)), r * .394, axis);
+          finishers, right ? 12 : 8);
+        if (!right) {
+          bolt(add(q, mul(axis, 5)), r * .394, axis);
+          return;
+        }
+        rod(add(q, mul(axis, 2)), add(q, mul(axis, 9)), .43 * r, gold, .32 * r, 10);
+        const dir = unit(cross(axis, Math.abs(axis[1]) < .9 ? Y : Z));
+        const hub = add(q, mul(axis, 8));
+        rod(sub(hub, mul(dir, .46 * r)), add(hub, mul(dir, .46 * r)), .1 * r, bright);
       }
 
       // Double-ended servo with chrome rod, piston seal and a shorter
@@ -131,17 +153,21 @@
 
     // 01. Low, hollow racing sponson. A stepped rub strip protects the
     // replaceable skeg. Its three oblique drains face the trailing end.
-    function sponson({ stud, facet, cheek, line, cap, foil }) {
+    function sponson({ stud, facet, cheek, line, cap, foil, rod }) {
       for (const z of [-1145, -833]) stud(739, 84, z, 32, orange);
       facet(680, [[92, -1381], [139, -1314], [138, -969], [115, -751],
         [72, -639], [24, -714], [-6, -1015], [-12, -1334]], 84, orange, bright);
       cheek(767, [[103, -1331], [116, -1211], [95, -809], [64, -717],
         [45, -875], [31, -1310]], 5, hull);
       for (const z of [-1277, -1214, -1151]) {
-        cheek(772, [[51, z], [94, z + 28], [96, z + 52], [49, z + 24]], 7, alloy, inset);
+        cheek(713, [[51, z], [94, z + 28], [96, z + 52], [49, z + 24]], 66, alloy, inset);
       }
-      cap([772, 76, -1052], 24, copper);
-      cap([772, 76, -877], 19, copper);
+      // Fit through-pins. The long fairing and the small bosses follow
+      // slightly different curves on flared and stretched hulls.
+      for (const [z, r] of [[-1052, 24], [-877, 19]]) {
+        rod([660, 76, z], [774, 76, z], r * .86, graphite, r * .95, 10);
+        cap([772, 76, z], r, copper);
+      }
       line([[768, 14, -1322], [768, 23, -1110], [768, 33, -942], [767, 52, -758]], 7, ice);
       foil([[712, 43, -1330, -877, 22], [724, -35, -1341, -1012, 17],
         [738, -88, -1311, -1234, 8]], graphite, metal, true, bright);
@@ -808,7 +834,12 @@
       slalom, comb, tandemFoil, active, dagger, halo, needle, gimbal, gecko, ripple,
       torsion, stingray, rudder, spiral, glider, sailfish, compass, typhoon, peregrine, orca,
     ];
-    return pair((mesh, mount, level) => designs[level](fixture(mesh, mount, level)));
+    const right = mirror((m, mount, level) => designs[level](fixture(m, mount, level, true)));
+    return (m, mount, level) => {
+      // The pressure surfaces stay balanced even when the linkages differ.
+      designs[level](fixture(m, mount, level, false));
+      right(m, mount, level);
+    };
   };
 
   // Close-ups follow the near working face. The side alternates so the

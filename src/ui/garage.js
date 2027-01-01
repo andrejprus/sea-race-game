@@ -511,6 +511,9 @@ SeaRace.Garage = (() => {
           if (station) this.render(true);
           return;
         }
+        case "otherSide":
+          if (this.tab === "parts") this.orbit.otherSide();
+          return this.rotationControl();
         case "orbitHome":
           this.target();
           break;
@@ -813,6 +816,7 @@ SeaRace.Garage = (() => {
           ${zoom}
           ${controller("rotate", "Автоматическое вращение", "")}
           ${open ? controller("telemetry", "Осмотреть гараж", icon("screen", 20) + "<span>Осмотр гаража</span>") : ""}
+          ${this.tab === "parts" ? controller("otherSide", "Другой борт", icon("otherSide", 21)) : ""}
           ${controller("orbitHome", "Исходный ракурс", icon("camera", 20))}
         </div>`;
       this.el.innerHTML = `<aside class="counter" ${this.confirm ? "inert" : ""}>
