@@ -98,6 +98,7 @@ SeaRace.WakeSystem = (() => {
         + 4 * (2 * SeaRace.ImpactWaves.capacity + MAX_EDDIES + this.bubbles.length);
       this.ribbon = new Float32Array(slots * RIBBON_FLOATS);
       this.impacts = new SeaRace.ImpactWaves();
+      this.returns = new SeaRace.DropRipples();
       this.trails = Array.from({ length: MAX_HULLS }, () => ({
         samples: [], free: [], jet: {}, auxiliary: {}, head: null,
       }));
@@ -110,6 +111,7 @@ SeaRace.WakeSystem = (() => {
       this.focus = focus;
       this.emitted = 0;
       this.effectStream = null;
+      this.returns.clear();
       this.foamFilm = null;
       if (!preserveHeads) this.playbackFoam = null;
       this.nextEffect = 0;
@@ -143,6 +145,7 @@ SeaRace.WakeSystem = (() => {
         // Keep contact, wake history and impact rings. Only airborne drops
         // and entrained bubbles disappear when the slider reaches zero.
         this.emitted = 0;
+        this.returns.clear();
         this.stream = {};
         this.air?.clear();
         for (const trail of this.trails) trail.air = trail.carry = 0;
@@ -333,6 +336,7 @@ SeaRace.WakeSystem = (() => {
         trail.carry -= n;
         if (!n) continue;
         const jet = this.outlets(trail, b, point.pose);
+        const first = this.emitted;
         for (let i = 0; i < n; i++) {
           const timeOffset = this.random() * dt;
           if (point.braking && this.random() < .52 * point.braking)
@@ -344,7 +348,9 @@ SeaRace.WakeSystem = (() => {
             SeaRace.turboSpray.emit(this, point, timeOffset, weather);
           else this.fan(point, timeOffset);
         }
+        if (b.id === this.focus) this.returns.fan(this, first, point);
       }
+      if (this.returns.count) this.returns.update(this, t, weather, racers[0]?.water);
     }
 
     outlets(trail, b, pose) {
@@ -506,6 +512,7 @@ SeaRace.WakeSystem = (() => {
 
     burst(b, t, surface, gain = 1) {
       const hit = this.impacts.record(b, t, surface, gain);
+      const first = this.emitted;
       // Reconstruct the same individual crests and large drops after a seek,
       // regardless of the number of earlier samples in the replay buffer.
       const rnd = random((Math.round(t * 120) * 15191 + 914971 + b.id * 8153) >>> 0);
@@ -545,6 +552,7 @@ SeaRace.WakeSystem = (() => {
           rnd(),
         );
       }
+      if (b.id === this.focus) this.returns.burst(this, first, hit);
     }
 
     // One pair of vertices per recorded position. The GPU rasterizes each

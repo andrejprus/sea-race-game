@@ -1,9 +1,9 @@
 # Sea Stack Sprint
 
 <!-- release:start -->
-**[Версия 06.30](https://github.com/andrejprus/sea-race-game/releases/latest) · Отражения в экономном режиме**
+**[Версия 06.31](https://github.com/andrejprus/sea-race-game/releases/latest) · Круги от брызг**
 
-С графикой «Экономная» и отражениями «Авто» игра тратит меньше ресурсов на отражения берегов. Чтобы видеть в воде и гонщиков, выберите «Экономно» или «Максимум» в настройке отражений.
+Крупные капли из боковых струй и брызг при приводнении оставляют на воде небольшие круги. Ветер сносит капли в полёте, а течение подхватывает круги.
 
 [Играть](https://searace.prus.dev/) · [Скачать APK](https://searace.prus.dev/downloads/sea-stack-sprint.apk) · [Все обновления](CHANGELOG.md)
 <!-- release:end -->

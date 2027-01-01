@@ -184,6 +184,7 @@ SeaRace.CanvasSea = (() => {
       this.originX = 128 - Math.round(boat.x * 2.5);
       this.originZ = 128 - Math.round(boat.z * 2.5);
       wake.impacts.paintCPU(frame.t, this);
+      if (wake.returns?.count) wake.returns.paintCPU(this, frame.t);
       for (let i = 0; i < wake.eddyCount; i++) this.patch(wake.eddies[i], frame.t, true);
       for (let i = 0; i < wake.bubbleCount; i++) this.patch(wake.bubbles[i], frame.t, false);
       for (const trail of wake.trails) {

@@ -58,7 +58,7 @@ SeaRace.WebGLRenderer = (() => {
       this.veil = new Mesh(gl, this.sheets, [3, 2, 3], true);
       this.drops = new Mesh(gl, { vertices: wake.particles }, [4, 4, 4], true);
       this.ribbons = new Mesh(gl, { vertices: wake.ribbon }, [4, 4], true);
-      this.rimData = new Float32Array((64 + SeaRace.FoamField.quads) * 6 * 8);
+      this.rimData = new Float32Array((64 + SeaRace.FoamField.quads + SeaRace.DropRipples.quads) * 6 * 8);
       this.rims = new Mesh(gl, { vertices: this.rimData }, [4, 4], true);
       this.buoy = new Mesh(gl, course.buoy());
       this.buoyFar = new Mesh(gl, course.buoyFar());
@@ -321,6 +321,7 @@ SeaRace.WebGLRenderer = (() => {
       let rims = this.floatRims(center, time, objects);
       const film = wake.playbackFoam || wake.foamFilm;
       if (film && this.q.detail) rims = film.write(this.rimData, rims, center, time, this.q.detail);
+      if (wake.returns?.count && this.q?.detail) rims = wake.returns.write(this.rimData, rims, time, this.q.detail);
       if (!rims && !wake.impacts.hits.length && !wake.impacts.ripples.length &&
           !wake.eddyCount && !wake.bubbleCount && !wake.trails.some(trail => trail.samples.length)) return;
       gl.disable(gl.DEPTH_TEST);

@@ -23,6 +23,14 @@
     out vec4 result;
     void main(){
       float lateral=wake.x, age=wake.y, power=wake.z;
+      if(stamp.y < -5.5) {
+        // Returning drops use the previously empty alpha channel. Foam
+        // and turbulence from a landing can coexist with these rings.
+        float gap=length(wake.xy)-wake.w;
+        float ridge=power*(1.-smoothstep(.01,.14,abs(gap)));
+        result=vec4(0.,.17*ridge,.08*ridge,ridge);
+        return;
+      }
       if(stamp.y < -4.5) {
         // A film survives after the jet has subsided. Only write the
         // foam channel, so this cannot leave a permanent trough.
@@ -277,7 +285,8 @@
       vec2 drift=(vec2(b.r,d.r)-.5)*.39+(small.ba-.5)*.093;
       vec2 uv=wakeUV(x+drift*.67);
       float fade=bound(uv);
-      vec3 wake=texture(wakeMap,uv).rgb*fade;
+      vec4 field=texture(wakeMap,uv)*fade;
+      vec3 wake=field.rgb;
       // Long wind waves, cat's paws, capillary ripples and the receding wake.
       float close=1.-smoothstep(15.,70.,dist);
       float shoal=1.-smoothstep(.65,8.,seaState.x);
@@ -291,6 +300,13 @@
       float footprint=length(fwidth(x));
       float detail=1.-smoothstep(.026,.15+.14*detailTier,footprint);
       vec2 ripple=(fine*(.65+.37*close)+.43*catspaw*detail)*rough;
+      if (field.a>.001) {
+        vec2 left=vec2(textureLodOffset(wakeMap,uv,0.,ivec2(-1,0)).a,
+                       textureLodOffset(wakeMap,uv,0.,ivec2(0,-1)).a);
+        vec2 right=vec2(textureLodOffset(wakeMap,uv,0.,ivec2(1,0)).a,
+                        textureLodOffset(wakeMap,uv,0.,ivec2(0,1)).a);
+        ripple+=(left-right)*(.13*close*smoothstep(0.,.08,field.a));
+      }
       ${shaders.waterDetail?.normals ?? ""}
       vec3 N=normalize(vec3(-slope.x+ripple.x,1.,-slope.y+ripple.y));
       float nv=sat(dot(N,V));
