@@ -130,8 +130,8 @@ SeaRace.CanvasWorld = (() => {
         // Keep one prepared racing rig per rival, including the record ghost.
         const detached = SeaRace.createCraft.separateParts(b);
         if (model?.id !== id || model.jersey !== jersey || model.detached !== detached) {
-          const craft = SeaRace.createCraft(id % 3, true, jersey, null, true, detached);
-          if (id > 2) SeaRace.familyShape(id, craft.parts[0]);
+          const craft = SeaRace.createCraft.forDisplay(id, true, jersey, null, null, detached,
+            b.id && !ghost ? frame.gridModels?.[b.id] : null);
           model = {
             id,
             jersey,
@@ -143,7 +143,7 @@ SeaRace.CanvasWorld = (() => {
             kit:
               id > 2
                 ? new Surface(
-                    SeaRace.softwareDetail.coarse(SeaRace.familyKit(id), 0.044),
+                    SeaRace.softwareDetail.coarse(craft.kit ?? SeaRace.familyKit(id), 0.044),
                     frame.weather,
                   )
                 : null,

@@ -71,7 +71,7 @@
       this.input = new SeaRace.Input(
         (key) => this.action(key),
         () => this.screen === "race",
-        () => this.audio.unlock(),
+        () => this.optional(this.audio, "unlock"),
         this.profile.settings,
       );
       this.options = this.profile.data.event;
@@ -83,7 +83,7 @@
       this.watchProfile();
       this.show("home");
       this.menu.reveal();
-      requestAnimationFrame((t) => this.tick(t));
+      this.nextFrame();
     }
 
     get reduced() {
@@ -98,7 +98,7 @@
       document.addEventListener("click", (event) => {
         const el = event.target.closest("[data-action]");
         if (!el || el.disabled) return;
-        this.audio.unlock();
+        this.optional(this.audio, "unlock");
         this.action(el.dataset.action, el.dataset.value);
       });
       const update = (el, final) => {
@@ -333,6 +333,29 @@
       }
     }
 
+    // Prepare at most one opponent between preview frames. Keep only raw
+    // geometry here. Lighting, palettes and GPU uploads belong to the race.
+    prepareRival(preview) {
+      const { config: c } = preview;
+      if (this.rivalPending || this.gridSeen || this.sheet || this.choices.dialog ||
+          c.mode === "demo" || c.mode === "trial" || preview.nextRival > 5) return;
+      const build = () => {
+        this.rivalPending = 0;
+        if (document.hidden || this.preview !== preview || this.renderer.loss ||
+            this.cameraPreview || this.pendingStart || this.sheet || this.choices.dialog) return;
+        const slot = preview.nextRival ?? 1;
+        preview.nextRival = slot + 1;
+        const id = SeaRace.fleet.opponent(slot, c.index, c.mode, c.season ?? 1, c.difficulty, c.vehicle);
+        const jersey = SeaRace.fleet.jerseyNumber(slot, c);
+        const craft = SeaRace.createCraft.forDisplay(id, true, jersey, null, null, false);
+        if (id > 2) craft.kit = SeaRace.familyKit(id);
+        (preview.models ??= [])[slot] = { id, jersey, craft };
+      };
+      this.rivalPending = window.requestIdleCallback
+        ? window.requestIdleCallback(build, { timeout: 240 })
+        : setTimeout(build, 240);
+    }
+
     // The first powered tick compiles the response of the hull and the
     // opponent controls. Run it once in the selection screen's idle time
     // or, on a quick launch, before the countdown. This temporary grid
@@ -389,6 +412,8 @@
     show(screen, benchPosition = null) {
       if (screen === "race" && this.renderer?.loss) return;
       this.clearPendingStart();
+      this.courseLoader.finishGrid();
+      clearTimeout(this.frameGuard);
       if (this.screen) this.profile.sync();
       this.choices.close();
       this.panels.pager.disconnect();
@@ -447,6 +472,9 @@
       if (screen === "race") {
         document.activeElement?.blur();
         this.session.paused = false;
+        this.renderer.reveal();
+        this.lastAnimation = performance.now();
+        this.frameGuard = setTimeout(() => this.checkAnimation(), 500);
       }
       if (screen === "home" && !this.profile.persistent)
         this.notify(this.profile.temporary ? temporaryNotice : storageNotice, this.profile.temporary ? 10000 : 4000);
@@ -468,6 +496,7 @@
     }
     start(config) {
       if (!config || this.renderer?.loss) return;
+      const began = performance.now();
       this.profile.sync();
       const { data } = this.profile;
       if (config.mode === "career" &&
@@ -491,6 +520,7 @@
         demo ? this.drives : this.library,
         demo ? this.drives.wake : this.wake,
       );
+      this.session.gridModels = this.preview?.models;
       this.governor.struggling = 0;
       SeaRace.pacing.stalls.length = 0;
       this.finishedTime = 0;
@@ -498,8 +528,9 @@
       // geometry and in-flight work, and leave persistent failures to Retry.
       if (this.courseLoader.error) this.courseLoader.clear();
       this.show("race");
-      this.hud.init(this.session);
-      this.audio.play("beep");
+      this.unavailable = null;
+      this.optional(this.hud, "init", this.session);
+      this.courseLoader.startGrid(this.session.track, performance.now() - began > 40);
       this.last = null;
     }
     back() {
@@ -592,7 +623,7 @@
         return;
       }
       if (action === "choose") {
-        this.audio.play("select", {action});
+        this.optional(this.audio, "play", "select", {action});
         this.choices.open(value);
         return;
       }
@@ -630,7 +661,7 @@
         if (box) box.checked = this.profile.settings.sound;
         return;
       }
-      this.audio.play("select", {action});
+      this.optional(this.audio, "play", "select", {action});
       if (this.screen === "garage") {
         this.garage.handle(action, value);
         if (this.screen === "garage" && !this.reduced)
@@ -811,6 +842,17 @@
           this.boardCup = Number(value);
           this.panels.render("standings");
           break;
+        case "restorePicture":
+          if (!["race", "pause"].includes(this.screen) || this.renderer.loss) return;
+          // A compositor can display an old frame even when GPU readback
+          // looks fine. Give the player a fresh surface for this tab.
+          this.renderer.reveal();
+          this.renderer.fallback(true);
+          this.renderer.onReady(true);
+          this.governor.reset();
+          this.last = null;
+          this.dirty = true;
+          break;
         case "launch":
           if (choose.includes(this.screen)) this.start(this.config());
           break;
@@ -969,6 +1011,19 @@
       } else this.toolbar();
       this.dirty = true;
     }
+    // Effects and diagnostic instruments must not interrupt the path from
+    // simulation to camera. Report each failed operation once per race.
+    optional(target, method, a, b, c) {
+      if (this.unavailable?.get(target)?.has(method)) return;
+      try {
+        target[method](a, b, c);
+      } catch (error) {
+        const failed = this.unavailable ??= new Map();
+        if (!failed.has(target)) failed.set(target, new Set());
+        failed.get(target).add(method);
+        console.warn("Race", target.constructor.name, method, error);
+      }
+    }
     update(dt, input) {
       const s = this.session;
       if (this.pendingStart?.counter) this.applyPendingStart(dt);
@@ -977,21 +1032,22 @@
         for (const e of s.events) {
           if (e.type === "recover") this.renderer.reset();
           if (e.type === "land" || e.type === "waveLand" || e.type === "waveHit") this.effects.spray(s, e.impact);
-          this.hud.event(s, e);
+          this.optional(this.hud, "event", s, e);
           if (e.type === "fall" && e.capsize) this.effects.spray(s, .55 + .45 * e.impact);
-          this.audio.play(e.type,e,s.race.water.config.wave_audio_intensity);
+          this.optional(this.audio, "play", e.type, e, s.race.water.config.wave_audio_intensity);
         }
-        this.hud.update(s, this.input.hasPad);
-        this.accelerationView.update(s);
-        this.brakingView.update(s);
-        this.cornerView.update(s);
-        this.input.helm.feedback(s);
+        this.optional(this.hud, "update", s, this.input.hasPad);
+        this.optional(this.accelerationView, "update", s);
+        this.optional(this.brakingView, "update", s);
+        this.optional(this.cornerView, "update", s);
+        this.optional(this.input.helm, "feedback", s);
         if (s.finished) {
           this.finishedTime = 0;
           this.show("result");
         }
       }
-      if (!this.reel) this.audio.update(s);
+      if (this.courseLoader.starting) return;
+      if (!this.reel) this.optional(this.audio, "update", s);
       else if (!this.reel.clip.playing && this.audio.world) this.audio.leave();
     }
     compose(dt) {
@@ -1063,9 +1119,10 @@
         this.governor.sample(dt, automatic, this.screen === "race" && !this.session.prestart, elapsed, pulse, this.governor.limit(settings));
       const demoDt = this.cameraDemo?.advance(dt) ?? 0;
       const frame = this.compose(paused ? 0 : dt);
+      if (this.screen === "race" && this.session.gridModels) frame.gridModels = this.session.gridModels;
       if (!capture && audible) {
         this.weatherAudio ??= new SeaRace.WeatherAudio(this.audio);
-        this.weatherAudio.update(frame.weather, frame.mode === "preview");
+        this.optional(this.weatherAudio, "update", frame.weather, frame.mode === "preview");
       }
       Object.assign(frame, this.governor.read(settings.quality), {
         capture,
@@ -1110,6 +1167,15 @@
         if (this.reel && !capture) this.audio.playback(frame, this.reel.clip, camera, this.profile);
         if (this.reel && !capture) this.audio.studio?.playback(frame,this.reel.clip,camera);
         if (!camera) return;
+        if (!capture && this.preview && frame.mode === "preview") this.prepareRival(this.preview);
+        if (!capture && this.screen === "race" && this.session.gridModels)
+          this.session.gridModels = null;
+        if (this.courseLoader.starting && !capture && this.screen === "race") {
+          if (frame.racers.length > 1) this.gridSeen = true;
+          this.courseLoader.finishGrid();
+          this.last = null;
+          this.optional(this.audio, "play", "beep");
+        }
         const celebrate =
           this.screen === "result" && (!this.session.result?.knockout || this.session.result.place === 1);
         this.effects.draw(frame, celebrate ? this.finishedTime : 0, camera, this.renderer.canvas,
@@ -1135,16 +1201,45 @@
         if (fps.textContent !== label) fps.textContent = label;
       }
     }
-    tick(t) {
-      requestAnimationFrame((next) => this.tick(next));
+    nextFrame() {
+      const id = requestAnimationFrame(t => {
+        if (this.frameRequest === id) this.tick(t);
+      });
+      this.frameRequest = id;
+    }
+    // A visible tab can stop receiving animation callbacks while the
+    // speedometer and sound are already on screen. Replace only the
+    // outstanding request and let the next normal callback take over.
+    checkAnimation() {
+      if (document.hidden || this.screen !== "race") return;
+      const now = performance.now();
+      const late = now - this.lastAnimation >= 450;
+      this.frameGuard = setTimeout(() => this.checkAnimation(), late ? 33 : 500);
+      if (late) {
+        cancelAnimationFrame(this.frameRequest);
+        this.tick(now, true);
+      }
+    }
+    tick(t, rescue = false) {
+      this.nextFrame();
       if (document.hidden) return;
+      if (!rescue && this.screen === "race") this.lastAnimation = performance.now();
+      if (this.courseLoader.starting) {
+        this.last = null;
+        if (this.courseLoader.hold) {
+          this.courseLoader.hold = false;
+          return;
+        }
+      }
       const waiting=this.graphics && !this.renderer.loss && this.screen!=="garage" && !this.reel
         && this.courseLoader.wait((this.cameraDemo || this.session || this.preview)?.track);
       if(waiting) {
         this.last=null;
         return;
       }
-      const elapsed = this.last === null ? 0 : (t - this.last) * 0.001;
+      if (this.screen === "race" && this.courseLoader.starting)
+        document.body.classList.remove("course-busy");
+      const elapsed = this.last === null ? 0 : Math.max(0, (t - this.last) * 0.001);
       const dt = Math.min(0.25, elapsed);
       this.last = t;
       const log=this.screen==="race" && this.session?.waveLog;
@@ -1154,8 +1249,10 @@
         this.graphics && !this.renderer.loss;
       const start = log || measure || grid ? performance.now() : 0;
       const input = this.input.read();
+      // The gamepad can start a different race during read().
+      if (this.courseLoader.starting && this.last === null) return;
       this.update(dt, input);
-      this.audio.studio?.frame(this);
+      if (this.audio.studio && !this.courseLoader.starting) this.optional(this.audio.studio, "frame", this);
       const updated = measure ? performance.now() : 0;
       const gate = this.frameLimit;
       const limit = this.governor.limit(this.profile.settings);

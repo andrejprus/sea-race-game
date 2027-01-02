@@ -25,6 +25,29 @@ SeaRace.CourseLoader=class CourseLoader {
     this.element.append(this.name,this.stage,this.meter,this.retry);
     document.body.appendChild(this.element);
   }
+  // Keep the real progress and Retry action if the course is still loading.
+  // A prepared course only needs a short indication until the camera draws.
+  startGrid(track, slow) {
+    this.starting=true;
+    this.hold=slow;
+    document.getElementById("hud").hidden=true;
+    this.element.classList.add("on-grid");
+    if(!this.element.hidden)return;
+    this.name.textContent=SeaRace.i18n.t(track.name);
+    this.stage.textContent=SeaRace.i18n.t("Подготовка трассы");
+    this.meter.setAttribute("aria-label",this.name.textContent);
+    this.meter.removeAttribute("value");
+    this.meter.hidden=false;
+    this.retry.hidden=true;
+    this.element.hidden=false;
+  }
+  finishGrid() {
+    if(!this.starting)return;
+    this.starting=this.hold=false;
+    document.getElementById("hud").hidden=false;
+    this.element.classList.remove("on-grid");
+    if(!document.body.classList.contains("course-busy"))this.element.hidden=true;
+  }
   clear() {
     this.error=null;
     this.target=null;

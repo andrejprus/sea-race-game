@@ -53,6 +53,7 @@ SeaRace.Input = (() => {
     KeyI: "inertia",
     KeyB: "balance",
     KeyC: "camera",
+    KeyL: "restorePicture",
     KeyH: "visor",
     KeyJ: "jaw",
     KeyR: "restart",
@@ -118,7 +119,7 @@ SeaRace.Input = (() => {
         return;
       }
       const cmd = shortcuts[e.code];
-      if (cmd && (isDriving || ["back", "sound", "full", "pause", "restart", "reel"].includes(cmd))) {
+      if (cmd && (isDriving || ["back", "sound", "full", "pause", "restart", "reel", "restorePicture"].includes(cmd))) {
         e.preventDefault();
         this.unlock();
         this.action(cmd);

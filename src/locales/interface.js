@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "Вернуть картинку",
+    "Restore picture",
+    "恢复画面",
+    "映像を復旧",
+    "Recuperar imagen",
+    "Restaurar imagem",
+    "Rétablir l’image",
+    "Bild neu laden",
+    "Pulihkan gambar",
+    "Khôi phục hình ảnh",
+    "Rejesha picha",
+    "Dawo da hoto",
+    "استعادة الصورة",
+    "رجّع الصورة",
+    "تصویر بحال کریں",
+    "दृश्य वापस लाएँ",
+    "दृश्य पुन्हा दाखवा",
+    "ছবি ফেরান",
+    "దృశ్యాన్ని తిరిగి చూపు",
+    "Bring picture back"
+  ],
+  [
     "Дно",
     "Seabed",
     "水底",

@@ -118,6 +118,7 @@ SeaRace.pauseView = (() => {
         ${command("restart", "Начать заново", "replay", "R")}
         ${command("settings", "Настройки", "settings")}
         ${command("help", "Управление", "keys")}
+        ${command("restorePicture", "Вернуть картинку", "screen", "L")}
         ${s.demo ? command("bench", "В гараж", "garage") : command("home", "В меню", "back")}
       </div>
       <section class="pause-info" aria-labelledby="pause-location">

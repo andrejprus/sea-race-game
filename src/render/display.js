@@ -15,6 +15,18 @@ SeaRace.Display = class Display {
   get name() {
     return this.backend.name;
   }
+  // The drawing buffer can be healthy while the visible layer is stale.
+  // Restore the canvas that owns the context, keeping the loaded scene.
+  reveal() {
+    const canvas = this.canvas;
+    const current = document.getElementById("game");
+    if (current && current !== canvas) current.replaceWith(canvas);
+    if (canvas.parentNode !== document.body)
+      document.body.insertBefore(canvas, document.getElementById("cover"));
+    canvas.hidden = false;
+    for (const effect of canvas.getAnimations?.() ?? []) effect.cancel();
+    for (const key of ["visibility", "display", "opacity"]) canvas.style.removeProperty(key);
+  }
   reset() {
     this.endCheck();
     this.backend.reset();
@@ -134,15 +146,19 @@ SeaRace.Display = class Display {
   }
   fallback(replace) {
     this.endCheck();
+    let canvas = this.canvas;
     if (replace) {
-      const canvas = document.createElement("canvas");
+      canvas = document.createElement("canvas");
       canvas.id = "game";
       canvas.setAttribute("aria-label", "Гоночная трасса");
+    }
+    const backend = new SeaRace.CanvasRenderer(canvas, this.wake);
+    if (replace) {
       this.canvas.replaceWith(canvas);
       this.canvas = canvas;
     }
     this.loss = false;
-    this.backend = new SeaRace.CanvasRenderer(this.canvas, this.wake);
+    this.backend = backend;
   }
   // At most one asynchronous diagnostic query. Never fence the GPU or
   // attribute a software renderer's wall time to a graphics device.

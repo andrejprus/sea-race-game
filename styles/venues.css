@@ -492,3 +492,18 @@ html[dir="rtl"] body[data-screen="archive"] .sheet footer .icon {
   font-size: 12px;
   overflow-wrap: anywhere;
 }
+.course-loader.on-grid {
+  top: 50%;
+  left: 50%;
+  right: auto;
+  transform: translate(-50%, -50%);
+  width: 80vw;
+  max-width: 290px;
+  overflow-wrap: anywhere;
+  box-shadow: 0 12px 40px #001c3677;
+}
+.course-loader.on-grid .host-flag { display: none }
+.course-loader.on-grid small {
+  color: #dcfffa;
+  font-size: 14px;
+}

@@ -459,7 +459,9 @@
   // Both renderers build the player's entire outfit in one pass. Graphics
   // settings can change at any frame without replacing the body or refitting
   // the eyelids. A bare craft, an opponent or a ghost has no player fitting.
-  function forDisplay(id, rider, jersey, gear, fit, detached) {
+  function forDisplay(id, rider, jersey, gear, fit, detached, prepared) {
+    if (prepared && rider && !gear && !fit && !detached && prepared.id === id && prepared.jersey === jersey)
+      return prepared.craft;
     const craft = race.createCraft(id % 3, rider, jersey, fit ? gear : null, true, detached);
     if (id > 2) race.familyShape(id, craft.parts[0]);
     if (fit) {

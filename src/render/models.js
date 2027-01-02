@@ -60,7 +60,7 @@ SeaRace.Models = (() => {
     reset() {
       this.braid?.reset();
     }
-    load(id, rider, gear, jersey, fit, detached) {
+    load(id, rider, gear, jersey, fit, detached, prepared) {
       const key =
         (detached ? "fall-" : "") +
         [id, Number(rider), gear?.suit, gear?.helmet, gear?.visor, gear?.gloves, gear?.boots ?? 0].join(
@@ -74,10 +74,10 @@ SeaRace.Models = (() => {
         this.cache.set(key, model);
         return model;
       }
-      const { parts, pose, skin, head, eyelids } = SeaRace.createCraft.forDisplay(
-        id, rider, jersey, gear, fit, detached,
+      const { parts, pose, skin, head, eyelids, kit: readyKit } = SeaRace.createCraft.forDisplay(
+        id, rider, jersey, gear, fit, detached, prepared,
       );
-      const kit = id > 2 ? SeaRace.familyKit(id) : null;
+      const kit = id > 2 ? readyKit ?? SeaRace.familyKit(id) : null;
       model = {
         pose,
         skin,
@@ -201,7 +201,8 @@ SeaRace.Models = (() => {
       const number = SeaRace.fleet.jerseyNumber(b.id, frame);
       const gear = own && rider ? frame.gear : null;
       const fit = gear ? (frame.helmetFit ?? SeaRace.wardrobe.factory(gear.helmet, gear.visor)) : null;
-      const model = this.load(id, rider, gear, number, fit, SeaRace.createCraft.separateParts(b));
+      const model = this.load(id, rider, gear, number, fit, SeaRace.createCraft.separateParts(b),
+        b.id && !ghost ? frame.gridModels?.[b.id] : null);
       const { y, roll, pitch } = garage
         ? { y: 0.65, roll: 0, pitch: 0 }
         : SeaRace.weather.pose(b, frame.t, frame.water ?? frame.weather.wave);

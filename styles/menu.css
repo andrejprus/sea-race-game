@@ -33,6 +33,14 @@ body[data-background="art"] #game {
   visibility: hidden;
   transition: visibility 0s 0.38s;
 }
+/* Do not let a paused menu transition hide a running race. */
+body[data-screen="race"]:not(.course-busy) #game {
+  display: block;
+  visibility: visible;
+  opacity: 1;
+  transition: none;
+  z-index: 0;
+}
 #panel[inert],
 #home[inert] button {
   pointer-events: none;
