@@ -11,6 +11,84 @@ SeaRace.Camera = (() => {
     return frame.water?.height?.(x, z, frame.t) ?? height(x, z, frame.t, frame.water ?? frame.weather.wave);
   }
 
+  // A low chase camera can pass through the lip after skirting a ramp.
+  // Use the rendered deck pose, including its roll, pitch and four lamps.
+  // Quadratic shoulders start the lift before the lens reaches the mesh.
+  function deckFloor(frame, eye, floor, rider) {
+    const decks = frame.water?.route?.decks ?? frame.track.ramps;
+    if (!decks?.length) return floor;
+    const ramp = SeaRace.ramps, water = frame.water ?? frame.weather.wave;
+    for (let i = 0; i < decks.length; i++) {
+      const d = decks[i];
+      if (d.hidden) continue;
+      const dx = eye[0]-d.x, dz = eye[2]-d.z;
+      if (dx*dx + dz*dz > 400) continue;
+      const x = dx*d.fz - dz*d.fx, z = dx*d.fx + dz*d.fz;
+      const level = ramp.seaLevel(d,frame.t,water), scale = d.heightScale ?? 1;
+      const pitch = ramp.pitch(d,frame.t,water), roll = ramp.roll(d,frame.t,water);
+      const a = Math.sin(pitch), b = Math.cos(pitch), c = Math.sin(roll), e = Math.cos(roll);
+      // Give the vertical spring time to rise when approaching at speed.
+      // Look ahead in the deck's frame, not along the rider's steering angle.
+      const vx = (rider.vx||0)-(d.vx||0), vz = (rider.vz||0)-(d.vz||0);
+      const lateral = vx*d.fz-vz*d.fx, forward = vx*d.fx+vz*d.fz;
+      const speed2 = lateral*lateral+forward*forward;
+      const horizon = speed2 > .01 ? Math.min(.38,10/Math.sqrt(speed2)) : 0;
+      for (let j = 0; j <= (horizon ? 3 : 0); j++) {
+        const px = x+lateral*horizon*j/3, pz = z+forward*horizon*j/3;
+        const side = clamp(px,-ramp.half,ramp.half);
+        const u = clamp(.5+(pz+.6)/ramp.length);
+        const top = ramp.height(u)*scale*b - (u-.5)*ramp.length*a;
+        const off = Math.max(0,Math.abs(pz)-ramp.length*.5);
+        const deck = level+c*side+e*top+.38-.09*((px-side)**2+off*off);
+        if (!j && Math.abs(px-side)<.7 && off<.7) floor = Math.max(floor,deck-.13);
+        eye[1] = Math.max(eye[1],deck+.16);
+      }
+      // When the bow has passed the high edge, the stern camera may still
+      // be behind it. Clear the line to the rider as well as the lens.
+      // Cap the sight angle at 30 degrees. This is a soft target for the
+      // spring, unlike contact with the actual deck and its lamps.
+      const lip = ramp.height(1)*scale, lipZ = lip*a + .5*ramp.length*b;
+      const rx = rider.x-d.x, rz = rider.z-d.z;
+      const front = rx*d.fx+rz*d.fz, cross = rx*d.fz-rz*d.fx;
+      const riderY = (rider.hullY ?? rider.restY ?? 0)+.86;
+      const reach2 = (z-front)**2+(x-cross)**2;
+      if (z < lipZ && front > lipZ-1 && front-z > .1 && !rider.fallen) {
+        const k = clamp((front-lipZ)/(front-z));
+        const along = mix(cross,x,k);
+        const across = (along+(lip*b-.5*ramp.length*a)*c)/e;
+        const outside = Math.max(0,Math.abs(across)-ramp.half);
+        const rim = level + e*(lip*b-.5*ramp.length*a) + across*c + .16 - .28*outside*outside;
+        const lift = clamp((rim-riderY)/Math.max(k,.05),0,Math.min(7.6,.577*(front-z)+.64));
+        if (lift > 0) eye[1] = Math.max(eye[1],riderY+lift*clamp(front-lipZ+1));
+      }
+      // Local x is opposite the course lane axis. Use the same rotation
+      // order as math.transform so a tilted beacon clears its full radius.
+      for (let end = 0; end < 2; end++) {
+        const v = end ? .989 : .035;
+        const h = (ramp.height(v)+1.129)*scale, l = (v-.5)*ramp.length;
+        const y = h*b-l*a, along = z-h*a-l*b;
+        for (let sign = -1; sign <= 1; sign += 2) {
+          const sx = sign*(ramp.half-.22), across = x-sx*e+y*c;
+          const light = level+sx*c+y*e+.26;
+          if (across*across+along*along < .4) floor = Math.max(floor,light-.06);
+          const lead = horizon && clamp(-(across*lateral+along*forward)/speed2,0,horizon);
+          eye[1] = Math.max(eye[1],light+.16-.14*((across+lead*lateral)**2+(along+lead*forward)**2));
+          // A lamp between the rider and a long portrait boom can still
+          // hide the helmet even when the camera is clear of the post.
+          if (light > riderY && reach2 > 1 && !rider.fallen) {
+            const u = (across*(x-cross)+along*(z-front))/reach2;
+            if (u>0 && u<1) {
+              const miss2 = (across-u*(x-cross))**2+(along-u*(z-front))**2;
+              const lift = (light-riderY-1.6*miss2)/Math.max(1-u,.1);
+              eye[1] = Math.max(eye[1],riderY+Math.min(lift,.577*Math.sqrt(reach2)+.64,7.6));
+            }
+          }
+        }
+      }
+    }
+    return floor;
+  }
+
   // How much of the sight line from the rider to the lens is blocked?
   // Use the same three hull discs and nearby solids as the contact solver.
   function obstruction(x, z, ux, uz, range, body) {
@@ -137,6 +215,7 @@ SeaRace.Camera = (() => {
       this.chaseY = undefined;
       this.chasePitch = undefined;
       this.chaseRate = 0;
+      this.clearingDeck = false;
     }
 
     // A one-tick slam can change the instantaneous load very rapidly.
@@ -153,7 +232,11 @@ SeaRace.Camera = (() => {
       const h = dt / steps;
       for (let i = 1; i <= steps; i++) {
         const error = mix(this.lastHeight, target, i / steps) - this.chaseY;
-        const rate = .5 * k * error;
+        // Brake within the available distance on both sides of a deck.
+        // Otherwise a long descent overshoots the target and hits the sea.
+        const rate = this.clearingDeck ?
+          Math.sign(error)*Math.min(.5*k*Math.abs(error),Math.sqrt(1.5*max*Math.abs(error))) :
+          .5 * k * error;
         const a = clamp(2 * k * (rate - this.chaseRate), -max, max);
         this.chaseY += (this.chaseRate + .5 * a * h) * h;
         this.chaseRate += a * h;
@@ -333,8 +416,11 @@ SeaRace.Camera = (() => {
       for (let i = 1; i <= 3; i++) {
         crest = Math.max(crest, waterLevel(frame, mix(eye[0], x, i / 4), mix(eye[2], z, i / 4)));
       }
-      const floor = crest + minClearance;
-      eye[1] = this.followHeight(Math.max(rawHeight, floor), dt, config, floor);
+      const floor = deckFloor(frame, eye, crest + minClearance, b);
+      if (eye[1] > rawHeight) this.clearingDeck = true;
+      else if (this.clearingDeck && Math.abs(this.chaseY-rawHeight)<.08 && Math.abs(this.chaseRate)<1)
+        this.clearingDeck = false;
+      eye[1] = this.followHeight(Math.max(eye[1], floor), dt, config, floor);
       // Extend the corrected boom through the pivot. Using the original
       // heading here can put the rider outside a portrait screen at a bank.
       // Keep the intentional lateral kick separate from the bank correction.
@@ -355,7 +441,9 @@ SeaRace.Camera = (() => {
       const range = Math.hypot(x - eye[0], z - eye[2]);
       const stern = Math.atan2(chase.height, range - 1.6) - .45 * baseFov;
       const pitch = Math.atan2(eye[1]-aim[1],span);
-      const angle = Math.max(minPitch, pitch, falling ? 0 : stern);
+      const focusPitch = this.clearingDeck && !falling ?
+        Math.atan2(eye[1]-(b.hullY ?? surface)-1.25, range) : 0;
+      const angle = Math.max(minPitch, pitch, falling ? 0 : stern, focusPitch);
       if (this.chasePitch == null) this.chasePitch = angle;
       else {
         const step = (water?.wave_camera_pitch_rate ?? SeaRace.water.defaults.wave_camera_pitch_rate) * dt;
