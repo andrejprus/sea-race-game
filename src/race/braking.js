@@ -298,7 +298,7 @@ SeaRace.braking = (() => {
     const sight = Math.min(track.length/4, (range + v*policy.reaction) * policy.margin);
     let brake = input.brake;
     for (let d=5; d<=sight; d+=b.body.lod ? 11 : 6) {
-      const curve = Math.abs(track.path(b.progress+d,0,q.probe).curvature);
+      const curve = Math.abs(SeaRace.routes.look(track,b,d,0,q.probe).curvature);
       const goal = Math.min(top*(1-clamp(curve*32)*(1-policy.bend+.06*rough)),
         b.corner.entryTarget ?? top);
       const need = sight*(1-(goal/v)**2);
@@ -309,6 +309,8 @@ SeaRace.braking = (() => {
       }
     }
     if (track.ramps) for (const ramp of track.ramps) {
+      if (race.route&&track.branch&&ramp.distance>=track.branch.split&&ramp.distance<=track.branch.merge&&
+        (b.committed?b.edgeId:b.planning)==="B")continue;
       const delta = ramp.distance - b.progress;
       const gap = delta - Math.floor(delta / track.length) * track.length - SeaRace.ramps.length/2;
       if (gap<0 || gap>sight || Math.abs(b.lane-ramp.lane)>SeaRace.ramps.half+1) continue;
@@ -320,6 +322,7 @@ SeaRace.braking = (() => {
     }
     for (const other of race.racers) {
       if (other===b || other.finishTime!==null || other.jump>1.5) continue;
+      if (race.route&&other.edgeId!==b.edgeId&&Math.hypot(other.x-b.x,other.z-b.z)>18) continue;
       const d = other.progress-b.progress;
       const gap = d-Math.round(d/track.length)*track.length - (b.hull.length+other.hull.length)/2;
       if (gap < -1 || gap > sight || Math.abs(other.lane-b.lane) > (other.hull.beam+b.hull.beam)*.65) continue;
@@ -329,9 +332,19 @@ SeaRace.braking = (() => {
         q.reason = "traffic";
       }
     }
-    if (Math.abs(b.lane)>track.width-1 && b.lane*b.slip>0) {
-      brake = Math.max(brake,clamp(Math.abs(b.slip)/6));
-      q.reason = "boundary";
+    const width=race.route?track.widthAt(b.progress,b.edgeId):track.width;
+    if (Math.abs(b.lane)>width-1 && b.lane*b.slip>0) {
+      // Slip is measured in the body frame. A hull pointing back into
+      // the channel can still slide toward the bank. At displacement
+      // speed braking then starves the jet just when it needs thrust
+      // to beat the cross-current, leaving it pinned on the shore.
+      const tangent=race.route&&v<8?track.routePath(b.edgeId,b.progress,0,q.probe):null;
+      const inward=tangent&&Math.sign(b.lane)*
+        (Math.sin(b.yaw)*tangent.rx+Math.cos(b.yaw)*tangent.rz)<-.22;
+      if (!inward) {
+        brake = Math.max(brake,clamp(Math.abs(b.slip)/6));
+        q.reason = "boundary";
+      }
     }
     if (brake>b.brakeConfig.brake_input_deadzone) {
       input.brake = brake;

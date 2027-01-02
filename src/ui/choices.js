@@ -83,10 +83,12 @@ SeaRace.Choices = (() => {
   };
   function difficultyRow(id, preview, helmAssist) {
     const level = SeaRace.difficulty.get(id);
-    const distance = preview
-      ? SeaRace.ui.number(SeaRace.lapLength(preview.track.index, id)) + " м"
-      : level.lengthPercent + "%";
+    const sprint = preview?.track.sprint;
     const mode = preview?.config.mode;
+    const portion = sprint ? preview.track.finishDistance / preview.track.length : 1;
+    const distance = preview
+      ? SeaRace.ui.number(SeaRace.lapLength(preview.track.index, id, mode === "demo") * portion) + " м"
+      : level.lengthPercent + "%";
     const solo = mode === "trial" || mode === "demo";
     let note = solo ? subtitles.difficulty.sport : subtitles.difficulty[id];
     if (level.assist) {
@@ -95,7 +97,7 @@ SeaRace.Choices = (() => {
     }
     const prize = mode === "demo" ? "" :
       `<bdi dir="ltr">CR ×${(level.prizePercent / 100).toLocaleString(SeaRace.i18n.locale())}</bdi>`;
-    return `<span><span class="difficulty-title">${level.name}<b>Круг · ${distance}</b></span>
+    return `<span><span class="difficulty-title">${level.name}<b>${sprint ? SeaRace.VenueUI.sprintTitle(preview.config) : "Круг"} · ${distance}</b></span>
       <small class="difficulty-note">${note}${prize}</small></span>`;
   }
   function lapRow(count, track) {
@@ -194,24 +196,37 @@ SeaRace.Choices = (() => {
   // Silhouettes come from the same spline used on the water. Cache just
   // the small vector paths, not a second copy of the course geometry.
   const routes = new Map();
-  function silhouette(index) {
-    if (routes.has(index)) return routes.get(index);
-    const nodes = SeaRace.outline(index);
+  function silhouette(index, config, profile) {
+    const venue = config && config.mode !== "demo" && SeaRace.venues.get(SeaRace.tracks[index].id);
+    const sprint = !!(venue?.sprint && config.sprint);
+    const show = venue && SeaRace.VenueUI.known(venue, profile);
+    const legacy = config?.mode === "demo";
+    const key = venue ? [config.reverse, config.difficulty, sprint, show].join("/") : legacy ? "demo" : "outline";
+    if (routes.get(index)?.key === key) return routes.get(index).svg;
+    const preview = venue && SeaRace.routePreview(index, config.reverse, config.difficulty, sprint);
+    const main = preview ? preview.main : SeaRace.outline(index, legacy);
+    const nodes = show ? main.concat(preview.branch) : main;
     const xs = nodes.map((n) => -n.x),
       zs = nodes.map((n) => -n.z);
     const bounds = (a) => [Math.min(...a), Math.max(...a)];
     const [x0, x1] = bounds(xs),
       [z0, z1] = bounds(zs);
-    const scale = Math.min(62 / (x1 - x0), 40 / (z1 - z0));
+    // The compact track picker has a nearly square icon slot. Use its whole
+    // height so the space between the channels survives on narrow screens.
+    const height = preview ? 72 : 52;
+    const scale = Math.min(62 / (x1 - x0), (height - 12) / (z1 - z0));
     const xy = xs.map((x, i) => [
       (36 + (x - (x0 + x1) / 2) * scale).toFixed(1),
-      (26 + (zs[i] - (z0 + z1) / 2) * scale).toFixed(1),
+      (height / 2 + (zs[i] - (z0 + z1) / 2) * scale).toFixed(1),
     ]);
-    const d = "M" + xy.map((pair) => pair.join(" ")).join("L") + "Z";
-    const svg = `<svg class="ko-track" viewBox="0 0 72 52" aria-hidden="true">
+    const d = "M" + xy.slice(0, main.length).map((pair) => pair.join(" ")).join("L") + (sprint ? "" : "Z");
+    const line = xy.slice(main.length).join(" ");
+    const svg = `<svg class="ko-track" viewBox="0 0 72 ${height}" aria-hidden="true">
       <path d="${d}" fill="none" stroke="currentColor" stroke-width="3.3" stroke-linejoin="round"/>
+      ${line ? `<polyline points="${line}" stroke="#ffce76" stroke-width="2.3" fill="none"/>` : ""}
+      ${sprint ? `<rect x="${xy[main.length - 1][0] - 3}" y="${xy[main.length - 1][1] - 3}" width="6" height="6" fill="white"/>` : ""}
       <circle cx="${xy[0][0]}" cy="${xy[0][1]}" r="3.8" fill="#ffb553" stroke="#092842" stroke-width="1.5"/></svg>`;
-    routes.set(index, svg);
+    routes.set(index, { key, svg });
     return svg;
   }
   class Choices {
@@ -248,7 +263,7 @@ SeaRace.Choices = (() => {
       this.prizePlace = 1;
       this.place = () => {
         if (!this.dialog) return;
-        place(this.dialog, this.anchor);
+        if (!this.dialog.classList.contains("atlas")) place(this.dialog, this.anchor);
         this.dialog.querySelector("[data-choice]:focus")?.scrollIntoView({ block: "nearest" });
         if (this.dialog.classList.contains("language-picker"))
           showScrollPosition(this.dialog.querySelector(".choice-list"));
@@ -269,9 +284,20 @@ SeaRace.Choices = (() => {
       app.panel.addEventListener("cyclechoice", (e) => this.cycle(e.target, e.detail));
     }
     cycle(el, dir) {
+      if (el.dataset.option === "index")
+        return this.choose(el, "index", String(this.nextTrack(+el.value, dir)));
       const key = el.dataset.option,
         ids = optionIds(key, this.app.screen);
       this.choose(el, key, ids[(ids.indexOf(el.value) + dir + ids.length) % ids.length]);
+    }
+    nextTrack(index, dir) {
+      const { tracks, venues } = SeaRace;
+      if (this.app.screen !== "demo" && this.region && venues.get(tracks[index].id)?.region === this.region) {
+        const group = tracks.filter((t) => venues.get(t.id)?.region === this.region);
+        const current = group.indexOf(tracks[index]);
+        return group[(current + dir + group.length) % group.length].index;
+      }
+      return (index + dir + tracks.length) % tracks.length;
     }
     choose(el, key, id) {
       if (el.value === id) return;
@@ -394,7 +420,7 @@ SeaRace.Choices = (() => {
       anchor.setAttribute("aria-controls", d.id);
       d.oncancel = (e) => {
         e.preventDefault();
-        this.close();
+        this.back();
       };
       d.addEventListener("click", (e) => {
         const rect = d.getBoundingClientRect();
@@ -419,7 +445,7 @@ SeaRace.Choices = (() => {
         e.stopPropagation();
         if (e.key === "Escape") {
           e.preventDefault();
-          this.close();
+          this.back();
           return;
         }
         if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.target.name === "prizePlace") return;
@@ -466,12 +492,16 @@ SeaRace.Choices = (() => {
       selected.focus({ preventScroll: true });
       selected.scrollIntoView({ block: "nearest" });
     }
+    back() {
+      if (!this.filter?.cancel()) this.close();
+    }
     close() {
       if (!this.dialog) return;
       window.removeEventListener("resize", this.place);
       this.dialog.close();
       this.dialog.remove();
       this.dialog = null;
+      this.filter = null;
       this.anchor.setAttribute("aria-expanded", "false");
       this.anchor.removeAttribute("aria-controls");
       this.anchor.focus({ preventScroll: true });

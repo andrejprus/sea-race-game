@@ -20,6 +20,13 @@
     falls: 12,
     lava: 13,
     flag: 14,
+    bed: 41,
+    spray: 42,
+    veil: 43,
+    crust: 61,
+    blueIce: 62,
+    pane: 63,
+    skylight: 64,
   });
 
   function stream(seed) {
@@ -68,10 +75,10 @@
   }
 
   class Batch {
-    constructor(motion) {
+    constructor(motion,capacity=motion?512:32768) {
       this.motion = motion;
-      this.verts = new Float32Array(10 * (motion ? 512 : 32768));
-      this.faces = new Uint32Array(3 * (motion ? 512 : 32768));
+      this.verts = new Float32Array(10 * capacity);
+      this.faces = new Uint32Array(3 * capacity);
       this.count = 0;
       this.length = 0;
     }
@@ -113,7 +120,9 @@
         vertices: this.verts.slice(0, this.count * 10),
         indices: this.faces.slice(0, this.length),
       };
+      if (this.veil) result.veil=true;
       if (this.motion) result.matrix = this.motion;
+      if (this.visibility) result.visibility=this.visibility;
       // Only the compact upload buffers and time callback are needed after
       // construction. Free the growth buffers even if a model is retained.
       this.verts = null;
@@ -158,6 +167,7 @@
       v[i++] = (color >> 16) / 255;
       v[i++] = ((color >> 8) & 255) / 255;
       v[i++] = (color & 255) / 255;
+      if (mat===M.veil || mat===M.pane) b.veil=true;
       v[i] = mat;
       return b.count++;
     }

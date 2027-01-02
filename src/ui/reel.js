@@ -24,7 +24,9 @@ SeaRace.Reel = (() => {
         this.returnScroll = app.panel.querySelector(".ko-result .sheet-main")?.scrollTop ?? 0;
       }
       this.follow = this.mark?.out ?? 0;
-      this.clip = new SeaRace.highlights.Playback(this.session, this.session.roundClips?.[round - 1]);
+      this.clip = this.session.archive ?? (!round && this.session.journey
+        ? new SeaRace.archive.Showcase(this.session,this.session.journey,this.session.history.end)
+        : new SeaRace.highlights.Playback(this.session, this.session.roundClips?.[round - 1]));
       this.duel = this.clip.history.duel;
       this.orbit = new SeaRace.Orbit();
       this.orbit.reel = true;
@@ -102,7 +104,7 @@ SeaRace.Reel = (() => {
             ${tool("playback", "Воспроизвести", icon("play", 19))}
             <input id="seek" aria-label="Момент заезда" type="range" min="0" max="2000" step="1" value="2000">
             <output id="timecode" for="seek"></output>
-            ${tool("rate", "Изменить скорость", "0,5×")}
+            ${tool("rate", "Изменить скорость", SeaRace.i18n.decimal(this.clip.rate) + "×")}
           </div>
         </footer>`;
       this.orbit.attach(byId("viewfinder"));

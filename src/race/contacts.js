@@ -45,7 +45,7 @@ SeaRace.contacts = (() => {
     // supports extend below the water, floating objects have a bottom.
     const height = a.startY - b.startY, endHeight = a.hullY - b.hullY;
     const top = b.kind ? b.top + a.body.keel : 1.18;
-    const bottom = b.kind && !b.body.inverse ? -Infinity : -1.18;
+    const bottom = b.bottom ?? (b.kind && !b.body.inverse ? -Infinity : -1.18);
     if (Math.min(height,endHeight) > top || Math.max(height,endHeight) < bottom) return;
     const dy = endHeight - height;
     const lower = height > top ? (top-height)/dy : height < bottom ? (bottom-height)/dy : 0;
@@ -56,11 +56,14 @@ SeaRace.contacts = (() => {
     const dbx = Math.sin(b.yaw) - bx, dbz = Math.cos(b.yaw) - bz;
     const radius = (a.hull.beam + b.hull.beam) * 0.5;
     const ra = (a.hull.length - a.hull.beam) * 0.5;
-    const rb = (b.hull.length - b.hull.beam) * 0.5;
+    // A long passing hull needs more discs than a jet ski. The separation
+    // of consecutive centres is bounded by the diameter of a single disc.
+    const count=b.kinematic?Math.max(1,Math.ceil((b.hull.length-b.hull.beam)/b.hull.beam)):1;
+    const rb = (b.hull.length - b.hull.beam) * 0.5/count;
     let sweptX = 0, sweptZ = 0, closing = false;
     let first = 2, nx = 0, nz = 0, depth = 0, hitX = 0, hitZ = 0;
     for (let j = -1; j <= 1; ++j) {
-      for (let k = rb ? -1 : 0; k <= (rb ? 1 : 0); ++k) {
+      for (let k = rb ? -count : 0; k <= (rb ? count : 0); ++k) {
         const x = sx + j * ra * ax - k * rb * bx;
         const z = sz + j * ra * az - k * rb * bz;
         // Sweep each centre along its own chord when yaw changes.

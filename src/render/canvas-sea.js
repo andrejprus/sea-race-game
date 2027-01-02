@@ -297,7 +297,7 @@ SeaRace.CanvasSea = (() => {
       }
       const { side, up, forward } = basis;
       const [x0, h0, z0] = camera.eye;
-      const eye = Math.max(0.31, h0);
+      const eye = Math.max(0.31, h0-(frame.datum??0));
       const [horizon, zenith, cloud, sun, deep, shallow] = w.palette.map((v) => v.map((n) => 255 * n));
       const [sx, sy, sz] = w.sun;
       const dx = 2 / (W * projection[0]),
@@ -427,8 +427,20 @@ SeaRace.CanvasSea = (() => {
       const shiftV = t * 5 - path[1] * 1.1;
       const hInv = 1 / Math.max(0.001, up[1] * dy);
       const top = this.surface(target, frame);
-      const gain = look.foam * (frame.water?.config.wave_foam_intensity ?? 1);
+      const gain = look.foam * (frame.water?.config.wave_foam_intensity ?? 1) * (frame.optics?.deposit[3] ?? 1);
+      const bounce=frame.optics?.optics[0]??1;
+      const flow=frame.flow,flowLight=1-.46*(w.night||0);
       const buf = this.samples;
+      const optics=frame.optics?.optics;
+      const clarity=optics?.[2]??0,extinction=optics?.[1]??1;
+      const current=frame.optics?.drift;
+      const wetFilm=frame.optics?.deposit[1]??0;
+      const fines=frame.optics?.fines??[1,1,1,0];
+      const ice=current?.[2]??0,organic=current?.[3]??0;
+      const scaleUV=current?1/Math.max(.001,Math.hypot(current[0],current[1])):0;
+      const fx=(current?.[0]??0)*scaleUV, fz=(current?.[1]??0)*scaleUV;
+      const offsetX=(current?.[0]??0)*t, offsetZ=(current?.[1]??0)*t;
+      const wetEye=SeaRace.venueLight.immersion(frame,camera.eye);
       for (let row = Math.min(top, firstWater); row < H; row++) {
         const y = firstY - row * dy;
         const vx = forward[0] + up[0] * y,
@@ -522,28 +534,68 @@ SeaRace.CanvasSea = (() => {
           const spec = nl > 0 && nv > 0 && len >= 1e-8 && sum2 >= .7 * len
             ? sunGGX(nv, nl, len, sum2, micro, foam, d) : 0;
           const bright = (spec + sparkle) * daylight * cloudLight;
+          reflection*=.36+.64*bounce;
+          // Use the CPU spectrum in the same world direction as the GPU
+          // noise. There is no new layer or second pass over the framebuffer.
+          let silt=0,flake=0,film=0,band=.5,opening=0;
+          if(current) {
+            const close=clamp((92-d)/66)*(1-clamp(wake));
+            if(close>0) {
+              const a=wx-offsetX,h=wz-offsetZ;
+              const strand=sample(field,(a*fx+h*fz)*.62+ridge*.19,(a*fz-h*fx)*4.2+ridge*.24);
+              band=clamp(.5+.76*strand);
+              flake=ice*close*(.032+clamp(1-5*Math.abs(strand))*clamp(1-d/33)*.14);
+              film=wetFilm*close*clamp(1.38*strand-.29);
+            }
+            opening=fines[3]*close*clamp((.41-band)/.35);
+            silt=Math.min(.71,organic*(.56+.69*close*band)*(1-opening));
+            reflection=clamp(reflection*(1-.45*silt+.13*film));
+            band=.49+.53*(band-.5)*close;
+          }
           const wet = visibility * (1 - foam);
           const l = (1 - reflection) * wet * (1 - .17 * nearDetail + .22 * facet);
-          const a = (1 - water) * l,
-            f = water * l,
+          // A depth-tested surface sample is in front of this solid pixel.
+          // Attenuate the already drawn bottom and submerged landmarks by
+          // the length of the immersed ray. No second colour buffer needed.
+          let through=0;
+          const substrate=pixels[j];
+          if(clarity && depth[j]>0 && buf[k] && d<92 && wetEye<1) {
+            // The depth buffer follows the unrefracted viewing ray. Use its
+            // vertical component and Snell's law (air to water, n = 4/3)
+            // for the distance travelled under the surface. The soft cap
+            // on grazing rays keeps the opposite shore behind the horizon.
+            const cosine=Math.abs(ny)*inv;
+            const thickness=Math.max(0,1/depth[j]-d)*Math.max(.16/inv,Math.abs(ny));
+            const metres=thickness/Math.sqrt(.4375+.5625*cosine*cosine);
+            const falloff=metres*extinction*(1-opening);
+            if(falloff<6.4) {
+              through=l*Math.min(.94,.38+.53*clarity+opening)*(1-wetEye)*Math.exp(-falloff);
+            }
+          }
+          const a = (1 - water) * (l-through)*(1-silt),
+            f = water * (l-through)*(1-silt),
+            mass=silt*(l-through), glaze=(.23+.77*day)*l,
             c = reflection * wet * (1 + (reflectionGain - 1) * nv),
             haze = 1 - visibility;
           pixels[j] = pack(
-            deep[0] * a +
+            (substrate&255) * through + deep[0] * a +
+              mass*fines[0]*mix(deep[0],shallow[0],band)+glaze*(flake*213+film*19*ridge) +
               shallow[0] * f +
               (ref & 255) * c +
               foam * frothR +
               sun[0] * bright + 19 * caustic +
               horizon[0] * haze +
               flash,
-            deep[1] * a +
+            (substrate>>8&255) * through + deep[1] * a +
+              mass*fines[1]*mix(deep[1],shallow[1],band)+glaze*(flake*238-film*15*facet) +
               shallow[1] * f +
               ((ref >> 8) & 255) * c +
               foam * frothG +
               sun[1] * bright + 41 * caustic +
               horizon[1] * haze +
               flash,
-            deep[2] * a +
+            (substrate>>16&255) * through + deep[2] * a +
+              mass*fines[2]*mix(deep[2],shallow[2],band)+glaze*(flake*255-film*17*ridge) +
               shallow[2] * f +
               ((ref >> 16) & 255) * c +
               foam * frothB +
@@ -551,7 +603,17 @@ SeaRace.CanvasSea = (() => {
               horizon[2] * haze +
               flash,
           );
+          if(flow&&d<155)pixels[j]=SeaRace.flow.color(flow,wx,wz,pixels[j],
+            clamp((155-d)*.02)*visibility,flowLight,ridge+ripple);
           if (limit) pixels[j] = limitColor(limit, wx, wz, pixels[j]);
+        }
+      }
+      if(wetEye>0) {
+        const loss=frame.optics.optics[1]*.45;
+        for(let j=0;j<W*H;j++){
+          const r=pixels[j]&255,g=pixels[j]>>8&255,b=pixels[j]>>16&255;
+          const weight=wetEye*(1-Math.exp(-loss/(depth[j]+.001)));
+          pixels[j]=pack(mix(r,deep[0],weight),mix(g,deep[1],weight*.92),mix(b,deep[2],weight*.82));
         }
       }
     }

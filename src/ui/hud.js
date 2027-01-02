@@ -43,63 +43,13 @@ SeaRace.ui = (() => {
     arrow.style.opacity = sector < 0 ? 0 : 1;
     arrow.setAttribute("aria-label", sector < 0 ? "Штиль" : label + " " + compass[sector] + " по карте");
   }
-  function map(track, canvas) {
-    const w = canvas.width,
-      h = canvas.height;
-    const points = Array.from({ length: 250 }, (_, i) => track.path((i * track.length) / 250));
-    const xs = points.map((p) => p.x),
-      ys = points.map((p) => p.z);
-    const x0 = Math.min(...xs),
-      z0 = Math.min(...ys);
-    const width = Math.max(...xs) - x0,
-      height = Math.max(...ys) - z0;
-    const margin = 2 * (track.waterWidth ?? track.width);
-    const zoom = Math.min((w - 52) / (width + margin), (h - 52) / (height + margin));
-    const pos = (p) => [w / 2 - (p.x - x0 - width / 2) * zoom, h / 2 - (p.z - z0 - height / 2) * zoom];
-    const background = document.createElement("canvas");
-    background.width = w;
-    background.height = h;
-    const ctx = background.getContext("2d");
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    for (const p of points) ctx.lineTo(...pos(p));
-    ctx.closePath();
-    for (const [color, size] of [
-      ["#02142a", 27],
-      ["#96eaff", 18],
-      ["#24789b", 12],
-    ]) {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = size;
-      ctx.stroke();
-    }
-    ctx.save();
-    ctx.translate(...pos(points[0]));
-    ctx.rotate(-points[0].yaw);
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(-14, -4, 28, 8);
-    ctx.restore();
-    for (const ramp of track.ramps || []) {
-      ctx.save();
-      ctx.translate(...pos(ramp));
-      ctx.rotate(-ramp.yaw);
-      ctx.beginPath();
-      ctx.moveTo(-10, 6);
-      ctx.lineTo(0, -11);
-      ctx.lineTo(10, 6);
-      ctx.lineTo(0, 2);
-      ctx.closePath();
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = "#2b1425";
-      ctx.stroke();
-      ctx.fillStyle = "#ff9124";
-      ctx.fill();
-      ctx.restore();
-    }
+  function map(track, canvas, profile) {
+    const { width: w, height: h } = canvas;
+    const { draw, pos } = SeaRace.VenueUI.background(canvas, track, profile);
     const fg = canvas.getContext("2d");
-    return function draw(racers = [], ghost, gates, target) {
+    return function drawMap(racers = [], ghost, gates, target, route) {
       fg.clearRect(0, 0, w, h);
-      fg.drawImage(background, 0, 0);
+      fg.drawImage(draw(racers[0], route), 0, 0);
       if (gates) {
         for (const gate of gates) {
           const ahead = gate.distance - racers[0].progress;
@@ -116,7 +66,8 @@ SeaRace.ui = (() => {
       }
       const rider = racers[0];
       if (rider && (rider.returnAt != null || rider.outside)) {
-        const [tx, ty] = pos(track.path(rider.returnAt ?? rider.progress + 10));
+        const { point, ahead } = SeaRace.VenueUI;
+        const [tx, ty] = pos(rider.returnAt != null ? point(track, rider, rider.returnAt) : ahead(track, rider, 10));
         fg.save();
         fg.beginPath();
         fg.moveTo(...pos(rider));
@@ -228,14 +179,23 @@ SeaRace.ui = (() => {
       ])
         this[id] = byId(id);
     }
+    release() {
+      // The map painter closes over the physical route, including the
+      // mooring providers. Keep it across pause, never across sessions.
+      this.drawMap = null;
+      this.ko = null;
+      this.tricks = null;
+    }
     init(s) {
       this.tricks = new SeaRace.TrickView();
-      this.drawMap = map(s.track, this.map);
+      this.drawMap = map(s.track, this.map, s.profile);
       this.trial = s.demo || s.config.mode === "trial";
       this.ko = s.race.knockout;
       this.hud.classList.toggle("ko", !!this.ko);
+      this.hud.classList.toggle("sprint", !!s.track.sprint);
+      this.countdown.classList.toggle("venue-start", !!s.track.plan);
       this.hud.classList.remove("at-risk", "last-seconds");
-      text(this.lapLabel, this.ko ? "Раунд" : "Круг");
+      text(this.lapLabel, this.ko ? "Раунд" : s.track.sprint ? "До финиша" : "Круг");
       this.cutoffAt = -Infinity;
       this.goals = SeaRace.challenges.goals[s.config.index].filter(
         (g) => !s.profile.data.medals.includes(g.id),
@@ -367,9 +327,13 @@ SeaRace.ui = (() => {
       const count = s.prestart > 0 ? Math.ceil(s.prestart - 1e-7) : s.race.time < 0.72 ? "Старт!" : "";
       if (this.countdown.textContent !== String(SeaRace.i18n.t(count))) {
         text(this.countdown, count);
+        this.countdown.classList.toggle("go", count === "Старт!");
         if (count && !s.profile.settings.reduced)
           this.countdown.animate?.(
-            [
+            s.track.plan ? [
+              { opacity: 0.5 }, { opacity: 1, offset: 0.12 },
+              { opacity: 1, offset: 0.82 }, { opacity: 0 },
+            ] : [
               { opacity: 0, transform: "scale(1.7)" },
               { opacity: 1, transform: "scale(1)", offset: 0.29 },
               { opacity: 1, transform: "scale(1)" },
@@ -433,7 +397,7 @@ SeaRace.ui = (() => {
         this.timer.style.setProperty("--time-left", left / this.ko.period);
       } else {
         text(this.timer, seconds(s.race.time));
-        text(this.lap, Math.min(s.config.laps, r.lap) + "/" + s.config.laps);
+        text(this.lap, s.track.sprint ? SeaRace.VenueUI.remaining(s) : Math.min(s.config.laps, r.lap) + "/" + s.config.laps);
       }
       this.damageStatus(r);
       text(
@@ -464,7 +428,7 @@ SeaRace.ui = (() => {
         );
         s.marker = danger ? rival.id : null;
       }
-      this.drawMap(s.race.racers, s.ghost, s.circuit?.gates, s.marker);
+      this.drawMap(s.race.racers, s.ghost, s.circuit?.gates, s.marker, s.race.route);
       if (s.demo) this.sector(s);
       if (!this.trial && !this.ko) {
         const active = this.goals.find((g) => !(s.stats[g.key] >= g.target));
@@ -513,12 +477,15 @@ SeaRace.ui = (() => {
     }
     direct(s) {
       const { player: r, track } = s;
+      const { point, ahead, sign, decision } = SeaRace.VenueUI;
+      const current = point(track, r, r.progress);
+      const width = track.widthAt?.(r.progress, r.edgeId) ?? track.width;
       // A stunt can turn the bow through 180° without reversing travel.
       const course = r.jump && r.speed > 1 ? Math.atan2(r.vx, r.vz) : r.yaw;
-      const wrong = Math.abs(deltaAngle(course, track.path(r.progress).yaw)) > 2;
-      const outside = Math.max(0, Math.abs(r.lane) - track.width);
+      const wrong = Math.abs(deltaAngle(course, current.yaw)) > 2;
+      const outside = Math.max(0, Math.abs(r.lane) - width);
       const missed = r.returnAt != null;
-      const lost = missed || r.outside || wrong || Math.abs(r.lane) > track.width * 0.95;
+      const lost = missed || r.outside || wrong || Math.abs(r.lane) > width * 0.95;
       this.recover.hidden = !lost && !r.fallen;
       this.recover.disabled = s.race.time < r.nextRecover;
       // The race clock stops on pause. If every safe place is occupied,
@@ -532,17 +499,20 @@ SeaRace.ui = (() => {
         this.recover.classList.remove("pickup");
         text(this.recover, "На трассу");
       }
+      const cue = !lost && !r.fallen && s.prestart <= 0 && decision(s);
+      sign(this, cue);
+      if (cue) return;
       const scale = clamp(r.speed, 12, 39);
       const step = scale * 0.36;
       let dir = 0,
         dist = 0;
       if (lost) {
-        const ahead = track.path(r.returnAt ?? r.progress + 10);
-        dir = -deltaAngle(course, Math.atan2(ahead.x - r.x, ahead.z - r.z));
+        const target = missed ? point(track, r, r.returnAt) : ahead(track, r, 10);
+        dir = -deltaAngle(course, Math.atan2(target.x - r.x, target.z - r.z));
       } else {
         for (let i = 0; i < 5; i++) {
-          const d = r.progress + step * i;
-          const turn = deltaAngle(track.path(d).yaw, track.path(d + step * 2.7).yaw);
+          const d = step * i;
+          const turn = deltaAngle(ahead(track, r, d).yaw, ahead(track, r, d + step * 2.7).yaw);
           if (Math.abs(turn) > 0.43) {
             dir = -turn;
             dist = step * i;
@@ -554,7 +524,8 @@ SeaRace.ui = (() => {
       if (this.guidance.hidden) return;
       this.guidance.classList.toggle("left", dir < 0);
       this.guidance.classList.toggle("urgent", lost || Math.abs(dir) > 0.78);
-      this.guidance.classList.toggle("limit", !missed && outside >= track.runoff - 7);
+      const limit = s.race.route ? SeaRace.routes.waterLimit(track, r, width) : width + track.runoff;
+      this.guidance.classList.toggle("limit", !missed && outside > 0 && Math.abs(r.lane) >= limit - 7);
       this.guidance.classList.toggle("ahead", lost && Math.abs(dir) < 0.24);
       text(
         this.distance,

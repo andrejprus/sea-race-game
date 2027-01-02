@@ -36,7 +36,7 @@ SeaRace.knockoutView = (() => {
           const i = t.index,
             place = data.best[i];
           return `<button data-cmd="route" data-arg="${i}" ${i === data.options.index ? 'aria-current="true"' : ""}>
-          ${SeaRace.Choices.silhouette(i)}
+          ${SeaRace.Choices.silhouette(i,{...data.options,mode:"knockout"},this.app.profile)}
           <span class="course-id"><bdi class="course-no" dir="ltr">${two(i + 1)}</bdi>
             ${SeaRace.atlas.flag(t)}<span class="course-copy"><b>${t.name}</b>${SeaRace.atlas.host(t)}${medal(place)}</span></span>${icon("right", 16)}</button>`;
         });

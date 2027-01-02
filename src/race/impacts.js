@@ -10,9 +10,11 @@ SeaRace.impacts = (() => {
     rock: { radius: 2.25, top: 1.85, rebound: .22, friction: .3 },
     barrier: { radius: 2.12, top: 3.8, rebound: .16, friction: .28 },
     pier: { radius: 1.75, top: 14.2, rebound: .12, friction: .24 },
+    gauge: { radius: 1.16, top: 6.4, rebound: .09, friction: .23 },
     cargo: { radius: .61, top: .85, rebound: .24, friction: .18, mass: 112 },
   };
   function layout(track) {
+    if(track.plan) return SeaRace.furniture.hazardLayout(track,shapes);
     const fixed = [], cargo = [];
     const direction = track.reverse ? -1 : 1;
     const at = (d, lane, kind) => {
@@ -93,7 +95,7 @@ SeaRace.impacts = (() => {
   function body(p) {
     const size = p.radius*2;
     return { ...p, hull:{ length:size, beam:size }, body:{ inverse:p.mass ? 1/p.mass : 0 },
-      startX:p.x, startZ:p.z, startY:0, hullY:0, vx:0, vz:0,
+      startX:p.x, startZ:p.z, startY:p.y??0, hullY:p.y??0, vx:0, vz:0,
       anchor:p, sample:{} };
   }
 
@@ -133,6 +135,10 @@ SeaRace.impacts = (() => {
   function check(r, race, dt) {
     for (const q of race.solids) SeaRace.contacts.collide(r,q,race,dt);
     for (const q of race.cargo) SeaRace.contacts.collide(r,q,race,dt);
+    if(race.route) {
+      SeaRace.portals.contacts(r,race,dt);
+      SeaRace.episodes.contacts(race,r,dt);
+    }
   }
 
   // The damage curve uses the normal speed change of this particular mass.
@@ -142,6 +148,12 @@ SeaRace.impacts = (() => {
     const d = r.damage, m = r.body;
     const dv = impulse*m.inverse;
     if (dv < .45) return;
+    if (race.route && index!=null) {
+      const locks=d.lastContact??=new Map(),key=kind+"/"+index;
+      const last=locks.get(key);
+      locks.set(key,race.time);
+      if(last!=null&&race.time-last<.33)return;
+    }
     d.kind = kind;
     d.time = race.time;
     d.deltaV = dv;
@@ -159,8 +171,19 @@ SeaRace.impacts = (() => {
     if (dv > arcade.fallDeltaV) SeaRace.contacts.fall(r,race,dv,nx,nz);
   }
 
+  const unsafeBerth=new Set(["vent","swirl","jet","curtain","oil","floe","weed"]);
   function clear(r, race, p) {
     const radius = r.hull.length*.5+.35;
+    if(race.route?.enabled) {
+      // Keep the entire craft outside intermittent jets and eddies,
+      // including their off phase. Same local axes as the water sampler.
+      for(const a of race.track.plan.runtime.actions) {
+        if(!unsafeBerth.has(a.kind)&&Math.abs(a.strength)<3.2)continue;
+        const x=p.x-a.x,z=p.z-a.z;
+        if(Math.abs(x*a.fx+z*a.fz)<a.length+radius&&
+          Math.abs(x*a.rx+z*a.rz)<a.width+radius)return false;
+      }
+    }
     for (const other of race.racers) {
       if (other !== r && other.finishTime === null &&
           Math.hypot(other.x-p.x,other.z-p.z)<radius+other.hull.length*.5) return false;
@@ -171,7 +194,12 @@ SeaRace.impacts = (() => {
       if (Math.hypot(p.x-q.x,p.z-q.z)<radius+q.radius) return false;
     for (const q of race.buoys)
       if (Math.hypot(p.x-q.x,p.z-q.z)<radius+q.hull.beam*.5) return false;
-    for (const q of race.track.ramps || []) {
+    for (const q of race.route?.motion??[]) {
+      const a=q.anchor;
+      if(Math.hypot(p.x-a.x,p.z-a.z)<radius+a.sweep)return false;
+    }
+    for (const q of race.route?.decks ?? race.track.ramps ?? []) {
+      if(q.mobile&&Math.hypot(p.x-q.anchor.x,p.z-q.anchor.z)<radius+q.sweep)return false;
       const dx=p.x-q.x, dz=p.z-q.z;
       if (Math.abs(dx*q.fx+dz*q.fz)<radius+SeaRace.ramps.length*.5 &&
           Math.abs(dx*q.rx+dz*q.rz)<radius+SeaRace.ramps.half) return false;

@@ -30,7 +30,7 @@ SeaRace.highlights = (() => {
   const jetStride = 11 + fractions.length;
   // Four signed water heights in metres. Swell alone cannot reproduce
   // waves from passing racers during a backward seek.
-  const waterStride = 4, heightScale = 8192;
+  const waterStride = 4;
   const duration = 20,
     preroll = 3.25;
   const capacity = Math.ceil((duration + preroll) / tick) + 2;
@@ -77,6 +77,17 @@ SeaRace.highlights = (() => {
         }
         // Fall and remount have zero blend weight. Do not mix a local
         // seated offset with an absolute world position across a cut.
+        if (this.routes) {
+          // A branch choice is discrete. Never interpolate a bit field across
+          // a split, a merge, a restart or a lap boundary.
+          const code = this.routes[a / stride];
+          racer.edgeId = code & 1 ? "B" : "M";
+          racer.lapPath = code & 2 ? "B" : "M";
+          racer.committed = !!(code & 4);
+          racer.onRamp = !!(code & 8);
+          racer.lap = code >>> 4;
+          SeaRace.routes.station(racer, this.course);
+        }
         const pose = racer.fallen ? detached : mounted;
         const unused = racer.fallen ? mounted : detached;
         for (let i = 0; i < pose.length; i++) {
@@ -126,7 +137,7 @@ SeaRace.highlights = (() => {
           const levels = racer.waterLevels ??= new Float32Array(waterStride);
           const ia = waterStride * (a / stride), ib = waterStride * (b / stride);
           for (let k = 0; k < waterStride; k++)
-            levels[k] = mix(this.water[ia + k], this.water[ib + k], weight) / heightScale;
+            levels[k] = mix(this.water[ia + k], this.water[ib + k], weight) / this.heightScale;
         }
         if (!racer.id && this.motion) {
           const m = this.motion;
@@ -162,6 +173,9 @@ SeaRace.highlights = (() => {
       this.origin = 0;
       this.duration = duration;
       this.width = stride * racers.length;
+      this.course = racers[0].water?.course;
+      if (this.course) this.routes = new Uint16Array(capacity * racers.length);
+      this.heightScale = racers[0].water?.basin?.relief ? 3072 : 8192;
       this.cargoWidth = 2*(racers[0].water?.cargo?.length || 0);
       if (this.cargoWidth) this.cargoTrack = new Float32Array(this.cargoWidth*capacity);
       this.samples = new Float32Array(this.width * capacity);
@@ -175,6 +189,7 @@ SeaRace.highlights = (() => {
         this.water = new Int16Array(capacity * racers.length * waterStride);
       this.source = racers.map(({ id, name, vehicle, pump, body, speedConfig, drive, hull }) => ({
         id, name, vehicle, pump, speedConfig, drive, seat: body?.seat, turboPower: hull?.turboPower ?? 0,
+        hull: hull && { beam: hull.beam, length: hull.length },
         patch: body && { arm: body.arm, rail: body.rail, keel: body.keel },
       }));
       // Only the player needs full precision for the braid attachment.
@@ -214,13 +229,15 @@ SeaRace.highlights = (() => {
       let jet = (this.last % capacity) * racers.length * jetStride;
       let water = (this.last % capacity) * racers.length * waterStride;
       for (const b of racers) {
+        if (this.routes) this.routes[slot / stride] =
+          (b.lap << 4) | (b.onRamp ? 8 : 0) | (b.committed ? 4 : 0) | b.pathCode;
         if (b.id && this.rivalMotion) {
           for (const field of rivalFields)
             this.rivalMotion[rival++] = Math.round(clamp(b[field] * rivalScale, -32768, 32767));
         }
         if (this.water) {
           for (let k = 0; k < waterStride; k++)
-            this.water[water++] = Math.round(clamp(heightScale * b.body.levels[k], -32768, 32767));
+            this.water[water++] = Math.round(clamp(this.heightScale * b.body.levels[k], -32768, 32767));
         }
         this.jets[jet++] = Math.round(clamp(128 + 254 * (b.nozzle ?? 0), 0, 255));
         this.jets[jet++] = Math.round(255 * (b.jetOutput ?? b.jet ?? 1));
@@ -284,6 +301,9 @@ SeaRace.highlights = (() => {
           output.set(data.subarray(0, (clip.size - untilWrap) * width), untilWrap * width);
         return output;
       };
+      clip.course = this.course;
+      clip.heightScale = this.heightScale;
+      if (this.routes) clip.routes = extract(this.routes,this.source.length);
       clip.finishes = this.finishes.slice();
       clip.states = extract(this.states, this.source.length);
       clip.jets = extract(this.jets, this.source.length * jetStride);

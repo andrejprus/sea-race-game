@@ -12,7 +12,7 @@ SeaRace.shaders = (() => {
   const atmosphere = `
     uniform sampler2D noiseMap;
     uniform vec3 eye, sun, horizon, zenith, cloudColor, sunColor, deep, shallow;
-    uniform float t;
+    uniform float t, immersion;
     uniform vec2 transport, frontLight;
     uniform vec4 climate, elements;
     #define CLOUDS climate.x
@@ -38,7 +38,8 @@ SeaRace.shaders = (() => {
       float hazeSun=beam*beam*beam*beam*(1.-NIGHT)*(1.-.84*CLOUDS);
       color+=sunColor*vec3(.39,.187,.047)*hazeSun*a;
       color*=1.-a*.118*(1.-NIGHT);
-      return mix(color,horizon+FLASH*.66,a);
+      vec3 air=mix(color,horizon+FLASH*.66,a);
+      return mix(air,mix(deep,shallow,.16),immersion*smoothstep(8.,56.,d));
     }
 
     vec3 skyGradient(vec3 d) {
@@ -123,7 +124,8 @@ SeaRace.shaders = (() => {
     out vec4 result;
     void main(){
       vec3 ray=normalize(forward+uv.x*side+uv.y*up);
-      result=vec4(sky(ray,uv),1.);
+      vec3 sea=mix(deep,shallow,.12+.43*smoothstep(-.05,.81,ray.y));
+      result=vec4(mix(sky(ray,uv),sea,immersion),1.);
     }
   `;
 

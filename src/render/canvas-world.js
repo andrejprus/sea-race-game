@@ -32,9 +32,9 @@ SeaRace.CanvasWorld = (() => {
         current.preview = preview;
         return;
       }
-      const world = SeaRace.createScenery(track);
-      const { batches } = world;
-      this.water.limit = course.limitMap(track);
+      const world=SeaRace.courseCache.acquire(track);
+      const {batches}=world;
+      this.water.limit=world.limit;
       // Keep geometry and all five lighting palettes through every round,
       // including replay seeks to a different round on this course.
       this.scene = {
@@ -42,10 +42,12 @@ SeaRace.CanvasWorld = (() => {
         route,
         viewpoint: world.viewpoint,
         preview,
-        sites: batches.map((b) => new Surface(b, weather, !b.matrix, preview, true)),
+        sites: batches.map((b) => new Surface(b, weather, !b.matrix&&!track.plan, preview, true)),
         start: track.path(0),
-        arch: new Surface(course.gantry(track.width, track), weather, false, preview, true),
-        markers: course.markers(track),
+        arch: new Surface(world.gantry, weather, false, preview, true),
+        markers: world.markers,
+        stats: world.stats,
+        audit: world.audit,
         props: Object.fromEntries(
           ["buoy", "buoyFar", "sign", "lamp", "ramp", "rampFar", "chargePylon", "lightning", "passMarker", ...Object.keys(SeaRace.hazardMeshes)].map((k) => [
             k,
@@ -70,19 +72,26 @@ SeaRace.CanvasWorld = (() => {
       mirror.start(Math.ceil(target.canvas.width * .6), Math.ceil(target.canvas.height * .6), mirrorVP);
       mirror.front = target.front;
       mirror.light = target.light;
-      const base = frame.water?.config.base_water_height ?? 0;
+      const base = frame.datum ?? frame.water?.config.base_water_height ?? 0;
       this.plane(base);
     }
 
     scenery(frame, cam) {
       const { target, mirror } = this;
-      const base = frame.water?.config.base_water_height ?? 0;
+      const base = frame.datum ?? frame.water?.config.base_water_height ?? 0;
+      const clouds=this.clouds??=[];
+      clouds.length=0;
       for (const site of this.scene.sites) {
+        if(!SeaRace.staging.visible(site.visibility,frame,cam,target.canvas.height))continue;
         const m=site.matrix?.(frame.t, frame.water) || identity;
-        if (frame.quality === "lite" && site.matrix &&
+        if (!site.visibility && frame.quality === "lite" && site.matrix &&
             (m[12]-cam.eye[0])**2 + (m[14]-cam.eye[2])**2 > 110**2) continue;
+        if(site.veil) {
+          clouds.push({site,m,range:SeaRace.staging.distance(site.visibility,m,cam.eye)});
+          continue;
+        }
         target.draw(site,m);
-        if (frame.quality === "lite") continue;
+        if (frame.quality === "lite"||site.visibility?.bed) continue;
         // The gantry can hide the shore in the direct view, but not in
         // its reflection. Test the coast and floating objects together.
         if (!site.matrix || (Math.abs(m[13]-base)<6 &&
@@ -92,7 +101,7 @@ SeaRace.CanvasWorld = (() => {
 
     props(frame, cam) {
       const { target, mirror } = this;
-      const base = frame.water?.config.base_water_height ?? 0;
+      const base = frame.datum ?? frame.water?.config.base_water_height ?? 0;
       const markers = [];
       course.place(frame, cam, this.scene, this.scene.props, markers);
       for (const {mesh,model,paint,waterline} of markers) {
@@ -159,6 +168,7 @@ SeaRace.CanvasWorld = (() => {
     render(ctx, frame, cam, basis, projection, vp, wake) {
       this.setup(frame);
       const { width, height } = ctx.canvas;
+      frame.aspect=width/Math.max(1,height);
       const budget = (budgets[frame.quality] || budgets.high) * (frame.resolution || 1) ** 2;
       // Render water and scenery at the same density as the boat for stills.
       const ratio = frame.capture ? 1 : Math.min(1, Math.sqrt(budget / (width * height)));
@@ -187,6 +197,10 @@ SeaRace.CanvasWorld = (() => {
       this.water.paint(this.target, frame, cam, basis, projection, reflect ? this.mirror : null);
       if (wake.air?.count) this.water.bubbles(this.target, frame, projection, wake.air);
       if (meter) meter.waterMs = performance.now() - surfaceStart;
+      if(this.clouds.length){
+        this.clouds.sort((a,b)=>b.range-a.range);
+        for(const {site,m} of this.clouds)this.target.draw(site,m,null,false,null,this.water.samples);
+      }
       this.target.present(ctx);
     }
   }

@@ -20,7 +20,7 @@ SeaRace.WeatherAudio = class WeatherAudio {
       filter.frequency.value = frequency;
       filter.Q.value = q;
       level.gain.value = 0;
-      source.connect(filter).connect(level).connect(this.engine.studio?.water ?? this.engine.mix ?? master);
+      source.connect(filter).connect(level).connect(this.engine.studio?.water ?? this.engine.fallback?.water ?? this.engine.mix ?? master);
       return { gain: level.gain, frequency: filter.frequency };
     };
     this.rain = layer("bandpass", 4100, .76);

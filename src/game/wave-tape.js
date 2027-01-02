@@ -106,6 +106,8 @@ SeaRace.WaveTape = (() => {
       this.origin=history.origin;
       this.start=history.start;
       this.track=session.track;
+      // Standalone wave recordings can be read without a live race.
+      this.log=session.race?.route;
       this.field=SeaRace.water.create(this.track,{...session.waterOptions,
         water_density:session.player.body.water_density, water_gravity:session.player.body.gravity});
       this.field.local.playback=true;
@@ -213,6 +215,7 @@ SeaRace.WaveTape = (() => {
         state.noseWet=(rail[r+1]&15)/15; state.sternWet=(rail[r+1]>>4)/15;
         state.dynamicSupport=(rail[r+2]&15)/15; state.slam=(rail[r+2]>>4)/15;
       }
+      if(this.log) SeaRace.episodes.restore(w,this.track,this.log,time,racers);
       return w;
     }
   }

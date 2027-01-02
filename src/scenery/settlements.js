@@ -727,6 +727,7 @@
       const u = 0.5 - 0.498 * Math.cos(t * 0.432 + phase);
       return [0, height(u), length * u, 0, 0, 0.017 * Math.sin(t * 1.711)];
     });
+    trolley.batch.motion.traffic="tram";
     trolley.box(0, -0.033, 0, 0.817, 0.253, 0.738, slate, M.metal);
     const car = trolley.at(0, -hanger, 0);
     for (const sign of [-1, 1]) {
@@ -1127,10 +1128,9 @@
   }
 
   game.settlements = (world) => {
-    const port = findPort(world);
-    const q = world.occupy(port, 47, 1);
-    const berth = port.at(0, 0, 29, -HALF);
-    world.berths = [berth];
+    const terminal=!world.vista||world.vista.fleet.includes("P");
+    const remote=world.vista&&!terminal&&["T02","T03","T06","T07","T12","T16","T19","T20"].includes(world.track.venue.region);
+    if(remote)return;
     const s = region(world.track.biome);
     const place = game.places?.sites[world.track.id];
     if (place) {
@@ -1139,8 +1139,14 @@
       s.ground = mix(s.ground, place.ground, .65);
       s.shade = mix(s.shade, place.accent, .28);
     }
-    pier(world, port, berth);
-    portTown(world, port, s, q);
+    if(terminal){
+      const port=findPort(world);
+      const q=world.occupy(port,47,1);
+      const berth=port.at(0,0,29,-HALF);
+      world.berths=[berth];
+      pier(world,port,berth);
+      portTown(world,port,s,q);
+    }
     neighborhood(world, 0.521, -world.outside, 34, 8.4, (m, v) => hillTown(world, m, s, v));
     neighborhood(world, 0.315, world.outside, 22, 6.6, (m, v) => villaIsland(world, m, s, v, false));
     neighborhood(world, 0.804, -world.outside, 22, 6.4, (m, v) => villaIsland(world, m, s, v, true));

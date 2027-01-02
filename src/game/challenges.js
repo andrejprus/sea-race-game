@@ -207,6 +207,11 @@ SeaRace.challenges = (() => {
   function route(track, laps, start = 0) {
     const gates = [];
     for (let lap = start; lap < start + laps; lap++) {
+      if (track.plan) {
+        for(const g of track.plan.runtime.gates)
+          gates.push({...g,distance:g.distance+lap*track.length,taken:null});
+        continue;
+      }
       for (const [i, t] of [0.135, 0.37, 0.617, 0.87].entries()) {
         const distance = (t + lap) * track.length;
         const side = [-0.19, 0.28, 0.04, -0.31][(i + track.index) % 4];

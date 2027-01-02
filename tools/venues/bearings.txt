@@ -1,0 +1,179 @@
+# Original plan-view guides before fairing and clearance checks.
+# ID, target length (m), weight, then x,z in units of 10 m. Coordinates
+# are relative to the starting gate. Positive x faces the side of the fork.
+# Keep the approach/exit from the gate aligned. The solver allows the
+# branch reach to override the guide to fit a crossing or avoid a fold.
+# Backwater has an extended left basin, then a short dogleg to the sluice.
+backwater 1805 2.4  0,0 0,10 -12,14 -19,21 -18,35 -7,39 4,35 14,39 24,42 35,36 36,24 26,20 20,14 27,8 38,5 41,-6 31,-15 16,-12 0,-12
+# Masts on the western spur. Sweep the bow of the trimaran, bleed off
+# speed in a sheltered lee and slalom through the last two pontoons.
+spinnaker 1765 2.1  0,0 0,13 -12,19 -13,33 -2,44 9,41 19,38 30,32 36,24 33,14 28,7 32,-4 30,-16 24,-24 12,-21 15,-9 17,0 11,7 0,-9
+# Arcades open to a stepped waterfront with three right-angle bends.
+harbor 1570 2.3  0,0 0,12 9,19 -2,25 -4,36 7,40 19,41 30,34 34,24 29,14 18,14 15,2 26,-2 27,-11 17,-19 1,-19 0,-11
+# Right-angle promenade ending in a square harbour below the windmills.
+mykonos 1505 2.2  0,0 0,14 5,22 14,32 24,32 34,29 43,22 43,8 37,2 25,8 19,5 20,-7 16,-16 6,-24 -4,-20 0,-10
+# Long pan over a white salt flat, then a pair of concave bends at the pumps.
+salt 1715 3.1  0,0 0,11 -9,20 -5,32 7,38 21,38 33,35 45,27 49,16 42,8 30,11 20,14 13,5 16,-5 22,-15 14,-24 1,-21 0,-10
+# Stave docks through the low islands, acute return into the fjord.
+tromso 1850 2.15  0,0 0,14 -5,25 5,31 13,26 18,36 19,47 30,54 41,50 44,38 39,24 30,16 31,6 38,-1 35,-14 22,-16 15,-7 8,-19 -2,-17 0,-8
+# Forced jibe on the coastal approach. Wide inner ring under the stone piers.
+aqaba 1695 2.4  0,0 0,9 -11,17 -22,23 -18,34 -6,36 5,34 14,33 21,44 34,40 40,27 34,13 22,11 11,14 12,4 19,-7 11,-17 0,-13
+# Narrow neck returns into a western lagoon, twin rims divide the horizon.
+lofoten 1775 2.6  0,0 0,14 10,23 10,34 18,44 30,45 42,36 41,22 35,15 28,22 22,13 25,3 30,-6 28,-18 19,-22 9,-19 -1,-25 -12,-19 -9,-7 0,-8
+# Passing bays on the left of the first sector. Industrial switchbacks
+# climb behind the gears and return parallel to the old aqueduct.
+mauritius 1720 2.5  0,0 0,9 -9,17 -7,25 4,30 4,41 14,49 25,45 31,38 36,28 33,17 23,15 16,19 11,10 18,2 30,-3 26,-15 12,-15 0,-11
+# Long curling ridge with a hairpin on the descent by the chapel.
+bled 1870 2.1  0,0 0,9 6,17 -5,23 -12,32 -5,40 6,38 16,37 23,45 32,47 43,41 45,31 40,23 29,17 23,8 15,9 17,0 30,-9 27,-19 15,-21 1,-15 0,-9
+# Crosswind on the far reach, downhill last bend behind the hotel.
+barbados 1575 2.3  0,0 0,10 -13,21 -12,32 -1,41 12,37 23,46 35,45 40,33 36,23 28,20 21,16 12,14 14,3 20,-7 13,-17 0,-11
+# The shallows form two offset bowls joined by a visible waist. The little
+# outer pool after the merge allows a last cut before the cobalt drop.
+coral 1340 2.8  0,0 0,10 8,16 5,22 -4,24 -7,33 2,41 17,42 27,34 35,21 26,13 15,14 19,5 27,-4 22,-11 9,-16 0,-10
+# Northern edge of the rear shell pinches off a small saltwater creek.
+pearl 1460 2.9  0,0 0,11 -8,14 -13,22 -7,33 3,35 14,31 24,27 30,19 24,7 17,2 25,-4 30,-15 21,-19 13,-17 6,-25 -4,-23 -8,-16 0,-9
+# Suspended palms on the right, a second reef extends past the wharf.
+borabora 1755 2.3  0,0 0,10 9,17 4,25 -9,23 -19,18 -24,27 -13,39 -2,47 14,48 25,41 34,33 34,21 29,11 29,0 30,-9 24,-17 13,-12 0,-11
+# Long hooked spit. Front rim changes radius where the tide crosses the fork.
+fiji 1750 1.94  0,0 0,10 -12,20 -18,30 -13,39 -2,37 7,28 13,36 9,49 18,55 29,51 35,41 33,31 26,23 19,12 16,0 12,-15 1,-19 0,-11
+# Sickle headland, shelter from the crosswinds behind the screen of dishes.
+aurora 1730 3.1  0,0 0,8 -9,13 -18,15 -25,23 -27,35 -16,42 -5,39 9,37 23,34 32,26 34,13 26,3 19,10 13,15 11,4 17,-9 10,-17 0,-12
+# Descending broken ice leads to three rounded notches on the lee side.
+glacier 2030 3.4  0,0 0,12 -11,17 -19,24 -15,33 -6,33 3,25 9,34 9,45 18,49 29,46 40,43 46,33 46,21 38,13 27,13 28,1 33,-10 24,-18 13,-14 9,-23 -1,-25 0,-11
+# Curved generator bypass between basalt stacks. Angle early for the
+# second vent as the ridge folds into the channel from the right.
+vanuatu 1645 2.9  0,0 0,10 8,15 5,27 -5,28 -14,21 -19,30 -11,39 0,46 10,43 22,38 34,37 37,25 32,15 23,11 21,-1 23,-13 14,-17 0,-12
+# A late counter-curve under an active lava crust.
+reunion 1790 3.7  0,0 0,11 -9,19 -23,21 -28,30 -20,38 -6,38 7,35 18,39 31,41 40,34 42,20 34,12 23,13 11,20 9,8 17,3 28,1 28,-9 12,-11 0,-9
+# Fans of slides. Enter upwind beside the hotel, exit south of the pontoons.
+marina 1620 2.2  0,0 0,12 7,17 -4,24 -6,33 7,43 15,38 26,34 39,31 42,22 37,11 24,9 15,4 23,-6 38,-11 35,-21 18,-23 6,-14 0,-10
+# Follow the first pair of ferry ramps through the elbow. The third rail
+# returns parallel to the passengers, then breaks sharply to meet the piers.
+bergen 1850 3.7  0,0 0,15 -12,23 -24,19 -28,28 -17,37 -3,36 9,31 23,33 33,37 42,27 39,14 28,6 15,9 15,-6 24,-14 22,-23 14,-30 1,-25 0,-11
+# Two long white-water eights separated by the headland.
+terraces 1690 2.7  0,0 0,11 8,17 6,25 -6,34 -1,44 9,45 18,39 28,33 35,22 33,11 22,14 17,8 27,0 40,1 46,-8 36,-16 25,-15 14,-13 0,-11
+# One tight polar turn precedes the plunge into the penguin colony.
+whaling 1600 2.3  0,0 0,10 -6,21 -18,24 -23,36 -11,46 4,38 18,30 28,22 35,9 32,0 23,-10 16,-19 12,-28 3,-34 -8,-26 -5,-14 0,-10
+# Open ocean between the first set of ribs and the customs shack.
+antigua 1795 3.4  0,0 0,14 -11,21 -20,30 -14,41 -2,42 12,39 25,35 37,31 44,19 34,10 22,14 14,6 28,1 41,-6 39,-16 27,-22 16,-14 10,-14 2,-20 0,-12
+# The last reef terrace shields a passing lane. Outside it, the swell
+# can carry a late jumper past a projecting stone nose.
+tahiti 1605 3.1  0,0 0,10 7,20 -4,25 -14,23 -16,32 -5,37 8,35 22,33 34,32 36,18 31,7 20,-3 22,-15 27,-24 18,-31 7,-30 0,-16
+# Caves, then three hot pools. Deliberate coast hook on the ascent.
+hakone 1860 2.7  0,0 0,10 9,20 2,28 -11,24 -15,32 -6,42 4,54 12,51 11,42 23,40 34,46 46,40 48,28 39,17 29,13 23,8 30,-6 21,-12 11,-6 0,-11
+# Hairpin inside the warehouses, uninterrupted downhill run beside the
+# concrete supports and a short zigzag at the last rack.
+docklands 1900 3.4  0,0 0,11 -15,14 -27,11 -31,20 -22,29 -8,36 4,39 18,37 30,34 40,30 46,18 42,4 29,-2 23,4 13,13 10,2 20,-14 13,-24 3,-22 0,-11
+# A split around a row of anchored fishing skiffs. Approach from the
+# silt banks through one slow curl, leave by the exposed market reach.
+zanzibar 1610 2.4  0,0 0,12 -14,19 -21,26 -17,36 -4,42 4,38 16,34 27,32 36,27 42,17 37,7 41,-7 32,-15 23,-7 14,3 12,-8 13,-17 3,-21 0,-12
+# Power station at the tip of a cape, a long water slot between two rails.
+reykjavik 1775 3.3  0,0 0,10 -11,16 -11,28 0,37 9,40 17,50 28,51 37,42 40,30 36,21 27,12 24,1 31,-12 42,-13 43,-24 29,-29 19,-21 7,-16 0,-11
+# The old gate and first floating ramp stay on a shared tangent. The river
+# coils around the pagoda once, then swings back in view of the pearl.
+karst 1325 3.8  0,0 0,10 -7,16 -7,24 0,30 10,34 20,37 31,34 38,24 32,14 19,11 13,3 23,-3 31,-7 26,-15 13,-15 0,-10
+# Timber booms corral a long back straight. Lower branch under a gantry.
+pine 1745 2.8  0,0 0,10 -10,19 -23,23 -29,32 -18,39 -5,32 10,30 22,30 33,33 43,29 45,18 35,10 22,8 17,-6 17,-21 9,-30 -1,-26 0,-11
+# Symmetrical grandstand sweep, open-water turns around the outfield.
+stadium 1450 4.7  0,0 0,13 2,26 4,38 8,46 18,50 28,46 34,35 35,23 35,11 35,1 33,-10 27,-19 18,-22 9,-20 2,-14 0,-9
+# Truncated quay under the forebay. Two-angled return past the cedar banks.
+cedar 1690 3.5  0,0 0,11 -9,18 -24,16 -31,23 -25,32 -11,36 0,34 11,40 22,39 31,31 29,18 23,10 17,3 25,-10 22,-23 10,-25 -1,-19 0,-10
+# Sweep around a line of stalagmites before entering the linked passages.
+amber 1955 3.6  0,0 0,11 -13,17 -28,12 -36,19 -29,31 -16,34 -4,31 6,34 14,48 24,50 31,42 35,28 32,13 24,5 17,-7 19,-17 24,-28 14,-32 6,-27 0,-15
+# Double mushrooms shelter a narrow slalom. A long jump opens the moon ring.
+moon 1940 3.4  0,0 0,10 -13,11 -20,4 -31,4 -35,15 -24,24 -12,29 -10,41 2,47 14,41 24,34 36,26 42,15 36,4 23,-4 21,-13 28,-23 15,-29 5,-20 0,-11
+# Three windward legs skirt the corner of the ice. Late sprint sailing
+# back down the far reach in a crosswind.
+regatta 1730 3.2  0,0 0,14 -10,22 -18,35 -12,45 2,49 17,43 32,37 39,31 41,20 38,9 29,1 20,-9 16,-20 9,-34 -2,-33 -6,-22 0,-11
+# Parallel facades beside the station. Track follows a sharp subway elbow.
+express 2020 2.45  0,0 0,13 -12,22 -19,33 -10,44 5,49 20,46 35,41 48,35 53,24 52,8 49,-7 47,-21 39,-28 29,-24 26,-9 27,7 18,13 12,5 12,-11 9,-22 -1,-25 0,-12
+# A low berm in front of the guards folds into the side of the arena.
+crown 1875 3.4  0,0 0,10 -14,20 -18,30 -10,37 3,30 14,34 21,46 32,50 42,39 39,26 34,16 25,8 34,-2 47,-1 51,-11 40,-20 27,-14 17,-6 5,-11 0,-12
+# A recessed approach under the bell tower follows the lower tier of
+# houses. Exit by going wide before the thinning ledge at the final pool.
+santorini 1640 3.2  0,0 0,12 8,18 -2,25 -14,21 -23,26 -18,35 -6,36 9,40 21,42 33,35 37,25 34,16 23,10 20,0 9,-7 4,-19 -6,-24 -13,-14 0,-10
+# Circle the marble disc and take the chicane between fallen columns.
+naxos 1830 2.6  0,0 0,10 -8,20 1,31 -7,41 -2,51 11,51 20,47 30,41 42,39 45,27 43,15 37,5 26,9 17,13 11,4 18,-7 25,-15 15,-23 2,-18 0,-11
+# A crenellated entrance to the fortress, a headland with the statue
+# and a flat-out exit toward the galleys distinguish this from Polaris.
+rhodes 1880 3.1  0,0 0,9 10,11 12,20 -1,24 -16,21 -24,31 -19,41 -5,39 8,40 16,52 26,55 38,45 42,33 36,19 31,7 19,1 17,-11 12,-22 0,-23 0,-12
+# Fog pours from a break in the stone ridge behind the warehouse. Open
+# water behind the powder magazine noses into the crescent-shaped bluff.
+jamaica 1655 3.1  0,0 0,13 -5,24 1,34 13,40 25,40 38,34 43,25 38,14 26,15 18,13 17,3 25,-1 38,-2 49,-9 45,-20 30,-21 18,-21 7,-19 0,-10
+# Broad eddy in the first bowl, then a short chute to the drum pavilion.
+samoa 1840 3.2  0,0 0,10 7,14 -4,22 -19,17 -29,10 -38,15 -37,24 -26,31 -12,37 2,40 16,38 30,33 38,22 32,10 20,5 21,-7 33,-16 24,-25 9,-19 0,-12
+# A high reef makes way for a formal processional street and court.
+okinawa 1700 3.3  0,0 0,10 -13,14 -22,25 -11,34 -2,45 8,48 21,44 35,39 47,32 50,22 45,13 32,16 20,23 13,16 19,5 19,-7 11,-17 0,-10
+# Last curve tightens at the exit under the railway. Towers hide the
+# figure of the maglev until the approach from the west.
+tokyo 1990 3.7  0,0 0,14 -8,28 0,38 10,44 23,49 34,48 42,40 44,28 34,16 25,5 32,-4 43,-1 54,-5 55,-17 44,-21 32,-20 26,-33 14,-37 5,-29 0,-16
+# Interchange follows the train for two blocks. High water spirals down.
+kobe 1890 2.9  0,0 0,13 -12,12 -22,8 -33,16 -28,26 -16,31 -5,36 8,38 20,36 33,35 43,27 41,15 32,10 19,8 16,-2 21,-12 32,-20 23,-29 12,-23 2,-16 0,-11
+# The carrier deck is approached by a long straight mooring lane, with a
+# sweeping broken S after the dry dock to align with the aircraft flyover.
+hurghada 1830 2.2  0,0 0,15 -7,24 -19,29 -25,37 -15,45 -3,41 11,38 21,51 34,52 43,41 44,25 43,10 36,0 26,-1 23,-12 17,-27 6,-27 0,-12
+# A descending jump with a visible landing strip; alternating long and
+# short traverses mirror the ski slope. The last bend faces the spit.
+bariloche 1815 3.8  0,0 0,11 -13,15 -24,25 -19,34 -8,40 3,44 14,40 24,37 34,34 39,24 33,11 22,6 30,-4 44,-9 47,-18 38,-27 26,-23 13,-23 2,-19 0,-10
+# Pilot takes off across the channel. Hold a line between two markers
+# along the runway then turn behind the hangars in an open semicircle.
+arenas 1835 3.1  0,0 0,16 0,32 -5,43 -16,47 -18,57 -7,65 8,66 21,57 28,43 32,30 32,16 32,2 32,-13 27,-24 15,-26 6,-23 0,-11
+# Fringing reef and a hammerhead turn around the manta's low wings.
+maldives 1535 2.8  0,0 0,11 -11,20 -16,31 -5,40 9,34 22,35 32,28 36,16 37,3 32,-9 24,-16 14,-28 1,-30 -10,-22 -18,-16 -15,-7 0,-11
+# Three long serrations, then the short braking kink just before the line.
+monaco 1910 4.1  0,0 0,11 -9,18 -17,11 -26,13 -29,26 -19,35 -9,37 6,37 20,39 33,33 40,22 35,12 21,9 14,0 25,-7 25,-18 16,-24 8,-17 -3,-22 -6,-14 0,-9
+# The five test sites. Three flooded blocks, ice cleft, root delta,
+# square construction yard and a lava rim.
+delta 1760 3.2  0,0 0,11 6,20 -8,23 -16,30 -13,41 -2,44 10,43 19,38 30,38 39,34 46,26 43,16 33,13 20,14 17,5 30,-5 29,-14 13,-13 0,-10
+ice 1670 3.9  0,0 0,13 -7,25 -19,32 -18,44 -5,48 8,45 18,50 26,61 35,58 37,47 34,34 24,21 14,12 16,0 20,-11 15,-24 2,-20 0,-10
+mangrove 1540 2.8  0,0 0,11 -10,15 -17,23 -14,33 -4,36 7,31 20,27 29,26 37,20 36,8 27,7 18,2 28,-6 26,-16 15,-18 5,-12 -7,-18 -10,-11 0,-8
+industrial 1860 3.4  0,0 0,13 0,25 9,34 -2,39 -18,38 -23,46 -10,55 6,53 20,49 34,48 42,40 42,24 37,13 23,13 20,3 22,-11 20,-24 7,-29 0,-13
+caldera 1780 3.1  0,0 0,11 -6,21 -20,22 -25,30 -19,41 -8,49 4,41 17,42 27,51 37,48 43,36 40,22 32,12 22,4 13,-7 16,-20 4,-24 -6,-21 0,-10
+# Bright billboards break up the outer section. Two short tunnels under
+# the service deck and the balcony bracket the final long turn.
+neon 1850 3.1  0,0 0,10 13,16 12,24 2,26 -11,28 -10,39 3,48 16,44 28,43 40,36 41,23 35,10 29,0 21,-7 16,-23 6,-30 -5,-21 -9,-11 0,-9
+# The wall radiates from a hidden fissure, closing toward a keyhole.
+fan 1890 2.8  0,0 0,13 -11,22 -18,34 -8,47 6,50 19,46 32,47 43,43 51,34 44,25 32,22 23,15 20,2 29,-8 40,-9 41,-20 27,-23 17,-17 6,-17 0,-11
+# Old turbine slabs form the straight edges of the inner and outer pools.
+gust 1745 3.2  0,0 0,12 -16,19 -23,30 -12,37 -3,30 7,30 19,41 31,44 41,36 40,25 30,18 18,14 18,4 28,0 36,-10 30,-18 14,-13 0,-12
+# A sharp cusp below the waterfall and a second wide, still reach.
+bear 1860 2.6  0,0 0,9 10,17 8,27 -3,32 -5,42 5,50 19,54 33,50 39,39 37,23 28,13 27,2 26,-11 19,-20 7,-27 -3,-35 -16,-31 -17,-21 -6,-15 0,-10
+# Open orchid centre and tight petals at the garden’s lip.
+orchid 1800 3.9  0,0 0,11 12,17 13,27 1,29 -11,26 -19,33 -13,44 -2,48 11,46 25,46 34,35 37,22 31,14 26,7 31,-3 43,-9 38,-17 28,-20 14,-16 0,-11
+# A broken tree separates two long quiet bends before a tight return.
+roots 1500 2.9  0,0 0,9 -14,17 -22,25 -20,34 -9,35 -2,27 7,25 15,33 25,38 34,29 38,17 35,7 24,0 12,-7 0,-18 -10,-13 0,-9
+# The ropeway cuts across a wide basin; two cliff teeth set the braking points.
+fiesta 2025 2.6  0,0 0,11 -12,16 -15,24 -7,33 -2,42 11,47 23,44 32,39 43,32 47,23 43,13 39,3 46,-8 42,-18 30,-17 27,-4 17,5 10,-2 11,-17 3,-25 -6,-21 0,-10
+# Hooked mineral outlet under the western hotel terrace.
+lucia 1620 2.5  0,0 0,11 -7,18 1,28 -4,42 5,53 17,51 27,44 34,31 33,16 25,8 14,3 21,-9 36,-12 36,-23 23,-27 10,-19 0,-12
+# A short cross-stream before the span and a long asymmetric basin.
+curacao 1675 3.8  0,0 0,12 -6,24 -15,36 -6,47 8,43 23,44 35,42 36,28 29,19 21,12 24,1 33,-9 26,-22 14,-26 1,-23 -13,-28 -20,-18 -15,-10 0,-9
+# The esplanade wraps around two garden islands. Return along the lake edge.
+como 1620 3.3  0,0 0,11 -12,21 -13,33 -1,41 12,42 25,45 37,39 44,28 37,16 29,9 37,-1 41,-17 31,-21 22,-15 17,-7 10,-19 -1,-23 0,-10
+# The river leaves the outer bastion and turns below the footbridge.
+garda 1710 3.5  0,0 0,10 10,18 6,27 -6,33 -6,43 5,49 20,46 33,43 42,33 37,23 23,18 21,7 31,2 32,-8 26,-19 14,-24 0,-13 -11,-11 -10,-3 0,-9
+# A high cantilever over the port and three round islands on the ascent.
+jeddah 2095 4.1  0,0 0,14 8,25 6,38 -8,44 -7,55 7,59 21,56 34,50 44,45 50,36 47,24 37,20 26,16 28,7 41,2 55,-5 53,-16 41,-19 29,-13 19,-18 8,-26 -2,-21 0,-13
+# A long outcrop supports the tail of the turtle. The eastern limb
+# traces a kick to the right immediately before the final headland.
+seychelles 1955 3.8  0,0 0,10 8,17 -2,22 -16,14 -24,9 -32,15 -29,27 -16,31 -8,36 -6,47 8,51 20,49 31,44 41,33 41,20 33,10 24,4 22,-8 17,-23 6,-21 0,-11
+# Crystal nesting grounds. A narrow beak leads into the two outstretched
+# wings, a crosswind pushes toward the outside of the last grounded islet.
+gulls 2070 3.8  0,0 0,10 -12,14 -27,6 -42,8 -49,19 -37,26 -21,30 -8,38 3,49 18,45 30,39 44,32 56,21 57,10 48,4 34,8 20,13 15,-1 11,-16 1,-23 0,-12
+# Guard the pump tower on a tight approach before rolling into the gale.
+breaker 1920 2.7  0,0 0,11 -13,17 -22,7 -33,7 -38,17 -29,27 -14,38 0,39 15,33 27,32 34,20 31,6 24,-6 17,-20 20,-33 11,-40 1,-33 -2,-22 0,-12
+# A broad wreck bay divided by the halves of the liner. Avoid the oil
+# between the stern passage and a second sharp island on the way out.
+ash 1925 3.4  0,0 0,13 10,20 9,30 -3,36 0,49 10,57 22,52 35,44 43,35 41,21 33,18 28,7 39,4 51,2 53,-9 41,-15 26,-10 13,-13 2,-20 0,-12
+# Broken lava steps: inside right, first left shelf, long outer turn and
+# the steep cape with a reverse curve around the blown-out chimney.
+obsidian 1700 4.2  0,0 0,11 9,17 4,25 -9,33 -4,44 8,46 22,41 36,37 38,27 28,17 24,7 35,2 40,-11 31,-19 18,-17 7,-20 -3,-29 -14,-23 -9,-12 0,-8
+# Open-air cable car over two peninsulas. A late dogleg protects the vines.
+lugano 1870 3.4  0,0 0,12 -9,22 -20,31 -12,43 2,42 17,41 29,39 41,36 49,24 40,13 24,15 16,7 27,-2 27,-13 17,-17 7,-23 -6,-30 -19,-22 -19,-11 -10,-8 0,-11
+# High walls of the city. Mount the fast channels in two stair steps.
+yokohama 1910 3.8  0,0 0,14 -11,22 -25,22 -37,28 -34,43 -21,48 -10,42 3,39 17,44 33,38 38,28 33,17 23,14 19,3 31,-8 38,-20 24,-28 14,-17 5,-17 0,-10
+# A low glacier tongue reaches down to a long exposed escape.
+ushuaia 1740 3.1  0,0 0,13 -13,15 -28,13 -35,24 -26,31 -10,33 -2,44 11,50 23,44 37,43 40,31 30,22 17,18 15,6 18,-8 16,-23 4,-24 0,-13
+# Palafitos in the shadow of a double headland. Draw a broad square
+# on the way in, and steer through a narrower exit between stilt houses.
+chiloe 1855 3.9  0,0 0,12 8,18 3,26 -11,20 -21,17 -31,20 -30,34 -21,46 -10,49 6,41 21,41 35,36 41,23 36,9 22,6 17,-7 20,-22 6,-27 0,-13

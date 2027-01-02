@@ -869,6 +869,7 @@
     const berth = world.berths?.[0];
     if (berth) {
       const anchored = world.move(berth, () => [0,0,0], {length:50,beam:10.16,draft:3});
+      anchored.batch.motion.traffic="dock";
       liner(anchored, routes[tone], random, true, world.track);
       moorings(berth);
     }
@@ -937,9 +938,12 @@
       },
     ];
     for (const [i, spec] of traffic.entries()) {
+      if(world.vista&&!world.vista.fleet.includes("LYSC"[i]))continue;
       const route = lane(world, spec);
       if (!route) continue;
       const { ship, wake } = sailing(world, route, spec.speed * Math.sqrt(route.scale), random(0, TAU));
+      ship.batch.motion.traffic=["liner","yacht","sail","rescue"][i];
+      wake.batch.motion.parentTraffic=ship.batch.motion.traffic;
       spec.build(ship, i === 3 ? orange : routes[(tone + 2 + i) % routes.length], random, false, world.track);
       if (route.scale !== 1) {
         const { verts, count } = ship.batch;

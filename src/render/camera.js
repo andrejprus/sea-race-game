@@ -108,6 +108,133 @@ SeaRace.Camera = (() => {
     return score;
   }
 
+  // Clip a finite boom against the same shell, traffic, piers and soffit
+  // used by contacts. Work in the actor's tangent plane. A nearest-centre
+  // query can miss a long ferry or a rib lying between the two endpoints.
+  function clip(frame,b,x,headY,z,ex,ey0,ez,reach,progress) {
+    const t=frame.track,rt=t.plan.runtime;
+    const onSide=b.edgeId==="B";
+    const p=rt.passage;
+    let h=Infinity,u=1;
+    if(onSide&&p.overhead) {
+      // The centre of the helmet can clear the last bar while the rear
+      // camera is still below the ceiling, in either direction of travel.
+      const distance=(t.reverse?t.branch.merge-progress:progress-t.branch.split)*t.branch.ratio;
+      if(distance>=p.first-reach-3&&distance<=p.last+reach+3) {
+        const ys=t.stillLevel(progress);
+        const rail=t.routePath("B",progress);
+        const dq=(ex*rail.fx+ez*rail.fz)/t.branch.ratio;
+        h=Math.min(ys,t.stillLevel(progress+dq)) + p.clearance-.72;
+      }
+    }
+    if(!onSide) for(const c of rt.crossings) {
+      if(Math.abs(progress-c.progress)>c.margin+reach+40)continue;
+      const n=Math.max(2,Math.ceil(reach/1.35));
+      for(let j=1;j<=n;j++) {
+        const f=j/n,roof=SeaRace.viaducts.roof(c,x+ex*f,z+ez*f,.93);
+        if(Number.isFinite(roof))h=Math.min(h,headY+(roof-.68-headY)/f);
+      }
+    }
+    const ey=Math.min(ey0,h-headY);
+    const squared=ex*ex+ez*ez;
+    // The projected capsule consists of a strip and its two round ends.
+    // Intersect depth ranges first so the camera can look over a low sill.
+    function capsule(dx,dz,fx,fz,half,r,low,high) {
+      if(dx*dx+dz*dz>(reach+r+half)**2)return;
+      let first=0,last=u;
+      if(Math.abs(ey)>.0001) {
+        const a=(low-headY)/ey,b=(high-headY)/ey;
+        first=Math.max(first,Math.min(a,b));last=Math.min(last,Math.max(a,b));
+      }else if(headY<low||headY>high)return;
+      if(last<=first)return;
+      if(half>0) {
+        const across=dx*fz-dz*fx,along=dx*fx+dz*fz;
+        const wx=ex*fz-ez*fx,wz=ex*fx+ez*fz;
+        let lo=first,hi=last;
+        if(Math.abs(wx)>.00001) {
+          const a=(across-r)/wx,b=(across+r)/wx;
+          lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));
+        }else if(Math.abs(across)>r)hi=-1;
+        if(Math.abs(wz)>.00001) {
+          const a=(along-half)/wz,b=(along+half)/wz;
+          lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));
+        }else if(Math.abs(along)>half)hi=-1;
+        if(hi>lo&&lo>0)u=Math.min(u,lo);
+      }
+      for(let sign=half>0?-1:1;sign<=1;sign+=2) {
+        const cx=dx+sign*fx*half,cz=dz+sign*fz*half;
+        const dot=cx*ex+cz*ez;
+        const discriminant=dot*dot-squared*(cx*cx+cz*cz-r*r);
+        if(discriminant<=0)continue;
+        const d=Math.sqrt(discriminant),near=Math.max(first,(dot-d)/squared);
+        if(near>0&&near<last&&near<(dot+d)/squared)u=Math.min(u,near);
+      }
+    }
+    const arm=t.branch;
+    if(progress>arm.split-reach&&progress<arm.merge+reach) {
+      for(const c of p.walls) {
+        const dx=c.x1-x,dz=c.z1-z;
+        if(dx*dx+dz*dz>(reach+9)**2)continue;
+        const vx=c.x2-c.x1,vz=c.z2-c.z1,l=Math.hypot(vx,vz)||1;
+        capsule(dx+vx*.5,dz+vz*.5,vx/l,vz/l,l*.5,c.thickness+.56,c.lower-.45,c.upper+.58);
+      }
+    }
+    for(const c of t.hazards?.fixed??[]) {
+      capsule(c.x-x,c.z-z,0,1,0,c.radius+.48,c.y-.56,c.y+c.top+.46);
+    }
+    for(const c of frame.water?.route?.motion??[]) {
+      if(c.hidden||c.edgeId!==b.edgeId)continue;
+      const half=(c.hull.length-c.hull.beam)*.5;
+      capsule(c.x-x,c.z-z,Math.sin(c.yaw),Math.cos(c.yaw),half,c.hull.beam*.5+.52,
+        c.hullY+c.bottom-.48,c.hullY+c.top+.48);
+    }
+    return {u,h};
+  }
+  function constrain(frame,b,x,headY,z,eye,rig,dt) {
+    const t=frame.track;
+    if(!t?.plan)return Infinity;
+    const dx=eye[0]-x,dz=eye[2]-z,reach=Math.hypot(dx,dz);
+    if(!(reach>.004))return Infinity;
+    const progress=SeaRace.channels.mod(b.progress,t.length);
+    const dy=eye[1]-headY;
+    let {u,h}=clip(frame,b,x,headY,z,dx,dy,dz,reach,progress);
+    let ex=dx,ez=dz;
+    if(rig) {
+      // A post beside the take-off can sit inside the normal return path.
+      // Swing round its inboard side before shortening the lens past the
+      // stern. Retain the angular offset while the arm is obstructed.
+      const last=rig.deflection;
+      let delta=0;
+      const room=Math.min(reach,5.2);
+      const cost=(a,v)=>Math.max(0,room-v*reach)*2+Math.abs(a)+Math.abs(a-last)*1.3;
+      let score=cost(0,u);
+      if(u*reach<room||Math.abs(last)>.001) {
+        const preferred=last?Math.sign(last):Math.sign(b.lane||0)||1;
+        const wanted=last*(1-smooth(5,dt));
+        const count=u*reach<room?11:1;
+        for(let i=0;i<count;i++) {
+          const a=i?preferred*(i%2?-1:1)*.205*Math.ceil(i/2):wanted;
+          if(!a)continue;
+          const c=Math.cos(a),s=Math.sin(a),vx=dx*c+dz*s,vz=dz*c-dx*s;
+          const hit=clip(frame,b,x,headY,z,vx,dy,vz,reach,progress);
+          const loss=cost(a,hit.u);
+          if(loss<score) {
+            score=loss;delta=a;u=hit.u;h=hit.h;ex=vx;ez=vz;
+            if(!i&&u*reach>=room)break;
+          }
+        }
+      }
+      rig.deflection=delta;
+      // Preserve a stable target when a collision starts directly under
+      // the rider and no full-length arc is physically available.
+      u=Math.max(u,Math.min(1,1.92/reach));
+      u=rig.obstruction=u<rig.obstruction||!dt?u:mix(rig.obstruction,u,smooth(2.6,dt));
+    }else u=Math.max(u,Math.min(1,.45/reach));
+    eye[0]=x+ex*u;eye[2]=z+ez*u;
+    eye[1]=Math.min(h,headY+dy*u);
+    return h;
+  }
+
   function followRider(frame, b, chase, eye, aim, lens, dt) {
     const d = b.body?.separated?.doll;
     const age = d?.age ?? 1;
@@ -126,8 +253,9 @@ SeaRace.Camera = (() => {
     const water = waterLevel(frame, x, z);
     const y = Math.max(water + .075, b.fallY + .57 * offset(1));
     const yaw = chase.yaw;
-    const rail = frame.track.path(b.progress);
-    const limit = (frame.track.waterWidth ?? frame.track.width) + .6;
+    const arm=b.edgeId==="B"&&frame.track.branch;
+    const rail = arm?frame.track.routePath("B",b.progress):frame.track.path(b.progress);
+    const limit = (arm?frame.track.widthAt(b.progress,"B"):frame.track.waterWidth ?? frame.track.width) + .6;
     if (!chase.rescue || age < chase.rescue.age) {
       const dx = x - b.x + .14 * ((b.fallVX ?? 0) - b.vx);
       const dz = z - b.z + .14 * ((b.fallVZ ?? 0) - b.vz);
@@ -174,28 +302,77 @@ SeaRace.Camera = (() => {
     aim[0] = mix(aim[0], x, blend);
     aim[1] = mix(aim[1], y, blend);
     aim[2] = mix(aim[2], z, blend);
+    const roof=constrain(frame,b,x,y,z,eye);
+    const local=waterLevel(frame,eye[0],eye[2]);
+    eye[1]=Math.min(roof,Math.max(local+.37,eye[1]));
     return { eye, aim, roll: chase.roll * (1 - blend), fov: lens,
-      waterGap: eye[1] - level, underwater: false, surfaced: false };
+      waterGap: eye[1] - local, underwater: false, surfaced: false };
   }
 
   // Establish the venue while the race clock is stopped. Keep the crest
   // beside the countdown digits and finish the move before the last second.
   // The chase springs continue to settle independently behind the shot.
   function showStart(frame, eye, aim, lens) {
-    const start = frame.track.path(0);
-    const halfWidth = Math.tan(lens / 2) * frame.aspect;
-    const distance = clamp((frame.track.width + 6) / (.68 * halfWidth), 28, 42);
-    const offset = Math.min(10, .29 * halfWidth * distance);
+    const t=frame.track, start = t.path(0);
+    // Keep the frame of the gate on the far side of the sight line.
+    // Narrow the lens as the boom retreats so the skyline can be read
+    // through the opening, including on the return approach.
+    const establishing = t.plan && frame.aspect>1.1;
+    let wide=lens,side=1,bearing=0,limit=42,silhouette;
+    if(establishing) {
+      const key=t.plan.verification.establishing;
+      const subject=t.plan.anchors.find(a=>a.stableId===key);
+      const dx=subject.pose.x-start.x,dz=subject.pose.z-start.z;
+      const lateral=dx*start.rx+dz*start.rz;
+      const forward=dx*start.fx+dz*start.fz;
+      const extent=Math.max(subject.footprint.radius,subject.heightRange[1]*.8);
+      const size=extent/Math.max(32,Math.hypot(dx,dz));
+      side=Math.sign(lateral)||1;
+      bearing=Math.atan2(lateral-side*6,forward+61);
+      silhouette={forward,lateral,top:subject.heightRange[1],radius:subject.footprint.radius};
+      // A low skeleton or a shell needs a longer lens than a volcano.
+      // Widen for a close side view and fit the whole grid in the other half.
+      wide=Math.min(lens,clamp(.454+size*.84+Math.max(0,Math.abs(bearing)-.42)*.78,.53,.85)
+        +Math.max(0,1.7-frame.aspect)*.41);
+      limit=81;
+    }
+    const halfWidth = Math.tan(wide / 2) * frame.aspect;
+    let distance = clamp((t.width + 6) / (.64 * halfWidth), establishing?47:28,limit);
+    if(establishing) {
+      // Allow the skyline to clear the upper safe area without cropping the
+      // rear row of riders. The final chase camera retains its normal pitch.
+      const grade=(silhouette.top-14)/Math.max(50,silhouette.forward+distance);
+      distance=mix(distance,limit,clamp((grade-.17)*3.3));
+    }
+    const offset = side*(establishing?Math.min(6,.12*halfWidth*distance):Math.min(10,.29*halfWidth*distance));
     const x = start.x + start.rx * offset, z = start.z + start.rz * offset;
+    const pan=clamp(Math.abs(bearing)*.35,.04,halfWidth*.30);
+    const turn = establishing ? side*distance*pan : 0;
     const u = clamp((frame.countdown - 1) / 1.82);
     const blend = u * u * u * (10 + u * (6 * u - 15));
     const height = 6.8 + distance * Math.tan(minPitch);
+    let centre=6.8;
+    if(establishing) {
+      const wall=silhouette;
+      const along=wall.forward+distance,across=wall.lateral-offset;
+      const reach=Math.hypot(distance,turn);
+      const depth=Math.max(42,(along*distance+across*turn)/reach-.2*wall.radius);
+      const top=Math.atan2(wall.top-height+1,depth);
+      const bottom=Math.atan2(height+1,Math.max(20,distance-18));
+      const padding=.043;
+      const pitch=Math.max(-minPitch,top-wide*.5+padding);
+      if(pitch> -minPitch) {
+        wide=Math.min(1.16,Math.max(wide,top+bottom+padding*2));
+        centre=height+reach*Math.tan(Math.max(-minPitch,top-wide*.5+padding));
+      }
+    }
     eye[0] = mix(eye[0], x - start.fx * distance, blend);
     eye[1] = mix(eye[1], height, blend);
     eye[2] = mix(eye[2], z - start.fz * distance, blend);
-    aim[0] = mix(aim[0], x, blend);
-    aim[1] = mix(aim[1], 6.8, blend);
-    aim[2] = mix(aim[2], z, blend);
+    aim[0] = mix(aim[0], x + start.rx*turn, blend);
+    aim[1] = mix(aim[1], centre, blend);
+    aim[2] = mix(aim[2], z + start.rz*turn, blend);
+    return mix(lens,wide,blend);
   }
 
   class Camera {
@@ -206,6 +383,9 @@ SeaRace.Camera = (() => {
     reset() {
       this.chase = null;
       this.bob = 0;
+      this.inside=0;
+      this.obstruction=1;
+      this.deflection=0;
       this.speed = 0;
       this.boom = 0;
       this.pull = 0;
@@ -260,7 +440,7 @@ SeaRace.Camera = (() => {
       const b = racers[frame.follow ?? 0];
       // Keep the ejected rider in view even as an empty craft recoils and
       // spins away. Blend the focus by separation so the cut is seekable.
-      const falling = b.fallen && b.jointPose;
+      const falling = mode === "reel" ? SeaRace.pacing.hasSwimmer(b) : b.fallen && b.jointPose;
       const focus = falling ? mode === "reel" ? 1 : clamp(Math.hypot(b.x-b.fallX,b.z-b.fallZ)/4) : 0;
       const x = falling ? mix(b.x,b.fallX,focus) : b.x;
       const z = falling ? mix(b.z,b.fallZ,focus) : b.z;
@@ -273,7 +453,10 @@ SeaRace.Camera = (() => {
         const ex = aim[0] + Math.sin(direction) * o.distance;
         const ez = aim[2] + Math.cos(direction) * o.distance;
         const ey = Math.max(waterLevel(frame, ex, ez) + 0.42, target - o.target + o.height);
-        return { eye: [ex, ey, ez], aim, roll: 0, fov: o.fov };
+        const eye=[ex,ey,ez];
+        const roof=constrain(frame,b,x,target,z,eye);
+        eye[1]=Math.min(roof,Math.max(waterLevel(frame,eye[0],eye[2])+.42,eye[1]));
+        return { eye, aim, roll: 0, fov: o.fov };
       }
       if (mode === "garage") {
         const {
@@ -377,12 +560,27 @@ SeaRace.Camera = (() => {
       this.cross = mix(this.cross, (.44 * sideLag * response + .078 * railLoad) * motion, lag);
       const trailing = chase.distance + SeaRace.speed.response(b, "camera_speed_distance_curve", this.speed * 41)
         + 2.6 * narrow + this.boom + chase.air + chase.recoil - pressure * brakes.camera_braking_distance;
-      const distance = mix(trailing, Math.min(trailing,5.1+1.6*narrow), reduceMotion ? 0 : focus*.72);
+      const tRoute=frame.track;
+      const arm=tRoute.branch, onSide=arm && b.edgeId==="B";
+      const progress=tRoute.plan ? SeaRace.channels.mod(b.progress,tRoute.length):b.progress;
+      const tunnel=onSide ? SeaRace.channels.smooth((progress-arm.split+8)/42)*
+        SeaRace.channels.smooth((arm.merge+8-progress)/42):0;
+      const spans=tRoute.plan?.runtime.crossings;
+      let targetInside=tunnel*(arm?.clearance<14?1:.32);
+      if(!onSide&&spans?.length) for(const c of spans) {
+        const d=Math.abs(progress-c.progress)-c.margin;
+        targetInside=Math.max(targetInside,.38*SeaRace.channels.smooth((28-d)/24));
+      }
+      this.inside=dt>0?mix(this.inside,targetInside,smooth(this.inside<targetInside?8:3.5,dt)):targetInside;
+      const covered=mix(trailing,Math.min(trailing,5.9+1.25*narrow),this.inside);
+      const distance = mix(covered, Math.min(covered,5.1+1.6*narrow), reduceMotion ? 0 : focus*.72);
       // Follow a single continuous height through the water, ramp and
       // flight. Keep a level horizon instead of shaking the whole image.
       const surface = b.restY ?? this.bob;
       const rise = (b.followY ?? surface + (b.jump || 0) + (b.deck || 0)) - surface;
-      const bob = surface * (0.28 + 0.29 * motion);
+      const datum=tRoute.plan?(tRoute.plan.geography.lock&&frame.water?.basin?
+        frame.datum??frame.water.sample(x,z,t).stillLevel:tRoute.stillLevel(b.progress)):0;
+      const bob = datum+(surface-datum) * (0.28 + 0.29 * motion);
       const clearance = (.096 * dive + .064 * plane) * motion;
       const y = chase.height + this.speed * 0.49 + rise * 0.64 + bob + clearance;
       const lateral = this.cross + chase.side;
@@ -394,9 +592,10 @@ SeaRace.Camera = (() => {
       ];
       // Keep the chase camera clear of jetties and low overhanging branches
       // at the outside of a turn, even during sideways recovery.
-      const rail = frame.track.path(b.progress - distance);
+      const behindQ=b.progress-distance/(onSide?arm.ratio:1);
+      const rail = onSide?tRoute.routePath("B",behindQ):tRoute.path(behindQ);
       const side = (eye[0] - rail.x) * rail.rx + (eye[2] - rail.z) * rail.rz;
-      const limit = (frame.track.waterWidth ?? frame.track.width) + 3.45;
+      const limit = onSide?tRoute.widthAt(behindQ,"B")+.55:(frame.track.waterWidth ?? frame.track.width) + 3.45;
       const correction = clamp(side, -limit, limit) - side;
       eye[0] += correction * rail.rx;
       eye[2] += correction * rail.rz;
@@ -408,6 +607,7 @@ SeaRace.Camera = (() => {
       eye[0] -= retreat * fx;
       eye[2] -= retreat * fz;
 
+      const headroom=constrain(frame,b,x,(b.hullY??surface)+1.5,z,eye,this,dt);
       const rawHeight = eye[1];
       let level = waterLevel(frame, eye[0], eye[2]);
       // Short crests can pass between the eye and the middle of the boom.
@@ -421,13 +621,14 @@ SeaRace.Camera = (() => {
       else if (this.clearingDeck && Math.abs(this.chaseY-rawHeight)<.08 && Math.abs(this.chaseRate)<1)
         this.clearingDeck = false;
       eye[1] = this.followHeight(Math.max(eye[1], floor), dt, config, floor);
+      eye[1]=Math.min(eye[1],Math.max(floor,headroom));
       // Extend the corrected boom through the pivot. Using the original
       // heading here can put the rider outside a portrait screen at a bank.
       // Keep the intentional lateral kick separate from the bank correction.
       const ahead = (4.8 + this.speed * response) * (1 - focus) / distance;
       const aim = [
         pivotX + (pivotX - eye[0] + lateral * forward[2]) * ahead,
-        0.49 + rise * (0.64 - 0.105 * motion) + bob * 0.89 + eye[1] - rawHeight + clearance + chase.heave,
+        0.49 + rise * (0.64 - 0.105 * motion) + bob * 0.89 + .11*datum + eye[1] - rawHeight + clearance + chase.heave,
         pivotZ + (pivotZ - eye[2] - lateral * forward[0]) * ahead,
       ];
       if (falling) aim[1] = mix(aim[1],b.fallY+.17,focus);
@@ -452,7 +653,7 @@ SeaRace.Camera = (() => {
       const fov = baseFov + SeaRace.speed.response(b, "camera_speed_fov_curve", this.speed * 41) * motion
         + .092 * (b.turbo || 0) * motion + drive.camera_fov_response * this.pull
         - motion * SeaRace.propulsion.curve(brakes.camera_braking_fov_curve, this.braking);
-      const lens = chase.fieldOfView(fov, dt);
+      let lens = chase.fieldOfView(fov, dt);
       // When the bank shortens the boom, the water can also lift either
       // end independently. Keep the seat and helmet inside the actual lens.
       if (!falling && !b.jump && b.hullY != null) {
@@ -465,7 +666,7 @@ SeaRace.Camera = (() => {
       if (falling) return followRider(frame, b, chase, eye, aim, lens, dt);
       if (mode === "race" && view === 0 && !reduceMotion && frame.countdown > 1 &&
           !frame.replayWake && SeaRace.coasts?.styles[frame.track.id]) {
-        showStart(frame, eye, aim, lens);
+        lens=showStart(frame, eye, aim, lens);
         level = waterLevel(frame, eye[0], eye[2]);
       }
       return { eye, aim, roll: chase.roll, fov: lens,

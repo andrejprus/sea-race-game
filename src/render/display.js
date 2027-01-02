@@ -178,6 +178,7 @@ SeaRace.Display = class Display {
   }
   render(frame, dt, log) {
     if (this.loss) return;
+    frame=SeaRace.venueLight.frame(frame);
     frame = SeaRace.waterProfiles.frame(frame);
     this.backend.wake = frame.replayWake || this.wake;
     try {

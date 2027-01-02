@@ -54,7 +54,7 @@ SeaRace.CanvasRenderer = (() => {
       if (frame.mode === "reel" && frame.orbit?.height < .4)
         SeaRace.Underwater.lower(frame, cam);
       this.boat.diving = cam.underwater;
-      const projection = perspective(cam.fov, this.w / this.h, 0.08, 555);
+      const projection = perspective(cam.fov, this.w / this.h, 0.08, frame.track?.plan ? 790 : 555);
       this.focal = projection[5] * this.h * 0.5;
       if (frame.shift) {
         projection[8] = -frame.shift[0];
@@ -133,6 +133,12 @@ SeaRace.CanvasRenderer = (() => {
       const ry = clamp(frame.orbit.height / frame.orbit.distance, 0.16, 0.9);
       if (frame.tuning.neon && frame.orbit.x === 0)
         ellipse(c, x, y - 6, s * 1.22, s * 0.32 * ry, SeaRace.fleet.neon[frame.tuning.neon] + "a6");
+    }
+
+    releaseCourse() {
+      this.raceWorld.scene=null;
+      this.raceWorld.water.limit=null;
+      this.raceWorld.clouds=null;
     }
 
     droplets(frame) {

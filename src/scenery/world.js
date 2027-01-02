@@ -4,6 +4,8 @@
   const {
     shore,
     destinations: expeditions,
+    skyline,
+    forest,
     TAU,
     M,
     stream,
@@ -11,6 +13,7 @@
     Batch,
     Model,
     terrain,
+    canopy,
     arch,
     hamlet,
     lighthouse,
@@ -208,11 +211,14 @@
   class World {
     constructor(track) {
       this.track = track;
+      this.vista = track.plan?.geography.panorama;
       this.destination = destinations[track.id];
       this.waterWidth = track.waterWidth ?? track.width;
-      this.seed = Math.imul(track.index + 17, 3193291);
+      this.seed = track.plan ? game.plans.seedFor(track.id,track.plan.identity.seed,"world","coast") :
+        Math.imul(track.index + 17, 3193291);
       this.q = stream(this.seed);
       this.parts = [new Batch()];
+      this.audit=[];
       this.base = new Model(this.parts[0]);
       this.shores = [];
       this.parts[0].shoreline = this.shoreline.bind(this);
@@ -231,9 +237,37 @@
       }
       this.center = this.base.at(cx / this.samples.length, 0, cz / this.samples.length);
       this.outside = winding > 0 ? 1 : -1;
+      if (track.plan) {
+        this.stations=new Map();
+        for(const a of track.plan.anchors) {
+          this.stations.set(a.stableId,a);
+          if(a.layer==="shore"||a.layer==="water") {
+            this.sites.push({x:a.pose.x,z:a.pose.z,r:a.footprint.radius,gap:1});
+          }
+        }
+        // The entire alternate bank must be excluded from generic terrain
+        // and vessel paths even while taking the wider route.
+        for(let i=0;i<track.branchTable.length;i+=3) {
+          const p=track.branchTable[i];
+          this.samples.push(this.base.at(p.x,0,p.z,Math.atan2(p.fx,p.fz)));
+        }
+      }
+    }
+
+    staged(key, draw) {
+      const a=this.stations?.get(this.track.id+"/"+key);
+      if(!a) return false;
+      const {x,y,z,yaw}=a.pose, start=this.base.batch.length;
+      draw(this.base.at(x,y,z,yaw),stream(a.seed));
+      this.audit?.push({stableId:a.stableId,meshId:a.meshId,triangles:(this.base.batch.length-start)/3});
+      return true;
     }
 
     frame(d) {
+      if(this.track.plan) {
+        const p=this.track.canonical(d);
+        return this.base.at(p.x,this.track.stillLevel(this.track.toRace(d)),p.z,p.yaw);
+      }
       const dir = this.track.reverse ? -1 : 1;
       const p = this.track.path(d * dir);
       return this.base.at(p.x, 0, p.z, Math.atan2(p.fx * dir, p.fz * dir));
@@ -252,6 +286,8 @@
 
     available(m, r, separation = 1) {
       if (this.clearance(m.x, m.z) < r + 5.9) return false;
+      if(this.track.plan && r>5 && this.track.plan.geography.sightLines.some(
+        ray=>game.reservations.blocks(ray,m,r))) return false;
       for (const p of this.sites) {
         if ((p.x - m.x) ** 2 + (p.z - m.z) ** 2 < (p.r + r) ** 2 * Math.max(p.gap, separation) ** 2) {
           return false;
@@ -292,7 +328,7 @@
       }
     }
 
-    site(d, side, r, build, { margin = 7, gap = 1, flexible = false } = {}) {
+    site(d, side, r, build, { margin = 7, gap = 1, flexible = false, key } = {}) {
       const shifts = flexible ? [0, -9, 9, 21, -21, 38, -38, 56, -56, 78] : [0];
       const banks = flexible ? [side, -side] : [side];
       for (const bank of banks) {
@@ -304,7 +340,8 @@
             (-bank * Math.PI) / 2,
           );
           if (!this.available(m, r, gap)) continue;
-          build(m, this.occupy(m, r, gap));
+          const random=this.occupy(m,r,gap);
+          build(m, this.vista&&key?skyline.unit(this,key,"details"):random);
           return true;
         }
       }
@@ -313,6 +350,7 @@
 
     crossing(target, kind, locateOnly = false) {
       const stadium = kind === "stadium";
+      if(this.track.plan)return; // compiled and rendered by spanScene
       // Short laps can bring a second bend alongside a bridge approach.
       // Keep the crossing, shortening only its viaduct and end islands.
       for (const r of stadium ? [11, 8, 7] : [18, 15, 12]) {
@@ -504,6 +542,12 @@
           place(0.82 * length, outer, 18, "whale");
           break;
         case "volcano": {
+          if(this.track.plan) {
+            // The crater, lava and cinder shelf now belong to H01. A second
+            // volcano here would eclipse its flank from the starting camera.
+            plane(this, this.frame(146), true);
+            break;
+          }
           const r = Math.min(87, this.clearance(this.center.x, this.center.z) - 9);
           if (r > 22) {
             volcano(this, this.center, r, Math.min(119, r * 1.35), this.occupy(this.center, r, 0.82));
@@ -571,16 +615,22 @@
     banks() {
       const { length } = this.track;
       const q = stream(this.seed + 4);
-      const coast = this.bankStyle(this.track.biome);
-      const island = this.destination ? this.bankStyle(this.destination[0]) : coast;
+      const banks=this.vista?.banks;
+      const coast = this.bankStyle(banks?.[0]??this.track.biome);
+      const island = banks?this.bankStyle(banks[1]):this.destination ? this.bankStyle(this.destination[0]) : coast;
+      const last = banks?this.bankStyle(banks[2]):null;
       for (const side of [this.outside, -this.outside]) {
-        const { biome, type, radii, heights, urban, bay, count } = side === this.outside ? coast : island;
+        const style = side === this.outside ? coast : island, count=style.count;
         for (let i = 0; i < count; i++) {
-          const d = ((i + q(-0.19, 0.19)) * length) / count;
-          const radius = q(...radii);
+          const key="edge/"+side+"/"+i;
+          const local=this.vista?skyline.unit(this,key,"bank"):q;
+          const d = ((i + local(-0.19, 0.19)) * length) / count;
+          const late=last&&d>this.track.venue.merge*.01*length;
+          const {biome,type,radii,heights,urban,bay}=late?last:style;
+          const radius = local(...radii);
           const lod = i < 4 || i >= count - 2 || i % 6 === 0 ? 2 : 1;
           // The canopy extends several metres beyond the limestone foot.
-          const margin = q(7, 12) + (type === "fjord" ? 4 : type === "mangrove" ? 5 : bay ? 2.5 : 0);
+          const margin = local(7, 12) + (type === "fjord" ? 4 : type === "mangrove" ? 5 : bay ? 2.5 : 0);
           const build = (m, local) => {
             if (this.backdrop?.quay(m,radius,local,biome,i,lod)) return;
             if (urban && (biome !== "marina" || i % 4)) {
@@ -594,14 +644,25 @@
               terrain(m, "floe", radius, local(1, 2.5), local, lod);
             } else if (bay) {
               const h = i % 4 === 1 ? local(5.2, 9.6) : local(...heights);
-              terrain(m, type, radius, h, local, lod);
+              // A low skerry has too little space for a forest of full
+              // trees. Keep its rock profile, with one continuous thicket
+              // rooted in the broad shelf at 60% height.
+              if(h<=10 || radius<14) {
+                terrain(m,type,radius,h,local,0);
+                const leaf=stream(this.seed+Math.imul(i+1,17431)+side);
+                for(const lateral of [-.25,.04,.32]) {
+                  const size=Math.min(.31*radius,.38*h);
+                  canopy(m.at(lateral*radius,h*.64,leaf(.08,.27)*radius),
+                    size*leaf(.82,1.08),leaf()>.5?0x4c762b:0x688d42,leaf);
+                }
+              } else terrain(m, type, radius, h, local, lod);
             } else if (biome === "volcano" && d > 42 && d < 145) {
               terrain(m, type, radius, local(4.5, 8.5), local, lod);
             } else {
               terrain(m, type, radius, local(...heights), local, lod);
             }
           };
-          this.site(d, side, radius, build, { margin, gap: urban ? 0.99 : bay ? 0.9 : 0.69 });
+          this.site(d, side, radius, build, { margin, key, gap: urban ? 0.99 : bay ? 0.9 : 0.69 });
         }
       }
       // A second pass fills coves without placing a regular fence of islands.
@@ -630,6 +691,7 @@
             r,
             (m, v) => {
               if (this.backdrop?.middle(m,r,v,d)) return;
+              if (this.vista&&skyline.middle(this,m,r,v,d))return;
               if (urban && (biome === "neon" || d % 4 < 2)) {
                 this.quay(m, r);
                 waterfront(m, r, v, biome === "neon", 0);
@@ -646,6 +708,7 @@
 
     horizon() {
       if (this.backdrop?.horizon()) return;
+      if(this.vista)return skyline.horizon(this);
       const biome = this.destination?.[1] ?? this.track.biome;
       const horizonStyle = game.coasts?.styles[this.track.id]?.skyline;
       const [shape, heights] = horizonStyle ?? biomes[biome].slice(4);
@@ -670,20 +733,29 @@
       }
     }
 
-    build() {
+    *steps() {
+      if(this.track.plan)yield* game.staging.steps(this);
       const city = shore?.cities[this.track.id];
       if (city) {
         city(this);
+        yield .68;
       } else {
         this.landmarks();
+        yield .41;
         game.settlements?.(this);
+        yield .46;
         game.traffic?.(this);
+        yield .50;
         game.places?.build(this);
+        yield .54;
         const coast = game.coasts?.styles[this.track.id];
         game.coasts?.headland(this);
         const start = this.base.batch.count;
+        if(this.track.plan)forest(this);
         this.banks();
+        yield .61;
         this.horizon();
+        yield .68;
         game.coasts?.grade(coast, this.base.batch, start);
       }
       const { biome, length } = this.track;
@@ -698,7 +770,13 @@
           flock(this, this.frame(t * length), this.q, tropical);
         }
       }
-      return { batches: this.parts.map((batch) => batch.finish()), shores: this.shores, viewpoint: this.viewpoint };
+      const batches=[];
+      for(let i=0;i<this.parts.length;i++) {
+        const batch=this.parts[i];
+        if(batch.length)batches.push(batch.finish());
+        if(i%20===0)yield .68+.06*(i+1)/this.parts.length;
+      }
+      return {batches,shores:this.shores,audit:this.audit,viewpoint:this.viewpoint,forest:this.forest};
     }
   }
 
@@ -707,6 +785,7 @@
   // Bridge sites are reserved before the smaller landmarks. Run the same
   // clearance search in order, without allocating terrain or rendering it.
   game.bridgeStations = (track) => {
+    if(track.plan) return track.plan.runtime.bridges;
     // Custom cities replace landmarks(), including the bridges in the generic plan.
     if (shore?.cities[track.id]) return [];
     const plan = destinations[track.id];
@@ -717,5 +796,11 @@
     const world = new World(track);
     return targets.map(d => world.crossing(d,"stadium",true)).filter(Number.isFinite);
   };
-  game.createScenery = (track) => new World(track).build();
+  game.scenerySteps = track => new World(track).steps();
+  game.createScenery = track => {
+    const build=game.scenerySteps(track);
+    let next;
+    do {next=build.next();} while(!next.done);
+    return next.value;
+  };
 })();

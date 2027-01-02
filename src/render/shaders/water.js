@@ -163,6 +163,11 @@
     // Surface roughness, clarity, caustic gain and reflection brightness.
     uniform vec4 waterResponse;
     uniform vec3 bedAbsorption;
+    uniform vec4 optics, deposit, basinDrift, bankFines;
+    uniform vec3 spindrift;
+    uniform float coastScale;
+    uniform int fieldCount;
+    uniform vec4 fieldOrigin[4],fieldShape[4],fieldVector[4];
     uniform vec2 wind;
     uniform vec4 hulls[6];
     uniform vec3 neon;
@@ -171,6 +176,57 @@
     in vec2 slope;
     in vec3 seaState;
     out vec4 result;
+
+    // Visualise forces in world coordinates before the player reaches the
+    // cell. Each sign moves at the phase and bearing used by hydrograph.
+    vec3 surfaceCue(vec3 col,vec3 froth,vec2 x,float dist,float grain,float rough,float footprint) {
+      if(fieldCount==0 || dist>=155.)return col;
+      float farFade=1.-smoothstep(105.,155.,dist);
+      float filterGain=1.-smoothstep(.26,1.35,footprint);
+      for(int i=0;i<4;i++) {
+        if(i>=fieldCount)break;
+        vec4 a=fieldOrigin[i], s=fieldShape[i], v=fieldVector[i];
+        vec2 delta=x-a.xy;
+        vec2 p=vec2(dot(delta,a.zw),dot(delta,vec2(a.w,-a.z)))*s.xy;
+        float d=dot(p,p);
+        if(d>=1.)continue;
+        float w=smoothstep(0.,1.,(1.-d)*1.65)*s.w*farFade;
+        float l=dot(delta,v.xy);
+        float h=dot(delta,vec2(-v.y,v.x));
+        int kind=int(s.z+.5);
+        vec3 dye=froth;
+        float gain=.23;
+        if(kind==0) {
+          float plume=sin(h*4.+grain*.92+sin((l-v.w)*.34)*.41);
+          float vane=cos(1.26*(l-v.w)+h*1.65+rough);
+          gain=.095+.61*filterGain*smoothstep(.1,.77,plume)*smoothstep(.1,.6,vane);
+        } else if(kind==1||kind==2) {
+          vec3 sand=kind==1?vec3(.71,.88,.54):vec3(.74,.93,.99);
+          dye=mix(.78*sand,sand,grain+.44)*mix(vec3(1.),vec3(.5,.71,.83),NIGHT);
+          float edge=smoothstep(.53,.87,d);
+          gain=.45+.21*edge;
+          dye=mix(dye,froth,.5*edge);
+        } else if(kind==3) {
+          float hue=sin(grain*3.+l*.94+h*.42);
+          dye=vec3(.19,.18,.36)+hue*vec3(.13,-.10,.09);
+          gain=.71;
+        } else if(kind==4) {
+          dye=mix(vec3(.09,.17,.07),vec3(.36,.51,.12),sat(.42+rough));
+          gain=.58+.42*grain;
+        } else if(kind==5) {
+          float phase=16.*sqrt(d)+3.*(atan(delta.x,delta.y+.00001)*v.z-v.w);
+          gain=.13+.63*filterGain*smoothstep(.1,.72,cos(phase+grain));
+        } else if(kind==6) {
+          gain=.31+.38*grain+.22*sin(d*15.-v.w*2.);
+        } else {
+          float crest=sin(l*v.z-v.w);
+          if(kind==8)crest+=sin(h*v.z*1.17+v.w*.91);
+          gain=.06+.48*smoothstep(.4,.88,crest+.38*rough);
+        }
+        col=mix(col,dye,sat(w*gain));
+      }
+      return col;
+    }
 
     // Paint directly on the displaced sea, after reflections and foam.
     // A solid rail marks the stop. Arrows travel towards open water.
@@ -377,7 +433,7 @@
       }
       ${shaders.waterDetail?.screen ?? ""}
       reflection*=mix(1.,waterResponse.w,nv);
-      vec2 coastUV=x/640.;
+      vec2 coastUV=x*coastScale;
       vec4 shore=texture(coast,coastUV+.5);
       // The texture clamps at its edge. Do not extend an island out to sea.
       float chart=1.-smoothstep(.495,.5,max(abs(coastUV.x),abs(coastUV.y)));
@@ -390,7 +446,7 @@
       float forwardScatter=pow(max(0.,dot(-V,sun)),2.);
       float depth=sat(.058+crest*.39+fleck+shore.r*.49+.45*shoal);
       vec3 sea=mix(deep,shallow,depth);
-      sea+=vec3(.015,.154,.157)*pow(crest,2.)*(.76+forwardScatter)*(1.-NIGHT*.76);
+      sea+=mix(shallow,vec3(.015,.154,.157),.65)*.56*pow(crest,2.)*(.76+forwardScatter)*(1.-NIGHT*.76);
       sea+=vec3(.028,.13,.115)*wake.b;
       sea*=mix(.69,1.,lit)*(1.-.26*shore.b);
       // Refracted bands cross in the shallows. Smooth them out at a
@@ -403,11 +459,44 @@
       }
       sea+=vec3(.018,.138,.121)*wake.r*(.64+.36*small.g);
       ${shaders.waterDetail?.body ?? ""}
-      vec3 col=mix(sea,reflection,fresnel);
+      // Silt collects in streamers parallel to the local flow. Suspended
+      // sediment kills the fine caustics before it obscures the shoreline.
+      float streak=smoothstep(.35,.8,a.r*.6+d.g*.25+b.r*.15);
+      sea=mix(sea,sea*vec3(1.43,1.02,.58),deposit.x*streak*.73);
+      sea+=wake.g*optics.w*vec3(.055,.54,.42)*(.55+.45*small.b);
+      float silk=fresnel;
+      // The material response sits below the sun glint, froth and all
+      // navigational cues. Never tint the screen or affect surface height.
+      // Stretch the existing noise into drifting streaks in current space.
+      // No extra layers, textures or time integrators are required.
+      float clearStream=0.;
+      if(basinDrift.z+basinDrift.w+deposit.y>.0){
+        vec2 axis=basinDrift.xy/max(.001,length(basinDrift.xy));
+        vec2 local=x-basinDrift.xy*t;
+        vec2 siltUV=vec2(dot(local,axis),dot(local,vec2(axis.y,-axis.x)))*vec2(.014,.092);
+        float ribbon=texture(noiseMap,siltUV+.046*(a.rg-.5)).r;
+        float banding=smoothstep(.33,.72,ribbon+.18*(b.g-.5));
+        float nearFlow=(1.-smoothstep(26.,95.,dist))*(1.-wake.b);
+        float humus=basinDrift.w;
+        clearStream=bankFines.w*nearFlow*(1.-smoothstep(.06,.41,banding));
+        float floc=humus*(.56+.69*nearFlow*banding)*(1.-clearStream);
+        vec3 silt=mix(deep,shallow,.49+.53*(banding-.5)*nearFlow);
+        sea=mix(sea,silt*bankFines.rgb,min(.71,floc));
+        // A sparse line of milky crystals breaks up the ice reflection.
+        // Filter out unresolved streaks instead of sparkling in the distance.
+        float vein=(1.-smoothstep(.015,.092,abs(ribbon-.54+.15*(a.r-.5))))*detail;
+        sea+=basinDrift.z*nearFlow*lit*(.032+vein*(.055+.20*b.r))*spindrift*(1.-.77*NIGHT);
+        float film=deposit.y*nearFlow*smoothstep(.49,.8,ribbon+.17*(d.r-.5));
+        float phase=fract(3.2*ribbon+nv*1.1+.2*a.g);
+        vec3 fringe=abs(fract(vec3(.03,.36,.69)+phase)-.5)-.25;
+        sea+=fringe*film*.36*(1.-NIGHT*.8);
+        silk*=1.-.45*floc+.13*film;
+      }
+      vec3 col=mix(sea,reflection,sat(silk*(.36+.64*optics.x)));
 
       float glints=sunGGX(N,V,sun,nv,micro,detail*(.55+.45*detailTier));
       ${shaders.waterDetail?.sun ?? ""}
-      col+=sunColor*glints*lit*(1.-.84*RAIN)*(1.-.8*SNOW)*(1.-.6*NIGHT)*(1.-smoothstep(.007,.021,FOG));
+      col+=sunColor*glints*lit*.77*(1.-.84*RAIN)*(1.-.8*SNOW)*(1.-.6*NIGHT)*(1.-smoothstep(.007,.021,FOG));
       if(RAIN>.0 && dist<30. && footprint<.11){
         float rings=rainRings(x*1.54,footprint*1.54);
         col+=vec3(.39,.52,.62)*rings*RAIN*(1.-smoothstep(14.,30.,dist));
@@ -432,10 +521,12 @@
       foam*=1.-.24*occlusion;
       vec3 whiteWater=mix(vec3(.48,.78,.85),vec3(.96,1.,1.),sat(.32+pores+.33*d.g));
       whiteWater*=(.8+.2*lit)*(.78+.18*d.r+.2*small.r)*(1.-occlusion*.28);
+      whiteWater*=mix(vec3(1.),spindrift,.65);
       whiteWater*=mix(vec3(1.),sunColor,.13*(1.-NIGHT));
       whiteWater*=mix(vec3(1.),vec3(.49,.69,.88),NIGHT);
       ${shaders.waterDetail?.foam ?? ""}
       col=mix(col,whiteWater,foam);
+      col=surfaceCue(col,whiteWater,x,dist,a.r+b.r-1.,2.*d.g-1.,footprint);
       if(hullCount>0){
         vec2 d=x-hulls[0].xy;
         float z=dot(d,hulls[0].zw);
@@ -445,6 +536,8 @@
       // Transmission is strongest in clear shallows at normal incidence.
       float transmission=(.018+.19*shoal+.12*occlusion+.28*wake.r+.09*wake.b)
         *(1.-foam)*(1.-fresnel)*close*waterResponse.y;
+      float loss=exp(-optics.y*max(.1,seaState.x)*.46*(1.-clearStream));
+      transmission=clamp(transmission+(.52*optics.z+clearStream)*loss*close*(1.-foam)*(1.-fresnel),0.,.77);
       ${shaders.waterDetail?.through ?? ""}
       result=vec4(haze(col,p),1.-transmission);
     }

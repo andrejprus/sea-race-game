@@ -281,7 +281,7 @@ SeaRace.WakeSystem = (() => {
       if (effects) this.waterEffects(effects, t);
       for (const b of racers) {
         const trail = this.trails[b.id];
-        if (b.fallen && b.jointPose) this.swimmer(b, t, weather);
+        if (SeaRace.pacing.hasSwimmer(b)) this.swimmer(b, t, weather);
         if (b.riderSplash) this.riderBurst(b.riderSplash, b.id, t);
         const list = trail.samples;
         // Old samples become free slots. The current head can be newer

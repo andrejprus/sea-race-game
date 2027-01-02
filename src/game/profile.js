@@ -15,7 +15,7 @@ SeaRace.profile = (() => {
   const { paints } = SeaRace.styleCatalog;
 
   const storageKey = "sea-stack-sprint.profile.v1";
-  const saveFormat = 1;
+  const saveFormat = 2;
   const temporaryNotice = "Сохранение пока не читается. Временный режим: изменения не записываются.";
   const otherInstruments = ["waveDebug", "balanceDebug", "speedDebug", "inertiaDebug", "brakingDebug", "accelerationDebug"];
   const defaultSettings = {
@@ -62,7 +62,7 @@ SeaRace.profile = (() => {
   };
 
   function encodeKey(config) {
-    return [
+    const key = [
       config.mode,
       config.index,
       Number(config.reverse),
@@ -72,6 +72,10 @@ SeaRace.profile = (() => {
       config.vehicle,
       performanceKey(config.tuning),
     ].join(".");
+    const version=config.layoutVersion??SeaRace.plans?.layoutVersion??1;
+    if (version===1 || config.mode==="demo") return key;
+    const physics=config.physicsVersion??SeaRace.plans.physicsVersion;
+    return key+".L"+version+"P"+physics+(config.sprint?"S":"C");
   }
 
   function orderValid(order) {
@@ -197,6 +201,7 @@ SeaRace.profile = (() => {
       index,
       laps: [1, 2, 3, 4, 5, 7].includes(last?.laps) ? last.laps : 3,
       reverse: last?.reverse === true,
+      sprint: last?.sprint === true && !!SeaRace.venues?.get(SeaRace.tracks[index].id)?.sprint,
       variableWeather: last?.variableWeather !== false,
       weather:
         typeof last?.weather === "string" && Object.hasOwn(SeaRace.weather.presets, last.weather)
@@ -236,6 +241,8 @@ SeaRace.profile = (() => {
       }
     }
     return {
+      format:saveFormat,
+      discoveries:Object.fromEntries(SeaRace.tracks.filter(t=>raw?.discoveries?.[t.id]===true).map(t=>[t.id,true])),
       season,
       results,
       titleCredited,
@@ -349,8 +356,10 @@ SeaRace.profile = (() => {
     load(text, raw) {
       const first = this.stored === undefined;
       this.stored = text;
+      this.migrating = false;
       // No save yet. What is in memory becomes the first one.
       if (text === null) return false;
+      this.migrating = raw.format !== saveFormat;
       const data = clean(raw);
       // Once loaded, each tab keeps the route it is showing.
       if (!first) {
@@ -379,17 +388,46 @@ SeaRace.profile = (() => {
     }
     write() {
       if (this.temporary) return false;
+      const before=this.stored;
+      let wrote=false, text;
       try {
-        const text = JSON.stringify(this.data);
+        text = JSON.stringify(this.data);
+        if (this.migrating) {
+          // A single Web Storage set is atomic. Keep only the old save text
+          // in memory, and reserve the growth first without touching a ghost.
+          const growth=text.length-before.length;
+          if(growth>0) {
+            const trial=storageKey+".space";
+            if(this.storage.getItem(trial)!==null)return (this.persistent=false);
+            this.storage.setItem(trial," ".repeat(growth));
+            this.storage.removeItem(trial);
+          }
+        }
         // An event from another tab may still be queued. Check even on
-        // direct saves, just before writing, after serializing.
+        // direct saves, just before writing, after any quota probe.
         if (this.storage.getItem(storageKey) !== this.stored) return (this.persistent = false);
         this.storage.setItem(storageKey, text);
+        wrote=true;
+        if(this.migrating&&this.storage.getItem(storageKey)!==text) throw Error("save readback");
         this.stored = text;
+        this.migrating=false;
         return (this.persistent = true);
       } catch {
+        if(wrote&&this.migrating) {
+          try {
+            if (this.storage.getItem(storageKey) === text) this.storage.setItem(storageKey,before);
+          }
+          catch { this.temporary=true; }
+        }
         return (this.persistent = false);
       }
+    }
+    discover(id) {
+      if (!SeaRace.venues?.get(id)?.secret) return false;
+      this.sync();
+      if(this.data.discoveries[id])return false;
+      this.data.discoveries[id]=true;
+      return this.save(()=>this.discover(id),"discover."+id);
     }
     // Each change checks prices, ownership and stages again, so nothing is
     // paid or awarded twice.
@@ -653,8 +691,14 @@ SeaRace.profile = (() => {
       return true;
     }
     configure(config) {
+      const sprint=!!config.sprint && ["trial","single"].includes(config.mode) &&
+        !!SeaRace.venues?.get(SeaRace.tracks[config.index]?.id)?.sprint;
       return {
         ...config,
+        sprint,
+        laps:sprint?1:config.laps,
+        layoutVersion:config.layoutVersion??SeaRace.plans?.layoutVersion??1,
+        physicsVersion:config.physicsVersion??SeaRace.plans?.physicsVersion??1,
         vehicle: this.settings.vehicle,
         riderMass: this.settings.riderMass,
         difficulty: this.settings.difficulty,
@@ -694,6 +738,9 @@ SeaRace.profile = (() => {
 
     finish(config, race, performance = {}) {
       if (!race.finished || this.recent.has(race) || config.mode === "demo") return null;
+      if (config.layoutVersion===1 && SeaRace.plans || config.sprint && (
+        !["trial","single"].includes(config.mode) || !SeaRace.venues.get(SeaRace.tracks[config.index]?.id)?.sprint ||
+        config.laps!==1 || race.track&&!race.track.sprint)) return null;
       this.sync();
       const career = config.mode === "career",
         trial = config.mode === "trial",

@@ -331,6 +331,7 @@ SeaRace.Raster = (() => {
         const normals = this.finish = new Int8Array(f.length/3*4);
         for (let i=0, j=0; i<f.length; i+=3, j+=4) {
           const k=f[i]*10, type=v[k+9];
+          if (type===42 || type===43 || type===63) { normals[j+3]=type; continue; }
           if (type!==8 && type!==4 && type!==7 && type!==2) {
             const green = v[k+7] > v[k+6] + .033;
             normals[j+3] = green && type===9 ? -6 : green && type===1 ? -7 : layer[type] || 0;
@@ -343,6 +344,8 @@ SeaRace.Raster = (() => {
         }
       }
       this.matrix = mesh.matrix;
+      this.visibility=mesh.visibility;
+      this.veil=mesh.veil;
       if (this.monitors) this.indices = f;
     }
     // Decode at selection time only. A preview reuses one scratch palette.
@@ -366,7 +369,7 @@ SeaRace.Raster = (() => {
   }
 
   class Raster {
-    constructor(far = 520) {
+    constructor(far = 790) {
       this.far = far;
       this.canvas = document.createElement("canvas");
       this.ctx = this.canvas.getContext("2d", { alpha: false });
@@ -384,7 +387,7 @@ SeaRace.Raster = (() => {
       this.vp = vp;
       this.depth.fill(0);
     }
-    draw(surface, model = identity, paint = null, ghost = false, screens = null) {
+    draw(surface, model = identity, paint = null, ghost = false, screens = null, water = null) {
       const { positions: p, offsets, indices: f, palettes, groups, shadeIndex } = surface;
       const front = palettes && this.front;
       const shades = front ? palettes[front.k === 1 ? front.to : front.from] : surface.shades;
@@ -460,7 +463,8 @@ SeaRace.Raster = (() => {
           // One reflection direction per visible triangle. The depth
           // gradients above already give a projected view of each face.
           const k = i/3*4;
-          if (finish && finish[k+3]>0 && Math.abs(det)>.8) {
+          const veil=finish && finish[k+3]>=42;
+          if (!veil && finish && finish[k+3]>0 && Math.abs(det)>.8) {
             const nx=finish[k], ny=finish[k+1], nz=finish[k+2];
             const x=(model[0]*nx+model[4]*ny+model[8]*nz)/127;
             const y=(model[1]*nx+model[5]*ny+model[9]*nz)/127;
@@ -530,6 +534,15 @@ SeaRace.Raster = (() => {
               const inv = cz + (az - cz) * u + (bz - cz) * v;
               if (inv <= depth[j]) continue;
               if (ghost && (col + row) & 1) continue;
+              if (water) {
+                if(inv<=water[5*j])continue;
+                const prev=pixels[j];
+                const alpha=finish[k+3]===63?.28:.135+.052*Math.sin(row*.09+col*.127);
+                pixels[j]=pack(mix(prev&255,rgb&255,alpha),mix(prev>>8&255,rgb>>8&255,alpha),
+                  mix(prev>>16&255,rgb>>16&255,alpha));
+                continue;
+              }
+              if (veil && ((col*37+row*19+3*col*row)&15)>9) continue;
               depth[j] = inv;
               if (panel) {
                 const vb = f[i + 1] * 10,

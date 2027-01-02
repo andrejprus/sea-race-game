@@ -90,7 +90,8 @@
     B.axes(b);
     B.local(b, B.point(m.tmp, x, y, z), m.collision);
     const inv = B.response(b, m.collision, nx, 0, nz) + other;
-    const speed = (q.vx - b.vx) * nx + (q.vz - b.vz) * nz - m.spinNormal;
+    const ux=q.spin?q.spin*(z-q.z):0,uz=q.spin?-q.spin*(x-q.x):0;
+    const speed = (q.vx+ux - b.vx) * nx + (q.vz+uz - b.vz) * nz - m.spinNormal;
     if (speed <= 0) return 0;
     const bounce = restitution(m, q, speed, q.rebound ?? m.restitution);
     const j = ((1 + bounce) * speed) / inv;
@@ -98,7 +99,7 @@
     q.vx -= nx * j * other;
     q.vz -= nz * j * other;
     const invT = B.response(b, m.collision, -nz, 0, nx) + other;
-    const slide = (q.vz - b.vz) * nx - (q.vx - b.vx) * nz - m.spinNormal;
+    const slide = (q.vz+uz - b.vz) * nx - (q.vx+ux - b.vx) * nz - m.spinNormal;
     const cap = (q.friction ?? p.collision_friction) * j,
       t = SeaRace.math.clamp(slide / invT, -cap, cap);
     B.apply(b, t, -nz, 0, nx);

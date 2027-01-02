@@ -77,7 +77,14 @@ SeaRace.shaders.solidVertex = `
   }
   void main() {
     p=(model*vec4(position,1.)).xyz;
+    // Non-uniform opening sails and moving cylinders need inverse-
+    // transpose normals. Static and rigid parts take the cheaper route.
+    vec3 a=model[0].xyz,b=model[1].xyz,c=model[2].xyz;
     n=mat3(model)*normal;
+    if(abs(dot(a,a)-dot(b,b))+abs(dot(b,b)-dot(c,c))>1.e-4){
+      mat3 cof=mat3(cross(b,c),cross(c,a),cross(a,b));
+      n=cof*normal*(dot(a,cof[0])<0.?-1.:1.);
+    }
     material=int(kind+.5);
     albedo=customized(material);
     local=(material>=16&&material<=18)||material==22||material==27?color:position;
@@ -110,6 +117,7 @@ SeaRace.shaders.solidFragment =
   uniform mat4 reflectionVP,portVP;
   uniform sampler2D portMap, shoreMap;
   uniform float seaLevel, detailTier;
+  uniform vec2 waterLoss;
   uniform bool portPass,portLight;
   uniform vec3 neon;
   vec3 decal(vec3 rgb) {
@@ -443,6 +451,101 @@ SeaRace.shaders.solidFragment =
     } else if(material==10) {
       c*=.79+.44*noise2d(vec2(dot(p.xz,vec2(.05,.073)),p.y*.87));
       gloss=.1+.15*RAIN;
+    } else if(material==41) {
+      vec2 uv=p.xz*vec2(.079,.103);
+      float sand=noise2d(uv*7.7);
+      float ridge=.5+.5*sin(p.z*2.7+p.x*1.6+noise2d(uv)*9.);
+      c*=.81+ridge*.16+sand*.17;
+      gloss=.084;
+    } else if(material==64) {
+      // Structural frame, caustic glass and the recessed room below it.
+      // Keep the sill fixed to the surveyed step as the eye moves past.
+      vec2 uv=p.xz*vec2(.25,.4);
+      uv.x+=.5*mod(floor(uv.y),2.);
+      vec2 cell=fract(uv)-.5;
+      vec2 gap=(.5-abs(cell))*vec2(4.,2.5);
+      float bar=1.-smoothstep(.043,.092,min(gap.x,gap.y));
+      float cabin=.5+.5*cos(dot(floor(uv),vec2(1.59,2.83)));
+      vec2 inside=cell-.24*V.xz;
+      float lamp=1.-smoothstep(.065,.13,length(inside-vec2(.18,-.21)));
+      float border=smoothstep(.35,.47,max(abs(inside.x),abs(inside.y)));
+      c=mix(vec3(.047,.285,.35),vec3(.21,.76,.79),cabin);
+      c=mix(c,vec3(.023,.132,.178),.67*border);
+      c=mix(c,vec3(1.,.79,.47),lamp*.83);
+      c=mix(c,vec3(.87,.86,.74),bar);
+      gloss=.83;
+      emission=.1+.34*lamp+.12*cabin;
+    } else if(material==61 || material==62) {
+      // Continuous fault field across the world-space walls and the crown.
+      // Distort a broad seam by progressively smaller mineral filaments.
+      // The core is filtered at its projected pixel width to prevent sparks.
+      vec2 uv=vec2(dot(p.xz,vec2(.659,.752))+.146*p.y,
+                   dot(p.xz,vec2(-.43,.377))+.893*p.y);
+      // Only red carries the mipmapped fractal field. Green is independent
+      // dither, unsuitable as a displacement at grazing angles.
+      vec2 offset=vec2(noise2d(uv*.0283),noise2d(uv.yx*.035+.43))-.5;
+      vec2 fine=vec2(noise2d(uv*.134+offset*.041),noise2d(uv.yx*.12-.27))-.5;
+      vec2 fault=uv+offset*1.74+fine*.363;
+      float fissure=sin(.436*fault.x+.43*sin(fault.y*.741)+.114*fault.y);
+      float crag=sin(dot(fault,vec2(.523,-.774))+.76*sin(fault.x*.27));
+      float dist=min(abs(fissure),abs(crag)*1.8);
+      float grad=clamp(fwidth(dist),.012,.18);
+      float grain=texture(noiseMap,uv*.011+offset*.057).r;
+      float raw=clamp(1.-dist/(.025+grad),0.,1.)*.041/(.041+grad);
+      float band=1.-smoothstep(.0,.24+grad,dist);
+      float smear=pow(band,2.)*.72+raw;
+      if(material==61) {
+        float hot=smoothstep(.34,.667,grain+.16*fine.g);
+        // All large-scale cracks are stationary. A slow variation of
+        // brightness moves through the incandescent vein.
+        float pulse=.93+.07*sin(p.y*.82+.83*t);
+        float heat=hot*pulse*smear;
+        c*=.81+.69*fine.r+.56*offset.y;
+        c+=vec3(.17,.032,.006)*band*hot;
+        c=mix(c,vec3(.89,.134,.03),sat(heat*1.4));
+        c+=vec3(.43,.58,.047)*hot*raw;
+        emission=heat*1.44;
+        gloss=.024+.26*(1.-waveLine);
+        exponent=46.;
+      } else {
+        float frost=smoothstep(.23,.71,grain+.18*fine.g);
+        vec3 blue=mix(vec3(.067,.284,.51),vec3(.224,.623,.75),frost);
+        float flake=smoothstep(.63,.783,texture(noiseMap,uv*.426).r);
+        c=mix(blue,c,.34);
+        c*=.93+.27*offset.y+.08*fine.x;
+        c+=vec3(.075,.131,.148)*(smear+flake*.16);
+        c=mix(c,vec3(.824,.966,1.),raw*frost);
+        gloss=.32+.16*frost;
+        exponent=78.;
+        emission=.086+frost*(band*.18+raw*.16);
+      }
+    } else if(material==42) {
+      float veil=noise2d(p.xz*2.1+vec2(.37,p.y*.73-t*2.8));
+      if(veil<.44)discard;
+      c=mix(c,vec3(.92,.98,1.),veil);
+      emission=.31;
+    } else if(material==63) {
+      // One layer of structural glass. Reflection increases towards
+      // grazing incidence. The open bay stays visible from either end.
+      vec3 ray=reflect(-V,N);
+      float rim=pow(1.-abs(dot(N,V)),3.);
+      float glint=pow(max(0.,dot(ray,normalize(vec3(.32,.43,.84)))),48.);
+      vec3 tint=mix(c,vec3(.64,.91,.99),smoothstep(-.32,.82,ray.y));
+      tint=tint*(.94-.65*NIGHT)+vec3(.92,.9,.72)*(.32-.23*NIGHT)*glint;
+      result=vec4(haze(tint,p),.19+.45*rim+.17*glint);
+      return;
+    } else if(material==43) {
+      // Translucent air is drawn back to front after the water. Use a
+      // second octave to dissolve the edge without a screen-space grid.
+      vec2 uv=vec2(local.x+.6*local.z,local.y+.23*local.z);
+      float body=noise2d(uv*.138+vec2(.045,-.104)*t);
+      float billow=noise2d(uv*.47+vec2(.14,-.27)*t);
+      float soft=smoothstep(.22,.86,body*.72+billow*.28);
+      float alpha=(.038+.314*soft)*smoothstep(.0,.44,abs(dot(N,V)));
+      c*=.81+.38*billow;
+      c*=.07+mix(.89,.46,NIGHT);
+      result=vec4(haze(c,p),alpha);
+      return;
     } else if(material==51) {
       // Recessed residential glazing. Lights in occupied rooms come on
       // gradually after dark and the reflections respond to the view.
@@ -588,7 +691,7 @@ SeaRace.shaders.solidFragment =
     if(scenery) {
       diffuse=outdoorLight(diffuse,N,visible,waveLine);
       float wet=1.-waveLine;
-      if(!mirror && (material==8 || material==4 || material==7 ||
+      if(!mirror && (material==8 || material==4 || material==7 || material==62 ||
           (gloss>.28 && detailTier>.25 && distance(eye,p)<88.))) {
         float rough=material==8 ? .12 : material==4 ? .35 : .64;
         reflected=coastalLight(R,N,rough);
@@ -641,7 +744,7 @@ SeaRace.shaders.solidFragment =
     if(scenery) {
       if(material==8) baseReflect=.58;
       else if(material==51) baseReflect=.26*(1.-NIGHT);
-      else if(material==7) baseReflect=.21;
+      else if(material==7||material==62) baseReflect=.21;
       else if(material!=4) baseReflect+=.103*(1.-waveLine)+.049*RAIN;
     }
     vec3 color=mix(c*diffuse,reflected,gloss*(baseReflect+(1.-baseReflect)*fresnel));
@@ -684,6 +787,16 @@ SeaRace.shaders.solidFragment =
       return;
     }
     if(ghost) color=mix(color,vec3(.34,.97,1.),.66);
+    if(scenery&&waterLoss.x>0.&&p.y<waterLoss.y){
+      float depth=waterLoss.y-p.y;
+      float wetPath=length(eye-p)*min(1.,depth/max(.125,eye.y-p.y));
+      float extinction=waterLoss.x;
+      // Warm wavelengths disappear first. The water pass projects light
+      // at the resolved depth, respecting shadows and the player's setting.
+      vec3 trans=exp(-vec3(1.37,.79,.55)*extinction*min(66.,wetPath)*.45);
+      vec3 scatter=mix(deep,shallow,.32*exp(-extinction*depth));
+      color=color*trans+scatter*(1.-trans);
+    }
     result=vec4(haze(color,p),ghost?.4:1.);
   }
 `;

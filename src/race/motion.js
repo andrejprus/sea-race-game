@@ -160,6 +160,7 @@ SeaRace.motion = (() => {
     b.followY = b.restY = b.hullY;
     b.heave = b.pitchRate = b.bankRate = b.followRate = b.restRate = 0;
     b.airTime = b.deckVelocity = 0;
+    b.overDeck = null;
     b.stunt = null;
     b.lastSurface = m.surface;
     sample(b, t, wave);

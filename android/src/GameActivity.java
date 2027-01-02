@@ -12,13 +12,19 @@ import android.webkit.*;
 import android.widget.Toast;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.Collections;
 
 public final class GameActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
     private WebView game;
     private ThermalWatch thermal;
+    private static final int EXPORT_REPLAY = 71;
     private boolean offline;
+    private final AtomicBoolean exporting = new AtomicBoolean();
+    private String pendingReplay;
     private boolean ready, prompted, requestingPermission;
     static GameActivity foreground; // Only accessed on the main thread.
 
@@ -91,7 +97,31 @@ public final class GameActivity extends Activity {
         return version.find() && Integer.parseInt(version.group(1)) < 105;
     }
 
+    // The local page can provide a bounded replay, never a path. Only the
+    // system document picker can supply a writable content URI. No storage
+    // permission or changes to localStorage are needed.
     public final class Archive {
+        @JavascriptInterface public boolean exportReplay(String name, String raw) {
+            if (name == null || !name.matches("sea-trial[.][a-zA-Z0-9.-]{1,93}[.]json")
+                    || raw == null || raw.length() > 1024 * 1024 || !exporting.compareAndSet(false, true))
+                return false;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                pendingReplay = raw;
+                Intent doc = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/json").putExtra(Intent.EXTRA_TITLE, name);
+                try {
+                    startActivityForResult(doc, EXPORT_REPLAY);
+                } catch (ActivityNotFoundException | SecurityException e) {
+                    pendingReplay = null;
+                    exporting.set(false);
+                    exportFailed();
+                }
+            });
+            return true;
+        }
+
         @JavascriptInterface public void inRace(boolean active) {
             if (offline) return;
             game.post(() -> {
@@ -104,6 +134,33 @@ public final class GameActivity extends Activity {
                 if (!active && foreground == GameActivity.this) game.post(tick);
             });
         }
+    }
+
+    private void exportFailed() {
+        if (!isDestroyed())
+            game.evaluateJavascript("window.dispatchEvent(new Event('seaexporterror'))", null);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent result) {
+        super.onActivityResult(requestCode, resultCode, result);
+        if (requestCode != EXPORT_REPLAY) return;
+        String bytes = pendingReplay;
+        pendingReplay = null;
+        exporting.set(false);
+        if (resultCode != RESULT_OK) return;
+        Uri uri = result == null ? null : result.getData();
+        if (uri == null || !"content".equals(uri.getScheme()) || bytes == null) {
+            exportFailed();
+            return;
+        }
+        new Thread(() -> {
+            try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                if (out == null) throw new IOException("No document stream");
+                out.write(bytes.getBytes(StandardCharsets.UTF_8));
+            } catch (IOException | RuntimeException e) {
+                runOnUiThread(this::exportFailed);
+            }
+        }, "Replay export").start();
     }
 
     private void immersive() {
@@ -157,6 +214,7 @@ public final class GameActivity extends Activity {
         game.removeCallbacks(tick);
         game.removeCallbacks(retry);
         game.removeJavascriptInterface("SeaArchive");
+        pendingReplay = null;
         if (thermal != null) thermal.pause();
         game.destroy();
         super.onDestroy();

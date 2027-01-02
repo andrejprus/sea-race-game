@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Три секунды · Атлас трасс</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="recognition.css">
+  <script src="scripts.js"></script>
+  <script defer src="recognition.js"></script>
+</head>
+<body>
+  <canvas id="game" aria-hidden="true"></canvas>
+  <header>
+    <a href="studio.html">← Атлас трасс</a>
+    <span>Узнаваемость · 3 с</span>
+    <button id="restart" hidden>Сначала</button>
+  </header>
+  <main>
+    <section id="setup">
+      <h1>Узнайте трассу за три секунды</h1>
+      <p>Посмотрите на пять стартов и запомните их названия. В каждом задании вы увидите один заезд без подсказок. Определите трассу по первым трём секундам. Варианты могут повторяться.</p>
+      <form id="settings">
+        <label>Подборка<select id="group"></select></label>
+        <label>Направление<select id="direction">
+          <option value="forward">Прямое</option>
+          <option value="reverse">Обратное</option>
+        </select></label>
+        <label>Начало показа<select id="view">
+          <option value="ride">Сигнал старта</option>
+          <option value="grid">Отсчёт перед стартом</option>
+        </select></label>
+        <label>Погода<select id="sky"></select></label>
+        <label>Вопросов<select id="count">
+          <option>5</option><option selected>10</option><option>20</option>
+        </select></label>
+        <label>Палитра<select id="colour">
+          <option value="normal">Цветная</option>
+          <option value="gray">Оттенки серого</option>
+        </select></label>
+        <button type="submit" class="primary">Подготовить заезды</button>
+      </form>
+      <p class="note">Здесь используется локальный движок игры. Данные профиля и рекорды не меняются. Результат можно сохранить на этом устройстве.</p>
+    </section>
+    <section id="prepare" hidden>
+      <h1>Готовим пять заездов</h1>
+      <progress max="225" value="0" aria-label="Подготовлено кадров"></progress>
+      <p id="stage" aria-live="polite"></p>
+    </section>
+    <section id="trial" hidden>
+      <div id="top">
+        <span id="phase"></span>
+        <span id="number"></span>
+      </div>
+      <figure>
+        <canvas id="screen" width="640" height="360" aria-label="Стартовый участок без приборов"></canvas>
+        <div id="curtain"><button class="primary" id="play"></button></div>
+      </figure>
+      <div id="panel">
+        <h2 tabindex="-1" id="prompt"></h2>
+        <div id="answers"></div>
+        <button id="next" class="primary" hidden>Далее</button>
+      </div>
+    </section>
+    <section id="done" hidden>
+      <h1 id="score"></h1>
+      <p id="summary"></p>
+      <div id="results"></div>
+      <button id="export" class="primary">Сохранить результат в JSON</button>
+    </section>
+    <p id="issue" role="alert"></p>
+  </main>
+</body>
+</html>

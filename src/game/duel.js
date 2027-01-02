@@ -8,14 +8,14 @@ SeaRace.DuelRecorder = (() => {
   // Positive means the eventual survivor is ahead. Keep the actual order
   // on ties, just as the live judge does. Never interpolate a recovery.
   class Duel {
-    constructor(start, gaps, { safe, out }) {
+    constructor(start, gaps, { safe, out }, leaders) {
       this.start = start;
       this.gaps = gaps;
-      const ahead = (gap) => gap > 0 || (gap === 0 && safe < out);
+      const ahead = (i) => leaders?leaders[i]:gaps[i]>0||(gaps[i]===0&&safe<out);
       let closest = 0,
         change = 0;
       for (let i = 1; i < gaps.length; i++) {
-        if (ahead(gaps[i]) !== ahead(gaps[i - 1])) change = i;
+        if (ahead(i) !== ahead(i-1)) change = i;
         if (Math.abs(gaps[i]) <= Math.abs(gaps[closest])) closest = i;
       }
       this.exchange = change > 0;
@@ -37,16 +37,32 @@ SeaRace.DuelRecorder = (() => {
     }
     push(step, boats) {
       const offset = (step % size) * this.count;
-      for (const boat of boats) this.distances[offset + boat.id] = SeaRace.Knockout.distance(boat);
+      // Two drivers can be level in metres but have different valid
+      // checkpoint groups. Save the same ordering as the live cutoff.
+      const judge=SeaRace.Knockout;
+      if(boats[0].checkpoint!=null)this.ranks??=new Uint8Array(this.distances.length);
+      for(const boat of boats) {
+        const j=offset+boat.id;
+        this.distances[j]=judge.distance(boat);
+        if(this.ranks) {
+          let ahead=0;
+          for(const other of boats)if(judge.ahead(other,boat)<0)ahead++;
+          this.ranks[j]=ahead;
+        }
+      }
     }
     capture(step, mark) {
       const first = Math.max(0, step - size + 1);
       const gaps = new Float64Array(step - first + 1);
+      const leaders=this.ranks?new Uint8Array(gaps.length):null;
       for (let i = 0; i < gaps.length; i++) {
         const offset = ((first + i) % size) * this.count;
-        gaps[i] = this.distances[offset + mark.safe] - this.distances[offset + mark.out];
+        const a=offset+mark.safe,b=offset+mark.out;
+        const gap=this.distances[a]-this.distances[b];
+        if(leaders)leaders[i]=Number(this.ranks[a]<this.ranks[b]);
+        gaps[i]=!leaders||!gap?gap:leaders[i]?Math.abs(gap):-Math.abs(gap);
       }
-      return new Duel(first * tick, gaps, mark);
+      return new Duel(first * tick,gaps,mark,leaders);
     }
   };
 })();

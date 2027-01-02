@@ -88,10 +88,11 @@
   // Opponents have a line preference and a different rhythm on each map.
   // They see the course ahead but apply the same throttle, grip, yaw and
   // boost rules as the player. A passing move costs them real steering time.
-  function navigate(r, race, track, level) {
+  function navigate(r, race, track, level, force) {
+    if(race.route) SeaRace.routes.select(r,race,level,force);
     const v = r.speed;
-    const target = track.path(r.progress + 2 + 0.48 * v, 0, r.target);
-    const bend = track.path(r.progress + 8 + 0.92 * v, 0, r.point).curvature;
+    const target = SeaRace.routes.look(track,r,2+.48*v,0,r.target);
+    const bend = SeaRace.routes.look(track,r,8+.92*v,0,r.point).curvature;
     const corner = unit(Math.max(Math.abs(target.curvature), Math.abs(bend)) * 35);
     const rhythm = Math.sin(r.progress * 0.032 + r.phase + race.time * 0.24);
     const pace = level.pace + 0.046 * r.form + 0.022 * rhythm - level.corner * corner ** 2;
@@ -120,6 +121,7 @@
     let blocked = false, passing = false;
     for (const other of race.racers) {
       if (other === r || other.finishTime !== null || other.jump > 1.5) continue;
+      if(race.route&&r.edgeId!==other.edgeId&&Math.hypot(other.x-r.x,other.z-r.z)>19) continue;
       const delta = other.progress - r.progress;
       const gap = delta - Math.round(delta / track.length) * track.length;
       const side = r.lane - other.lane;
@@ -146,13 +148,32 @@
       desiredSpeed *= 1 - plan.risk * level.passing * .28;
       c.entryTarget = desiredSpeed;
     }
-    lane = clamp(lane, -track.width * 0.76, track.width * 0.76);
+    if(race.route) {
+      const probe=SeaRace.routes.steer(r,race,lane,desiredSpeed,level);
+      lane=probe.lane;
+      c.entryTarget=desiredSpeed=probe.speed;
+    } else lane = clamp(lane, -track.width * 0.76, track.width * 0.76);
     // A missed arch is revisited under power. Do not warp an opponent
     // through the flotilla via the player's manual rescue command.
     const returning=r.returnAt!=null;
-    const gate=returning?track.path(r.returnAt-6,0,r.point):target;
-    const desiredYaw=returning?Math.atan2(gate.x-r.x,gate.z-r.z):
+    const gate=returning?(race.route?track.routePath(r.lapPath==="B"?"B":r.edgeId,r.returnAt-6,0,r.point):
+      track.path(r.returnAt-6,0,r.point)):target;
+    let desiredYaw=returning?Math.atan2(gate.x-r.x,gate.z-r.z):
       target.yaw-Math.atan2(lane-r.lane,7+.45*v)+error*.034;
+    if(race.route&&!returning&&!r.waitForGate&&v<13&&race.sea.wave>1.15) {
+      // A slow boat can travel obliquely to its bow for several seconds
+      // in a swell. Steer into the measured set before leaving the marks,
+      // easing the correction away once the boat is back on line.
+      const here=track.routePath(r.edgeId,r.progress,0,r.point);
+      const drift=here.rx*r.vx+here.rz*r.vz;
+      const width=track.widthAt(r.progress,r.edgeId);
+      const amount=unit((13-v)/4)*unit((Math.abs(r.lane)/width-.2)*2.8);
+      const set=clamp(.65*cross+.8*drift,-4.5,4.5);
+      if(r.lane*set>0&&Math.abs(r.lane)>.2*width)
+        desiredYaw+=amount*clamp(Math.atan2(set,Math.max(4,v)),-.5,.5);
+    }
+    if (race.route && r.outside && !r.waitForGate && v < 12)
+      desiredYaw = reentryHeading(r, race.solids, desiredYaw);
     const heading=angle(r.yaw-desiredYaw);
     const catchSlide=clamp(c.angle,-.7,.7)*r.drift*(1+level.passing*unit(c.oversteer));
     const rate=turnRate(r.flowSpeed,cfg);
@@ -163,7 +184,7 @@
     const attack = passing && level.passReserve !== null;
     const reserve = sprint ? 0.22 : attack ? level.passReserve : level.pace > 0.9 ? 0.38 : 0.7;
     const boost =
-      !blocked && (sprint || level.pace > 0.8) &&
+      !blocked && !r.routeProbe?.saveBoost && (sprint || level.pace > 0.8) &&
       !returning && !(r.wavePlan?.risk>.32) && v<desiredSpeed+4 && corner < 0.46 &&
       v > 18 &&
       Math.abs(steer) < 0.44 &&
@@ -174,8 +195,37 @@
     const throttle=returning?.46:boost?1:unit(pace**2+(desiredSpeed-v)*.23);
     r.input.throttle=approach(r.input.throttle || 0,throttle,throttle>r.input.throttle?8:16,.05);
     r.input.brake = boost ? 0 : unit((v - desiredSpeed - 3.5) * 0.15);
+    if(r.waitForGate&&!returning) {
+      // Coast without the normal race throttle floor. Hold a steady brake
+      // through zero, so a stopped craft cannot arm reverse inadvertently.
+      r.input.boost=false;
+      r.input.brake=unit((v-desiredSpeed)*.36);
+      r.input.throttle=unit((desiredSpeed-v)*.18);
+      if(desiredSpeed<=.01) r.input.brake=Math.max(.08,r.input.brake);
+    }
     r.input.recover = false;
     r.nextDecision = race.time + 0.05;
+  }
+
+  // After a collision a rider can end up on the landward side of a rock.
+  // Aim along the nearer tangent until the line back to the course clears
+  // the hull. A head-on approach favours the side the bow is already on.
+  function reentryHeading(r, solids, desired) {
+    let heading = desired, nearest = Infinity;
+    for (const q of solids) {
+      const dx = q.x - r.x, dz = q.z - r.z;
+      const radius = q.radius + .5 * r.hull.beam + .85;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= nearest || d2 > (radius + 8) ** 2) continue;
+      const centre = Math.atan2(dx, dz);
+      const delta = angle(desired - centre);
+      const margin = Math.asin(Math.min(1, radius / Math.sqrt(d2)));
+      if (Math.abs(delta) >= margin) continue;
+      const side = Math.abs(delta) < .3 ? angle(r.yaw - centre) : delta;
+      nearest = d2;
+      heading = centre + (side < 0 ? -margin : margin);
+    }
+    return heading;
   }
 
   // Recovery cancels momentum, never awards distance, and faces along the
@@ -183,13 +233,18 @@
   function recover(r, race, track) {
     // Prefer the center. If the pack is crossing that point, choose a clear
     // berth on this same normal instead of materializing inside another hull.
-    const limit = Math.min(r.progress, r.returnAt ?? Infinity);
+    const limit = Math.min(r.progress, r.returnAt ?? Infinity, r.lastClear ?? Infinity);
     let p, lane, berth;
     // If a launch deck and the pack block the whole section, search upstream.
-    search: for (let back = 0; back <= 40; back += 4) {
+    // The full length of a tidal reach and the approach to a launch
+    // platform can share the same section at high water.
+    const searchLength=race.route?116:40;
+    search: for (let back = 0; back <= searchLength; back += 4) {
       for (const candidate of [0, -3.4, 3.4, -6.8, 6.8, -10.2, 10.2]) {
-        if (Math.abs(candidate) + r.hull.length*.5 >= track.width) continue;
-        p = track.path(limit-back, candidate);
+        const route=r.edgeId==="B"||r.lapPath==="B"?"B":"M";
+        const width=race.route?track.widthAt(limit-back,route):track.width;
+        if (Math.abs(candidate) + r.hull.length*.5 >= width) continue;
+        p = race.route ? track.routePath(route,limit-back,candidate) : track.path(limit-back, candidate);
         lane = candidate;
         if (SeaRace.impacts.clear(r, race, p)) {
           berth = limit - back;
@@ -200,6 +255,7 @@
     if (berth == null) return false;
     Object.assign(r, {
       progress: berth,
+      hullStation: null,
       x: p.x,
       z: p.z,
       yaw: r.yaw + angle(p.yaw - r.yaw),
@@ -228,6 +284,7 @@
       stuck: 0,
       nextRecover: race.time + 1,
     });
+    if(race.route) SeaRace.routes.recover(r,race,berth);
     SeaRace.mass.mount(r, true);
     r.body.hitTime = 0;
     hydro.reset(r);
@@ -238,14 +295,14 @@
   // Only a steering input can start the short correction window. Let go
   // gradually, and never carry a water steering command into a jump.
   function assistTurn(r, steer, time, track, level, jump) {
-    const strength = r.handling.helmAssist / 100;
+    const strength = (r.handling?.helmAssist??0) / 100;
     if (!strength || jump || r.jump || r.onRamp || r.reverse) {
       r.assistUntil = 0;
       return steer;
     }
     if (Math.abs(steer) > 0.05) r.assistUntil = time + level.assistTime;
     if (time >= r.assistUntil) return steer;
-    const ahead = track.path(r.progress + 0.34 * r.speed, 0, r.point);
+    const ahead = SeaRace.routes.look(track,r,.34*r.speed,0,r.point);
     const error = angle(r.yaw - ahead.yaw) - (r.lane / track.width) * 0.6;
     const help = strength * unit(r.speed / 12) * unit((r.assistUntil - time) * 4);
     return clamp(steer + help * clamp(error * arcade.assistGain, -arcade.assistLimit, arcade.assistLimit), -1, 1);
@@ -260,7 +317,9 @@
     r.startX = r.x;
     r.startZ = r.z;
     r.startY = r.hullY;
-    r.stuck = r.id && !r.fallen && r.speed < stuckSpeed ? r.stuck + dt : 0;
+    const holding = r.waitForGate && race.route?.entryOpen === false &&
+      input.throttle === 0 && input.brake >= .08;
+    r.stuck = r.id && !r.fallen && !holding && r.speed < stuckSpeed ? r.stuck + dt : 0;
     const rescue = (!r.id && input.recover && race.time >= r.nextRecover) || r.stuck >= stuckTime ||
       // The sum of fixed ticks can land a few ulps below the deadline.
       (r.fallen && race.time + 1e-8 >= r.remountAt);
@@ -277,6 +336,7 @@
     }
     const assisted = !r.id && level.assist && !r.fallen;
     if (r.fallen) input = idle;
+    if(race.route) SeaRace.episodes?.control(r,race,dt);
     const brake = Number.isFinite(input.brake) ? unit(input.brake) : 0;
     const throttle = Number.isFinite(input.throttle) ? unit(input.throttle) : 0;
     const speed = r.speed;
@@ -314,8 +374,8 @@
       if (!r.id) race.events.push({type:"waveLeave", impact:unit(r.heave / arcade.jumpLimit)});
       SeaRace.motion.launch(r, r.hullY);
     }
-    if (input.jump && r.onRamp) r.kickUntil = race.time + arcade.kickWindow;
-    if (input.jump && !r.onRamp && !r.jump && speed > arcade.launchThreshold && race.time >= r.nextJump) {
+    if (input.jump && r.onRamp && !(r.clearance<=9)) r.kickUntil = race.time + arcade.kickWindow;
+    if (input.jump && !(r.clearance<=9) && !r.onRamp && !r.jump && speed > arcade.launchThreshold && race.time >= r.nextJump) {
       r.skipCount = 0;
       // Only a requested hop supplies extra work. At a given approach
       // speed each load gets the same energy budget relative to the wave.
@@ -384,7 +444,8 @@
     r.outside = true;
     const sign = Math.sign(r.lane);
     const outward = sign * (r.vx * p.rx + r.vz * p.rz);
-    const gap = (track.runoff ?? 30) - excess;
+    const gap = race.route?SeaRace.routes.waterLimit(track,r,Math.abs(r.lane)-excess)-Math.abs(r.lane):
+      (track.runoff ?? 30)-excess;
     if (gap < 10 && outward > 0) {
       const stop = gap > 0 ? Math.min(outward, (outward * outward * dt) / (2 * gap)) : outward;
       r.vx -= sign * stop * p.rx;
@@ -412,7 +473,7 @@
     const at = r.progress;
     const shortest = (at - prev) * Math.max(0.4, 1 - Math.abs(p.curvature) * track.width);
     r.cut = Math.max(0, r.cut + shortest - Math.hypot(r.vx, r.vz) * dt);
-    const line = r.lap * track.length;
+    const line = track.sprint?track.finishDistance:r.lap * track.length;
     if (at >= line || r.cut > 16) {
       r.returnAt = at >= line ? line - 10 : prev - r.cut - 6;
       if (!r.id) race.events.push({ type: "missed", arch: at >= line });
@@ -423,44 +484,68 @@
   // Newton projection onto the local normal. Using only the previous station
   // prevents a switch to an adjacent stretch of track or a free lap in reverse.
   function project(r, race, track, dt) {
+    // When the rider is in the water the bare hull may coast dozens of
+    // metres. Track that hull on the local normal from its previous pose.
+    // The race, checkpoints and recovery still use the last earned score.
+    const earned = r.progress;
+    if (r.fallen && r.hullStation != null) r.progress = r.hullStation;
     const prev = r.progress;
-    let d = prev;
-    let p = track.path(d, 0, r.point);
-    for (let i = 0; i < 2; ++i) {
-      const dx = r.x - p.x,
-        dz = r.z - p.z;
-      const lane = dx * p.rx + dz * p.rz;
-      const scale = Math.max(0.4, 1 - p.curvature * lane);
-      d += (dx * p.fx + dz * p.fz) / scale;
-      d = clamp(d, prev - 3, prev + 3);
+    let p;
+    if(race.route) p=SeaRace.routes.projection(r,race);
+    else {
+      let d = prev;
       p = track.path(d, 0, r.point);
+      for (let i = 0; i < 2; ++i) {
+        const dx = r.x - p.x,
+          dz = r.z - p.z;
+        const lane = dx * p.rx + dz * p.rz;
+        const scale = Math.max(0.4, 1 - p.curvature * lane);
+        d += (dx * p.fx + dz * p.fz) / scale;
+        d = clamp(d, prev - 3, prev + 3);
+        p = track.path(d, 0, r.point);
+      }
+      // Inside a hairpin two different normals can reach the same patch
+      // of water. Resolve the nearer one before the braking zone, so the
+      // stop follows the visible outer envelope of the navigable channel.
+      const lateral = (r.x - p.x) * p.rx + (r.z - p.z) * p.rz;
+      const bend = p.curvature * lateral;
+      if (
+        Math.abs((r.x - p.x) * p.fx + (r.z - p.z) * p.fz) > 0.008 ||
+        bend >= 0.92 ||
+        (bend > 0.3 && Math.abs(lateral) > track.waterWidth - 10)
+      ) {
+        d = nearestBend(track, r, prev);
+        p = track.path(d, 0, r.point);
+      }
+      r.progress = d;
+      r.lane = (r.x - p.x) * p.rx + (r.z - p.z) * p.rz;
     }
-    // Inside a hairpin two different normals can reach the same patch
-    // of water. Resolve the nearer one before the braking zone, so the
-    // stop follows the visible outer envelope of the navigable channel.
-    const lateral = (r.x - p.x) * p.rx + (r.z - p.z) * p.rz;
-    const bend = p.curvature * lateral;
-    if (
-      Math.abs((r.x - p.x) * p.fx + (r.z - p.z) * p.fz) > 0.008 ||
-      bend >= 0.92 ||
-      (bend > 0.3 && Math.abs(lateral) > track.waterWidth - 10)
-    ) {
-      d = nearestBend(track, r, prev);
-      p = track.path(d, 0, r.point);
-    }
-    r.progress = d;
-    r.lane = (r.x - p.x) * p.rx + (r.z - p.z) * p.rz;
-    const excess = Math.abs(r.lane) - track.width;
+    const width=race.route?track.widthAt(r.progress,r.edgeId):track.width;
+    const excess = Math.abs(r.lane) - width;
     if (excess > 0) outsideWater(r, race, track, dt, p, excess);
     else if (excess < -0.25) r.outside = false;
 
     // A riderless hull still drifts and collides but can't earn a gate,
     // a knockout advantage or a finish while the pilot is in the water.
     if (r.fallen) {
-      r.progress = Math.min(prev, d);
+      r.hullStation = r.progress;
+      r.progress = Math.min(earned, r.hullStation);
       return;
     }
+    r.hullStation = null;
+    if(race.route) {
+      if(!SeaRace.routes.checkpoint(r,race,prev,dt,width)) return;
+      if(r.returnAt==null && excess<-.55 && !r.onRamp && !r.jump && !r.inHazard) r.lastClear=r.progress;
+      r.minMargin=Math.min(r.minMargin,width-Math.abs(r.lane)-r.hull.beam*.5);
+    }
     if (!judge(r, race, track, prev, p, dt, excess)) return;
+    if(race.route) {
+      const line=Math.min(r.lap*track.length,race.finishDistance);
+      // The final group index also describes an approach to the line.
+      // Award the lap only on the timed, legal forward crossing itself.
+      if(r.progress>=line&&(prev>line||r.progress<=prev||
+         r.lastGateTick!==race.route.tick||r.checkpoint!==race.route.gates.length-1)) return;
+    }
     if (r.progress >= race.finishDistance) {
       const finish = race.finishDistance;
       const fraction = unit((finish - prev) / (r.progress - prev));
@@ -471,6 +556,7 @@
       r.z = crossing.z;
     } else if (r.progress >= r.lap * track.length) {
       ++r.lap;
+      if(race.route) SeaRace.routes.resetLap(r);
       if (!r.id) race.events.push({ type: "lap", lap: r.lap });
     }
   }
@@ -480,7 +566,7 @@
       return a.finishTime - b.finishTime || a.id - b.id;
     if (a.finishTime !== null) return -1;
     if (b.finishTime !== null) return 1;
-    return (b.returnAt ?? b.progress) - (a.returnAt ?? a.progress) || a.id - b.id;
+    return SeaRace.Knockout.ahead(a,b);
   }
 
   // The host owns the clock and feeds 1/120 s ticks; jump/recover are edges.
@@ -492,6 +578,7 @@
   ) {
     // Knockout races run for as long as 225 s. Give the field a tighter
     // cruising pace from the start, independent of the player's position.
+    if(track.sprint) laps=1;
     const rules = SeaRace.difficulty.get(difficulty);
     const level = mode === "knockout" ? { ...rules, pace: rules.knockoutPace } : rules;
     const fleet = SeaRace.fleet;
@@ -538,7 +625,7 @@
       racers,
       buoys: SeaRace.buoys.create(track, racers[0].body.inertia_config),
       laps,
-      finishDistance: knockout ? Infinity : track.length * laps,
+      finishDistance: knockout ? Infinity : track.sprint ? track.finishDistance : track.length * laps,
       time: 0,
       finished: false,
       events: [],
@@ -547,7 +634,9 @@
         race.events.length = 0;
         if (race.finished || !Number.isFinite(dt) || dt <= 0) return;
         race.time += dt;
+        if(race.route) SeaRace.routes.tick(race,dt);
         SeaRace.waveRace.update(race,track,race.time+3,dt,weather);
+        if(race.route)SeaRace.episodes.advance(race,dt);
         for (const r of racers) {
           if (r.finishTime !== null) continue;
           // A malformed velocity must never enter the first pressure sample.
@@ -640,8 +729,22 @@
     };
     SeaRace.waveRace.setup(race, track, water);
     SeaRace.impacts.setup(race);
+    if(track.plan) SeaRace.routes.setup(race);
     return race;
   }
 
+  // The driving editor uses the actual steering and braking controllers.
+  // Its line preference affects the target only, never position or scoring.
+  globalThis.SeaRace.pilot = (race,r,preference) => {
+    // Editors can request the first command before a countdown. Sample
+    // at rest without consuming a tick or advancing any approaching wave.
+    if(r.sea.currentX==null) SeaRace.waveRace.update(race,race.track,race.time+3,0,idle);
+    const level=SeaRace.difficulty.get(race.track.difficulty);
+    if(!r.fallen && race.time>=r.nextDecision) {
+      navigate(r,race,race.track,level,preference);
+      SeaRace.braking.navigate(r,race,race.track,level.id);
+    }
+    return r.input;
+  };
   globalThis.SeaRace.createRace = createRace;
 })();

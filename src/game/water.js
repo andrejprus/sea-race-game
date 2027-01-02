@@ -359,6 +359,25 @@
     if(v.shallow) out.surf+=k;
   }
 
+  // Limiting only sum(k A) allows short channels to carry the same slope
+  // as open water. A 2.7 m planing hull then clears its intake on nearly
+  // every ripple. Use fixed reference dimensions for the whole field,
+  // independent of which craft, camera or replay is sampling it.
+  function fetchLimits(components,exposure) {
+    // At random phase, variance of slope plus variance of its change over
+    // half a hull is sum(.5 A² k² (1 + (1.35 k)²)). Allocate that budget in
+    // proportion to the base spectrum with one extra power of wavelength
+    // in the energy. Long swell survives as the short faces start to break.
+    let energy=0;
+    for(const w of components) {
+      const k=w.wave_number;
+      energy+=.5*w.base*w.base*w.wavelength*k*k*(1+1.35*1.35*k*k);
+    }
+    if(!energy)return;
+    const gain=(.072+.016*exposure)/Math.sqrt(energy);
+    for(const w of components)w.breakingLevel=w.base*Math.sqrt(w.wavelength)*gain;
+  }
+
   // Change directional energy on a fixed set of wave vectors. Rotating
   // k directly would shift phase proportionally to distance from the origin.
   function targets(s,c,amount,wx,wz,wind) {
@@ -367,6 +386,13 @@
       const w=s.components[i], alignment=clamp((wx*w.fx+wz*w.fz)/c.wind_reference_speed,-1,1);
       const response=c.wind_gain*(i<2?c.wind_swell_response:1);
       w.target=Math.min(w.ceiling/(1+w.group),w.base*amount*Math.max(0,1+response*wind*(.4+alignment)));
+      // Monotone C1 roll-off. The shared target calculation also supplies
+      // the replay endpoints. Keep local authored waves and prescribed
+      // spectra outside the wind-fetch budget.
+      if(w.breakingLevel>0&&w.target>.62*w.breakingLevel){
+        const excess=w.target-.62*w.breakingLevel;
+        w.target=.62*w.breakingLevel+excess/(1+excess/(.38*w.breakingLevel));
+      }
       steepness+=w.target*w.slopeCost;
     }
     return Math.min(1,c.maximum_combined_wave_steepness/(steepness||1));
@@ -392,9 +418,14 @@
     s.limited=fraction<1;
   }
 
-  function openAmount(amount) {
-    // Smoothly blend the ordinary H ~ wave^1.5 sea into H ~ wave^2.
-    return amount*(1+smooth(clamp(amount-1))*(Math.cbrt(amount)-1));
+  function openAmount(amount,exposure) {
+    // Short fetch saturates above the ordinary sea. The open ocean still
+    // rises as H ~ wave^2. The same C1 transition is used for replay keys.
+    if(amount<=1)return amount;
+    const swell=amount*(1+smooth(clamp(amount-1))*(Math.cbrt(amount)-1));
+    if(exposure===1)return swell;
+    const excess=swell-1;
+    return mix(1+excess/(1+5*excess),swell,exposure);
   }
 
   function weather(s,c,amount,wx,wz,time,step,wind,replay) {
@@ -499,8 +530,18 @@
       this.profile=inputs?"custom":known(c.water_surface_profile)?p.id:"weather";
       this.dynamic=this.profile==="weather";
       const features=W.course(track,this.dynamic,c);
-      this.field=build(c,p,inputs,options.wave_direction,c.water_depth,options.wave_direction_spread);
+      this.basin=track.plan && options.venueEffects!==false ? SeaRace.hydrograph.create(track) : null;
+      this.venueEffects=this.dynamic && options.venueEffects!==false;
+      const base=this.basin?.water;
+      this.exposure=base?.exposure??1;
+      // Preserve explicit spectra and the still-water laboratory exactly.
+      const material=base&&this.dynamic?{...p, direction:base.direction,
+        height:Math.min(1.38,.55+base.amplitude), max:Math.min(64,Math.max(14,2.1/(base.frequency**2))),
+        turbulence:.05+.13*base.turbulence,foam:.65+.4*base.foam}:p;
+      this.field=build(c,material,inputs,options.wave_direction,c.water_depth,options.wave_direction_spread);
       this.components=this.field.components;
+      if(base&&this.dynamic&&c.significant_wave_height==null&&c.mean_wave_height==null)
+        fetchLimits(this.components,this.exposure);
       const zones=Array.isArray(options.zones)?options.zones:features.zones;
       this.zones=zones.filter(Boolean).map((v,i)=>zone(v,i,c,this.field)).sort((a,b)=>a.priority-b.priority);
       this.cells=indexZones(this.zones);
@@ -547,7 +588,9 @@
 
     windGain(wx,wz) {
       const c=this.config;
-      return this.fetch*SeaRace.propulsion.curve(c.wind_wave_height_curve,Math.hypot(wx,wz)/c.wind_reference_speed);
+      const speed=Math.hypot(wx,wz);
+      const screen=mix(1,.32+.68*this.exposure,smooth(clamp((speed-4)/8)));
+      return this.fetch*screen*SeaRace.propulsion.curve(c.wind_wave_height_curve,speed/c.wind_reference_speed);
     }
 
     update(t,dt,w={},replay=null) {
@@ -574,8 +617,10 @@
         const wind=replay?0:this.windGain(this.windX,this.windZ);
         const dt=initial?0:step;
         this.field.maximum=this.openLimit;
-        const exposed=openAmount(this.amount);
-        const scale=Math.sqrt(this.amount);
+        const exposed=openAmount(this.amount,this.exposure);
+        // The programmed ramp and corner bands share the same shelter.
+        // Never amplify their authored limits in a fully exposed sea.
+        const scale=Math.sqrt(Math.min(this.amount,exposed));
         // Fade the regional minimum below half strength. A relaxing sea
         // approaches zero asymptotically, so testing for exact zero traps
         // a permanent swell even when the wind has been calm for minutes.
@@ -620,7 +665,7 @@
     // Rebuild one endpoint of the recording with exactly the same wind
     // and slope limits as a live tick. The tape supplies any slew overrides.
     replayLevels(amount,wx,wz,regions,out) {
-      const wind=this.windGain(wx,wz), exposed=openAmount(amount);
+      const wind=this.windGain(wx,wz), exposed=openAmount(amount,this.exposure);
       for(let i=0;i<this.exposed.length;i++){
         const f=this.exposed[i], values=out[i];
         const gain=targets(f,this.config,regions[f.region]??exposed,wx,wz,wind);
@@ -672,11 +717,18 @@
         if(Math.abs(x-v.x)<v.bound && Math.abs(z-v.z)<v.bound) applyZone(this,v,x,z,t,out,temp,this.shoal,kTime,rate,shiftX,shiftZ,i<=covered);
       }
       this.local.sample(out,x,z,t,kTime,rate);
+      if(this.basin) SeaRace.hydrograph.sample(this.basin,out,x,z,t,this.venueEffects);
       limit(out,c.maximum_combined_wave_height);
       const flow2=out.currentX*out.currentX+out.currentZ*out.currentZ;
       if(flow2>c.maximum_current_speed*c.maximum_current_speed){
         const scale=c.maximum_current_speed/Math.sqrt(flow2);
         out.currentX*=scale; out.currentZ*=scale;
+      }
+      if(this.basin) {
+        if(this.venueEffects&&out.height<0) SeaRace.hydrograph.breakShoal(out);
+        out.dx+=out.gradeX;
+        out.dz+=out.gradeZ;
+        out.rate+=out.lockRate;
       }
       const slope2=out.dx*out.dx+out.dz*out.dz;
       out.steepness=Math.sqrt(slope2);
@@ -707,7 +759,17 @@
       drift(out,c,x,z,t,shiftX,shiftZ);
       out.vy=out.rate+out.vx*out.dx+out.vz*out.dz;
       out.spray*=.75+lookup(this.sprayCurve,crest+.4*out.turbulence);
-      out.height+=c.base_water_height;
+      out.stillLevel=c.base_water_height+(this.basin?out.baseline:0);
+      out.deviation=out.height;
+      out.floor=out.stillLevel-out.depth;
+      out.waterColumn=out.depth+out.deviation;
+      out.height+=out.stillLevel;
+      out.wetness=clamp(.24*out.spray+.54*out.foam+.36*out.aeration);
+      if(!this.basin){
+        if(out.material!==undefined) SeaRace.hydrograph.clearSample(out);
+        out.modifiers=out.lockRise=out.lockRate=0;
+        out.action=null;
+      }
       return out;
     }
 

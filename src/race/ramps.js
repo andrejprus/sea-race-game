@@ -16,7 +16,7 @@ SeaRace.ramps = (() => {
     heaveAnchor: .45, pitchAnchor: 2.8, rollAnchor: 3.7, damping: .84,
     travel: .86, tilt: .13, complianceRate: 12, maximumEntryRate: 2.6, pitchResponse: 1.65,
   });
-  const state = (p,water) => (water?.moorings || p.water?.moorings)?.get(p);
+  const state = (p,water) => p.mobile ? p : (water?.moorings || p.water?.moorings)?.get(p);
   function seaLevel(p, t, w) {
     const f = state(p,w);
     if (f && t >= f.time-f.step-1e-8 && t <= f.time+1e-8) return f.y+(t-f.time)*f.v;
@@ -24,7 +24,8 @@ SeaRace.ramps = (() => {
     // Menu previews and historical frames without a mooring simulation.
     const sample = SeaRace.weather.height;
     const dx = p.fx * defaults.longitudinal, dz = p.fz * defaults.longitudinal;
-    return defaults.freeboard + (sample(p.x,p.z,t,w)+sample(p.x-dx,p.z-dz,t,w)+
+    return defaults.freeboard + (3*defaults.heaveAnchor*(p.y||0)+
+      sample(p.x,p.z,t,w)+sample(p.x-dx,p.z-dz,t,w)+
       sample(p.x+dx,p.z+dz,t,w))/(3*(1+defaults.heaveAnchor));
   }
   function pitch(p,t,w) {
@@ -39,9 +40,10 @@ SeaRace.ramps = (() => {
     if (!track.ramps) return;
     const map = water.moorings ??= new Map();
     const d = defaults, g = water.config.water_gravity;
-    const y0 = water.config.base_water_height + d.freeboard;
+    const yBase = water.config.base_water_height + d.freeboard;
     for (const p of track.ramps) {
       if (!p || p.floating === false) continue;
+      const y0 = yBase + (p.y || 0);
       let f = map.get(p);
       if (!f) {
         const mass = Number.isFinite(p.mass) && p.mass>0 ? p.mass : d.mass;
@@ -126,6 +128,7 @@ SeaRace.ramps = (() => {
     return choice;
   }
   function layout(track) {
+    if(track.plan) return SeaRace.furniture.ramps(track,position);
     const first = track.openingRamp?.distance ?? (31 + (track.index % 5));
     return [first, track.length * 0.284, track.length * 0.726].map((target, i) =>
       position(track, target, i),
@@ -139,7 +142,11 @@ SeaRace.ramps = (() => {
   }
   function detach(b, race, bump, edge) {
     const p = b.onRamp;
-    const through = b.vx * p.fx + b.vz * p.fz;
+    const through = (b.vx-(p.vx||0))*p.fx + (b.vz-(p.vz||0))*p.fz;
+    if(p.mobile) {
+      SeaRace.platforms.release(race,p);
+      b.deckExit=p.id;
+    }
     // Deck reaction has already rotated the velocity. Release the
     // constraint without changing any angular or horizontal component.
     b.speed = Math.hypot(b.vx, b.vz);
@@ -166,6 +173,8 @@ SeaRace.ramps = (() => {
     const point=B.point(m.collision,-m.rail*normal.x,.12,-m.arm*normal.z);
     const hit=B.world(b,point,m.tmp);
     const vx=b.vx, vz=b.vz;
+    fascia.vx=(p.vx||0)+(p.spin||0)*(hit.z-p.z);
+    fascia.vz=(p.vz||0)-(p.spin||0)*(hit.x-p.x);
     const j=B.obstacle(b,fascia,nx,nz,hit.x,hit.y,hit.z,dt);
     const remaining=(1-fraction)*dt;
     b.x+=(b.vx-vx)*remaining;
@@ -182,21 +191,37 @@ SeaRace.ramps = (() => {
 
   function contact(b, race, track, wave, dt) {
     if (b.finishTime !== null) return;
-    for (const p of track.ramps) {
+    // The final buoyancy substeps rotate and translate the keel *after*
+    // this sweep. Remember which solid surface was still below the keel at
+    // the end of the prediction. The flag is good for one tick, one rider
+    // and one deck, and only while inside its footprint.
+    const above = b.overDeck;
+    b.overDeck = null;
+    for (const p of race.route?.decks ?? track.ramps) {
+      if(p.mobile && p!==b.onRamp && (p.hidden || !p.accepting || b.edgeId!==p.edgeId))continue;
+      if(race.route && !p.mobile && b.edgeId==="B" && b.committed)continue;
       const offsetX = b.x - p.x, offsetZ = b.z - p.z;
       let along = offsetX * p.fx + offsetZ * p.fz;
       let cross = offsetX * p.rx + offsetZ * p.rz;
       let u = along / length + 0.5;
-      const speed = b.vx * p.fx + b.vz * p.fz;
+      if (p.mobile&&b.deckExit===p.id) {
+        if(Math.abs(along)<length*.61&&Math.abs(cross)<half+1)continue;
+        b.deckExit=null;
+      }
+      const relX=b.vx-(p.vx||0)-(p.spin||0)*offsetZ;
+      const relZ=b.vz-(p.vz||0)+(p.spin||0)*offsetX;
+      const speed = relX * p.fx + relZ * p.fz;
       const entering = !b.onRamp;
       const fromAir = entering && b.jump > 0;
       const scale = Number.isFinite(p.heightScale) ? clamp(p.heightScale, 0.25, 2) : 1;
       const water = race.water || wave;
       const t = race.time + 3;
       if (entering) {
-        const du = ((b.x-b.startX)*p.fx+(b.z-b.startZ)*p.fz)/length;
-        const dc = (b.x-b.startX)*p.rx+(b.z-b.startZ)*p.rz;
-        const old = u-du, oldCross = cross-dc;
+        // Transform each endpoint in the platform frame at its own tick.
+        const ox=b.startX-(p.startX??p.x),oz=b.startZ-(p.startZ??p.z);
+        const fx=p.startFx??p.fx,fz=p.startFz??p.fz;
+        const old=.5+(ox*fx+oz*fz)/length,oldCross=oz*fx-ox*fz;
+        const du=u-old, dc=cross-oldCross;
         if (Math.min(u,old)>1 || Math.max(u,old)<0 ||
             Math.min(cross,oldCross)>half || Math.max(cross,oldCross)<-half) continue;
         // Clip the whole path against both axes, including a complete
@@ -213,7 +238,8 @@ SeaRace.ramps = (() => {
         const endY = b.jump || b.inertia.landingAge === 0 ? b.hullY : b.hullY + b.heave * dt;
         const gap = f => b.startY + f*(endY-b.startY) - keel -
           deckY(p,t-(1-f)*dt,water,old+du*f,oldCross+dc*f,scale);
-        const below = gap(enter) < -1e-8;
+        const settled = enter===0 && above===p.index && old>=0 && old<=1 && Math.abs(oldCross)<=half;
+        const below = !settled && gap(enter) < -1e-8;
         if (below && enter === enterSide) {
           const side = -Math.sign(dc);
           edgeHit(b,race,p,side*p.rx,side*p.rz,enter,dt);
@@ -223,12 +249,16 @@ SeaRace.ramps = (() => {
           edgeHit(b,race,p,p.fx,p.fz,enter,dt);
           return;
         }
+        if (gap(leave)>0) {
+          if (race.route && leave===1) b.overDeck=p.index;
+          continue;
+        }
         if (below) {
           // The low leading lip is a ride-on surface, including when a
           // trough has left the descending keel momentarily airborne.
           const lowEntry = b.waveFlight && old<=0 && b.jumpVelocity<=0;
-          if ((b.jump && !lowEntry) || (old>0 && u>.124) || speed<=0 || gap(leave)>0) continue;
-        } else if (gap(leave)>0) continue;
+          if ((b.jump && !lowEntry) || (old>0 && u>.124) || speed<=0) continue;
+        }
         if (leave<1) {
           // A fast diagonal pass can be above one edge and below the
           // next. Keep only the travel up to the first deck contact.
@@ -273,7 +303,7 @@ SeaRace.ramps = (() => {
       const deck = deckY(p,t,water,u,cross,scale) + m.keel*m.R[4];
       const trim=pitch(p,t,water), bank=roll(p,t,water);
       const theta = Math.atan(scale*Math.tan(slope(clamp(u))))-trim;
-      const acrossV=b.vx*p.rx+b.vz*p.rz;
+      const acrossV=relX*p.rx+relZ*p.rz;
       const platformV=f ? f.v-f.pitchRate*along-f.rollRate*cross-bank*acrossV : 0;
       const sin = Math.sin(theta), cos = Math.cos(theta);
       // Constrain the incoming velocity to the tangent. Work against
@@ -297,7 +327,7 @@ SeaRace.ramps = (() => {
         braking = (q.along*align + q.across*cross)*cos;
         SeaRace.inertia.set(k.brake, braking*cos*p.fx, braking*sin, braking*cos*p.fz);
       }
-      const head = alongV - (race.sea.windX * p.fx + race.sea.windZ * p.fz) * cos;
+      const head = alongV + ((b.vx-relX)*p.fx+(b.vz-relZ)*p.fz)*cos - (race.sea.windX * p.fx + race.sea.windZ * p.fz) * cos;
       const air = entering ? 0 : .5 * m.air_density * SeaRace.speed.frontal(b) * m.inertia_config.air_drag_coefficient * head * Math.abs(head);
       if (!entering) {
         SeaRace.inertia.set(k.jet, drive*cos*p.fx, drive*sin, drive*cos*p.fz);
@@ -311,7 +341,7 @@ SeaRace.ramps = (() => {
       b.vx += delta * p.fx;
       b.vz += delta * p.fz;
       b.speed = Math.hypot(b.vx, b.vz);
-      if (f) {
+      if (f && !p.mobile) {
         f.load += normal*cos*load;
         f.fore += normal*cos*load*along;
         f.side += normal*cos*load*cross;
@@ -381,5 +411,5 @@ SeaRace.ramps = (() => {
     return { ramp, air: race.time - time, distance };
   }
 
-  return { defaults, layout, length, half, height, slope, seaLevel, pitch, roll, update, contact, land, dismount };
+  return { defaults, layout, length, half, height, slope, deckY, seaLevel, pitch, roll, update, contact, land, dismount };
 })();

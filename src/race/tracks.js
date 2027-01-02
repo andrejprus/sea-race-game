@@ -1047,8 +1047,16 @@
 
   // Sample the spline directly for the small selector maps. Opening the list
   // should not compile all distance tables, ramp layouts and obstacle sets.
-  function outline(index) {
-    const points = courses[index][4];
+  function cage(index, legacy = false) {
+    const id = tracks[index]?.id;
+    if (!id) throw new RangeError("Unknown track");
+    if (legacy || !SeaRace.axes || (index >= 100 && !SeaRace.axes[id])) return courses[index][4];
+    const record = SeaRace.axes[id];
+    if (!record || record[3].length < 8) throw Error(id+" has no control points");
+    return record[3];
+  }
+  function outline(index, legacy = false) {
+    const points = cage(index, legacy);
     return Array.from({ length: 96 }, (_, i) => {
       const u = i * points.length / 96;
       return sample(points, Math.floor(u), u % 1);
@@ -1057,7 +1065,7 @@
 
   // Convert the irregular spline parameter to physical distance once. A dense
   // uniform table keeps projection, opponents and scenery queries constant time.
-  function compile(points) {
+  function compile(points, refineArc) {
     const steps = 192;
     const samples = [];
     let length = 0;
@@ -1077,7 +1085,18 @@
       const a = samples[j],
         b = samples[j + 1];
       const t = (distance - a.distance) / (b.distance - a.distance);
-      const param = (j + t) / steps;
+      // On unevenly spaced long control polygons a linear inverse of the
+      // arc table causes a small oscillation of tangent speed. Invert the
+      // local quadratic using the adjacent chord lengths. Keep legacy
+      // sampling bit-for-bit compatible with earlier time trials.
+      let local = t;
+      if (refineArc) {
+        const ds=b.distance-a.distance;
+        const before=j ? a.distance-samples[j-1].distance : length-samples.at(-2).distance;
+        const after=j+2<samples.length ? samples[j+2].distance-b.distance : samples[1].distance;
+        local+=t*(1-t)*(after-before)/(4*ds);
+      }
+      const param = (j + local) / steps;
       const frame = sample(points, Math.floor(param), param % 1);
       extent = Math.max(extent, Math.abs(frame.x), Math.abs(frame.z));
       frames.push(frame);
@@ -1086,30 +1105,47 @@
     return { frames, length, count, extent };
   }
 
-  const compiled = [];
-  function geometry(index) {
-    if (!Number.isInteger(index) || !tracks[index]) throw new RangeError("Unknown track");
-    return compiled[index] ??= compile(courses[index][4]);
+  const compiled = new Map(), lengths = new Map();
+  // Keep the density required by projection, without retaining a dense
+  // spline for every entry ever visited in the selector.
+  function geometry(index, legacy = false) {
+    const points = cage(index,legacy);
+    const mesh = compiled.get(points) ?? compile(points,points!==courses[index][4]);
+    compiled.delete(points);
+    compiled.set(points,mesh);
+    if (compiled.size > 4) compiled.delete(compiled.keys().next().value);
+    lengths.set(points,mesh.length);
+    return mesh;
+  }
+  function lapLength(index, difficulty, legacy = false) {
+    const points = cage(index,legacy);
+    return (lengths.get(points) ?? geometry(index,legacy).length) * SeaRace.difficulty.get(difficulty).scale;
+  }
+  function routePreview(index, reverse = false, difficulty, sprint = false) {
+    const d = SeaRace.venues.get(tracks[index].id);
+    return SeaRace.channels.preview(d,d ? SeaRace.channels.span(d,reverse,sprint) : {start:0,sign:reverse?-1:1,size:1},
+      sample,cage(index),SeaRace.difficulty.get(difficulty).scale);
   }
 
-  // All difficulty levels share one distance table. Scale the centreline only:
-  // the lateral offset, grid, craft, gates and ramp dimensions stay in metres.
-  function lapLength(index, difficulty) {
-    return geometry(index).length * SeaRace.difficulty.get(difficulty).scale;
-  }
-
-  function createTrack(index, reverse = false, difficulty) {
-    const { frames, count, extent } = geometry(index);
+  // All difficulty levels share one main table. Scale the centreline only.
+  // Laboratory tests and older replays explicitly request the original cage.
+  function createTrack(index, reverse = false, difficulty, options = {}) {
+    const legacy = !!options.legacy || !SeaRace.axes;
+    const mesh = geometry(index,legacy);
+    const { frames, count, extent } = mesh;
+    const design = !legacy && SeaRace.venues.get(tracks[index].id);
+    const view = design && SeaRace.channels.span(design,reverse,options.sprint);
+    const origin = view && view.size < 1 ? view.start : 0;
     const width = courses[index][3];
     const { id, scale } = SeaRace.difficulty.get(difficulty);
-    const length = lapLength(index, id);
+    const length = mesh.length * scale;
     const direction = reverse ? -1 : 1;
     const curvatureScale = direction / scale;
 
     // Right is [-cos(yaw), sin(yaw)]. Positive curvature is a right turn.
     // d may be negative on the grid or increase through any number of laps.
     function path(d, lane = 0, out = {}) {
-      const laps = (direction * d) / length;
+      const laps = origin + (direction * d) / length;
       const position = (laps - Math.floor(laps)) * count;
       const i = Math.min(count - 1, Math.floor(position));
       const a = frames[i],
@@ -1147,19 +1183,38 @@
     track.currentZ = track.biome === "canyon" ? 0.72 : 0;
     // On the reverse grid a head sea pushes the hull across the first bend.
     // Keep the fjord deck on the approach tangent before the bend tightens.
-    if (reverse && track.id === "fjord") {
+    if (!design && reverse && track.id === "fjord") {
       track.openingRamp = { distance: 24 };
       if (id === "novice") track.openingRamp.lane = -1.3;
     }
     // Shorter stadium layouts turn earlier. Move the mooring towards the
     // inside of the bend, keeping the long-course and forward lines intact.
     if (track.id === "stadium") track.openingRamp = reverse
-      ? { distance: 26, lane: Math.min(0.35, 2 * scale - 2.25) }
+      ? { distance: 26, lane: design ? 0.35 : Math.min(0.35, 2 * scale - 2.25) }
       : { distance: 31, lane: 2.4 };
+    if (design) {
+      // Preserve the canonical station and the world-facing bank in reverse
+      // and when a sprint starts partway round the original shoreline.
+      track.toRace = d => SeaRace.channels.mod(direction*(d-origin*length),length);
+      track.toWorld = d => SeaRace.channels.mod(origin*length+direction*d,length);
+      track.canonical = function(d,lane=0,out={}) {
+        path(direction*(d-origin*length),direction*lane,out);
+        if (reverse) {
+          out.fx=-out.fx; out.fz=-out.fz; out.rx=-out.rx; out.rz=-out.rz;
+          out.curvature=-out.curvature; out.yaw=Math.atan2(out.fx,out.fz);
+        }
+        return out;
+      };
+      SeaRace.channels.install(track,design,scale,view);
+      SeaRace.plans?.compile(track,options);
+    }
     if (globalThis.SeaRace.ramps) track.ramps = globalThis.SeaRace.ramps.layout(track);
+    if (track.plan) SeaRace.reservations.reserve(track);
     if (SeaRace.impacts) track.hazards = SeaRace.impacts.layout(track);
+    if (track.plan) SeaRace.plans.finish(track);
     return track;
   }
 
-  Object.assign(globalThis.SeaRace, { tracks, createTrack, lapLength, outline, calendar });
+  Object.assign(globalThis.SeaRace, { tracks, createTrack, lapLength, outline, calendar, routePreview,
+    createLegacyTrack:(i,r,d)=>createTrack(i,r,d,{legacy:true}) });
 })();

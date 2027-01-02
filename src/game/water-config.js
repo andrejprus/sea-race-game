@@ -84,6 +84,10 @@ SeaRace.water = (() => {
           v.every(x=>Number.isFinite(x)&&x>=0&&x<=10)) c[k] = Object.freeze(v.slice());
     }
     SeaRace.waveHeight.settings(c,options,track);
+    if(track.plan) {
+      if(options.water_depth==null)c.water_depth=track.plan.geography.water.depth;
+      if(options.wave_seed==null)c.wave_seed=track.plan.identity.seed;
+    }
     c.wind_wave_response_time=number(options.wave_direction_transition_time,c.wind_wave_response_time,.01,120);
     const reflect={...materials};
     for(const k in reflect)reflect[k]=number(options.wave_reflection_materials?.[k],reflect[k],0,1);
@@ -128,9 +132,12 @@ SeaRace.water = (() => {
     c.water_gravity = Math.min(c.water_gravity,100);
     c.water_density = Math.min(c.water_density,3000);
     c.water_surface_profile = options.profile ?? options.water_surface_profile ?? defaults.water_surface_profile;
+    // A flat reference run or a test bench must not inherit the natural
+    // river current. Explicit flows still take precedence in either case.
+    const calm=track.plan&&(c.water_surface_profile==="flat"||options.venueEffects===false);
     const strength=number(options.current_strength,null,0,20), heading=number(options.current_direction);
-    const x=number(options.current_velocity?.x,strength===null?number(track.currentX,0,-20,20):strength*Math.sin(heading),-20,20);
-    const z=number(options.current_velocity?.z,strength===null?number(track.currentZ,0,-20,20):strength*Math.cos(heading),-20,20);
+    const x=number(options.current_velocity?.x,strength===null?(calm?0:number(track.currentX,0,-20,20)):strength*Math.sin(heading),-20,20);
+    const z=number(options.current_velocity?.z,strength===null?(calm?0:number(track.currentZ,0,-20,20)):strength*Math.cos(heading),-20,20);
     const gain=Math.min(1,c.maximum_current_speed/(Math.sqrt(x*x+z*z)||1));
     c.current_velocity = Object.freeze({x:x*gain,z:z*gain});
     return Object.freeze(c);
@@ -212,6 +219,9 @@ SeaRace.water = (() => {
   function course(track,weather,c=defaults) {
     if(!track.waterWidth || !track.path) return {zones:[],obstacles:[]};
     const zones=[], obstacles=[];
+    // Previous layouts retain their original two reaches and sounding zones.
+    // The new layouts use the continuous shore and sediment field.
+    if(!track.plan) {
     const inlet=track.path(track.length*.41), strait=track.path(track.length*.64);
     zones.push({id:"inlet",x:inlet.x,z:inlet.z,radius:36,scale:.48,turbulence:.025});
     zones.push({id:"strait",x:strait.x,z:strait.z,radius:32,scale:1.13,turbulence:.25,
@@ -223,6 +233,13 @@ SeaRace.water = (() => {
         vortex:weather?side*c.shore_vortex_speed:0});
       obstacles.push({x:p.x,z:p.z,nx:-side*p.rx,nz:-side*p.rz,radius:18,
         material:track.biome==="canyon"?"rock":"sand"});
+    }
+    } else {
+      for(const seal of track.plan.anchors) {
+        if(seal.layer!=="shore"||seal.footprint.radius<10)continue;
+        obstacles.push({x:seal.pose.x,z:seal.pose.z,nx:Math.sin(seal.pose.yaw),nz:Math.cos(seal.pose.yaw),
+          radius:seal.footprint.radius,material:track.venue.water==="industrial"?"concrete":"rock"});
+      }
     }
     // Moorings and the sheltered start basin absorb part of the incoming
     // swell. Local crossing wakes and impacts still propagate at full gain.

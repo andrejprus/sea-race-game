@@ -108,6 +108,11 @@ SeaRace.pacing = (() => {
         c.onRamp = b.onRamp;
         c.boost = b.boost;
         c.lap = b.lap;
+        c.edgeId = b.edgeId;
+        c.edgeS = b.edgeS;
+        c.lapPath = b.lapPath;
+        c.committed = b.committed;
+        c.clearance = b.clearance;
         c.outside = b.outside;
       }
       return this.screen;
@@ -384,5 +389,10 @@ SeaRace.pacing = (() => {
       this.count = this.total = this.observed = this.slow = 0;
     }
   }
-  return { Poses, Governor, FrameLimit, frameRates, lightKeys, lightModes, lightLevel, tick, orientation, presets, stalls, recordFrame };
+  // Long replays store the swimmer's world pose without an articulated skeleton.
+  function hasSwimmer(rider) {
+    return rider.fallen > 0.5 && Number.isFinite(rider.fallX) &&
+      Number.isFinite(rider.fallY) && Number.isFinite(rider.fallZ);
+  }
+  return { Poses, Governor, FrameLimit, frameRates, lightKeys, lightModes, lightLevel, tick, orientation, presets, stalls, recordFrame, hasSwimmer };
 })();

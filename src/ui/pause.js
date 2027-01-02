@@ -73,6 +73,7 @@ SeaRace.pauseView = (() => {
     }
     const second = knockout
       ? ["До вылета", knockout.remaining]
+      : s.track.sprint ? ["До финиша", SeaRace.VenueUI.remaining(s)]
       : ["Круг", fraction(Math.min(player.lap, config.laps), config.laps)];
     return [first, second, ["Время", seconds(race.time)]].map(([label, value]) =>
       `<div><dt>${label}</dt><dd>${value}</dd></div>`
@@ -131,7 +132,7 @@ SeaRace.pauseView = (() => {
           </div>
           <h3 id="pause-location">${SeaRace.atlas.inline(s.track)}</h3>
         </div>
-        <div class="pause-chart">${chart(s)}</div>
+        <div class="pause-chart">${s.track.plan ? SeaRace.VenueUI.chart(s) : chart(s)}</div>
         <dl class="pause-metrics">${metrics(s, knockout)}</dl>
         ${goals}
         <div class="pause-helmet">${helmet(s)}</div>

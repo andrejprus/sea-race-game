@@ -128,6 +128,7 @@ SeaRace.course = (() => {
 
   // The gates are placed on the same distance samples used by the race judge.
   function markers(track) {
+    if(track.plan) return track.plan.runtime.markers;
     const list = [];
     const pairs = Math.round(track.length / 16);
     for (let i = 1; i < pairs; i++) {
@@ -143,6 +144,7 @@ SeaRace.course = (() => {
 
   // Both renderers can reuse scenery across restarts, but never across layouts.
   function routeKey(track) {
+    if(track.plan) return track.plan.verification.signature;
     return track.index + "/" + Number(track.reverse) + "/" + (track.hydro ? "lab" : track.difficulty);
   }
 
@@ -152,66 +154,98 @@ SeaRace.course = (() => {
   // arrow spacing stays uniform even where the two sides differ in length.
   const limitExtent = 512;
   function limitMap(track) {
-    const width = track.waterWidth;
-    const radius = width + 6;
-    // Keep one texel per metre. Only expand maps whose banks would be clipped.
-    const size = Math.max(limitExtent, 64 * Math.ceil(((track.extent || 0) + radius + 1) / 32));
-    const count = Math.ceil(track.length / 3);
-    const distance = new Float32Array(size * size).fill(radius * radius);
+    const maxWidth = track.waterWidth;
+    const radius = maxWidth + 6;
+    let extent = track.extent || 0;
+    for(const p of track.branchTable??[])extent=Math.max(extent,Math.abs(p.x),Math.abs(p.z));
+    // One texel per metre. The second pass adds the B channel to the same
+    // image. At a shared mouth retain the larger signed distance to a bank.
+    const size = Math.max(limitExtent, 64 * Math.ceil((extent + radius + 1) / 32));
+    const distance = new Float32Array(size * size);
     const nearest = new Uint16Array(size * size);
-    const stations = [];
-    let leftArc = 0, rightArc = 0;
-    for (let i = 0; i <= count; i++) {
-      const p = track.path((i * track.length) / count);
-      const x = p.x + size / 2 - 0.5;
-      const z = p.z + size / 2 - 0.5;
-      if (i) {
-        const last = stations[i - 1];
-        const bendX = width * (p.rx - last.rx), bendZ = width * (p.rz - last.rz);
-        leftArc += Math.hypot(x - last.x - bendX, z - last.z - bendZ);
-        rightArc += Math.hypot(x - last.x + bendX, z - last.z + bendZ);
-      }
-      if (i === count) break;
-      stations.push({ x, z, fx: p.fx, fz: p.fz, rx: p.rx, rz: p.rz, leftArc, rightArc });
-      const left = Math.max(0, Math.ceil(x - radius)), right = Math.min(size - 1, x + radius);
-      const bottom = Math.min(size - 1, z + radius);
-      for (let j = Math.max(0, Math.ceil(z - radius)); j <= bottom; j++) {
-        const dz2 = (z - j) ** 2;
-        for (let k = left, n = j * size + k; k <= right; k++, n++) {
-          const d = (x - k) ** 2 + dz2;
-          if (d >= distance[n]) continue;
-          distance[n] = d;
-          nearest[n] = i;
+    const data = new Uint8Array(size * size * 4);
+    const frequency = arc => TAU * Math.round(arc / 4.6) / arc;
+    const scout = {lane:1,edgeId:"M",committed:false,hull:{beam:track.beam}};
+    function banks(s,edgeId) {
+      if(!track.plan)return [maxWidth,maxWidth];
+      const width=track.widthAt(s,edgeId);
+      scout.edgeId=edgeId;
+      scout.progress=s;
+      scout.committed=s>=track.branch.split&&s<=track.branch.merge;
+      scout.lane=1;
+      const right=SeaRace.routes.waterLimit(track,scout,width);
+      scout.lane=-1;
+      return [SeaRace.routes.waterLimit(track,scout,width),right];
+    }
+    function bake(start,span,metres,branch) {
+      const count = Math.ceil(metres / 2.4);
+      const stations = [];
+      const reach=branch?Math.ceil(track.width+9):radius;
+      const r2=reach*reach;
+      distance.fill(r2);
+      let leftArc = 0, rightArc = 0, minZ=size,maxZ=0;
+      for (let i = 0; i <= count; i++) {
+        const s=start+i*span/count;
+        const p=branch?track.routePath("B",s):track.path(s);
+        const [leftM,rightM]=banks(s,branch?"B":"M");
+        const x = p.x + size / 2 - 0.5;
+        const z = p.z + size / 2 - 0.5;
+        minZ=Math.min(minZ,z-reach);
+        maxZ=Math.max(maxZ,z+reach);
+        if(i) {
+          const last = stations[i - 1];
+          const dx=x-last.x, dz=z-last.z;
+          leftArc+=Math.hypot(dx-leftM*p.rx+last.leftM*last.rx,dz-leftM*p.rz+last.leftM*last.rz);
+          rightArc+=Math.hypot(dx+rightM*p.rx-last.rightM*last.rx,dz+rightM*p.rz-last.rightM*last.rz);
+        }
+        if(i===count&&!branch)break;
+        stations.push({x,z,fx:p.fx,fz:p.fz,rx:p.rx,rz:p.rz,leftM,rightM,leftArc,rightArc});
+        const left=Math.max(0,Math.ceil(x-reach)),right=Math.min(size-1,x+reach);
+        const bottom=Math.min(size-1,z+reach);
+        for(let j=Math.max(0,Math.ceil(z-reach));j<=bottom;j++){
+          const dz2=(z-j)**2;
+          for(let k=left,n=j*size+k;k<=right;k++,n++) {
+            const d=(x-k)**2+dz2;
+            if(d>=distance[n])continue;
+            distance[n]=d;
+            nearest[n]=i;
+          }
         }
       }
+      const leftHz=frequency(leftArc),rightHz=frequency(rightArc);
+      const end=Math.min(size,Math.ceil(maxZ)+1)*size;
+      for(let n=Math.max(0,Math.floor(minZ))*size;n<end;n++) {
+        if(distance[n]>=r2)continue;
+        const p=stations[nearest[n]],k=n*4;
+        const dx=n%size-p.x,dz=Math.floor(n/size)-p.z;
+        const left=dx*p.rx+dz*p.rz<0;
+        const gap=(left?p.leftM:p.rightM)-Math.sqrt(distance[n]);
+        const value=Math.min(255,Math.round((gap+6)*255/12));
+        if(value<=data[k])continue;
+        data[k]=value;
+        if(gap>5)continue;
+        const along=dx*p.fx+dz*p.fz;
+        const angle=left?(p.leftArc+along)*leftHz:(p.rightArc+along)*rightHz;
+        data[k+1]=Math.round(127.5+127.5*Math.cos(angle));
+        data[k+2]=Math.round(127.5+127.5*Math.sin(angle));
+        data[k+3]=255;
+      }
     }
-    // Fit a whole number of repeats through the start/finish seam.
-    const frequency = (arc) => (TAU * Math.round(arc / 4.6)) / arc;
-    const leftHz = frequency(leftArc), rightHz = frequency(rightArc);
-    const data = new Uint8Array(size * size * 4);
-    for (let n = 0; n < distance.length; n++) {
-      if (distance[n] >= radius * radius) continue;
-      const k = n * 4;
-      const gap = width - Math.sqrt(distance[n]);
-      data[k] = Math.min(255, Math.round(((gap + 6) * 255) / 12));
-      if (gap > 5) continue;
-      const p = stations[nearest[n]];
-      const dx = n % size - p.x, dz = Math.floor(n / size) - p.z;
-      const along = dx * p.fx + dz * p.fz;
-      const angle = dx * p.rx + dz * p.rz < 0
-        ? (p.leftArc + along) * leftHz
-        : (p.rightArc + along) * rightHz;
-      data[k + 1] = Math.round(127.5 + 127.5 * Math.cos(angle));
-      data[k + 2] = Math.round(127.5 + 127.5 * Math.sin(angle));
-      data[k + 3] = 255;
-    }
-    return { data, size };
+    bake(0,track.length,track.length,false);
+    if(track.branch)bake(track.branch.split,track.branch.span,track.branch.length,true);
+    return {data,size};
   }
 
   function limitStrength(track, boat) {
     if (!Number.isFinite(boat.lane)) return 0;
-    const gap = track.waterWidth - Math.abs(boat.lane);
-    const amount = SeaRace.math.clamp((28 - gap) / 16);
+    const staged=track.plan&&Number.isFinite(boat.progress)&&boat.hull;
+    const width=staged?track.widthAt(boat.progress,boat.edgeId):track.width;
+    const edge=staged?SeaRace.routes.waterLimit(track,boat,width):track.waterWidth;
+    const gap=edge-Math.abs(boat.lane);
+    // Keep a clear view down the narrow branch, where the coping itself
+    // marks the boundary. Highlight it only when the hull is leaving.
+    const warn=Math.min(28,Math.max(3,edge-width-2));
+    const amount = SeaRace.math.clamp((warn - gap) / Math.min(16,warn*.85));
     return amount * amount * (3 - 2 * amount);
   }
 
@@ -455,6 +489,10 @@ SeaRace.course = (() => {
       for (let j = 0; j < 12; j++) model[j] *= scale;
       list.push({ mesh: props.passMarker, model });
     }
+    if (frame.track.sprint) {
+      const finish=frame.track.path(frame.track.finishDistance);
+      if(near(finish,230)) list.push({mesh:arch,model:transform(finish.x,0,finish.z,finish.yaw)});
+    }
     if (near(start, 228)) {
       const { x, z, yaw, fx, fz, rx, rz } = start;
       list.push({ mesh: arch, model: transform(x, 0, z, yaw) });
@@ -500,7 +538,8 @@ SeaRace.course = (() => {
     const hazards = frame.track.hazards;
     if (hazards && hazards.path === frame.track.path) {
       for (const p of hazards.fixed) {
-        if (near(p, 200)) list.push({mesh:props[p.kind],model:transform(p.x,0,p.z,p.yaw)});
+        // Gauge pylons and their sliding indicators have one scenery owner.
+        if (p.kind!=="gauge"&&near(p, 200)) list.push({mesh:props[p.kind],model:transform(p.x,p.y??0,p.z,p.yaw)});
       }
       for (const q of frame.cargo ?? frame.water?.cargo ?? hazards.cargo) {
         if (!near(q,140)) continue;
@@ -510,8 +549,8 @@ SeaRace.course = (() => {
           Math.atan(sample.dx),-Math.atan(sample.dz))});
       }
     }
-    for (const ramp of frame.track.ramps || []) {
-      if (!near(ramp, 198)) continue;
+    for (const ramp of frame.water?.route?.decks ?? frame.track.ramps ?? []) {
+      if (ramp.hidden || !near(ramp, 198)) continue;
       const y = SeaRace.ramps.seaLevel(ramp, t, w);
       const model = transform(ramp.x, y, ramp.z, ramp.yaw,
         SeaRace.ramps.roll(ramp, t, frame.water), SeaRace.ramps.pitch(ramp, t, frame.water));

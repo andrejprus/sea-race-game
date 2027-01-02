@@ -139,7 +139,7 @@ SeaRace.Input = (() => {
     focus(step) {
       const scope = document.querySelector("dialog[open]") || document;
       if (scope.matches?.(".race-options")) {
-        const choices = [...scope.querySelectorAll("[data-choice]:not([hidden])")];
+        const choices = [...scope.querySelectorAll("[data-region-filter], [data-choice]:not([hidden])")].filter(el=>el.getClientRects().length);
         const i = choices.indexOf(document.activeElement);
         choices[(i + choices.length + step) % choices.length]?.focus();
         return;

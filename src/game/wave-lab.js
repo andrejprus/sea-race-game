@@ -195,6 +195,17 @@ SeaRace.waveLab = (() => {
   }
 
   function options(track, config) {
+    // The test bench prescribes its own flow. Do not mix in a location's
+    // prevailing current when tools pass a live track to a laboratory trial.
+    const options=trialOptions(track,config);
+    if(track.plan) {
+      options.venueEffects=false;
+      if(options.current_velocity==null&&options.current_strength==null)
+        options.current_velocity={x:0,z:0};
+    }
+    return options;
+  }
+  function trialOptions(track, config) {
     const n = Number(config.waveCourse || 0);
     if(isHydro(n))return hydro(track,n);
     const profile = config.waveProfile || "weather";

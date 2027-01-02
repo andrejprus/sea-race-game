@@ -1,0 +1,72 @@
+:root {
+  color-scheme: dark;
+  --sea:#091721; --ink:#f3f8f6; --aqua:#63e7cf; --rule:#344958; --muted:#a9c2ce;
+  background:var(--sea); color:var(--ink);
+  font:500 16px/1.5 system-ui,sans-serif;
+}
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body { margin:auto; max-width:1100px; padding:max(16px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left)) }
+header, #top { display:flex; align-items:center; gap:16px; font-size:.91rem; min-height:46px; color:var(--muted) }
+header { border-bottom:1px solid var(--rule); padding-bottom:12px }
+header a { color:var(--aqua); text-decoration:none }
+header span, #number { margin-left:auto; font-variant-numeric:tabular-nums }
+#game, #offscreen { width:640px; height:360px; position:fixed; left:-1200px; top:0; pointer-events:none; visibility:hidden }
+main { max-width:840px; margin:auto }
+#setup, #prepare, #done { padding-top:clamp(20px,7vh,84px) }
+h1,h2 { text-wrap:balance; margin:.4em 0; line-height:1.08; letter-spacing:-.03em }
+h1 { font-size:clamp(2rem,4.4vw,3.8rem) }
+h2 { font-size:clamp(1.25rem,3vw,1.9rem) }
+p { max-width:63ch; color:#d5e4e9 }
+form { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin:34px 0 }
+label, .note { font-size:.89rem; color:var(--muted) }
+button, select { font:inherit; min-width:0; min-height:44px; padding:10px 15px; color:var(--ink); background:#132b3b; border:1px solid var(--rule); border-radius:8px; cursor:pointer }
+select { display:block; font-size:1rem; width:100%; margin-top:5px }
+button:hover:enabled, select:hover { border-color:var(--aqua); background:#1a3b4c }
+.primary { color:var(--sea); background:var(--aqua); border-color:var(--aqua); font-weight:750 }
+.primary:hover:enabled { color:var(--sea); background:#a1f1e0 }
+button:disabled { opacity:.62; cursor:progress }
+button:focus-visible,select:focus-visible,a:focus-visible { outline:3px solid #ffc965; outline-offset:3px }
+#prompt:focus { outline:none }
+progress { width:100%; height:.75rem; accent-color:var(--aqua); margin-top:20px }
+#trial { max-width:min(100%,93vh); margin:auto }
+#trial.choosing { max-width:560px }
+.choosing figure { display:none }
+.choosing #panel { padding-top:min(12vh,90px) }
+.choosing #answers { display:grid; grid-template-columns:1fr; gap:9px; counter-reset:answer }
+.choosing #answers button { text-align:left }
+.choosing #answers button::before { counter-increment:answer; content:counter(answer,decimal-leading-zero); margin-right:18px; font-size:.8rem; color:var(--aqua); font-variant-numeric:tabular-nums }
+figure { width:min(100%,93vh); margin:0 auto 18px; position:relative; aspect-ratio:16/9; overflow:hidden; background:#020b10 }
+#screen { width:100%; height:100%; display:block }
+#curtain { position:absolute; inset:0; display:grid; place-items:center; background:#102431 }
+#answers { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px }
+#results { margin:18px 0 30px }
+#results div { display:grid; grid-template-columns:1fr 7rem; border-bottom:1px solid var(--rule); padding:10px 0 }
+#results b { color:var(--aqua); text-align:end; font-variant-numeric:tabular-nums }
+#issue { color:#ffb295 }
+body.show header,body.show #panel,body.show #top { visibility:hidden }
+@media(max-width:720px) {
+  form { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+  form button { grid-column:1 / -1 }
+  header span { font-size:.82rem }
+  header { gap:8px }
+}
+@media(max-width:460px) {
+  form { grid-template-columns:minmax(0,1fr) }
+  header:has(button:not([hidden])) span { display:none }
+  #restart { margin-left:auto }
+  #answers button { flex:auto }
+}
+@media(max-height:500px) and (orientation:landscape) {
+  header { min-height:0; padding:0 0 4px }
+  #trial { max-width:100%; display:grid; grid-template-columns:1.6fr 1fr; gap:0 14px }
+  #trial.choosing { display:block }
+  .choosing #panel { padding:0 }
+  .choosing #answers { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #top { grid-column:1 / -1; min-height:32px }
+  #panel,#panel button { font-size:.9rem }
+  #panel h2 { margin-top:0 }
+  #answers { margin:6px 0; gap:5px }
+  #answers button { padding:5px; flex:auto }
+  figure { margin:0; width:min(100%,120vh) }
+}

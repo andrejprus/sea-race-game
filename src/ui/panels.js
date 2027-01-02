@@ -55,7 +55,7 @@ SeaRace.Panels = (() => {
   const statGrid = (items) =>
     `<div class="stat-grid">${items.map(([a, b]) => stat(a, b)).join("")}</div>`;
   const level = (p) => pick("difficulty", p.settings.difficulty);
-  function details(config) {
+  function details(config, profile) {
     const tr = SeaRace.tracks[config.index];
     const hydro=config.mode==="demo"&&SeaRace.waveLab.isHydro(config.waveCourse);
     const front=hydro&&[0,38,40].includes(+config.waveCourse-SeaRace.waveLab.circuit);
@@ -72,9 +72,9 @@ SeaRace.Panels = (() => {
       ${hydro ? "<h3>Гидрополигон</h3>" : career ? `<h3>${SeaRace.atlas.name(tr)}</h3>`
         : `<h3>${SeaRace.forecast.variable(config) ? "" : SeaRace.Choices.weatherIcon(config.weather,18)} ${conditions}${config.reverse ? " · Реверс" : ""}</h3>`}
       ${hydro || career ? `<p class="small">${conditions}${config.reverse ? " · Реверс" : ""}</p>` : ""}
-      <p class="small route-distance">Круг · <b id="routeLength"></b></p>
+      <p class="small route-distance">${config.sprint ? SeaRace.VenueUI.sprintTitle?.(config)??"Спринт A–B" : "Круг"} · <b id="routeLength"></b></p>
       ${config.laps > 1 ? `<p class="small route-distance">${config.laps} ${config.laps > 4 ? "кругов" : "круга"} · <b id="raceDistance"></b></p>` : ""}</div>
-      <canvas id="route" width="310" height="236" aria-label="Маршрут"></canvas></div>`;
+      <canvas id="route" width="310" height="236" aria-label="Маршрут"></canvas></div>${SeaRace.VenueUI.card(config,profile)}`;
   }
   function experiment(c) {
     const n=+c.waveCourse-SeaRace.waveLab.circuit;
@@ -175,8 +175,8 @@ SeaRace.Panels = (() => {
       const route = byId("route");
       if (!route || !this.app.preview) return;
       const tr = this.app.preview.track;
-      map(tr, route)();
-      byId("routeLength").textContent = number(tr.length) + " м";
+      map(tr, route, this.p)();
+      byId("routeLength").textContent = number(tr.finishDistance ?? tr.length) + " м";
       const total = byId("raceDistance");
       if (total) total.textContent = number(this.app.preview.race.finishDistance) + " м";
     }
@@ -203,7 +203,7 @@ SeaRace.Panels = (() => {
         })
         .join("");
       const stage = this.app.preview.config;
-      const body = `<div class="cup-tabs">${tabs}</div>${details(stage)}${level(p)}${prizes(p, stage)}
+      const body = `<div class="cup-tabs">${tabs}</div>${details(stage,p)}${level(p)}${prizes(p, stage)}
        ${check("careerCycle", "Переменная погода", p.settings.careerCycle)}<ol class="stages">${rows}</ol>
        ${tasks(p, stage)}${equipment(p)}${notice(p)}`;
       return frame(
@@ -272,6 +272,23 @@ SeaRace.Panels = (() => {
     demo() {
       return this.setup(true);
     }
+    archive() {
+      const list=this.app.archiveRows=this.app.library.archive();
+      const items=list.map(({config:c,legacy,playable,time},i)=>{
+        const title=SeaRace.tracks[c.index] ? SeaRace.atlas.inline(SeaRace.tracks[c.index]) : "№ "+two(c.index+1);
+        const vehicle=vehicles[c.vehicle]?.name ?? "№ "+two(c.vehicle+1);
+        const race=c.sprint ? SeaRace.VenueUI.sprintTitle(c) : "Круг";
+        const detail=!playable?"Несовместимый повтор можно сохранить в файл.":
+          legacy?"Эту запись можно открыть на прежней трассе.":"";
+        return '<article class="stored-run"><div class="row"><b>'+title+
+          (c.reverse?" · Реверс":"")+'</b><strong>'+(time?seconds(time):"")+'</strong></div>'+
+          '<p class="small">'+vehicle+' · '+race+'</p>'+
+          (detail?'<p class="small">'+detail+'</p>':"")+
+          '<div class="link-row">'+(playable?sub("playSaved","Воспроизвести","play",i):"")+
+          sub("exportSaved","Экспорт повтора","download",i)+'</div></article>';
+      });
+      return frame("Архив заездов",items.join(""),"На время",sub("trial","Назад к заездам","back"));
+    }
     trial() {
       return this.setup(true);
     }
@@ -285,6 +302,7 @@ SeaRace.Panels = (() => {
       if (c.mode === "knockout") {
         const body =
           selector +
+          SeaRace.VenueUI.card(c,p) +
           level(p) +
           ko.settings(p, c) +
           SeaRace.ForecastSheet.trigger(c) +
@@ -302,9 +320,9 @@ SeaRace.Panels = (() => {
       const hydro=c.mode==="demo"&&SeaRace.waveLab.isHydro(c.waveCourse);
       const course =
         selector +
-        details(c) +
+        details(c,p) +
         (hydro ? "" : level(p)) +
-        (c.mode === "single" ? pick("laps", c.laps) : "") +
+        (c.mode === "single" && !c.sprint ? pick("laps", c.laps) : "") +
         (c.mode === "demo" ? "" : prizes(p, c)) +
         (hydro&&[0,38,40].includes(+c.waveCourse-SeaRace.waveLab.circuit)
           ? '<p class="small">Переменная погода · интервал 8 с</p>' : pick("weather", SeaRace.forecast.variable(c) ? "dynamic" : c.weather)) +
@@ -333,9 +351,10 @@ SeaRace.Panels = (() => {
       const body =
         course +
         (trial ? check("ghost", "Призрак рекорда", p.settings.ghost) : "") +
+        (trial && this.app.library.hasEntries() ? sub("archive","Архив заездов","replay") : "") +
         tasks(p, c) +
         equipment(p) +
-        `<p class="small">${record ? "Личный рекорд · " + seconds(record) : trial ? "Один круг без соперников. Побей своё лучшее время." : "Бирюзовые ворота пополняют турбо. Награды за задания входят в призовые."}</p>` +
+        `<p class="small">${record ? "Личный рекорд · " + seconds(record) : c.sprint ? SeaRace.VenueUI.sprintTitle?.(c)??"Спринт A–B" : trial ? "Один круг без соперников. Побей своё лучшее время." : "Бирюзовые ворота пополняют турбо. Награды за задания входят в призовые."}</p>` +
         notice(p);
       return frame(
         trial ? "На время" : "Быстрая гонка",
@@ -418,7 +437,7 @@ SeaRace.Panels = (() => {
       let body = statGrid([
         ["Время", seconds(r.time)],
         ["Призовые", credits(r.reward)],
-        ["Лучший круг", seconds(Math.min(...s.laps))],
+        c.sprint ? [SeaRace.VenueUI.sprintTitle?.(c)??"Спринт A–B", number(s.track.finishDistance) + " м"] : ["Лучший круг", seconds(Math.min(...s.laps))],
         ["Макс. скорость", number(s.stats.topSpeed) + " км/ч"],
       ]);
       body += stuntResult(s) + tasks(p, c, s);
@@ -444,13 +463,19 @@ SeaRace.Panels = (() => {
         const hint = r.previous
           ? `Предыдущий рекорд · ${seconds(r.previous)}`
           : "Первый результат в этой конфигурации";
-        let next = "Повтори заезд с теми же настройками, чтобы увидеть призрак лучшего круга.";
+        let next = c.sprint ? "Повтори спринт, чтобы увидеть призрак лучшего заезда." : "Повтори заезд с теми же настройками, чтобы увидеть призрак лучшего круга.";
         if (!p.settings.ghost) next = "Призрак выключен в настройках.";
-        else if (r.best && !s.recording.complete(s.race.time))
-          next = "Призрак записывается для кругов длиной до пяти минут.";
+        else if (r.best && !s.recording.complete(s.race.time)) {
+          const limit = s.recording.limitSeconds;
+          if (s.race.time > limit && limit === 600)
+            next = "Призрак записывается для заездов до десяти минут.";
+          else if (s.race.time > limit && limit === 300)
+            next = "Призрак записывается для кругов длиной до пяти минут.";
+          else next = "Призрак не сохранён. Запись заезда неполная.";
+        }
         else if (r.best && !s.ghostStored) next = "Призрак доступен только в текущей сессии.";
         else if (!r.best && !s.bestTape)
-          next = "Записи этого круга нет. Установи новый рекорд, чтобы записать призрак.";
+          next = c.sprint ? "Для этого спринта нет записи. Установи новый рекорд." : "Записи этого круга нет. Установи новый рекорд, чтобы записать призрак.";
         body += `<p>${hint}</p><p class="small">${next}</p>`;
       }
       body += equipment(p) + notice(p);

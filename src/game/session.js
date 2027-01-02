@@ -3,15 +3,36 @@
 SeaRace.Session = (() => {
   const DT = SeaRace.pacing.tick;
 
+  // Session-specific water, scores, moving decks and buoy contacts always
+  // start fresh. The course itself is immutable across preview and launch.
+  let selected=null;
+  function course(config) {
+    const {index,reverse,difficulty}=config;
+    const legacy=config.mode==="demo"||config.layoutVersion===1||config.training||config.testDrive;
+    const sprint=!!config.sprint&&(config.mode==="single"||config.mode==="trial");
+    if(legacy) {
+      selected=null;
+      return SeaRace.createTrack(index,reverse,difficulty,{legacy:true});
+    }
+    const key=[index,!!reverse,difficulty,sprint,config.seed??7301,
+      SeaRace.plans.layoutVersion,SeaRace.plans.physicsVersion,SeaRace.plans.generatorVersion].join("/");
+    if(key!==selected?.key) {
+      const track=SeaRace.createTrack(index,reverse,difficulty,{sprint,seed:config.seed,mode:config.mode});
+      selected={key,track};
+    }
+    // waveRace.setup binds each deck's non-enumerable water provider.
+    // Copy the decks themselves so a preview cannot replace a live mooring.
+    return {...selected.track,ramps:selected.track.ramps.map(p=>({...p}))};
+  }
+
   // Game time is advanced here only. Pausing, rendering a menu, or changing the
   // graphics preset never advances the race or the competition standings.
   class Session {
     // Both the starting grid and the menu must use the same physical layout.
     // The preview only needs the player's craft, even in a six-rider event.
     static prepare(config, preview = false) {
-      const { index, reverse, difficulty } = config;
-      const track = SeaRace.createTrack(index, reverse, difficulty);
       const demo = config.mode === "demo";
+      const track = course(config);
       const water = demo ? SeaRace.waveLab.options(track, config) : config.water;
       let mode = demo ? (water.test === 40 ? "single" : "trial") : config.mode;
       if (preview) mode = "trial";
@@ -40,7 +61,7 @@ SeaRace.Session = (() => {
       this.player.velocity.record = (profile.data?.speedRecords?.[this.player.vehicle] || 0) / 3.6;
       if (SeaRace.forecast.variable(config) && config.mode !== "trial")
         this.config.weatherSeed = config.weatherSeed ?? water?.wave_seed ?? Math.floor(Math.random() * 2147483647);
-      this.climate = this.demo ? SeaRace.waveLab.schedule(config) : SeaRace.forecast.compile(this.config, track.length);
+      this.climate = this.demo ? SeaRace.waveLab.schedule(config) : SeaRace.forecast.compile(this.config, track.finishDistance ?? track.length);
       if (this.climate?.ids && !this.climate.variable) this.config.forecast = this.climate.ids;
       this.weather = SeaRace.forecast.at(this.climate, 0);
       SeaRace.waveRace.update(this.race, this.track, 0, 0, this.weather);
@@ -53,6 +74,7 @@ SeaRace.Session = (() => {
       this.history.waves = new SeaRace.WaveTape.Tape(this.history,this.race);
       this.history.foamFilm = new SeaRace.FoamField(this.race.racers.length);
       this.wake.foamFilm = this.history.foamFilm;
+      if (track.plan && SeaRace.archive) this.journey = new SeaRace.archive.Journey(race);
       if (this.race.knockout) this.roundClips = [];
       if (this.demo) this.trace = new SeaRace.DriveTrace(this.track.length, this.player);
       this.previous = this.demo ? library.get(config) : null;
@@ -64,6 +86,7 @@ SeaRace.Session = (() => {
       if (config.mode === "trial" || this.demo) {
         this.bestTape = this.demo ? this.previous?.tape : library.get(config, this.record);
         this.recording = new SeaRace.replay.Tape(config.vehicle);
+        this.recording.start(this.config,race);
         this.recording.push(0, this.race.racers[0]);
       }
       this.clock = 0;
@@ -144,6 +167,12 @@ SeaRace.Session = (() => {
     advance(dt, input = {}) {
       this.events.length = 0;
       if (this.paused || this.finished) return;
+      // An instrumented straight or lab may replace a prepared session's
+      // race. Never mix that run's hull, moorings or checkpoints with the
+      // originally selected circuit, even when the vehicle is unchanged.
+      if(this.journey&&this.race.route!==this.journey.log) {
+        this.journey=this.recording=this.bestTape=null;
+      }
       const water=this.race.water;
       water.debug=!!(this.profile.settings.waveDebug || water.config.wave_debug_enabled);
       if (water.debug) this.waveLog ??= new SeaRace.WaveLog(this.player);
@@ -192,6 +221,8 @@ SeaRace.Session = (() => {
           if (!this.prestart) {
             this.history.restart(this.race.racers);
             this.history.waves.capture(0,this.race);
+            this.journey?.reset(this.race);
+            if(this.track.plan)this.recording?.reset(this.player);
           }
           continue;
         }
@@ -226,6 +257,7 @@ SeaRace.Session = (() => {
         this.stepRiders();
         this.history.push(this.race.racers);
         this.history.waves.capture(this.history.last,this.race);
+        this.journey?.push(this.history.last,this.race);
         const b = this.player;
         this.trace?.step(this.race);
         if (this.demo && this.split === undefined) {
@@ -240,6 +272,8 @@ SeaRace.Session = (() => {
         if (b.drift > 0.46 && !b.jump) this.stats.drift += DT;
         for (const ev of this.race.events) {
           if (ev.type === "cutoff") this.roundClips.push(this.history.roundClip(ev.mark));
+          if (ev.type === "branch" && ev.edgeId==="B" && this.track.venue?.secret)
+            this.profile.discover(this.track.id);
           if (ev.type === "jump") this.stats.jumps++;
           if (ev.type === "trick") {
             this.stats.trickAttempts++;
@@ -258,6 +292,7 @@ SeaRace.Session = (() => {
     }
 
     saveSpeed() {
+      if (this.archive) return;
       this.profile.sync?.();
       const records = this.profile.data?.speedRecords, id = this.player.vehicle;
       if (!records || this.demo || this.player.velocity.alarms) return;

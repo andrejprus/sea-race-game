@@ -162,8 +162,12 @@ SeaRace.waveHeight = (() => {
       list.push({...p,kind:id,id:id==="start"?"mooring-0":id+suffix,x:at.x,z:at.z,angle:at.yaw,direction:at.yaw+p.heading,
         heightZone:true,halfLength:p.radius,halfWidth:Math.min(track.waterWidth,p.radius*.82)});
     }
+    // A prevailing swell crosses the same strait with either start order.
+    // Only the pontoon approach and landing follow the direction of travel.
+    // Legacy profiles and wave-lab fixtures keep their original sampling.
+    const site=track.plan ? d=>track.canonical(d) : d=>track.path(d);
     function add(id,d) {
-      const at=track.path(d);
+      const at=site(d);
       if(profiles[id].mean>1){
         if(high.length>=c.maximum_high_wave_zones||high.some(q=>Math.hypot(at.x-q.x,at.z-q.z)<c.wave_minimum_spacing))return;
         high.push(at);
@@ -174,7 +178,7 @@ SeaRace.waveHeight = (() => {
     const storm=track.weather==="storm"||track.weather==="wind";
     let tight=0, peak=0, mild=0, error=Infinity;
     for(let d=120;d<track.length-48;d+=12){
-      const turn=Math.abs(track.path(d).curvature);
+      const turn=Math.abs(site(d).curvature);
       if(turn>peak){peak=turn;tight=d}
       if(Math.abs(turn-.012)<error){error=Math.abs(turn-.012);mild=d}
     }

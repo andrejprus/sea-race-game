@@ -51,7 +51,7 @@ SeaRace.hydro = (() => {
     a.side=-vx*a.cos+vz*a.sin;
     r.flowSpeed=Math.hypot(vx,vz);
     const boost=SeaRace.braking.controls(r, throttle, brake, dt);
-    SeaRace.steering.controls(r,steer,dt);
+    SeaRace.steering.controls(r,steer*(sea?.grip ?? 1),dt);
     return boost;
   }
 
@@ -82,7 +82,7 @@ SeaRace.hydro = (() => {
     const a=r.corner;
     const spray=SeaRace.propulsion.curve(r.cornerConfig.cornering_drag_curve,
       Math.abs(a.side)/Math.max(r.cornerConfig.min_speed,r.flowSpeed));
-    const area = m.dragArea * (1 + .55 * r.damage.hull) *
+    const area = m.dragArea * (1 + .55 * r.damage.hull + (r.sea?.resistance || 0)) *
       (1 + d.turn_drag * spray + d.bow_wave_drag * Math.max(0,slope));
     const wetted=unit(m.depth/p.wetted_depth);
     const profile=curve(c.planing_drag_coefficient_curve,plane);
@@ -128,7 +128,10 @@ SeaRace.hydro = (() => {
     SeaRace.propulsion.update(r, dt, assisted);
     const e = r.engine;
     const drive = r.fallen ? 0 : e.command * r.immersion * (1 - r.bucket);
-    const force = e.thrust + e.assist;
+    // Aerated shallows starve the jet intake. Weed/curtains also increase
+    // wetted drag. Both apply in the water frame, never as a speed clamp.
+    const lossOfFeed = r.jump || r.onRamp ? 0 : (sea.resistance || 0);
+    const force = (e.thrust + e.assist)*(1-.68*lossOfFeed);
     const alongJet = force * Math.cos(r.nozzle), sideJet = force * Math.sin(r.nozzle);
     SeaRace.balance.point(m.jetForce,sideJet,0,alongJet);
     SeaRace.balance.point(m.dragForce,0,0,0);

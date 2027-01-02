@@ -190,7 +190,7 @@ SeaRace.SoftwareModel = (() => {
     }
 
     swimmer(frame, b) {
-      this.clipRider = !!(b.jointPose && b.fallen);
+      this.clipRider = SeaRace.pacing.hasSwimmer(b);
       if (!this.clipRider) return;
       this.swimmerLine ??= new SeaRace.softwareDetail.Waterline();
       this.swimmerLine.update(frame, {x:b.fallX, z:b.fallZ});

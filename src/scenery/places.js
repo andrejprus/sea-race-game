@@ -120,13 +120,20 @@
     atlas.backdrop(world);
     atlas.dress(world);
     const { stations } = style;
-    reserve(world, Math.min(length * 0.16, 156), world.outside, 22, (m, q) => {
+    const buildLanding=(m, q) => {
       const first = m.batch.count, moving = world.parts.length;
       scene.main(m, q, world, style);
       game.scenicView?.landmark(world, m, first, moving);
       atlas.compose(world, m, scene.view);
-    });
-    const patches = [0.075, 0.27, 0.46, 0.68, 0.88];
+    };
+    if (!world.staged?.("A02",buildLanding))
+      reserve(world,Math.min(length*.16,156),world.outside,22,buildLanding);
+    if(world.track.plan) {
+      for(let i=0;i<3;i++) world.staged("A03."+i,(m,q)=>{
+        scene.shore(m, q, i, world, style);
+      });
+    }
+    const patches = world.track.plan ? [.73,.86] : [0.075, 0.27, 0.46, 0.68, 0.88];
     patches.forEach((f, i) => {
       const side = i % 2 ? -world.outside : world.outside;
       const offset = ((Math.abs(stations[i % 3]) % 7) - 3) * 0.008;

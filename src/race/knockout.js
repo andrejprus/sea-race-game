@@ -4,12 +4,14 @@
 // Passing the gate outside the buoys cannot buy a place at the cutoff.
 SeaRace.Knockout = (() => {
   const distance = (boat) => Math.min(boat.progress, boat.returnAt ?? Infinity);
-  const ahead = (a, b) => distance(b) - distance(a) || a.id - b.id;
+  const ahead = (a, b) => (a.checkpoint==null?0:b.lap-a.lap||b.checkpoint-a.checkpoint) ||
+    distance(b) - distance(a) || a.id - b.id;
   const intervals = [20, 30, 45];
 
   class Knockout {
     static intervals = intervals;
     static distance = distance;
+    static ahead = ahead;
 
     constructor(period) {
       this.period = intervals.includes(period) ? period : 30;
@@ -63,7 +65,7 @@ SeaRace.Knockout = (() => {
         time: this.next,
         out: last.id,
         safe: safe.id,
-        gap: distance(safe) - distance(last),
+        gap: Math.abs(distance(safe) - distance(last)),
         place: order.findIndex((b) => !b.id) + 1,
       };
       this.rounds.push(mark);

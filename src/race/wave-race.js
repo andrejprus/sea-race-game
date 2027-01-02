@@ -21,6 +21,7 @@ SeaRace.waveRace = (() => {
       if (r.id) r.wavePlan = { point:{}, sample:{}, risk:0, offset:0 };
     }
     water.debug = water.config.wave_debug_enabled;
+    if(track.plan)Object.defineProperty(water,"course",{value:track});
     if (Object.isExtensible(track)) attach(track);
     // The mutable mooring map belongs to the provider, never to the geometry.
     for (const p of track.ramps || []) if (p && Object.isExtensible(p)) attach(p);
@@ -47,8 +48,10 @@ SeaRace.waveRace = (() => {
       water.encounter(s,r,r.waveEncounter??={});
       local.currentX = s.vx;
       local.currentZ = s.vz;
-      local.windX = sea.windX;
-      local.windZ = sea.windZ;
+      local.windX = sea.windX + (s.gustX || 0);
+      local.windZ = sea.windZ + (s.gustZ || 0);
+      local.grip = s.grip ?? 1;
+      local.resistance = s.resistance ?? 0;
       local.wave = clamp(s.steepness * 4 + s.turbulence * 2 + s.amplitude, 0, 3);
       local.density = s.density;
       r.velocity.wake = s.wake;
@@ -58,7 +61,7 @@ SeaRace.waveRace = (() => {
   // At each navigation decision inspect the centreline and two attainable
   // alternatives. The planner changes helm and throttle only.
   function risk(r, track, lane, horizon, distance) {
-    const plan = r.wavePlan, p = track.path(r.progress + distance,lane,plan.point);
+    const plan = r.wavePlan, p = SeaRace.routes.look(track,r,distance,lane,plan.point);
     const s = r.water.sample(p.x,p.z,r.water.time+horizon,plan.sample);
     const face = (s.dx*p.fx+s.dz*p.fz)*r.speed+s.rate;
     const beam = Math.abs(s.dx*p.rx+s.dz*p.rz);

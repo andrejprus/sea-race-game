@@ -570,7 +570,7 @@ SeaRace.ragdoll = (() => {
       if (!close(q, radius + Math.abs(dx) + Math.abs(dz))) return;
       const dy = sweep ? q.hullY - (q.startY ?? q.hullY) : 0;
       if (!q.kind && !q.float) B.axes(q);
-      if (!(dx || dy || dz)) {
+      if (!(dx || dy || dz || q.kinematic)) {
         list.push(q);
         return;
       }
@@ -585,26 +585,34 @@ SeaRace.ragdoll = (() => {
       shape.body = q.body;
       shape.kind = q.kind;
       shape.float = q.float;
-      shape.radius = q.radius;
+      // Passage walls and traffic have rounded ends. Their broad-phase
+      // radius covers their length and must not be used as their beam.
+      shape.halfAxis = q.kinematic ? Math.max(0, (q.hull.length - q.hull.beam) * .5) : 0;
+      shape.turn = q.kinematic && sweep ? deltaAngle(q.startYaw ?? q.yaw, q.yaw) : 0;
+      shape.radius = q.kinematic ? q.hull.beam * .5 : q.radius;
+      shape.bottom = q.bottom;
       shape.top = q.top;
-      d.travel = Math.max(d.travel, Math.hypot(dx, dy, dz));
+      d.travel = Math.max(d.travel, Math.hypot(dx, dy, dz) + Math.abs(shape.turn) * shape.halfAxis);
       list.push(shape);
     }
     for (const q of race.solids ?? []) if (close(q, q.radius)) list.push(q);
     for (const q of race.cargo ?? []) mobile(q, q.radius);
+    for (const q of race.route?.walls ?? []) mobile(q, q.radius);
+    for (const q of race.route?.motion ?? []) if (!q.hidden) mobile(q, q.radius);
     for (const q of race.buoys ?? []) mobile(q, q.hull.beam * 0.5);
     for (const q of race.racers ?? []) {
       if (q.finishTime != null || (q === r && !d.capsized && d.age < (d.hardLanding ? .04 : .12))) continue;
       mobile(q, q.hull.length * 0.5);
     }
     const ramp = SeaRace.ramps;
-    for (const q of race.track?.ramps ?? []) {
-      if (!q || !close(q, 6)) continue;
+    for (const q of race.route?.decks ?? race.track?.ramps ?? []) {
+      if (!q || q.hidden || !close(q, 6)) continue;
       const scale = clamp(q.heightScale ?? 1, 0.25, 2);
       const pitch = ramp.pitch(q, t, race.water),
         bank = ramp.roll(q, t, race.water);
       list.push({
         rampShape: q,
+        vx: q.vx, vz: q.vz, heave: q.mobile ? q.v : 0,
         level: ramp.seaLevel(q, t, race.water),
         slope: Math.cos(bank) * Math.cos(pitch) * scale,
         fore: -Math.cos(bank) * Math.sin(pitch),
@@ -654,16 +662,22 @@ SeaRace.ragdoll = (() => {
       y = p.y - q.hullY,
       z = p.z - q.z;
     if (q.kind || q.float) {
+      if (q.halfAxis) {
+        const u = clamp(x * q.fx + z * q.fz, -q.halfAxis, q.halfAxis);
+        x -= q.fx * u;
+        z -= q.fz * u;
+      }
       const reach = radius + (q.radius ?? q.hull.beam * 0.5),
         h = x * x + z * z;
       if (h >= reach * reach) return;
       const top = (q.top ?? q.hull.beam) + radius - y;
-      const bottom = q.body.inverse ? y + radius + 0.33 : Infinity;
+      const bottom = y + radius - (q.bottom ?? (q.body.inverse ? -.33 : -Infinity));
       if (top <= 0 || bottom <= 0) return;
       const dist = Math.sqrt(h),
         depth = reach - dist;
       if (depth >= Math.min(top, bottom)) push(p, q, 0, top < bottom ? 1 : -1, 0, Math.min(top, bottom));
       else if (dist > 1e-8) push(p, q, x / dist, 0, z / dist, depth);
+      else if (q.halfAxis) push(p, q, -q.fz, 0, q.fx, depth);
       else push(p, q, 1, 0, 0, depth);
       return;
     }
@@ -735,6 +749,27 @@ SeaRace.ragdoll = (() => {
       z = a.z - q.z;
     if (q.kind || q.float) {
       const r = radius + (q.radius ?? q.hull.beam * 0.5);
+      if (q.halfAxis) {
+        // Intersect the limb with the vertical interval, then the strip
+        // between the end caps. If the strip misses, try the round ends.
+        if (!clip(s, y, dy, q.bottom - radius, q.top + radius)) return -1;
+        const low = s.low, high = s.high;
+        const u = x*q.fx + z*q.fz, du = dx*q.fx + dz*q.fz;
+        if (clip(s, u, du, -q.halfAxis, q.halfAxis) &&
+            clip(s, z*q.fx - x*q.fz, dz*q.fx - dx*q.fz, -r, r))
+          return .5 * (s.low + s.high);
+        const len = dx*dx + dz*dz;
+        for (let end = -1; end <= 1; end += 2) {
+          const a = x - end*q.halfAxis*q.fx, b = z - end*q.halfAxis*q.fz;
+          const t = len > 1e-10 ? -(a*dx + b*dz)/len : .5*(low + high);
+          const gap = r*r - (a+t*dx)**2 - (b+t*dz)**2;
+          if (gap <= 0) continue;
+          const dt = len > 1e-10 ? Math.sqrt(gap/len) : 1;
+          const first = Math.max(low,t-dt), last = Math.min(high,t+dt);
+          if (first < last) return .5 * (first + last);
+        }
+        return -1;
+      }
       const len = dx * dx + dz * dz;
       if (len < 1e-10) return -1;
       const t = -(x * dx + z * dz) / len;
@@ -1028,6 +1063,11 @@ SeaRace.ragdoll = (() => {
         q.x = q.sweptBody.x - remaining * q.dx;
         q.hullY = q.sweptBody.hullY - remaining * q.dy;
         q.z = q.sweptBody.z - remaining * q.dz;
+        if (q.halfAxis) {
+          const yaw = q.sweptBody.yaw - remaining * q.turn;
+          q.fx = Math.sin(yaw);
+          q.fz = Math.cos(yaw);
+        }
       }
       for (const s of d.segments) s.hit = null;
       // The legs start inside the footwells. When the deck is already

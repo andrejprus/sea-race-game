@@ -385,6 +385,7 @@
       );
       emblems.install(m.at(0, 6.91, 0), id, 21, 24);
     }
+    if(world.staged?.("E01",build)) return;
     const target = length * 0.56;
     // On the shortest laps the entire first strip can already be occupied.
     // Try the next strip offshore without relaxing any clearance checks.

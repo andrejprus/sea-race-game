@@ -49,14 +49,16 @@
       if (location.hostname === "appassets.androidplatform.net" && globalThis.SeaArchive) {
         window.addEventListener("seathermal", e => this.governor.setPressure(e.detail));
       }
+      this.courseLoader = new SeaRace.CourseLoader();
       this.effects = new SeaRace.Effects(byId("atmosphere"));
       this.garage = new SeaRace.Garage(this);
       this.hud = new HUD();
-      window.addEventListener("pagehide", () => this.session?.saveSpeed());
       window.addEventListener("pagehide", () => {
+        this.session?.saveSpeed();
         this.weatherAudio?.stop();
         this.audio.suspend();
       });
+      window.addEventListener("seaexporterror", () => this.notify(SeaRace.i18n.t("Сохранение недоступно")));
       this.cornerView = new SeaRace.CornerView();
       this.inertiaView = new SeaRace.InertiaView();
       this.brakingView = new SeaRace.BrakingView();
@@ -204,7 +206,10 @@
         () => {
           this.clearPendingStart();
           if (this.screen === "race") this.pause();
-          if (this.reel) this.reel.clip.playing = false;
+          if (this.reel) {
+            this.reel.clip.playing = false;
+            this.audio.leave();
+          }
           this.notify("Восстанавливаем графику…", 4500);
         },
         (software) => {
@@ -260,6 +265,7 @@
         const { id: vehicle, tuning, gear, look, helmetFit } = this.garage;
         return {
           ...this.driveOptions,
+          sprint: false,
           vehicle,
           tuning,
           gear,
@@ -275,7 +281,7 @@
       return this.profile.configure({
         ...this.options,
         mode: this.screen,
-        laps: this.screen === "trial" ? 1 : this.options.laps,
+        laps: this.screen === "trial" || this.options.sprint ? 1 : this.options.laps,
       });
     }
     get routeOptions() {
@@ -287,6 +293,8 @@
       const options = this.routeOptions;
       options.index = (index + SeaRace.tracks.length) % SeaRace.tracks.length;
       options.weather = SeaRace.tracks[options.index].weather;
+      if (options.sprint && !SeaRace.venues.get(SeaRace.tracks[options.index].id)?.sprint)
+        options.sprint = false;
       if (this.screen !== "demo") this.profile.save();
     }
 
@@ -352,6 +360,7 @@
         this.cameraDemo = null;
         this.cameraPreview = null;
         this.preview = null;
+        if (!this.session) this.courseLoader.clear();
       }
       document.body.dataset.background = open || this.session ? "game" : "art";
       this.panel.classList.toggle("camera-preview", open);
@@ -388,6 +397,7 @@
         screen === "race" || screen === "reel" || screen === "pause" ||
         (["settings", "help"].includes(screen) && !!this.session?.paused),
       );
+      if (previous === "race" || previous === "reel") this.audio.leave();
       this.screen = screen;
       if (screen !== "pause") this.offerLite = false;
       this.dirty = true;
@@ -398,9 +408,10 @@
       this.panel.classList.remove("camera-preview", "camera-motion-preview");
       this.shift = null;
       this.effects.clear();
-      if (["home", ...choose].includes(screen)) {
+      if (["home", "archive", ...choose].includes(screen)) {
         this.session?.saveSpeed();
         this.session = null;
+        this.hud.release();
         if (this.waveView) this.waveView.session=null;
         this.accelerationView.update(null);
         if (screen === "demo") this.drives.wake.clear();
@@ -413,6 +424,11 @@
       document.body.dataset.screen = screen;
       this.menu.transition(previous, screen, this.reduced);
       this.toolbar();
+      if (!visual || screen === "garage") {
+        this.courseLoader.clear();
+        this.renderer?.backend.releaseCourse?.();
+        if (screen==="garage") SeaRace.courseCache.clear();
+      }
       if (visual) {
         this.initializeRenderer();
         if (!this.session?.paused && screen !== "reel") this.renderer.reset();
@@ -478,6 +494,9 @@
       this.governor.struggling = 0;
       SeaRace.pacing.stalls.length = 0;
       this.finishedTime = 0;
+      // Starting a race retries an interrupted preview once. Keep completed
+      // geometry and in-flight work, and leave persistent failures to Retry.
+      if (this.courseLoader.error) this.courseLoader.clear();
       this.show("race");
       this.hud.init(this.session);
       this.audio.play("beep");
@@ -503,6 +522,10 @@
       }
       if (["settings", "help"].includes(this.screen) && this.session?.paused) {
         this.show("pause");
+        return;
+      }
+      if (this.screen === "archive") {
+        this.show("trial");
         return;
       }
       if (this.screen === "standings") {
@@ -564,7 +587,7 @@
         return;
       }
       if (this.choices.dialog) {
-        if (action === "back") this.choices.close();
+        if (action === "back") this.choices.back();
         else if (action === "confirm") this.choices.accept();
         return;
       }
@@ -732,6 +755,22 @@
           if (!list.hidden) list.scrollIntoView({ block: "nearest" });
           break;
         }
+        case "archive":
+          if (this.screen==="trial") this.show("archive");
+          break;
+        case "playSaved":
+          if(this.screen!=="archive")return;
+          if(!SeaRace.archive.open(this,this.archiveRows[Number(value)])) {
+            this.show("archive");
+            return;
+          }
+          this.reel=new SeaRace.Reel(this,"archive");
+          this.show("reel");
+          break;
+        case "exportSaved":
+          if(this.screen==="archive"&&!SeaRace.archive.download(this,this.archiveRows[Number(value)]))
+            this.notify(SeaRace.i18n.t("Сохранение недоступно"));
+          break;
         case "koReplay":
         case "reel":
           if (!["race", "pause", "result"].includes(this.screen) || this.renderer.loss) return;
@@ -781,8 +820,17 @@
             else this.start({ ...this.session.config, riderMass: this.profile.settings.riderMass });
           }
           break;
+        case "sprint":
+          if ((this.screen === "single" || this.screen === "trial") &&
+              SeaRace.venues.get(SeaRace.tracks[this.options.index].id)?.sprint) {
+            this.options.sprint = !this.options.sprint;
+            this.profile.save();
+            this.show(this.screen);
+            this.panel.querySelector('[data-action="sprint"]')?.focus({preventScroll:true});
+          }
+          break;
         case "track":
-          this.route(this.routeOptions.index + Number(value));
+          this.route(this.choices.nextTrack(this.routeOptions.index, Number(value)));
           this.show(this.screen);
           break;
         case "pause":
@@ -943,7 +991,8 @@
           this.show("result");
         }
       }
-      this.audio.update(s);
+      if (!this.reel) this.audio.update(s);
+      else if (!this.reel.clip.playing && this.audio.world) this.audio.leave();
     }
     compose(dt) {
       if (this.reel) return this.reel.frame(dt);
@@ -1058,6 +1107,7 @@
       let camera, complete = false;
       try {
         camera = this.renderer.render(frame, paused ? 0 : (frame.motionDt ?? dt),diagnostics);
+        if (this.reel && !capture) this.audio.playback(frame, this.reel.clip, camera, this.profile);
         if (this.reel && !capture) this.audio.studio?.playback(frame,this.reel.clip,camera);
         if (!camera) return;
         const celebrate =
@@ -1088,6 +1138,12 @@
     tick(t) {
       requestAnimationFrame((next) => this.tick(next));
       if (document.hidden) return;
+      const waiting=this.graphics && !this.renderer.loss && this.screen!=="garage" && !this.reel
+        && this.courseLoader.wait((this.cameraDemo || this.session || this.preview)?.track);
+      if(waiting) {
+        this.last=null;
+        return;
+      }
       const elapsed = this.last === null ? 0 : (t - this.last) * 0.001;
       const dt = Math.min(0.25, elapsed);
       this.last = t;

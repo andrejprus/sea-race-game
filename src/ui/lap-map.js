@@ -3,9 +3,12 @@
 // Keep the map oriented like the HUD. Scale both attempts together so
 // that genuine differences in entry, drift and exit lines remain visible.
 SeaRace.LapMap = class LapMap {
-  constructor({ track, trace, previous }) {
+  constructor({ track, trace, previous, profile }) {
     const center = trace.times.map((_, i) => track.path(trace.at(i)));
+    const side = track.plan && SeaRace.VenueUI.known(track.venue, profile)
+      ? SeaRace.VenueUI.lines(track).branch : [];
     const bounds = center.concat(
+      side,
       trace.points,
       previous?.trace.points || [],
       trace.flights.map((f) => f.land),
@@ -18,10 +21,11 @@ SeaRace.LapMap = class LapMap {
       high = Math.max(...zs);
     const scale = Math.min(208 / (right - left), 150 / (high - low));
     this.project = ({ x, z }) => [
-      120 + (x - (right + left) / 2) * scale,
+      120 - (x - (right + left) / 2) * scale,
       90 - (z - (high + low) / 2) * scale,
     ];
     this.center = center.map(this.project);
+    this.side = side.map(this.project);
     this.path = trace.points.map(this.project);
     this.old = previous?.trace.points.map(this.project);
     this.pins = trace.flights.map((f) => this.project(f.land));
@@ -35,6 +39,7 @@ SeaRace.LapMap = class LapMap {
     const label = "Траектория заезда" + (this.old ? " и пунктир прошлого заезда" : "");
     return `<svg viewBox="0 0 240 180" class="lap-route" role="img" aria-label="${label}">
       <polyline class="lap-border" points="${points(this.center)}"/>
+      ${this.side.length ? `<polyline class="lap-border" stroke-dasharray="4 2" points="${points(this.side)}"/>` : ""}
       ${sections.map((line) => `<polyline class="course-piece" points="${line}"/>`).join("")}
       ${this.old ? `<polyline class="course-old" points="${points(this.old)}"/>` : ""}
       <circle cx="${x}" cy="${y}" r="4" fill="white"/>
