@@ -177,8 +177,8 @@ SeaRace.Reef = (() => {
       this.ground.dispose();
       this.program.dispose();
     }
-    draw(frame, camera, vp) {
-      const { parcel, program, boats } = this, { gl } = program;
+    prepare(frame, camera) {
+      const { parcel, program } = this, { gl } = program;
       if (parcel.update(frame, camera.eye)) {
         this.ground.update(parcel.vertices, parcel.vertices.length/9);
         gl.activeTexture(gl.TEXTURE0 + 26);
@@ -189,6 +189,9 @@ SeaRace.Reef = (() => {
           this.groups.get(key).load(rows);
         }
       }
+    }
+    draw(frame, camera, vp) {
+      const { parcel, program, boats } = this, { gl } = program;
       const p = program.use(), sky = frame.weather;
       p.matrix("VP", vp);
       p.vec3("eye", camera.eye);

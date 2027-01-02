@@ -581,6 +581,11 @@ SeaRace.WebGLRenderer = (() => {
         this.reef.dispose();
         this.reef = null;
       }
+      if (camera.seabed) {
+        this.reef ??= new SeaRace.Reef(gl, simpleBed);
+        this.reef.prepare(frame, camera);
+        SeaRace.Underwater.followBed(camera, this.reef.parcel);
+      }
       if (this.dive && !camera.dive) {
         this.dive.release(frame.mode !== "reel");
         if (frame.mode !== "reel") this.dive = null;
@@ -623,10 +628,7 @@ SeaRace.WebGLRenderer = (() => {
       this.glow.begin(frame, camera);
       gl.viewport(0, 0, w, h);
       const vp = this.drawScene(frame, objects, camera, projection);
-      if (camera.seabed) {
-        this.reef ??= new SeaRace.Reef(gl, simpleBed);
-        this.reef.draw(frame, camera, vp);
-      }
+      if (camera.seabed) this.reef.draw(frame, camera, vp);
       const meter = SeaRace.device.meter;
       const surfaceStart = meter ? performance.now() : 0;
       const mesh = this.waterGrid.update(frame, vp);

@@ -668,6 +668,8 @@ SeaRace.Camera = (() => {
           !frame.replayWake && SeaRace.coasts?.styles[frame.track.id]) {
         lens=showStart(frame, eye, aim, lens);
         level = waterLevel(frame, eye[0], eye[2]);
+        // The opening move can cross a crest away from the chase position.
+        eye[1] = Math.max(eye[1], level + minClearance);
       }
       return { eye, aim, roll: chase.roll, fov: lens,
         waterGap: eye[1] - level, underwater: false, surfaced: false };

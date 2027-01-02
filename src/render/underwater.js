@@ -256,6 +256,22 @@ SeaRace.Underwater = (() => {
   class Underwater {
     static lower = lower;
     static tint = tint;
+    // At a drop-off the lens may be clear of the ground but looking
+    // entirely into open water. Keep the bed 3.5 m ahead within the
+    // lower part of the picture, using the same triangles we draw.
+    static followBed(camera, parcel) {
+      const { eye, aim } = camera;
+      const dx = aim[0] - eye[0], dz = aim[2] - eye[2];
+      const span = Math.hypot(dx, dz);
+      if (span < .001) return;
+      const reach = 3.5, scale = reach / span;
+      const drop = eye[1] - parcel.at(eye[0] + dx * scale, eye[2] + dz * scale);
+      if (drop <= 0) return;
+      // Tangent of the angle to the bed minus the allowed screen offset.
+      const offset = .55 * Math.tan(camera.fov * .5);
+      const pitch = (drop - reach * offset) / (reach + drop * offset);
+      aim[1] = Math.min(aim[1], eye[1] - span * pitch);
+    }
     constructor(gl) {
       this.gl = gl;
       this.programs = SeaRace.device.Program.batch(gl, {
