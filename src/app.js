@@ -8,6 +8,7 @@
   const storageNotice = "Изменения действуют до перезагрузки или закрытия страницы";
   const choose = ["career", "single", "trial", "demo", "knockout"];
   const colors = rivals.map(rgb);
+  const animationTimeout = 450;
   const localStore = () => {
     try {
       return window.localStorage;
@@ -474,6 +475,7 @@
         this.session.paused = false;
         this.renderer.reveal();
         this.lastAnimation = performance.now();
+        this.lastFramePair = this.lastAnimation;
         this.frameGuard = setTimeout(() => this.checkAnimation(), 500);
       }
       if (screen === "home" && !this.profile.persistent)
@@ -1209,12 +1211,13 @@
     }
     // A visible tab can stop receiving animation callbacks while the
     // speedometer and sound are already on screen. Replace only the
-    // outstanding request and let the next normal callback take over.
+    // outstanding request until regular callbacks take over.
     checkAnimation() {
       if (document.hidden || this.screen !== "race") return;
       const now = performance.now();
-      const late = now - this.lastAnimation >= 450;
-      this.frameGuard = setTimeout(() => this.checkAnimation(), late ? 33 : 500);
+      const idle = now - this.lastFramePair;
+      const late = idle >= animationTimeout;
+      this.frameGuard = setTimeout(() => this.checkAnimation(), late ? 33 : 500 - idle);
       if (late) {
         cancelAnimationFrame(this.frameRequest);
         this.tick(now, true);
@@ -1223,7 +1226,18 @@
     tick(t, rescue = false) {
       this.nextFrame();
       if (document.hidden) return;
-      if (!rescue && this.screen === "race") this.lastAnimation = performance.now();
+      if (this.screen === "race") {
+        // A callback can repeat a timestamp or predate the last timer
+        // frame. Keep the clock and pending input intact, and let the
+        // timer take over if callbacks keep arriving without progress.
+        if (!Number.isFinite(t) || (this.last !== null && t <= this.last)) return;
+        if (!rescue) {
+          // One isolated frame shouldn't interrupt timer-driven motion.
+          const now = performance.now();
+          if (now - this.lastAnimation < animationTimeout) this.lastFramePair = now;
+          this.lastAnimation = now;
+        }
+      }
       if (this.courseLoader.starting) {
         this.last = null;
         if (this.courseLoader.hold) {

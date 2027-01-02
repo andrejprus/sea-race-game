@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "Иногда на старте застывала цифра «3», хотя спидометр уже был виден и звук работал. Теперь отсчёт возобновляется сам.",
+    "Sometimes the countdown froze at 3 even though the speedometer was visible and the sound was on. It now resumes automatically.",
+    "起跑倒计时有时会卡在「3」，但速度表已经出现，声音也正常。现在倒计时会自动继续。",
+    "スピードメーターが表示されて音も出ているのに、スタートのカウントダウンが「3」で止まることがありました。今後は自動で再開します。",
+    "A veces la cuenta atrás se quedaba en 3 aunque se veía el velocímetro y se oía el sonido. Ahora se reanuda automáticamente.",
+    "Às vezes a contagem regressiva travava no 3 mesmo com o velocímetro visível e o som funcionando. Agora ela é retomada automaticamente.",
+    "Le compte à rebours se bloquait parfois sur 3 alors que le compteur de vitesse était visible et que le son fonctionnait. Il reprend désormais automatiquement.",
+    "Manchmal blieb der Countdown bei 3 stehen, obwohl der Tacho zu sehen und der Ton zu hören war. Jetzt läuft er automatisch weiter.",
+    "Hitung mundur terkadang berhenti di angka 3 meskipun spidometer sudah terlihat dan suara tetap terdengar. Sekarang hitung mundur berlanjut secara otomatis.",
+    "Đôi khi đồng hồ đếm ngược dừng ở số 3 dù đã thấy đồng hồ tốc độ và vẫn nghe được âm thanh. Giờ quá trình đếm ngược sẽ tự tiếp tục.",
+    "Wakati mwingine hesabu ya kuanza mbio ilikwama kwenye 3 ingawa kipima kasi kilionekana na sauti ilisikika. Sasa hesabu inaendelea yenyewe.",
+    "Wani lokaci ƙidayar fara tsere takan tsaya a 3 duk da cewa ana ganin ma’aunin gudu kuma ana jin sauti. Yanzu ƙidayar tana ci gaba da kanta.",
+    "كان العد التنازلي يتوقف أحيانًا عند الرقم ٣ رغم ظهور عداد السرعة وسماع الصوت. الآن يُستأنف تلقائيًا.",
+    "ساعات العد التنازلي كان بيقف عند ٣ مع إن عداد السرعة ظاهر والصوت شغّال. دلوقتي العد بيكمّل لوحده.",
+    "کبھی کبھی اسپیڈومیٹر نظر آنے اور آواز سنائی دینے کے باوجود الٹی گنتی ۳ پر رک جاتی تھی۔ اب یہ خود بخود دوبارہ چل پڑتی ہے۔",
+    "कभी-कभी स्पीडोमीटर दिखने और आवाज़ आने के बावजूद उलटी गिनती 3 पर रुक जाती थी। अब गिनती अपने आप आगे बढ़ती है।",
+    "कधी कधी स्पीडोमीटर दिसत असताना आणि आवाज येत असतानाही उलट मोजणी ३ वर थांबायची. आता ती आपोआप पुढे सुरू होते.",
+    "কখনও কখনও স্পিডোমিটার দেখা গেলেও আর শব্দ শোনা গেলেও উল্টো গণনা ৩-এ আটকে যেত। এখন গণনা নিজে থেকেই আবার শুরু হয়।",
+    "కొన్నిసార్లు స్పీడోమీటర్ కనిపిస్తూ శబ్దం వినిపిస్తున్నా కౌంట్‌డౌన్ 3 దగ్గర ఆగిపోయేది. ఇప్పుడు అది దానంతట అదే కొనసాగుతుంది.",
+    "Sometimes countdown for start dey hang for 3 even when you fit see speedometer and hear sound. Now e go continue by itself."
+  ],
+  [
     "В повторе камера приподнимается над крутыми склонами и продолжает смотреть на дно. Раньше она могла провалиться под грунт.",
     "In replays, the camera rises over steep slopes and keeps the bottom in view. It could previously slip below the terrain.",
     "回放时，镜头会越过陡坡并始终对准水底。此前镜头可能会穿入地面。",
