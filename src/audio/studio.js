@@ -111,6 +111,7 @@ SeaRace.Studio = (() => {
     }
     end(v, natural = false) {
       if (!this.voices.delete(v.source)) return;
+      if (this.bubbles === v) this.bubbles = null;
       if (this.loops.get(v.id) === v) this.loops.delete(v.id);
       if (this.engine.stop) this.engine.stop(v.source,natural);
       else {
@@ -134,6 +135,73 @@ SeaRace.Studio = (() => {
       this.mix.clear();
       this.bed.gain.cancelScheduledValues(this.ctx.currentTime);
       this.bed.gain.value = 1;
+      this.surface();
+    }
+    // Both live motor and wave buses reach the bed. The score and dry
+    // controls bypass the water filter, including while a cue ducks the mix.
+    surface() {
+      if (!this.submerged) return;
+      if (this.bubbles) this.end(this.bubbles);
+      for (const bus of this.diveInputs) {
+        bus.connect(this.bed);
+        bus.disconnect(this.muffle);
+        bus.disconnect(this.direct);
+      }
+      this.direct.disconnect();
+      this.muffle.disconnect();
+      this.submerged.disconnect();
+      this.diveInputs = this.direct = this.muffle = this.submerged = null;
+    }
+    immerse(camera, time) {
+      const wet = camera?.dive || 0;
+      if (!wet && !this.submerged) return;
+      const ctx = this.ctx, now = ctx.currentTime;
+      if (!this.submerged) {
+        this.muffle = ctx.createBiquadFilter();
+        this.muffle.type = "lowpass";
+        this.muffle.Q.value = -3;
+        this.direct = gain(ctx,this.bed);
+        this.submerged = gain(ctx,this.bed,0);
+        this.muffle.connect(this.submerged);
+        // A course may already route the two buses through a shared room.
+        // In that case filter its output and leave the room itself intact.
+        this.diveInputs = this.engine.rideInputs?.includes(this.motor)
+          ? [this.engine.world] : [this.motor,this.water];
+        for (const bus of this.diveInputs) {
+          bus.connect(this.direct);
+          bus.connect(this.muffle);
+          bus.disconnect(this.bed);
+        }
+      }
+      const depth = clamp(-(camera?.waterGap || 0)/10);
+      glide(this.direct.gain,1-wet,now,.032);
+      glide(this.submerged.gain,wet*(.79-.19*depth),now,.032);
+      glide(this.muffle.frequency,1150-760*depth,now,.046);
+      if (!wet) {
+        if (this.bubbles) glide(this.bubbles.gain.gain,0,now,.018);
+        if (this.submerged.gain.value < .0001) this.surface();
+        return;
+      }
+      if (this.cfg.waterVolume === 0 || !this.engine.noise) {
+        if (this.bubbles) this.end(this.bubbles);
+        return;
+      }
+      // One resonant noise source for the bubbles. Modulate its short
+      // bursts from replay time. Never schedule a sound beyond the clip.
+      if (!this.bubbles) {
+        const src = ctx.createBufferSource();
+        src.buffer = this.engine.noise;
+        src.loop = true;
+        this.bubbles = this.voice(src,"water","bubbles",2,"water",false,"bandpass");
+        if (!this.bubbles) return;
+        this.bubbles.filter.Q.value = 11;
+        src.start(now,Math.max(0,time)%src.buffer.duration);
+      }
+      const u = time*4.6, i = Math.floor(u), phase = u-i;
+      const size = .5+.5*Math.sin(i*17.82+1.6);
+      const burst = (.12+.88*size)*Math.exp(-5*phase);
+      glide(this.bubbles.filter.frequency,295+337*(1-size)+245*phase,now,.022);
+      glide(this.bubbles.gain.gain,wet*(.052+.41*burst),now,.025);
     }
     // A lower-rank splash may give up its tail for a more important cue.
     // Continuous sources never evict each other, even on an offline clock.
@@ -217,7 +285,7 @@ SeaRace.Studio = (() => {
         this.screen = screen;
       }
       if (screen === "reel") {
-        if (!app.reel?.clip.playing && this.voices.size) this.stop(false);
+        if (!app.reel?.clip.playing && (this.voices.size || this.submerged)) this.stop(false);
         return;
       }
       if (screen === "pause") return;
@@ -226,8 +294,9 @@ SeaRace.Studio = (() => {
       if (!ride) return this.mix.harbor(screen,app.preview,app.garage);
       this.mix.race(s.player,s.race.racers,s.config,s.weather,s.clock,1,false);
     }
-    playback(frame, clip) {
-      if (!this.active || !clip.playing) return;
+    playback(frame, clip, camera) {
+      if (!this.active || !clip.playing) return this.surface();
+      this.immerse(camera,frame.t);
       const boat = frame.racers[frame.follow] ?? frame.racers[0];
       this.mix.score(false,"reel");
       this.mix.race(boat,frame.racers,frame,frame.weather,frame.t,clip.rate,true);

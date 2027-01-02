@@ -1057,7 +1057,7 @@
       let camera, complete = false;
       try {
         camera = this.renderer.render(frame, paused ? 0 : (frame.motionDt ?? dt),diagnostics);
-        if (this.reel && !capture) this.audio.studio?.playback(frame,this.reel.clip);
+        if (this.reel && !capture) this.audio.studio?.playback(frame,this.reel.clip,camera);
         if (!camera) return;
         const celebrate =
           this.screen === "result" && (!this.session.result?.knockout || this.session.result.place === 1);
