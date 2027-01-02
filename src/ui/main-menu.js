@@ -312,6 +312,10 @@ SeaRace.MainMenu = class MainMenu {
     const back = to === "home";
     this.schedulePhoto(back && from !== to);
     home.inert = !back || !!this.loading;
+    // At the start signal the course must be visible even if the browser
+    // suspended the menu fade. Keep both layers out of the race entirely.
+    home.hidden = to === "race";
+    document.getElementById("cover").hidden = to === "race";
     panel.inert = back;
     this.toolbar.inert = !!this.loading || (!back && to !== "race");
     const opacity = this.fade ? getComputedStyle(panel).opacity : "1";
