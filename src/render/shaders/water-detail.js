@@ -90,7 +90,8 @@ SeaRace.shaders.waterDetail = (() => {
       const scene = glow.through(width, height, refraction > 1 || dive);
       gl.activeTexture(gl.TEXTURE6);
       gl.bindTexture(gl.TEXTURE_2D, scene);
-      gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+      if (glow.hdr) glow.hdr.resolve(width,height);
+      else gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
     }
     sea.int("throughWater", refraction ? 6 : 0);
     const depth = refraction && glow.opaque.depth;

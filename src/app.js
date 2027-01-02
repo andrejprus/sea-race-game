@@ -408,6 +408,7 @@
       }
       if (choose.includes(screen)) this.previewRace();
       const visual = !!this.session || !!this.preview || screen === "garage";
+      if (!visual && this.renderer?.backend.glow?.hdr) this.renderer.backend.glow.release();
       document.body.dataset.background = visual ? "game" : "art";
       document.body.dataset.screen = screen;
       this.menu.transition(previous, screen, this.reduced);

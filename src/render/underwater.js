@@ -270,7 +270,7 @@ SeaRace.Underwater = (() => {
       layer.vec3("eye", camera.eye);
       layer.matrix("VP", vp);
       renderer.sheet.draw();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, renderer.glow.hdr?.fbo ?? null);
       gl.viewport(0, 0, width, height);
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);

@@ -12,7 +12,7 @@ SeaRace.Glow = (() => {
     in vec2 uv;
     out vec4 result;
     vec3 shine(vec2 p){
-      vec3 c=texture(image,p).rgb;
+      vec3 c=clamp(texture(image,p).rgb,0.,1.);
       float peak=max(c.r,max(c.g,c.b));
       float luma=dot(c,vec3(.248,.62,.132));
       float gate=smoothstep(.71-.1*night,.975,.58*peak+.42*luma);
@@ -41,7 +41,21 @@ SeaRace.Glow = (() => {
       result=vec4(sum,1.);
     }
   `;
+  // The scene and lens drops sample the same highlights. The material
+  // shaders already produce display-referred midtones. Roll off only the
+  // highlights, preserving each colour's channel proportions.
+  const response = `
+    uniform float exposure;
+    vec3 displayResponse(vec3 color){
+      if(exposure<=0.)return color;
+      color=clamp(color,0.,32.)*exposure;
+      float top=max(color.r,max(color.g,color.b));
+      float over=max(0.,top-.80);
+      return color*(1.-over*over/((over+.20)*max(.80,top)));
+    }
+  `;
   const grade = `
+    ${response}
     uniform sampler2D scene,halo,spread;
     uniform vec3 light;
     uniform float intensity, edgeFilter, gradeColor;
@@ -80,6 +94,7 @@ SeaRace.Glow = (() => {
     void main(){
       vec2 p=uv*.5+.5;
       vec3 color=edgeFilter>0.?smoothEdges(p):texture(scene,p).rgb;
+      color=displayResponse(color);
       vec3 near=vec3(0.), far=vec3(0.);
       if(intensity>0.) {
         near=texture(halo,p).rgb;
@@ -110,6 +125,7 @@ SeaRace.Glow = (() => {
   `;
 
   class Glow {
+    static response = response;
     constructor(gl, screen) {
       this.gl = gl;
       this.screen = screen;
@@ -134,9 +150,54 @@ SeaRace.Glow = (() => {
     release() {
       this.trim(0);
       this.opaque.release();
-      if (this.frame) this.gl.deleteTexture(this.frame);
+      if (this.hdr) this.hdr.dispose();
+      else if (this.frame) this.gl.deleteTexture(this.frame);
+      this.hdr = null;
+      this.exposure = 0;
       this.frame = this.resolved = null;
       this.underwater = false;
+    }
+    // Called with the canvas bound, before drawing the opaque scene.
+    // Auto keeps the lightweight path even when it reaches High.
+    begin(frame, camera) {
+      const { gl } = this, { width:w, height:h } = gl.canvas;
+      const choice = frame.lightSettings?.quality;
+      const requested = (choice === "ultra" || choice === "high") &&
+        (frame.quality === "ultra" || frame.quality === "high") && this.opaque.enabled;
+      if (requested && this.samples == null) {
+        try { this.samples = SeaRace.SceneHDR.samples(gl); }
+        catch { this.samples = -1; }
+      }
+      const enabled = requested && this.samples >= 0 &&
+        w*h*(12*Math.max(1,this.samples)+8) <= 128*1024*1024;
+      if (this.hdr && (!enabled || this.w !== w || this.h !== h)) this.release();
+      if (!enabled) return;
+      if (!this.hdr) {
+        this.release();
+        const scene = new SeaRace.SceneHDR(gl,this.samples);
+        let ready;
+        try { ready = scene.allocate(w,h); }
+        catch { ready = false; }
+        if (!ready) {
+          this.samples = -1;
+          return;
+        }
+        this.hdr = scene;
+        this.frame = scene.texture;
+        this.w = w;
+        this.h = h;
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER,this.hdr.fbo);
+      // Use the visible sun and cloud cover as a light meter. Recording
+      // and seeking a replay must never depend on the previously seen shot.
+      const { sun, night, rain, fog } = frame.weather;
+      const { aim, eye } = camera;
+      const x = aim[0]-eye[0], y = aim[1]-eye[1], z = aim[2]-eye[2];
+      const facing = Math.max(0,(x*sun[0]+y*sun[1]+z*sun[2])/Math.max(.01,Math.hypot(x,y,z)));
+      const shade = Math.min(1,(rain||0)+Math.max(0,(fog||0)-.007)*62);
+      const target = 1+.06*(night||0)+.025*shade-.045*facing**4*(1-shade)*(1-(night||0));
+      const adapt = this.exposure && frame.mode === "race" && !frame.capture && !frame.reduceMotion;
+      this.exposure = adapt ? SeaRace.math.mix(this.exposure,target,1-Math.exp(-1.7*frame.motionDt)) : target;
     }
     allocate(w, h) {
       if (this.frame && this.w === w && this.h === h) return;
@@ -152,13 +213,14 @@ SeaRace.Glow = (() => {
     // It must never be shown as the source of a lens droplet or sun flare.
     through(w, h, depth) {
       this.allocate(w, h);
-      if (depth) this.opaque.resolve(w, h);
+      if (depth) this.opaque.resolve(w, h, this.hdr?.fbo);
       else this.opaque.release();
       this.underwater = true;
       this.resolved = null;
       return this.frame;
     }
     run(frame) {
+      if (frame.mode === "garage" && this.hdr) this.release();
       const grade = frame.quality === "high" || frame.quality === "ultra";
       const bloom = SeaRace.pacing.lightLevel(frame.lightSettings?.bloom, grade);
       const edges = SeaRace.pacing.lightLevel(frame.lightSettings?.edgeFilter, grade);
@@ -182,9 +244,10 @@ SeaRace.Glow = (() => {
       const studio = frame.mode === "garage";
       const dark = studio ? 1 : Number(frame.weather.night || 0);
       gl.disable(gl.DEPTH_TEST);
-      gl.activeTexture(gl.TEXTURE0 + 6);
+      gl.activeTexture(gl.TEXTURE6);
       gl.bindTexture(gl.TEXTURE_2D, this.frame);
-      gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+      if (this.hdr) this.hdr.resolve(w,h);
+      else gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
 
       this.resolved = this.frame;
       if (bloom) {
@@ -216,6 +279,7 @@ SeaRace.Glow = (() => {
       this.grade.int("spread", bloom > 1 ? 9 : bloom ? 8 : 6);
       this.grade.float("edgeFilter", edges);
       this.grade.float("gradeColor", grade ? 1 : 0);
+      this.grade.float("exposure", this.hdr ? this.exposure : 0);
       this.grade.vec3("light", frame.weather.palette[3]);
       const day = 0.31 + 0.07 * Math.min(1, (frame.weather.rain || 0) / 0.85);
       this.grade.float("intensity", !bloom ? 0 : studio ? 0.48 : SeaRace.math.mix(day, 0.73, dark));

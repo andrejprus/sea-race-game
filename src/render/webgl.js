@@ -574,6 +574,7 @@ SeaRace.WebGLRenderer = (() => {
         reflected = this.drawScene(frame, objects, camera, projection, true);
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      this.glow.begin(frame, camera);
       gl.viewport(0, 0, w, h);
       const vp = this.drawScene(frame, objects, camera, projection);
       if (camera.seabed) {

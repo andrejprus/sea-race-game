@@ -30,6 +30,7 @@ SeaRace.Refraction = (() => {
     }
   `;
   const fragment = `
+    ${SeaRace.Glow.response}
     uniform sampler2D scene;
     uniform vec4 light;
     uniform vec4 sky;
@@ -118,7 +119,7 @@ SeaRace.Refraction = (() => {
       vec2 key = normalize(vec2(light.x + .08*lens.w, -sky.w) + view*vec2(.72,.37));
       float facing = dot(normal.xy, key);
       float rim = smoothstep(.5,.96,r2);
-      color = mix(color, bounced, .09 + .47*fresnel);
+      color = displayResponse(mix(color, bounced, .09 + .47*fresnel));
       color *= 1. - .32*max(0.,facing) - .32*rim;
       float filmLine = path * pow(abs(normal.x), 5.) * (.11 + .16 * max(0., facing));
       color += sky.rgb * light.y * (.18*fresnel + .25*smoothstep(.87,1.,r2) + filmLine);
@@ -403,6 +404,7 @@ SeaRace.Refraction = (() => {
       if (!resolved) gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
       p.use();
       p.int("scene", 6);
+      p.float("exposure", this.glow.hdr ? this.glow.exposure : 0);
       p.vec4("light", this.sun, this.sky, this.gold, this.shine);
       const sky = this.horizon;
       p.vec4("sky", .47 + .53*sky[0], .47 + .53*sky[1], .47 + .53*sky[2], this.altitude);
