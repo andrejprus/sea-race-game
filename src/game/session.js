@@ -33,6 +33,9 @@ SeaRace.Session = (() => {
     static prepare(config, preview = false) {
       const demo = config.mode === "demo";
       const track = course(config);
+      // Clear the timed jump's approach on this private copy before the
+      // route and water build their own deck and wave-zone lists.
+      if (preview === "cameraMotion") track.ramps.shift();
       const water = demo ? SeaRace.waveLab.options(track, config) : config.water;
       let mode = demo ? (water.test === 40 ? "single" : "trial") : config.mode;
       if (preview) mode = "trial";

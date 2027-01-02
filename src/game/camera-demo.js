@@ -3,9 +3,11 @@
 // A repeatable solo run. Only the rider and craft come from the player.
 // The water, controls, chase springs and wake never belong to the paused race.
 SeaRace.CameraDemo = class CameraDemo {
-  constructor({ vehicle, tuning, gear, look, helmetFit, riderMass }) {
+  constructor({ vehicle, tuning, gear, look, helmetFit }) {
     this.config = {
-      vehicle, tuning, gear, look, helmetFit, riderMass,
+      vehicle, tuning, gear, look, helmetFit,
+      // Use a standard load for the scripted turns, jump and braking.
+      riderMass: SeaRace.mass.defaults.rider_mass_kg,
       index: 0, mode: "trial", laps: 1, reverse: false, difficulty: "sport",
       weather: "clear", water: { wave_seed: 17 },
     };
@@ -16,10 +18,7 @@ SeaRace.CameraDemo = class CameraDemo {
   }
 
   restart() {
-    const { track, race } = SeaRace.Session.prepare(this.config, true);
-    // On the practice course, keep the approach clear. A ramp launch just
-    // before the timed jump would depend on the craft's acceleration.
-    track.ramps = track.ramps.slice(1);
+    const { track, race } = SeaRace.Session.prepare(this.config, "cameraMotion");
     this.track = track;
     this.race = race;
     this.camera.reset();
