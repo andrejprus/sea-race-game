@@ -46,17 +46,51 @@ SeaRace.seabed = (() => {
   }
 
   const relief = (x, z) => .087 + .03*Math.sin(x*1.1 + z*.57) + .053*Math.cos(z*1.7 - x*.34);
+  const elevation = (water, x, z, out) => floorAt(water, x, z, out) + relief(x, z);
 
-  class Parcel {
+  class Grid {
+    constructor(size) {
+      this.size = size;
+      this.vertices = new Float32Array(size * size * 9);
+    }
+    // Sample exactly the two triangles we draw, including at a shelf edge.
+    at(x, z) {
+      const n = this.size, v = this.vertices;
+      const u = clamp(x-this.x, 0, n-1), w = clamp(z-this.z, 0, n-1);
+      const i = Math.min(n-2, Math.floor(u)), j = Math.min(n-2, Math.floor(w));
+      const s = u-i, t = w-j, r = (i+n*j)*9+1;
+      return s+t <= 1 ? v[r]*(1-s-t) + v[r+9]*s + v[r+n*9]*t :
+        v[r+(n+1)*9]*(s+t-1) + v[r+9]*(1-t) + v[r+n*9]*(1-s);
+    }
+  }
+
+  // The lens needs the drawn triangles before the view matrix is built.
+  // Reuse the current patch. Only probe a two-metre window on entry or
+  // after seeking beyond it. Both paths use the same float heights.
+  function beneath(frame, eye, parcel) {
+    const x = Math.round(eye[0]) - 1, z = Math.round(eye[2]) - 1;
+    if (parcel && parcel.track === frame.track &&
+      x >= parcel.x && x+2 < parcel.x+parcel.size &&
+      z >= parcel.z && z+2 < parcel.z+parcel.size) return parcel;
+    const grid = new Grid(3), out = {};
+    grid.x = x;
+    grid.z = z;
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++)
+      grid.vertices[(i*3+j)*9+1] = elevation(frame.water, x+j, z+i, out);
+    return grid;
+  }
+
+  class Parcel extends Grid {
     constructor(simple) {
+      const radius = simple ? 3 : 4;
+      super(2 * cell * radius + 1);
       this.simple = simple;
-      this.radius = simple ? 3 : 4;
-      this.rim = cell * this.radius;
+      this.radius = radius;
+      this.rim = cell * radius;
       this.scale = simple ? 4 : 8;
       this.width = this.rim * 2 * this.scale;
       this.occlusion = new Uint8Array(this.width * this.width);
-      const n = this.size = 2 * this.rim + 1;
-      this.vertices = new Float32Array(n*n*9);
+      const n = this.size;
       this.indices = new Uint16Array((n-1)*(n-1)*6);
       let ptr = 0;
       for (let i = 0; i < n-1; i++) for (let j = 0; j < n-1; j++) {
@@ -74,7 +108,7 @@ SeaRace.seabed = (() => {
         const row = (i*n+j)*9;
         const c = .93 + .07*Math.sin(x*2.37-z*2.68) + .08*Math.cos(x*1.2+z*.8);
         v[row] = x;
-        v[row+1] = floorAt(frame.water, x, z, output) + relief(x, z);
+        v[row+1] = elevation(frame.water, x, z, output);
         v[row+2] = z;
         for (let k = 0; k < 3; k++) v[row+6+k] = sand[k] * c;
       }
@@ -84,15 +118,6 @@ SeaRace.seabed = (() => {
         v[r+4] = 2;
         v[r+5] = i && i < n-1 ? v[r+1-n*9]-v[r+1+n*9] : 0;
       }
-    }
-    // Sample exactly the two triangles we draw, including at a shelf edge.
-    at(x, z) {
-      const n = this.size, v = this.vertices;
-      const u = clamp(x-this.x, 0, n-1), w = clamp(z-this.z, 0, n-1);
-      const i = Math.min(n-2, Math.floor(u)), j = Math.min(n-2, Math.floor(w));
-      const s = u-i, t = w-j, r = (i+n*j)*9+1;
-      return s+t <= 1 ? v[r]*(1-s-t) + v[r+9]*s + v[r+n*9]*t :
-        v[r+(n+1)*9]*(s+t-1) + v[r+9]*(1-t) + v[r+n*9]*(1-s);
     }
     add(key, x, z, lift, scale, angle, seed, tint, offset = 0) {
       let layer = this.layers.get(key);
@@ -166,5 +191,5 @@ SeaRace.seabed = (() => {
       return true;
     }
   }
-  return { Parcel, unpack };
+  return { Parcel, unpack, beneath };
 })();

@@ -3,6 +3,28 @@
 // Russian source first. Other languages follow the code order on the next line.
 SeaRace.i18n.add(["en", "zh", "ja", "es", "pt", "fr", "de", "id", "vi", "sw", "ha", "ar", "arz", "ur", "hi", "mr", "bn", "te", "pcm"], [
   [
+    "В повторе камера приподнимается над крутыми склонами и продолжает смотреть на дно. Раньше она могла провалиться под грунт.",
+    "In replays, the camera rises over steep slopes and keeps the bottom in view. It could previously slip below the terrain.",
+    "回放时，镜头会越过陡坡并始终对准水底。此前镜头可能会穿入地面。",
+    "リプレイでは、急な斜面に近づくとカメラが上がり、水底を映し続けます。カメラが地面に潜り込む不具合を修正しました。",
+    "En las repeticiones, la cámara se eleva sobre las pendientes pronunciadas sin perder de vista el fondo. Antes podía atravesar el terreno.",
+    "Nos replays, a câmera sobe em trechos íngremes e mantém o fundo à vista. Antes, ela podia atravessar o terreno.",
+    "Dans les rediffusions, la caméra s’élève au-dessus des pentes raides tout en gardant le fond en vue. Elle pouvait auparavant passer sous le sol.",
+    "In Wiederholungen steigt die Kamera an steilen Hängen auf und behält den Grund im Blick. Zuvor konnte sie unter den Boden geraten.",
+    "Saat tayangan ulang, kamera naik di atas lereng curam sambil tetap menyorot dasar perairan. Sebelumnya kamera bisa menembus tanah.",
+    "Khi xem lại, máy quay nâng lên ở những đoạn dốc đứng và vẫn hướng xuống đáy. Trước đây máy quay có thể xuyên qua mặt đáy.",
+    "Katika marudio, kamera huinuka inapopita juu ya miteremko mikali na huendelea kuonyesha sakafu ya maji. Hapo awali iliweza kupenya ardhini.",
+    "Yayin sake kallo, kyamara tana ɗagawa idan ta kai kan gangara mai tudu, tana ci gaba da nuna ƙasan ruwa. A baya takan shiga ƙarƙashin ƙasa.",
+    "في الإعادة ترتفع الكاميرا فوق المنحدرات الحادة وتُبقي القاع في مجال الرؤية. في السابق كان من الممكن أن تخترق القاع.",
+    "في الإعادة، الكاميرا بتعلى فوق المنحدرات الشديدة وبتفضل مبيّنة القاع. قبل كده كانت ممكن تعدّي تحت القاع.",
+    "ری پلے میں کیمرا تیز ڈھلوانوں پر اوپر اٹھتا ہے اور تہہ کو منظر میں رکھتا ہے۔ پہلے یہ تہہ کے نیچے چلا جاتا تھا۔",
+    "रीप्ले में तीखी ढलानों पर कैमरा ऊपर उठता है और पानी का तल दिखाता रहता है। पहले कैमरा तल के नीचे जा सकता था।",
+    "रिप्लेमध्ये तीव्र उतारांवर कॅमेरा वर सरकतो आणि पाण्याचा तळ दिसत राहतो. आधी कॅमेरा तळाखाली जाऊ शकत होता.",
+    "রিপ্লেতে খাড়া ঢালের ওপর ক্যামেরা উঠে যায় এবং তলদেশ দেখা যায়। আগে ক্যামেরা তলদেশের নিচে চলে যেতে পারত।",
+    "రీప్లేలో నిటారుగా ఉన్న వాలుల దగ్గర కెమెరా పైకి లేచి నీటి అడుగును చూపిస్తూనే ఉంటుంది. ఇంతకు ముందు కెమెరా నేల కిందికి వెళ్లేది.",
+    "For replay, di camera go rise for steep slope and still show di bottom of di water. Before, e fit enter under di ground."
+  ],
+  [
     "Первый кадр гонки",
     "First race frame",
     "比赛的第一帧",

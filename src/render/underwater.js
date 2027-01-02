@@ -7,7 +7,7 @@ SeaRace.Underwater = (() => {
   const unit = 25;
   const step = v => { const x = clamp(v); return x * x * (3 - 2 * x); };
 
-  function lower(frame, camera) {
+  function lower(frame, camera, parcel, aspect = 16/9, near = .085) {
     // Work on the already constrained horizontal orbit, including the
     // shortened arm under bridges. Approach the crest continuously even
     // when the subject is jumping. Leave a small clearance above the bed.
@@ -21,10 +21,25 @@ SeaRace.Underwater = (() => {
     eye[2] -= dz * approach;
     const sea = frame.water.sample(eye[0], eye[2], frame.t);
     const column = sea.waterColumn ?? (sea.depth + sea.height - frame.water.config.base_water_height);
-    camera.seabed = !!frame.orbit.seabed && column >= .55;
-    const gap = camera.seabed ? -Math.max(.18, column - 1.26) :
-      Math.max(Math.min(.42, .16 - column),
-        mix(eye[1] - sea.height, height + .02, step((.4 - height) / .4)));
+    // At a shelf the physical depth can exceed the space above the
+    // visible mesh. Keep room for the lens on both sides of the water.
+    const bedGap = -Math.max(.18, column - 1.26);
+    let gap = Math.max(Math.min(.42, .16 - column),
+      mix(eye[1] - sea.height, height + .02, step((.4 - height) / .4)));
+    camera.seabed = false;
+    if (frame.orbit.seabed && column >= .55) {
+      const grid = SeaRace.seabed.beneath(frame, eye, parcel);
+      const x = eye[0], z = eye[2], floor = grid.at(x, z);
+      if (sea.height - floor >= .34) {
+        camera.seabed = true;
+        camera.fov = Math.min(1.63, camera.fov * 1.15);
+        // Cover the corners of the near plane as well as the lens.
+        const r = Math.min(.49, near * Math.hypot(1, Math.tan(camera.fov / 2) * Math.hypot(aspect, 1)));
+        const edge = Math.max(grid.at(x-r, z-r), grid.at(x-r, z+r), grid.at(x+r, z-r), grid.at(x+r, z+r));
+        const low = Math.max(floor + 1, edge + .18);
+        gap = Math.max(bedGap, Math.min(-.18, low - sea.height));
+      }
+    }
     eye[1] = sea.height + gap;
     camera.waterGap = gap;
     camera.underwater = gap < 0;
@@ -33,8 +48,8 @@ SeaRace.Underwater = (() => {
     if (camera.seabed) {
       camera.currentX = sea.currentX || 0;
       camera.currentZ = sea.currentZ || 0;
-      camera.aim[1] = eye[1] - .12 * span;
-      camera.fov = Math.min(1.63, camera.fov * 1.15);
+      // Keep the original subject in view when lifted above a ledge.
+      camera.aim[1] = eye[1] - .12 * span - Math.min(gap - bedGap, span * .65);
       return;
     }
     // Look up towards the window through which the rider can be seen.

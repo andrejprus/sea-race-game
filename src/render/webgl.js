@@ -572,9 +572,10 @@ SeaRace.WebGLRenderer = (() => {
       if (!garage) this.loadTrack(frame.track);
       frame.motionDt = dt;
       const { width: w, height: h } = canvas;
+      const aspect = w / h, near = .085;
       const camera = (frame.previewCamera ?? this.camera).update(frame, dt, this.scene);
       if (frame.mode === "reel" && frame.orbit?.height < .4)
-        SeaRace.Underwater.lower(frame, camera);
+        SeaRace.Underwater.lower(frame, camera, this.reef?.parcel, aspect, near);
       const simpleBed = frame.quality === "lite" || frame.quality === "low";
       if (this.reef && (!camera.seabed || this.reef.parcel.simple !== simpleBed)) {
         this.reef.dispose();
@@ -584,7 +585,7 @@ SeaRace.WebGLRenderer = (() => {
         this.dive.release(frame.mode !== "reel");
         if (frame.mode !== "reel") this.dive = null;
       }
-      const projection = perspective(camera.fov, w / h, 0.085, frame.track?.plan ? 790 : 555);
+      const projection = perspective(camera.fov, aspect, near, frame.track?.plan ? 790 : 555);
       if (frame.shift) {
         projection[8] = -frame.shift[0];
         projection[9] = -frame.shift[1];
